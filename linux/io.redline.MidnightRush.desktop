@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=REDLINE: Midnight Rush
+Comment=Race, drift and escape the police on the streets of Port Azure
+Exec=redline
+Icon=io.redline.MidnightRush
+Terminal=false
+Categories=Game;ArcadeGame;
+Keywords=racing;cars;drift;driving;
+StartupNotify=false

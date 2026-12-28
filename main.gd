@@ -1,0 +1,557 @@
+extends Node3D
+
+const Profile = preload("res://profile.gd")
+const Camera = preload("res://camera_rig.gd")
+const Climate = preload("res://climate.gd")
+const Navigator = preload("res://navigation.gd")
+const SPAWN = Vector2(-476.5,265)
+const MODES = ["free", "race", "drift", "time", "drag", "pursuit"]
+const TITLES = {"free":"Free drive", "race":"Street race", "time":"Time trial", "drift":"Drift challenge", "drag":"Drag race", "pursuit":"Police pursuit"}
+const ROUTE_EVENTS = ["race", "drift", "drag", "time"]
+const PURSUIT_REWARD = 4100
+var profile = Profile.new()
+var camera = Camera.new()
+var climate = Climate.new()
+var nav = Navigator.new()
+var game_state = "loading"
+var mode = "free"
+var career_mode = false
+var garage_id = 0
+var last_page = "menu"
+var resumed_state = "drive"
+var message = ""
+var message_time = 0.0
+var countdown = 0.0
+var elapsed = 0.0
+var result: Dictionary = {}
+var save_in = 8.0
+var free_restore = false
+var hud_enabled = true
+var photo_info = true
+var photo_origin = "drive"
+var lights_override = -1
+var stats = {}
+var world_ready = false
+var quitting = false
+var roads
+var city
+var cars
+var player
+var body
+var events
+var traffic
+var hud
+var effects
+var interface
+var headlights = SpotLight3D.new()
+var brake_light = OmniLight3D.new()
+var device = -1
+var using_pad = false
+var last_warning = 0.0
+
+func _stage(amount: float, description: String) -> void:
+	interface.progress = amount
+	interface.stage = description
+	interface.queue_redraw()
+	if DisplayServer.get_name() != "headless": await get_tree().process_frame
+
+func _ready() -> void:
+	get_tree().auto_accept_quit = false
+	profile.restore()
+	DisplayServer.window_set_title("REDLINE: Midnight Rush")
+	DisplayServer.window_set_min_size(Vector2i(800,450))
+	var layer = CanvasLayer.new()
+	add_child(layer)
+	interface = load("res://interface.gd").new()
+	layer.add_child(interface)
+	interface.setup(self)
+	if profile.settings.fullscreen: _fullscreen(true)
+	await _stage(.08,"Opening Port Azure")
+	device = Input.get_connected_joypads()[0] if not Input.get_connected_joypads().is_empty() else -1
+	using_pad = device >= 0
+	Input.joy_connection_changed.connect(_controller_changed)
+	roads = load("res://roads.gd").new()
+	add_child(roads)
+	roads.setup()
+	await _stage(.32,"Mapping the coast")
+	city = load("res://city.gd").new()
+	add_child(city)
+	city.setup()
+	await _stage(.58,"Lighting the skyline")
+	add_child(climate)
+	climate.setup(roads,city)
+	add_child(nav)
+	nav.setup(roads)
+	cars = load("res://cars.gd")
+	player = load("res://drive.gd").new()
+	add_child(player)
+	add_child(camera)
+	camera.setup(player,roads)
+	headlights.position = Vector3(0,.7,-2.1)
+	headlights.rotation.x = -.12
+	headlights.spot_range = 41.0
+	headlights.spot_angle = 34
+	headlights.spot_attenuation = 1.4
+	headlights.light_color = Color("ffefda")
+	headlights.shadow_enabled = false
+	player.add_child(headlights)
+	brake_light.position = Vector3(0,.6,2.24)
+	brake_light.light_color = Color("ff3020")
+	brake_light.omni_range = 3.6
+	player.add_child(brake_light)
+	garage_id = profile.active
+	_prepare_car(garage_id)
+	await _stage(.72,"Preparing your garage")
+	traffic = load("res://traffic.gd").new()
+	add_child(traffic)
+	traffic.setup(roads,player)
+	events = load("res://events.gd").new()
+	add_child(events)
+	events.setup(roads,player)
+	await _stage(.87,"Starting race control")
+	effects = load("res://effects.gd").new()
+	add_child(effects)
+	effects.setup(player,camera)
+	hud = load("res://hud.gd").new()
+	layer.add_child(hud)
+	layer.move_child(interface,-1)
+	hud.setup(roads)
+	hud.hide()
+	_apply_settings()
+	await _stage(1.0,"Ready to drive")
+	world_ready = true
+	back_to_menu()
+	if not profile.warning.is_empty(): toast(profile.warning,5.0)
+
+func _controller_changed(_device: int, _connected: bool) -> void:
+	device = Input.get_connected_joypads()[0] if not Input.get_connected_joypads().is_empty() else -1
+	if device < 0: using_pad = false
+
+func _prepare_car(id: int) -> void:
+	player.setup(roads,id,profile.cars[id].duplicate())
+	player.teleport(SPAWN,0.0)
+	stats = player.specs(id)
+	_model(id)
+
+func _model(id: int) -> void:
+	if is_instance_valid(body):
+		body.hide()
+		body.queue_free()
+	var custom = profile.cars[id]
+	body = cars.build(id,profile.paint(id),custom.wheel,custom.wing,true)
+	player.add_child(body)
+	camera.set_model(body,cars.cockpit(id))
+
+func _fullscreen(enabled: bool) -> void:
+	if DisplayServer.get_name() == "headless": return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if enabled else DisplayServer.WINDOW_MODE_WINDOWED)
+
+func _apply_settings() -> void:
+	var s = profile.settings
+	climate.apply(s)
+	get_viewport().scaling_3d_scale = [0.65,0.86,1.0,1.15][s.graphics]
+	get_viewport().msaa_3d = [Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][s.graphics]
+	AudioServer.set_bus_volume_db(0,linear_to_db(maxf(s.sound*.10,.0001)))
+	AudioServer.set_bus_mute(0,s.sound==0)
+	effects.set_volume(1.0 if s.sound else 0.0)
+	effects.set_particles(s.graphics != 0)
+	_density()
+
+func _density() -> void:
+	var density: float = [0.0,0.34,.70,1.0][profile.settings.traffic]
+	if mode in ROUTE_EVENTS: density = 0.0
+	traffic.set_density(density)
+
+func _screen(state: String, focus: int = 0) -> void:
+	game_state = state
+	var driving = state in ["drive","countdown"]
+	hud.visible = driving and (hud_enabled or state=="countdown")
+	interface.visible = not driving
+	interface.show_screen(state,focus)
+	effects.pause_effects(not driving)
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if driving else Input.MOUSE_MODE_VISIBLE
+	if OS.is_stdout_verbose(): print("REDLINE state: ",state)
+
+func _save() -> void:
+	if not world_ready: return
+	if free_restore and mode == "free" and player.pos.is_finite():
+		profile.saved_pos = player.pos
+		profile.saved_yaw = player.yaw
+	if not profile.save(): toast(profile.warning,5)
+	save_in = 8.0
+
+func _quit_game() -> void:
+	if quitting: return
+	quitting = true
+	_save()
+	if world_ready:
+		world_ready = false
+		effects.pause_effects(true)
+		effects.set_volume(0.0)
+		# Stopped streams are retired asynchronously by Godot's mixer.
+		await get_tree().create_timer(.15,true,false,true).timeout
+	get_tree().quit()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: _quit_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and world_ready and game_state in ["drive","countdown"]:
+		pause_drive()
+
+func back_to_menu() -> void:
+	if not world_ready: return
+	if free_restore: _save()
+	free_restore = false
+	events.cancel()
+	traffic.clear_pursuit()
+	traffic.visible = false
+	nav.navigate(Vector2.INF)
+	mode = "free"
+	career_mode = false
+	garage_id = profile.active
+	_prepare_car(garage_id)
+	last_page = "menu"
+	camera.showroom(0,false)
+	_screen("menu")
+
+func start_mode(next: String, contract: bool = false) -> void:
+	if not world_ready or next not in MODES: return
+	if free_restore: _save()
+	free_restore = false
+	events.cancel()
+	traffic.clear_pursuit()
+	nav.navigate(Vector2.INF)
+	mode = next
+	career_mode = contract
+	message_time = 0
+	elapsed = 0
+	last_warning = 0
+	_prepare_car(profile.active)
+	player.damage = 0
+	player.nitro = 1.0
+	if mode in ROUTE_EVENTS:
+		events.start(mode)
+	elif mode == "free":
+		if profile.saved_pos.is_finite(): player.teleport(roads.confine(profile.saved_pos),profile.saved_yaw)
+		nav.navigate(profile.waypoint)
+		nav.refresh(player.pos)
+		free_restore = true
+	else:
+		player.teleport(Vector2(3.5,400),0.0)
+	_density()
+	traffic.reset()
+	traffic.visible = mode not in ROUTE_EVENTS
+	traffic.set_enforcement(mode not in ROUTE_EVENTS)
+	if mode == "pursuit": traffic.start_pursuit(2)
+	camera.snap()
+	camera.drive(0.0,profile.settings.camera,false,false)
+	hud_enabled = true
+	countdown = 0.0 if mode == "free" else 3.0
+	_screen("drive" if mode=="free" else "countdown")
+	if mode == "free":
+		toast("RT / LT  •  Drive     A  •  Drift     X  •  Nitro" if using_pad else "WASD  •  Drive     SPACE  •  Drift     SHIFT  •  Nitro",4.2)
+	else: effects.cue("tick")
+	_update_hud()
+
+func pause_drive() -> void:
+	if game_state not in ["drive","countdown"]: return
+	resumed_state = game_state
+	_save()
+	_screen("pause")
+
+func toast(text: String, seconds: float = 2.1) -> void:
+	message = text
+	message_time = seconds
+
+func _finish(won: bool, payout: int, detail: String, seconds: float) -> void:
+	var record = won and seconds > 0 and seconds < profile.best.get(mode, INF)
+	var bonus = profile.award(mode,won,payout,seconds,career_mode)
+	result = {"won":won,"payout":payout,"bonus":bonus,"detail":detail,"time":seconds,"record":record}
+	message_time = 0.0
+	_screen("result")
+	if not profile.warning.is_empty(): toast(profile.warning, 5)
+	effects.cue("win" if won else "lose")
+
+func change_setting(key: String, delta: int) -> void:
+	var s = profile.settings
+	s[key] = posmod(s[key]+delta,Profile.LIMITS[key]+1)
+	if key=="fullscreen": _fullscreen(s.fullscreen==1)
+	if key in ["graphics","weather","time","sound","traffic"]: _apply_settings()
+	if key == "camera" and last_page == "pause": camera.drive(0,s.camera,false,false)
+	if key == "sound": effects.cue("tick")
+	_save()
+
+func garage_action(key: String, direction: int) -> void:
+	var choice = profile.cars[garage_id]
+	if key == "car":
+		garage_id = posmod(garage_id+direction,Profile.NAMES.size())
+		_prepare_car(garage_id)
+		message_time = 0.0
+		return
+	if key == "buy":
+		var owned = choice.owned
+		if not profile.buy_or_select(garage_id):
+			toast("Earn more credits in Events or Career")
+			return
+		effects.cue("select" if owned else "cash")
+		toast(Profile.NAMES[garage_id]+" equipped")
+		return
+	if not choice.owned:
+		toast("Buy this car to customize it")
+		return
+	match key:
+		"paint": choice.paint = posmod(choice.paint+direction,Profile.SWATCHES.size())
+		"wheel": choice.wheel = posmod(choice.wheel+direction,4)
+		"wing": choice.wing = not choice.wing
+		"engine", "tires", "nitro":
+			if profile.tune(garage_id,key):
+				effects.cue("cash")
+				toast(key.capitalize()+" upgraded to stage "+str(choice[key]))
+			else: toast("Fully upgraded" if choice[key]==3 else "Insufficient credits")
+			return
+	_model(garage_id)
+	profile.save()
+
+func set_destination(location: Vector2) -> void:
+	nav.navigate(location)
+	nav.refresh(player.pos)
+	profile.waypoint = nav.target
+	_save()
+	toast("GPS destination set" if nav.target.is_finite() else "Route cleared")
+
+func command(key: String, direction: int = 1) -> void:
+	if not world_ready: return
+	effects.cue("select")
+	if game_state == "settings" and key in Profile.SETTINGS:
+		change_setting(key,direction)
+		return
+	if key in ["car","buy","wheel","paint","wing","engine","tires","nitro"]:
+		garage_action(key,direction)
+		return
+	match key:
+		"quit": _quit_game()
+		"menu": back_to_menu()
+		"free","race","time","drift","drag","pursuit": start_mode(key)
+		"restart":
+			if mode == "free":
+				free_restore = false
+				profile.saved_pos = Vector2.INF
+			start_mode(mode,career_mode)
+		"contract":
+			if profile.career < Profile.TOURS.size(): start_mode(Profile.TOURS[profile.career],true)
+			else: _screen("events")
+		"resume": _screen(resumed_state)
+		"events","career": _screen(key)
+		"garage":
+			garage_id = profile.active
+			camera.cinema = 0
+			_screen("garage")
+		"settings","controls":
+			last_page = game_state
+			_screen(key)
+		"map":
+			if game_state == "drive": resumed_state = "drive"
+			last_page = game_state
+			_screen("map")
+		"photo":
+			photo_origin = game_state
+			photo_info = true
+			camera.orbit = 0.6
+			camera.elevation = .2
+			camera.zoom = 6.8
+			_screen("photo")
+		"back":
+			match game_state:
+				"pause": _screen(resumed_state)
+				"photo":
+					camera.snap()
+					camera.drive(0.0,profile.settings.camera,false,false)
+					_screen(photo_origin)
+				"controls", "settings", "map": _screen(last_page)
+				"garage", "result": back_to_menu()
+				"career", "events": _screen("menu")
+				"drive", "countdown": pause_drive()
+
+func photograph() -> void:
+	if DisplayServer.get_name() == "headless": return
+	var previous = photo_info
+	photo_info = false
+	interface.queue_redraw()
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://photos"))
+	var name_part = Time.get_datetime_string_from_system().replace(":","-")
+	var path = "user://photos/Port-Azure-"+name_part+"-"+str(Time.get_ticks_msec())+".png"
+	var error = get_viewport().get_texture().get_image().save_png(path)
+	photo_info = previous
+	if error == OK and OS.is_stdout_verbose(): print("REDLINE photo saved")
+	toast("Saved in redline-midnight-rush/photos" if error==OK else "Unable to save photo")
+
+func _controller_axis(axis: int) -> float:
+	if device < 0: return 0.0
+	var v = Input.get_joy_axis(device,axis)
+	return signf(v)*maxf(0.0,(absf(v)-.13)/.87)
+
+func _key(code: int, alt: int = 0) -> float:
+	return 1.0 if Input.is_physical_key_pressed(code) or (alt and Input.is_physical_key_pressed(alt)) else 0.0
+
+func _button(code: int) -> bool:
+	return device >= 0 and Input.is_joy_button_pressed(device,code)
+
+func _controls() -> Dictionary:
+	var turn = _key(KEY_D,KEY_RIGHT)-_key(KEY_A,KEY_LEFT)+_controller_axis(JOY_AXIS_LEFT_X)
+	return {"gas":maxf(_key(KEY_W,KEY_UP),_controller_axis(JOY_AXIS_TRIGGER_RIGHT)),
+		"brake":maxf(_key(KEY_S,KEY_DOWN),_controller_axis(JOY_AXIS_TRIGGER_LEFT)),
+		"steer":clampf(turn*(.7+profile.settings.steering*.15),-1.0,1.0),
+		"handbrake":_key(KEY_SPACE)>0 or _button(JOY_BUTTON_A), "boost":_key(KEY_SHIFT)>0 or _button(JOY_BUTTON_X),"wet":climate.wet}
+
+func _reset_position() -> void:
+	var point = roads.closest(player.pos)
+	var facing = player.yaw
+	var here = Vector2(-sin(facing),-cos(facing))
+	var ahead = roads.closest(point + here*6)
+	if ahead.distance_to(point)<.5: ahead = roads.closest(point+Vector2(-here.y,here.x)*6)
+	if ahead.distance_to(point)>.1: facing = atan2(point.x-ahead.x,point.y-ahead.y)
+	player.teleport(point+Vector2(cos(facing),-sin(facing))*3.5,facing)
+	camera.snap()
+	toast("Back on the road")
+
+func _input(event: InputEvent) -> void:
+	if not world_ready: return
+	if (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value) > .3):
+		device = event.device
+		using_pad = true
+	elif event is InputEventKey or event is InputEventMouseButton:
+		using_pad = false
+	var code = 0
+	if event is InputEventKey and event.pressed and not event.echo:
+		code = event.keycode
+	elif event is InputEventJoypadButton and event.pressed:
+		code = {JOY_BUTTON_START:KEY_ESCAPE, JOY_BUTTON_BACK:KEY_M, JOY_BUTTON_Y:KEY_C,
+			JOY_BUTTON_RIGHT_SHOULDER:KEY_R, JOY_BUTTON_B:KEY_ESCAPE}.get(event.button_index,0)
+	if code == KEY_F11:
+		change_setting("fullscreen",1)
+		return
+	if game_state == "photo":
+		if code in [KEY_ESCAPE,KEY_P]: command("back")
+		elif code == KEY_H or (using_pad and code == KEY_C): photo_info = not photo_info
+		elif code in [KEY_ENTER,KEY_F12] or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A): photograph()
+		elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			camera.orbit -= event.relative.x*.006
+			camera.elevation = clampf(camera.elevation+event.relative.y*.005,-.065,1.38)
+		elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			camera.zoom = clampf(camera.zoom + (-.5 if event.button_index == MOUSE_BUTTON_WHEEL_UP else .5),3.4,13.5)
+		return
+	if game_state not in ["drive","countdown"]:
+		interface.handle(event)
+		return
+	if code == KEY_ESCAPE: pause_drive()
+	elif code == KEY_C:
+		change_setting("camera",1)
+		toast(Camera.VIEWS[profile.settings.camera]+" camera")
+	elif code == KEY_L:
+		lights_override = posmod(lights_override+2,3)-1
+		toast("Lights: "+["auto","off","on"][lights_override+1])
+	elif game_state == "drive":
+		match code:
+			KEY_R: _reset_position()
+			KEY_M: command("map")
+			KEY_P: command("photo")
+			KEY_H:
+				hud_enabled = not hud_enabled
+				hud.visible = hud_enabled
+
+func _physics_process(dt: float) -> void:
+	if not world_ready: return
+	if game_state == "countdown":
+		var previous = ceili(countdown)
+		countdown = maxf(0.0,countdown-dt)
+		if countdown <= .001:
+			countdown = 0
+			_screen("drive")
+			effects.cue("go")
+			toast("GO!",.76)
+		elif ceili(countdown) < previous: effects.cue("tick")
+		return
+	if game_state != "drive": return
+	elapsed += dt
+	climate.step(dt)
+	var old_pos: Vector2 = player.pos
+	var damage_before: float = player.damage
+	player.step(dt,_controls())
+	if mode not in ROUTE_EVENTS:
+		traffic.step(dt,climate.night)
+	if player.damage > damage_before + .015:
+		camera.shake = minf(.38,(player.damage-damage_before)*2.0)
+		if elapsed > last_warning:
+			effects.cue("crash")
+			last_warning = elapsed+.45
+	var previous_segment = floori(profile.distance/500.0)
+	profile.distance += minf(5.0,old_pos.distance_to(player.pos))
+	profile.max_speed = maxf(profile.max_speed,player.speed)
+	if previous_segment != floori(profile.distance/500.0):
+		profile.credits += 400
+		toast("+400 CR   /   500 m driven")
+	if mode in ROUTE_EVENTS:
+		events.step(dt,climate.night)
+		if events.finished:
+			_finish(events.won,events.reward,events.result_text,events.clock)
+			return
+	else:
+		if nav.step(dt,player.pos):
+			profile.waypoint = Vector2.INF
+			toast("Destination reached")
+		if traffic.escaped or traffic.busted:
+			var escaped: bool = traffic.escaped
+			if mode == "pursuit":
+				_finish(escaped,PURSUIT_REWARD if escaped else 0,"Pursuit escaped" if escaped else "Caught by patrol",elapsed)
+				return
+			traffic.clear_pursuit()
+			if escaped:
+				profile.credits += 1800
+				toast("Escaped   /   +1,800 CR")
+			else:
+				player.teleport(SPAWN,0.0)
+				camera.snap()
+				toast("Busted   /   Released at the harbor")
+	save_in -= dt
+	if save_in <= 0: _save()
+
+func _update_hud() -> void:
+	var racing = mode in ROUTE_EVENTS
+	var info: String = events.info if racing else ""
+	if not racing and traffic.heat>0:
+		info = "Accelerate to break free!" if traffic.capture_progress > 0 else ("Stay out of sight" if traffic.escape_progress > 0 else "Lose the patrol")
+	elif not racing and nav.target.is_finite(): info = "GPS    %d m" % roundi(nav.distance)
+	hud.update_hud({"pos":player.pos,"yaw":player.yaw,"speed":player.speed,"gear":player.gear,"rpm":player.rpm,
+		"nitro":player.nitro,"damage":player.damage,"drift":player.drift,"boosting":player.boosting,
+		"district":roads.district(player.pos),"mode":mode,"info":info,"clock":events.clock if racing else elapsed,
+		"heat":traffic.heat,"escape_progress":traffic.escape_progress,"capture_progress":traffic.capture_progress,"cops":traffic.cop_positions,
+		"traffic":traffic.traffic_positions if not racing else PackedVector2Array(),"rivals":events.rivals,
+		"route":events.route if racing else nav.route,"target":events.target if racing else nav.target,
+		"credits":profile.credits,"countdown":countdown,"message":message if message_time>0 else "",
+		"rank":events.rank if racing else 0,"total":events.total if racing else 0,
+		"gamepad":using_pad,"fps":int(Engine.get_frames_per_second()) if profile.settings.fps else 0})
+
+func _process(dt: float) -> void:
+	if not world_ready: return
+	message_time = maxf(0.0,message_time-dt)
+	var lights = (climate.night>.05 or climate.wet>0 or game_state in ["menu","garage"]) if lights_override<0 else lights_override==1
+	headlights.visible = lights
+	headlights.light_energy = 3.8
+	brake_light.visible = player.braking or climate.night>.20
+	brake_light.light_energy = 1.45 if player.braking else .42
+	cars.animate(body,player.spin,player.steer_angle,player.braking,lights,-1.0,player.boosting)
+	if game_state in ["menu","garage","events","career"] or (game_state in ["settings","controls"] and last_page == "menu"):
+		camera.showroom(dt,game_state == "garage")
+	elif game_state in ["drive","countdown"]:
+		camera.drive(dt,profile.settings.camera,_key(KEY_V)>0 or _button(JOY_BUTTON_LEFT_SHOULDER),profile.settings.shake==1)
+		if game_state == "drive":
+			var distance = 200.0
+			for cop in traffic.cop_positions: distance = minf(distance,player.pos.distance_to(cop))
+			effects.step(minf(dt,.05),climate.wet,1.0 if profile.settings.sound else 0.0,1.0 - smoothstep(8,185,distance))
+		if hud_enabled or game_state=="countdown": _update_hud()
+	elif game_state == "photo":
+		camera.zoom = clampf(camera.zoom + (_controller_axis(JOY_AXIS_TRIGGER_LEFT)-_controller_axis(JOY_AXIS_TRIGGER_RIGHT))*dt*6.0,3.4,13.5)
+		camera.orbit += (_key(KEY_RIGHT)-_key(KEY_LEFT)+_controller_axis(JOY_AXIS_LEFT_X))*dt*1.5
+		camera.elevation = clampf(camera.elevation + (_key(KEY_UP)-_key(KEY_DOWN)-_controller_axis(JOY_AXIS_LEFT_Y))*dt,-.065,1.38)
+		camera.photo()
+	if interface.visible: interface.queue_redraw()

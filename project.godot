@@ -1,0 +1,27 @@
+; REDLINE: Midnight Rush
+config_version=5
+
+[application]
+config/name="REDLINE: Midnight Rush"
+config/icon="res://icon.svg"
+config/description="A coastal arcade racer with street races, drift zones, pursuits and a five-car garage."
+config/version="1.0.0"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+config/use_custom_user_dir=true
+config/custom_user_dir_name="redline-midnight-rush"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=1
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0.055, 0.081, 0.15, 1)
