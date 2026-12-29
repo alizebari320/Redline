@@ -8,6 +8,7 @@ extends RefCounted
 ## load transfer, a friction ellipse per axle, engine torque through real gears.
 
 const Spec = preload("res://vehicles/vehicle_spec.gd")
+const Tuning = preload("res://vehicles/tuning.gd")
 const STEP := 1.0 / 120.0
 const MAX_STEPS := 30
 const G := 9.81
@@ -114,7 +115,7 @@ var _altitude_flat := false
 ## suspension; unknown parts are ignored. "tuning" adjusts gear lengths.
 func setup(network, vehicle: Spec, upgrades: Dictionary = {}) -> void:
 	roads = network
-	spec = vehicle
+	spec = Tuning.apply(vehicle, upgrades)
 	var engine := _stage(upgrades, "engine")
 	var tire := _stage(upgrades, "tires")
 	var bottle := _stage(upgrades, "nitro")
@@ -127,7 +128,7 @@ func setup(network, vehicle: Spec, upgrades: Dictionary = {}) -> void:
 	_mass = spec.mass * (1.0 - 0.03 * _stage(upgrades, "weight"))
 	_inertia = _mass * 0.25 * spec.wheelbase * spec.wheelbase * 1.05
 	var tuning: Dictionary = upgrades.get("tuning", {})
-	var length := clampf(tuning.get("final_drive", 1.0), 0.8, 1.25)
+	var length := Tuning.number(tuning.get("final_drive"), 0.8, 1.25, 1.0)
 	_ratios.resize(spec.gears.size())
 	for i in _ratios.size():
 		_ratios[i] = spec.gears[i] * spec.final_drive * length
@@ -312,8 +313,8 @@ func _integrate(dt: float, controls: Dictionary) -> void:
 	var push_front := push * spec.front_drive
 	var push_rear := push - push_front
 	var spun := 0.0
-	var room_front := limit_front * TRACTION
-	var room_rear := maxf(limit_rear, hold_rear * load_rear * 0.6) * TRACTION
+	var room_front := limit_front * TRACTION * spec.traction
+	var room_rear := maxf(limit_rear, hold_rear * load_rear * 0.6) * TRACTION * spec.traction
 	if absf(push_front) > room_front:
 		spun = maxf(spun, absf(push_front) / room_front - 1.0)
 		push_front = signf(push_front) * room_front * (1.0 if traction_control else 0.86)

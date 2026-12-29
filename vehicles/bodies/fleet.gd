@@ -3,6 +3,10 @@ extends "res://vehicles/bodies/coach.gd"
 
 const Designs = preload("res://vehicles/bodies/designs.gd")
 
+## Where each model carries its number plates: [y, x, width, end, lift]. Filled
+## while a body is built, so custom plates always land on the real ones.
+static var plates := {}
+
 var id: String
 
 
@@ -11,7 +15,8 @@ func _init(index: int, high: bool) -> void:
 	id = design.id
 
 
-func construct(wing: bool) -> ArrayMesh:
+func construct(wing: bool, no_wing: bool = false) -> ArrayMesh:
+	bare = no_wing
 	if detail: glazing = Panels.new()
 	for s in [-1.0, 1.0]:
 		hull(s)
@@ -23,6 +28,12 @@ func construct(wing: bool) -> ArrayMesh:
 	var result := mesh()
 	if detail: glazing.add_surface(result)
 	return result
+
+
+func plate(text: String, y: float, x: float = 0.0, wide: float = 0.5, end: float = 1.0, lift: float = 0.0) -> void:
+	super(text, y, x, wide, end, lift)
+	if not plates.has(id): plates[id] = []
+	if plates[id].size() < 2 and not plates[id].any(func(p): return p[3] == end): plates[id].append([y, x, wide, end, lift])
 
 
 func _on_roof(x: float, z: float) -> float:

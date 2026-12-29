@@ -12,6 +12,7 @@ class Vehicle extends Node3D:
 	var state := Vector4.ZERO
 	var police := false
 	var shell: MeshInstance3D
+	var ride := 0.0 # suspension height, see vehicles/customization.gd
 
 static var _bodies := {}
 static var _wheels := {}
@@ -27,8 +28,10 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform vec4 paint : source_color = vec4(1.0);
 uniform vec4 vehicle_state = vec4(0.0);
+#include "res://vehicles/bodies/livery.gdshaderinc"
 
 void vertex() {
+    livery_at = VERTEX;
     if (UV.x > 9.5) {
         if (vehicle_state.w < 0.5) {
             VERTEX = vec3(0.0, 0.25, 0.0);
@@ -39,7 +42,7 @@ void vertex() {
 }
 
 void fragment() {
-    vec3 base = COLOR.rgb;
+    vec3 base = livery_zone(COLOR.rgb, UV);
     float finish = UV.x;
     ROUGHNESS = 0.69;
     SPECULAR = 0.32;
@@ -53,10 +56,10 @@ void fragment() {
         vec3 sky = mix(vec3(0.075, 0.11, 0.16), vec3(0.26, 0.44, 0.66), smoothstep(0.1, 0.95, r.y));
         sky += horizon * vec3(0.44, 0.35, 0.30) + ribbon * vec3(0.14, 0.16, 0.20);
         if (finish < 1.5) {
-            ALBEDO = paint.rgb * base * 0.96;
-            METALLIC = 0.19;
-            ROUGHNESS = 0.26;
-            EMISSION = ALBEDO * 0.15 + sky * (0.085 + edge * 0.34);
+            ALBEDO = livery_coat(paint.rgb, base, UV.y, dot(NORMAL, VIEW)) * 0.96;
+            METALLIC = coat.x;
+            ROUGHNESS = coat.y;
+            EMISSION = ALBEDO * 0.15 + sky * (0.085 + edge * 0.34) * coat.z;
         } else if (finish < 2.5) {
             ALBEDO = base * 0.23;
             METALLIC = 0.38;
@@ -103,6 +106,7 @@ static func _glazing() -> ShaderMaterial:
 		shader.code = """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_back;
+uniform vec4 film : source_color = vec4(1.0, 1.0, 1.0, 0.0); // window tint and its density
 void fragment() {
     vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
     float fresnel = pow(1.0 - clamp(dot(VIEW, NORMAL),0.0,1.0), 3.0);
@@ -110,8 +114,8 @@ void fragment() {
     float band = 1.0 - smoothstep(0.05,0.084,abs(r.y+0.31*r.x+0.12*r.z-0.56));
     vec3 sky = mix(vec3(0.12,0.15,0.22),vec3(0.27,0.42,0.61),smoothstep(0.06,0.91,r.y));
     sky += vec3(0.47,0.43,0.41)*horizon + vec3(0.13,0.16,0.22)*band;
-    ALBEDO = sky * COLOR.rgb * (0.60 + 0.52*fresnel);
-    ALPHA = 0.77 + 0.20*fresnel;
+    ALBEDO = sky * COLOR.rgb * film.rgb * (0.60 + 0.52*fresnel) * (1.0 - 0.45*film.a);
+    ALPHA = mix(0.77 + 0.20*fresnel, 1.0, film.a);
 }
 """
 		_glass = ShaderMaterial.new()
@@ -148,7 +152,8 @@ void fragment() {
 	shadow.scale = Vector3(width*1.33, 1.0, length*1.10)
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, detail: bool = true) -> Node3D:
+static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, detail: bool = true, bare: bool = false) -> Node3D:
+	if id > 5: return load("res://vehicles/bodies/factory.gd").build(id - 6, paint, wheel, wing, detail, bare)
 	id = clampi(id, 0, 5)
 	wheel = posmod(wheel, 4)
 	var car = Vehicle.new()
@@ -156,7 +161,8 @@ static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, det
 	car.police = id == 5
 	car.finish = _material(Color("142037") if car.police else paint)
 	var shape = Body.new(id, detail)
-	var key = Vector3i(id, int(wing), int(detail))
+	var key = Vector3i(id, int(wing) + 2 * int(bare), int(detail))
+	shape.bare = bare
 	if not _bodies.has(key):
 		_bodies[key] = shape.construct(wing)
 	var body = _part(car, "Coachwork", _bodies[key], null)
@@ -180,7 +186,7 @@ static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, det
 static func suspend(car: Node3D, pitch: float, roll: float, heave: float) -> void:
 	var rig = car as Vehicle
 	if rig and rig.shell:
-		rig.shell.transform = Transform3D(Basis.from_euler(Vector3(pitch, 0.0, roll)), Vector3(0.0, heave, 0.0))
+		rig.shell.transform = Transform3D(Basis.from_euler(Vector3(pitch, 0.0, roll)), Vector3(0.0, heave + rig.ride, 0.0))
 
 static func animate(car: Node3D, spin: float, steer: float, braking: bool, headlights: bool, siren: float, boost: bool) -> void:
 	var rig = car as Vehicle
@@ -202,7 +208,8 @@ static func animate(car: Node3D, spin: float, steer: float, braking: bool, headl
 ## Add as a direct Camera3D child at identity. At 75 degrees vertical FOV,
 ## the top of the steering wheel sits about 76% down the image.
 static func cockpit(id: int) -> Node3D:
-	id = clampi(id, 0, 5)
+	if id > 5: return load("res://vehicles/bodies/factory.gd").cockpit(id - 6)
+	id = maxi(0, id)
 	var root = Node3D.new()
 	root.name = "Cockpit"
 	if not _cabins.has(id):

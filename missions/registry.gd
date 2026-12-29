@@ -8,6 +8,9 @@ const TABLE := {
 	"time": {"title": "Time trial", "about": "Cross Azure Ridge in under 115 seconds.", "payout": 2000, "script": "", "traffic": false, "police": false},
 	"drift": {"title": "Drift challenge", "about": "Score 4,000 points in 60 seconds. Slide past gates for a bonus.", "payout": 1800, "script": "", "traffic": false, "police": false},
 	"pursuit": {"title": "Police pursuit", "about": "Pull away from the patrols to fill the escape bar.", "payout": 4100, "script": "", "traffic": true, "police": true},
+	# Started by the dealership only; it has no reward and leaves no trace in the profile.
+	"testdrive": {"title": "Test drive", "about": "Ninety seconds in a dealer's car.", "payout": 0, "script": "res://missions/test_drive.gd", "traffic": true, "police": false,
+		"category": "", "unit": "none"},
 }
 
 

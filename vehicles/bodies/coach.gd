@@ -33,6 +33,7 @@ var rear: float
 var radius: float
 var opening: float # radius of the wheel opening
 var rounding: float
+var bare := false # leave off every factory spoiler
 var corner: int # column where the side begins
 
 
@@ -573,6 +574,7 @@ func beam(end: float, s: float, x0: float, x1: float, y: float, high: float, dep
 
 ## Aerofoil across the car with a rounded nose, end plates and two posts.
 func aerofoil(p: Vector3, reach: float, chord: float, tint: Color, finish: int, post: float, plate_high: float = 0.13, rake: float = 0.12) -> void:
+	if bare: return
 	var profile := [[-0.5, 0.0], [-0.44, 0.10], [-0.2, 0.15], [0.15, 0.13], [0.5, 0.05], [0.5, 0.0], [0.1, 0.02], [-0.3, -0.03], [-0.5, 0.0]]
 	var tilt := Basis(X, rake)
 	for i in profile.size() - 1:

@@ -8,6 +8,7 @@ const Navigator = preload("res://navigation.gd")
 const Actions = preload("res://core/input_actions.gd")
 const Buses = preload("res://core/audio_buses.gd")
 const Modules = preload("res://core/modules.gd")
+const Dress = preload("res://vehicles/customization.gd")
 const Registry = preload("res://missions/registry.gd")
 const SPAWN = Vector2(-476.5,265)
 const ROUTE_EVENTS = ["race", "drift", "drag", "time"]
@@ -177,9 +178,10 @@ func _model(id: int) -> void:
 		body.hide()
 		body.queue_free()
 	var custom = profile.cars[id]
-	body = cars.build(id,profile.paint(id),custom.wheel,custom.wing,true)
+	body = Dress.build(id,custom,profile.paint(id))
 	player.add_child(body)
-	camera.set_model(body,cars.cockpit(id))
+	camera.set_model(body,Dress.cockpit(id,custom))
+	headlights.light_color = Dress.lamp_light(id,custom)
 
 func _fullscreen(enabled: bool) -> void:
 	if DisplayServer.get_name() == "headless": return
@@ -366,6 +368,7 @@ func garage_action(key: String, direction: int) -> void:
 	if not choice.owned:
 		toast("Buy this car to customize it")
 		return
+	if key in ["paint","wheel"]: choice.custom.erase(key) # the swatch replaces a custom job
 	match key:
 		"paint": choice.paint = posmod(choice.paint+direction,Profile.SWATCHES.size())
 		"wheel": choice.wheel = posmod(choice.wheel+direction,4)
