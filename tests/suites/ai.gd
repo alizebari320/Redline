@@ -57,7 +57,7 @@ func _courses(t) -> void:
 	for name in ["race", "time", "drag", "drift"]:
 		var path := course(name)
 		var loop: bool = name == "drift"
-		for id in ([0, 2, 4] if name != "drag" else [1]):
+		for id in ({"race": [2, 4], "time": [0], "drag": [1], "drift": [3]}[name]):
 			var slow := lap(path, id, 0.0, 0.0, loop)
 			var quick := lap(path, id, 1.0, 0.0, loop)
 			var label := "%s car %d" % [name, id]

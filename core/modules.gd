@@ -3,4 +3,5 @@ extends RefCounted
 
 const LIST := [
 	"res://vehicles/condition.gd",
+	"res://vehicles/lights.gd",
 ]

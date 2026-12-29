@@ -141,3 +141,29 @@ func shot_stops() -> void:
 				game.set_process(false)
 			await snap("stop-%d-%d" % [time, i])
 			game.set_process(true)
+
+func shot_lamps() -> void:
+	await roam(2)
+	var lights = game.module("lights")
+	for id in [0, 1, 2, 3, 4]:
+		game.profile.active = id
+		game.start_mode("free")
+		game.lights_override = 1
+		place(Vector2(3.5, 200), 0)
+		lights.signals = 2
+		lights.high = id % 2 == 0
+		lights._phase = 0.0
+		key(KEY_S, true)
+		await frames(50)
+		lights._phase = 0.0
+		await frames(3)
+		game.command("photo")
+		game.photo_info = false
+		for side in [2.7, 0.35]:
+			game.camera.orbit = side
+			game.camera.elevation = 0.2
+			game.camera.zoom = 5.0
+			await frames(2)
+			await snap("lamps-%d-%s" % [id, "front" if side > 1 else "rear"])
+		key(KEY_S, false)
+		game.command("back")
