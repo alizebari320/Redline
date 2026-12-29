@@ -4,6 +4,7 @@ extends Node3D
 const Batch = preload("res://road_mesh.gd")
 const Grid = preload("res://road_grid.gd")
 const Ridge = preload("res://road_ridge.gd")
+const Surface = preload("res://rendering/surface.gd")
 const LIMIT := 480.0
 const STEP := 160.0
 const HALF_WIDTH := 14.0
@@ -29,9 +30,9 @@ var _graph := AStar2D.new()
 var _bins: Dictionary[Vector2i, PackedInt32Array] = {}
 var _mountain_start: int
 var _direction := Vector2.UP
-var _asphalt: StandardMaterial3D
-var _stone: StandardMaterial3D
-var _paint: StandardMaterial3D
+var _asphalt: Surface
+var _stone: Surface
+var _paint: Surface
 var _lamps: StandardMaterial3D
 var _signals: MeshInstance3D
 var _signal_axis := 0
@@ -312,34 +313,23 @@ func _material(roughness: float, emissive: bool = false) -> StandardMaterial3D:
 
 
 func _materials() -> void:
-	_stone = _material(0.92)
-	_asphalt = _material(0.73)
-	_paint = _material(0.61, true)
+	_asphalt = Surface.new("asphalt", 0.88)
+	_stone = Surface.new("stone")
+	_paint = Surface.new("marking")
 	_lamps = _material(0.45, true)
-	var noise := RandomNumberGenerator.new()
-	noise.seed = 71259
-	var grain := Image.create(128, 128, false, Image.FORMAT_L8)
-	for y in 128:
-		for x in 128:
-			var value := noise.randf_range(0.74, 1.0)
-			grain.set_pixel(x, y, Color(value, value, value))
-	grain.generate_mipmaps()
-	_asphalt.albedo_texture = ImageTexture.create_from_image(grain)
 
 
 func set_night(factor: float) -> void:
 	var night := clampf(factor, 0.0, 1.0)
-	_paint.emission_energy_multiplier = lerpf(0.025, 0.42, night)
-	_lamps.emission_energy_multiplier = lerpf(0.6, 2.4, night)
+	RenderingServer.global_shader_parameter_set("world_night", night)
+	_lamps.emission_energy_multiplier = lerpf(0.5, 2.6, night)
 
 
 func set_wet(factor: float) -> void:
 	# Rain darkens the tarmac and sharpens sky and headlight reflections.
 	var wet := clampf(factor, 0.0, 1.0)
-	_asphalt.albedo_color = Color.WHITE.lerp(Color("bcc8df"), wet)
-	_asphalt.roughness = lerpf(0.73, 0.24, wet)
-	_asphalt.metallic_specular = lerpf(0.5, 0.72, wet)
-	_paint.roughness = lerpf(0.61, 0.31, wet)
+	RenderingServer.global_shader_parameter_set("world_wet", wet)
+	_asphalt.roughness = lerpf(0.88, 0.62, wet)
 
 
 func submit_signals(lenses: Array[Batch]) -> void:

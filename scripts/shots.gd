@@ -195,3 +195,34 @@ func shot_lamps() -> void:
 			await snap("lamps-%d-%s" % [id, "front" if side > 1 else "rear"])
 		key(KEY_S, false)
 		game.command("back")
+## A fixed view with the instruments hidden, for comparing light and weather.
+func still(p: Vector2, yaw: float, view: int = 0) -> void:
+	place(p, yaw)
+	game.hud_enabled = false
+	game.hud.hide()
+	game.message_time = 0.0
+	game.camera.drive(0.0, view, false, false)
+	await frames(2)
+
+## The same corner at every setting of the clock, then in every kind of weather.
+func shot_hours(hours := [18.1, 13.0, 23.0, 6.6, 9.2, 17.35, 18.95]) -> void:
+	await roam(0)
+	for hour in hours:
+		game.climate.hour = hour
+		game.climate.set_weather(0)
+		await still(Vector2(-476.5, 265), 0)
+		await snap("hour-%04.1f-coast" % hour)
+		await still(Vector2(3.5, 200), 0)
+		await snap("hour-%04.1f-town" % hour)
+
+func shot_midnight() -> void: await shot_hours([23.0])
+func shot_midday() -> void: await shot_hours([13.0])
+
+func shot_weathers() -> void:
+	await roam(0)
+	for hour in [18.1, 13.0, 23.0]:
+		for kind in game.Climate.WEATHER.size():
+			game.climate.hour = hour
+			game.climate.set_weather(kind)
+			await still(Vector2(3.5, 200) if kind % 2 else Vector2(-476.5, 265), 0)
+			await snap("weather-%02d-%d" % [hour, kind])
