@@ -128,3 +128,19 @@ func shot_weathers() -> void:
 			game.climate.set_weather(kind)
 			await still(Vector2(3.5, 200) if kind % 2 else Vector2(-476.5, 265), 0)
 			await snap("weather-%02d-%d" % [hour, kind])
+
+func shot_presets() -> void:
+	for level in 4:
+		await roam(0, 1, level)
+		await still(Vector2(3.5, 200), 0)
+		await snap("preset-%d-rain" % level)
+		await roam(1, 0, level)
+		await still(Vector2(-476.5, 265), 0)
+		await snap("preset-%d-day" % level)
+
+func shot_wetnight() -> void:
+	await roam(2, 7)
+	await still(Vector2(3.5, 200), 0)
+	await snap("wetnight-town")
+	await still(Vector2(-476.5, 265), 0)
+	await snap("wetnight-coast")
