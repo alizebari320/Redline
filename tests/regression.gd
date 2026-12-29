@@ -19,7 +19,7 @@ func _initialize() -> void:
 func _run() -> void:
 	# Refuse accidental direct invocation against a real profile.
 	var sandbox = ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir()
-	if not sandbox.get_file().begins_with("redline-check.") or OS.get_user_data_dir().get_base_dir() != sandbox.path_join("data"):
+	if not sandbox.get_file().begins_with("redline-check.") or not OS.get_user_data_dir().begins_with(sandbox.path_join("suite-")):
 		printerr("Use tests/run.sh to isolate the game and its save data.")
 		quit(2)
 		return
@@ -27,8 +27,8 @@ func _run() -> void:
 	if selected.is_empty():
 		selected = SUITES
 	for name in selected:
-		if name not in SUITES:
-			printerr("Unknown suite '%s'. Choices: %s" % [name, ", ".join(SUITES)])
+		if name not in SUITES and not ResourceLoader.exists("res://tests/suites/%s.gd" % name):
+			printerr("Unknown suite '%s'. Built in: %s" % [name, ", ".join(SUITES)])
 			quit(2)
 			return
 	for name in selected:
@@ -53,6 +53,11 @@ func _run() -> void:
 			"events": _test_events()
 			"hud": await _test_hud()
 			"main": await _test_main()
+			_:
+				# Suites in tests/suites/ extend RefCounted and define run(t), where t is this harness.
+				var extra = load("res://tests/suites/%s.gd" % suite)
+				if extra and extra.can_instantiate(): await extra.new().run(self)
+				else: _check(false, "suite does not compile")
 		if checks == before:
 			_check(false, "suite exited without checking anything")
 	if is_instance_valid(roads):

@@ -1,0 +1,12 @@
+./.git
+./.godot
+./.cache
+./.claude
+./tests
+./scripts
+./linux
+./docs
+./dist
+./build
+./out
+./*.md

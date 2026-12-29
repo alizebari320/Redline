@@ -26,9 +26,9 @@ var _running := false
 func setup() -> void:
 	_rng.seed = 4181
 	for band in 3:
-		_add_loop(_engine(band))
+		_add_loop(_engine(band), "Engine")
 	for layer in ["wind", "rubber", "turbo", "rain", "siren"]:
-		_add_loop(_texture(layer))
+		_add_loop(_texture(layer), {"turbo": "Engine", "rubber": "Effects"}.get(layer, "Ambient"))
 	for kind in CUES:
 		_samples[kind] = _transient(kind, CUES[kind])
 	for i in 6:
@@ -37,8 +37,9 @@ func setup() -> void:
 		_voices.append(voice)
 
 
-func _add_loop(sample: AudioStreamWAV) -> void:
+func _add_loop(sample: AudioStreamWAV, bus: String) -> void:
 	var player := AudioStreamPlayer.new()
+	player.bus = bus
 	player.stream = sample
 	player.volume_db = -80.0
 	add_child(player)
@@ -72,6 +73,7 @@ func cue(kind: String, gain: float = 1.0) -> void:
 	var voice := _voices[_voice_index]
 	_voice_index = (_voice_index + 1) % _voices.size()
 	voice.stream = _samples[kind]
+	voice.bus = {"crash": "Effects", "shift": "Engine", "vent": "Engine"}.get(kind, "UI")
 	voice.volume_linear = _master * gain
 	voice.pitch_scale = _rng.randf_range(0.94, 1.06) if kind in ["crash", "shift", "select"] else 1.0
 	voice.play()

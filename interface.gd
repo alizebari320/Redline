@@ -9,24 +9,11 @@ const RED = Color("f94332")
 const SELECTED = Color("d12e23")
 const ICE = Color("7ff4ee")
 const INK = Color("080f1e")
+const Settings = preload("res://core/settings.gd")
+const Registry = preload("res://missions/registry.gd")
+const Pages = preload("res://ui/pages.gd")
 const EVENT_KEYS = ["race","drag","time","drift","pursuit"]
-const EVENT_DESC = {
-	"race":"Beat three rivals through eight coastal gates.",
-	"drag":"Win an 800 m sprint. Use nitro on the straight.",
-	"time":"Cross Azure Ridge in under 115 seconds.",
-	"drift":"Score 4,000 points in 60 seconds. Slide past gates for a bonus.",
-	"pursuit":"Pull away from the patrols to fill the escape bar."
-}
 const PREFS = ["graphics","time","weather","traffic","camera","steering","sound","shake","fps","fullscreen"]
-const LABELS = {
-	"graphics":"Graphics", "time":"Time of day", "weather":"Weather", "traffic":"Traffic", "camera":"Camera",
-	"steering":"Steering response", "sound":"Volume", "shake":"Impact shake", "fps":"FPS counter", "fullscreen":"Fullscreen"
-}
-const VALUES = {
-	"graphics":["Low","Medium","High","Ultra"], "time":["Sunset","Day","Midnight","Dawn","Day cycle"],
-	"weather":["Clear","Rain","Fog"], "traffic":["Off","Light","Normal","Busy"],
-	"camera":["Chase","Cockpit","Hood","Bumper"], "steering":["Gentle","Soft","Standard","Quick","Direct"]
-}
 const PLACES = ["Harborfront", "City center", "North pass", "East end", "South coast"]
 const KEYS = [["Drive / brake / reverse","W / S    or    Up / Down","RT / LT"],
 	["Steer","A / D    or    Left / Right","Left stick"],["Handbrake / drift","Space","A"],
@@ -51,6 +38,7 @@ var map_origin = Vector2.ZERO
 var map_unit = 1.0
 var map_bounds = Rect2(515,105,680,510)
 var stick_neutral = [true, true]
+var _pages = {}
 
 func _face(path: String, heavy: bool, italic: bool) -> Font:
 	if ResourceLoader.exists(path):
@@ -83,8 +71,27 @@ func _layout() -> void:
 	inset = (size-Vector2(1280,720)*unit)*.5
 	if unit <= 0: unit = 1.0
 
+func has_page(key: String) -> bool:
+	return Pages.TABLE.has(key)
+
+## The page object for the current screen, or null for the built-in ones.
+func custom():
+	if not Pages.TABLE.has(page): return null
+	if not _pages.has(page):
+		_pages[page] = load(Pages.TABLE[page]).new()
+		_pages[page].ui = self
+		_pages[page].game = app
+	return _pages[page]
+
+func page_input(event: InputEvent) -> bool:
+	var screen = custom()
+	return screen != null and visible and screen.input(event)
+
 func show_screen(next: String, slot: int=0) -> void:
+	if page != next and custom(): custom().closed()
+	var fresh = page != next
 	page = next
+	if fresh and custom(): custom().opened()
 	focus = slot
 	_build()
 	queue_redraw()
@@ -95,6 +102,7 @@ func _add(key: String, title: String, y: int, height: int=45, width: int=365, ad
 func _build() -> void:
 	panel.clear()
 	var p = app.profile
+	if custom(): custom().build()
 	match page:
 		"menu":
 			_add("free","Continue drive" if p.saved_pos.is_finite() else "Free drive",219)
@@ -116,13 +124,13 @@ func _build() -> void:
 		"events":
 			for i in EVENT_KEYS.size():
 				var key = EVENT_KEYS[i]
-				_add(key,app.TITLES[key],159+i*80,71,467,false,EVENT_DESC[key])
+				_add(key,Registry.title(key),159+i*80,71,467,false,Registry.TABLE[key].about)
 			_add("back","Back",566,45,467)
 		"career":
 			_add("contract","Start next event" if p.career < 5 else "Replay events",506,48,424)
 			_add("back","Back",562,44,424)
 		"settings":
-			for i in PREFS.size(): _add(PREFS[i],LABELS[PREFS[i]],146+i*43,38,492,true)
+			for i in PREFS.size(): _add(PREFS[i],Settings.label(PREFS[i]),146+i*43,38,492,true)
 			_add("back","Done",585,43,492)
 		"controls": _add("back","Back",598,45,290)
 		"garage":
@@ -184,18 +192,19 @@ func _draw() -> void:
 			_footer("DRAG   Orbit      /      SCROLL   Zoom      /      H   Hide UI      /      ENTER   Save photo      /      P   Exit")
 		_notice()
 		return
-	if page in ["controls","map"]: draw_rect(extent,Color("08121af0"))
+	var screen = custom()
+	if page in ["controls","map"] or (screen and not screen.scenic): draw_rect(extent,Color("08121af0"))
 	else:
 		draw_texture_rect(vignette,extent,false)
-		if page in ["pause","result","settings","garage","events"]: draw_rect(extent,Color("07132830"))
+		if screen or page in ["pause","result","settings","garage","events"]: draw_rect(extent,Color("07132830"))
 	if page == "menu": _logo(66,41)
 	else:
 		_stripe(70,49,32,5,RED,3)
 		_text(bold,"REDLINE     /     MIDNIGHT RUSH",116,58,15,MUTE)
-		var title = {"pause":"PAUSED","events":"EVENTS","garage":"GARAGE","controls":"CONTROLS","career":"COASTAL SERIES","settings":"SETTINGS","map":"PORT AZURE","result":"EVENT COMPLETE"}.get(page,"")
+		var title = {"pause":"PAUSED","events":"EVENTS","garage":"GARAGE","controls":"CONTROLS","career":"COASTAL SERIES","settings":"SETTINGS","map":"PORT AZURE","result":"EVENT COMPLETE"}.get(page,screen.title if screen else "")
 		if page == "result": title = "VICTORY" if app.result.won else "TRY AGAIN"
 		_text(condensed,title,68,125,68)
-	if page not in ["controls","map"]:
+	if page not in ["controls","map"] and not (screen and not screen.scenic):
 		_stripe(1008,41,194,44,Color("081120dd"))
 		_stripe(1199,41,4,44,ICE)
 		_right(display,P.money(app.profile.credits),1186,71,23,WHITE,162)
@@ -208,12 +217,14 @@ func _draw() -> void:
 		"controls": _controls()
 		"map": _map()
 		"pause": _vehicle_caption()
+	if screen: screen.draw()
 	for i in panel.size(): _row(i,panel[i])
 	var footer = "UP / DOWN    Select          ENTER    Confirm          ESC    Back"
 	if page == "menu": footer = "ENTER    Select          /          F11    Fullscreen"
 	if page == "settings": footer = "LEFT / RIGHT    Adjust          /          ESC    Save and return"
 	if page == "garage": footer = "Q / E    Change car          /          LEFT / RIGHT    Customize          /          ENTER    Select          /          ESC    Back"
 	if page == "map": footer = "CLICK ROAD    Set waypoint          /          M    Close map" if app.mode == "free" else "M    Close map"
+	if screen and not screen.footer.is_empty(): footer = screen.footer
 	if app.using_pad: footer = "D-PAD    Navigate & adjust          /          A    Select          /          B    Back"
 	_footer(footer)
 	_notice()
@@ -232,10 +243,8 @@ func _footer(text: String) -> void:
 
 func _value(key: String) -> String:
 	var p = app.profile
-	if page == "settings" and key in LABELS:
-		var v: int = p.settings[key]
-		if key == "sound": return str(v*10)+"%"
-		return VALUES[key][v] if key in VALUES else ("On" if v else "Off")
+	if custom(): return custom().value(key)
+	if page == "settings" and Settings.TABLE.has(key): return Settings.text(key,p.settings[key])
 	if page == "garage":
 		var id = app.garage_id
 		var custom = p.cars[id]
@@ -304,7 +313,7 @@ func _garage() -> void:
 func _event_details() -> void:
 	if focus >= EVENT_KEYS.size(): return
 	var key = EVENT_KEYS[focus]
-	var reward = app.PURSUIT_REWARD if key == "pursuit" else app.events.PAYOUT[key]
+	var reward = Registry.TABLE[key].payout
 	var best = app.profile.best.get(key, 0.0)
 	_stripe(783,529,422,82,Color("081223e8"),16)
 	_text(bold,"WIN PRIZE",820,556,15,MUTE)
@@ -319,7 +328,7 @@ func _career() -> void:
 		var y = 213+i*51
 		var tint = ICE if i < p.career else (WHITE if i==p.career else MUTE)
 		_text(display,"0%d" % (i+1),70,y+13,21,tint)
-		_text(condensed,app.TITLES[P.TOURS[i]].to_upper(),127,y+13,26,tint)
+		_text(condensed,Registry.title(P.TOURS[i]).to_upper(),127,y+13,26,tint)
 		_right(bold,"WON" if i < p.career else ("NEXT" if i == p.career else "LOCKED"),483,y+11,15,tint)
 		draw_line(Vector2(70,y+28),Vector2(491,y+28),Color("98accc55"))
 	_stripe(621,564,580,64,Color("081628e5"))
@@ -327,7 +336,7 @@ func _career() -> void:
 
 func _result() -> void:
 	var r = app.result
-	_text(bold,app.TITLES[app.mode].to_upper()+"    /    %.2f SEC" % r.time,71,174,19,ICE)
+	_text(bold,Registry.title(app.mode).to_upper()+"    /    %.2f SEC" % r.time,71,174,19,ICE)
 	if r.record: _text(bold,"PERSONAL BEST",400,174,17,ICE)
 	_text(body,r.detail,70,214,23,WHITE,HORIZONTAL_ALIGNMENT_LEFT,535)
 	_text(display,"+ "+P.money(r.payout+r.bonus),70,280,46)
@@ -358,9 +367,9 @@ func _map() -> void:
 	draw_rect(Rect2(_point(Vector2(-498,-492)),Vector2(991,988)*map_unit),Color("182a38"))
 	for edge in network.edges:
 		draw_line(_point(network.nodes[edge.x]),_point(network.nodes[edge.y]),Color("8394a7"),4,true)
-	var racing = app.mode in app.ROUTE_EVENTS
-	var route = app.events.route if racing else app.nav.route
-	var target = app.events.target if racing else app.nav.target
+	var racing = app.activity != null
+	var route = app.activity.route if racing else app.nav.route
+	var target = app.activity.target if racing else app.nav.target
 	for i in range(1,route.size()): draw_line(_point(route[i-1]),_point(route[i]),ICE,5,true)
 	if target.is_finite():
 		draw_circle(_point(target),9,ICE)
@@ -376,11 +385,22 @@ func _map() -> void:
 	elif target.is_finite(): _text(body,"Route active",72,532,18,ICE)
 
 func _activate(key: String, delta: int = 1) -> void:
+	if custom() and custom().activate(key,delta):
+		_refresh_page()
+		return
 	if key.begins_with("place"):
 		var high = Vector2(0, app.roads.bridge_z)
 		app.set_destination([Vector2(-480,240),Vector2.ZERO,high,Vector2(480,0),Vector2(0,480)][int(key.right(1))])
 	elif key == "clear": app.set_destination(Vector2.INF)
 	else: app.command(key,delta)
+
+## Rebuild rows after a page changed its data, keeping the selection.
+func _refresh_page() -> void:
+	if not custom(): return
+	var key = panel[focus].key if focus < panel.size() else ""
+	_build()
+	for i in panel.size():
+		if panel[i].key == key: focus = i
 
 func _move(idx: int) -> void:
 	if idx == focus or panel.is_empty(): return

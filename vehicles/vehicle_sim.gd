@@ -1,0 +1,722 @@
+extends RefCounted
+## Deterministic car simulation without any scene access. The player, rivals,
+## police, ghosts, replays and the multiplayer server all advance this class.
+##
+## World X/Z in metres, local -Z forward, positive yaw turns left. Time moves
+## only in STEP slices, so results do not depend on the rendering frame rate.
+## Model: single-track car with separate front and rear axles, saturating tyres,
+## load transfer, a friction ellipse per axle, engine torque through real gears.
+
+const Spec = preload("res://vehicles/vehicle_spec.gd")
+const STEP := 1.0 / 120.0
+const MAX_STEPS := 30
+const G := 9.81
+## Lateral tyre friction of the reference tyre. Well above a real one: city
+## corners are taken at arcade speed.
+const TIRE := 2.5
+## Share of it available to put power down. Lower, so launches can spin a tyre.
+const TRACTION := 0.60
+const PEAK_FRONT := 0.125 # slip angle at maximum grip, radians
+const PEAK_REAR := 0.115
+const SLIDING := 0.80 # grip left beyond the peak
+const BODY_ARM := 1.25
+const CONTACT_WIDTH := 2.02
+const REVERSE_LIMIT := 12.0
+const AMBIENT := 25.0
+
+enum Gearbox { AUTO, MANUAL, CLUTCH }
+enum Damage { OFF, ARCADE, FULL }
+
+## Everything needed to resume a car exactly: replays, prediction, ghosts.
+const STATE := ["pos", "yaw", "velocity", "yaw_rate", "gear", "rpm", "nitro", "damage", "fuel", "engine_temp",
+	"engine_wear", "zones", "tires", "gas_input", "steer_input", "slide", "wheelspin", "drift", "boosting", "braking",
+	"spin", "clutch", "pitch", "roll", "heave", "speed", "steer_angle", "_ax", "_pitch_v", "_roll_v", "_heave_v",
+	"_shift_time", "_shift_hold", "_reverse_wait", "_refill_wait", "_empty", "_impact_time", "_repair_wait", "_carry", "_ground", "_brake_lock"]
+
+var spec: Spec
+var roads
+
+# Driver aids and rules. Set by settings; identical inputs and rules reproduce a run.
+var gearbox := Gearbox.AUTO
+var damage_mode := Damage.ARCADE
+var fuel_on := false
+var abs_on := true
+var traction_control := true
+var stability_control := true
+var steering_assist := true
+
+# Motion
+var pos := Vector2.ZERO
+var yaw := 0.0
+var velocity := Vector2.ZERO
+var yaw_rate := 0.0
+var speed := 0.0 # km/h
+# Powertrain
+var gear := 1 # -1 reverse, 0 neutral
+var rpm := 900.0
+var clutch := 0.0 # 1 = pedal down
+var nitro := 1.0
+var boosting := false
+var braking := false
+var limiter := false
+var wheelspin := 0.0
+var fuel := 1.0 # share of the tank
+var engine_temp := 70.0
+# Tyres and body
+var drift := 0.0
+var slide := 0.0 # rear grip released by the handbrake
+var steer_input := 0.0
+var gas_input := 0.0
+var steer_angle := 0.0 # positive to the left, like yaw
+var spin := 0.0
+var damage := 0.0
+var engine_wear := 0.0
+var zones := PackedFloat32Array([0.0, 0.0, 0.0, 0.0]) # front, rear, left, right
+var tires := PackedFloat32Array([1.0, 1.0, 1.0, 1.0]) # FL, FR, RL, RR pressure
+# Body on springs: radians and metres
+var pitch := 0.0
+var roll := 0.0
+var heave := 0.0
+var surface := 1.0 # grip of the ground below
+var lateral_g := 0.0
+var longitudinal_g := 0.0
+## Raised by impact() for effects; the game clears it after reading.
+var hit_strength := 0.0
+var hit_normal := Vector2.ZERO
+
+var _torque := 1.0
+var _grip := 1.0
+var _wet_loss := 0.23
+var _tank_seconds := 3.2
+var _boost_power := 8.5
+var _brakes := 22.0
+var _mass := 1300.0
+var _inertia := 1.0
+var _ratios := PackedFloat32Array()
+var _shift_time := 0.0
+var _shift_hold := 0.0
+var _reverse_wait := 0.0
+var _refill_wait := 0.0
+var _empty := false
+var _impact_time := 0.0
+var _repair_wait := 0.0
+var _ax := 0.0
+var _pitch_v := 0.0
+var _roll_v := 0.0
+var _heave_v := 0.0
+var _ground := 0.0
+var _carry := 0.0
+var _brake_lock := 0.0
+var _altitude_flat := false
+
+
+## Upgrade stages 0..3 for engine, tires, nitro, brakes, gearbox, weight and
+## suspension; unknown parts are ignored. "tuning" adjusts gear lengths.
+func setup(network, vehicle: Spec, upgrades: Dictionary = {}) -> void:
+	roads = network
+	spec = vehicle
+	var engine := _stage(upgrades, "engine")
+	var tire := _stage(upgrades, "tires")
+	var bottle := _stage(upgrades, "nitro")
+	_torque = 1.0 + 0.065 * engine + 0.05 * _stage(upgrades, "turbo")
+	_grip = spec.tire_grip * (1.0 + 0.05 * tire + 0.012 * _stage(upgrades, "suspension"))
+	_wet_loss = maxf(0.05, spec.wet_loss - 0.03 * tire)
+	_tank_seconds = spec.nitro_seconds + 0.55 * bottle
+	_boost_power = spec.nitro_power + 1.2 * bottle
+	_brakes = spec.brakes * (1.0 + 0.05 * _stage(upgrades, "brakes"))
+	_mass = spec.mass * (1.0 - 0.03 * _stage(upgrades, "weight"))
+	_inertia = _mass * 0.25 * spec.wheelbase * spec.wheelbase * 1.05
+	var tuning: Dictionary = upgrades.get("tuning", {})
+	var length := clampf(tuning.get("final_drive", 1.0), 0.8, 1.25)
+	_ratios.resize(spec.gears.size())
+	for i in _ratios.size():
+		_ratios[i] = spec.gears[i] * spec.final_drive * length
+	nitro = 1.0
+	repair()
+
+
+func _stage(upgrades: Dictionary, part: String) -> int:
+	return clampi(int(upgrades.get(part, 0)), 0, 3)
+
+
+func repair() -> void:
+	damage = 0.0
+	engine_wear = 0.0
+	engine_temp = 70.0
+	zones.fill(0.0)
+	tires.fill(1.0)
+	_refill_wait = 0.0
+	_repair_wait = 0.0
+
+
+func place(p: Vector2, heading: float) -> void:
+	yaw = heading
+	pos = confine_body(roads.confine(p), forward())
+	velocity = Vector2.ZERO
+	yaw_rate = 0.0
+	speed = 0.0
+	gear = 1
+	rpm = spec.idle_rpm
+	drift = 0.0
+	slide = 0.0
+	wheelspin = 0.0
+	steer_input = 0.0
+	steer_angle = 0.0
+	gas_input = 0.0
+	spin = 0.0
+	boosting = false
+	braking = false
+	limiter = false
+	pitch = 0.0
+	roll = 0.0
+	heave = 0.0
+	_ax = 0.0
+	_pitch_v = 0.0
+	_roll_v = 0.0
+	_heave_v = 0.0
+	_shift_time = 0.0
+	_shift_hold = 0.0
+	_reverse_wait = 0.0
+	_impact_time = 0.0
+	_brake_lock = 0.0
+	_carry = 0.0
+	hit_strength = 0.0
+	_empty = nitro <= 0.0
+	_ground = roads.altitude(pos)
+
+
+func forward() -> Vector2:
+	return Vector2(-sin(yaw), -cos(yaw))
+
+
+func snapshot() -> Dictionary:
+	var state := {}
+	for key: String in STATE:
+		var value: Variant = get(key)
+		state[key] = value.duplicate() if value is PackedFloat32Array else value
+	return state
+
+
+func restore(state: Dictionary) -> void:
+	for key: String in STATE:
+		if state.has(key):
+			var value: Variant = state[key]
+			set(key, value.duplicate() if value is PackedFloat32Array else value)
+
+
+## Advance by whole slices; the remainder carries over to the next call.
+func advance(dt: float, controls: Dictionary) -> void:
+	if dt <= 0.0:
+		return
+	_carry = minf(_carry + dt, STEP * MAX_STEPS)
+	var shift := int(controls.get("shift", 0))
+	if shift != 0:
+		_request_shift(shift)
+	while _carry >= STEP - 1e-6:
+		_carry -= STEP
+		_integrate(STEP, controls)
+
+
+func _integrate(dt: float, controls: Dictionary) -> void:
+	var gas := clampf(controls.get("gas", 0.0), 0.0, 1.0)
+	var brake := clampf(controls.get("brake", 0.0), 0.0, 1.0)
+	var steer := clampf(controls.get("steer", 0.0), -1.0, 1.0)
+	var handbrake: bool = controls.get("handbrake", false)
+	var response := clampf(controls.get("response", 1.0), 0.7, 1.3)
+	var wet := clampf(controls.get("wet", 0.0), 0.0, 1.0)
+	_impact_time = maxf(0.0, _impact_time - dt)
+	_repair_wait = maxf(0.0, _repair_wait - dt)
+	if damage_mode == Damage.ARCADE and _repair_wait == 0.0:
+		damage = maxf(0.0, damage - dt * 0.042)
+
+	var fwd := forward()
+	var right := Vector2(-fwd.y, fwd.x)
+	var u := velocity.dot(fwd)
+	var w := velocity.dot(right)
+	var pace := absf(u)
+
+	# --- Pedals. In automatic mode the brake pedal engages reverse at a stop.
+	var throttle := gas
+	var pedal := brake
+	if gearbox == Gearbox.AUTO:
+		if gear < 0:
+			throttle = brake
+			pedal = gas
+			if u >= -0.1 and brake <= 0.05:
+				gear = 1
+				throttle = gas
+				pedal = 0.0
+		elif gear == 0:
+			gear = 1
+		if gear > 0 and brake > 0.05 and not handbrake:
+			# Hold briefly at zero between braking and engaging reverse.
+			if u > 0.25 or gas > 0.05:
+				_reverse_wait = 0.18
+			elif _reverse_wait > 0.0:
+				_reverse_wait -= dt
+			else:
+				gear = -1
+				throttle = brake
+				pedal = 0.0
+		elif gear > 0:
+			_reverse_wait = 0.18 if u > 0.25 else 0.0
+	gas_input = lerpf(gas_input, throttle, 1.0 - exp(-14.0 * dt))
+	braking = handbrake or pedal > 0.05
+	_update_boost(dt, controls.get("boost", false), gas > 0.1 and brake < 0.05 and not handbrake and gear > 0)
+
+	# --- Ground: surface, slope and tyre loads.
+	surface = 1.0
+	var rolling := 0.16
+	if roads.has_method("surface_at"):
+		var ground: Vector2 = roads.surface_at(pos) # x grip, y rolling resistance in m/s^2
+		surface = ground.x
+		rolling = ground.y
+	var slope := (float(roads.altitude(pos + fwd * 1.5)) - float(roads.altitude(pos - fwd * 1.5))) / 3.0
+	slope = clampf(slope, -0.6, 0.6)
+	var grade := slope / sqrt(1.0 + slope * slope)
+	var press := G * sqrt(1.0 - grade * grade) + spec.downforce * u * u / _mass
+	var transfer := clampf(_ax * spec.cg_height / spec.wheelbase, -press * 0.36, press * 0.36)
+	var load_front := maxf(0.08 * press, press * spec.front_weight - transfer)
+	var load_rear := maxf(0.08 * press, press * (1.0 - spec.front_weight) + transfer)
+	var mu := TIRE * _grip * surface * (1.0 - wet * _wet_loss)
+	# Pressure lost to punctures costs grip on that axle and drags to that side.
+	var hold_front := mu * (0.55 + 0.225 * (tires[0] + tires[1]))
+	var hold_rear := mu * (0.55 + 0.225 * (tires[2] + tires[3]))
+	var limit_front := hold_front * load_front
+	var limit_rear := hold_rear * load_rear
+
+	# --- Steering. Full lock asks for the front tyres' best slip angle, no more.
+	var turn_speed := lerpf(10.5, 6.0, smoothstep(15.0, 70.0, pace))
+	if steer * steer_input <= 0.0:
+		turn_speed = 16.0
+	steer_input = lerpf(steer_input, steer, 1.0 - exp(-turn_speed * response * dt))
+	var tightest := mu * press / maxf(9.0, u * u) # curvature at the limit of grip
+	var lock := minf(spec.steer_lock, atan(spec.wheelbase * tightest) + PEAK_FRONT * 1.15)
+	var delta := steer_input * lock
+	var body_slip := atan2(w, maxf(pace, 3.0)) if u > 0.0 else 0.0
+	var moving := smoothstep(4.0, 11.0, u)
+	if steering_assist and moving > 0.0:
+		# Point the wheels part of the way into a slide, as a driver would.
+		delta += clampf(body_slip * 0.72, -0.62, 0.62) * moving * smoothstep(0.05, 0.22, absf(body_slip))
+	delta = clampf(delta, -spec.steer_lock - 0.1, spec.steer_lock + 0.1)
+	steer_angle = -delta
+
+	# --- Handbrake slide. Holding gas into the corner sustains it.
+	var want_slide := smoothstep(4.0, 12.0, pace) if handbrake else 0.0
+	var release := 0.9 if gas > 0.1 and steer * steer_input > 0.15 else 3.4
+	slide = move_toward(slide, want_slide, dt * (6.5 if handbrake else release))
+	limit_rear *= 1.0 - 0.52 * slide
+
+	# --- Longitudinal forces per unit mass.
+	var push := _engine(dt, u, throttle, float(controls.get("clutch", 0.0)))
+	var push_front := push * spec.front_drive
+	var push_rear := push - push_front
+	var spun := 0.0
+	var room_front := limit_front * TRACTION
+	var room_rear := maxf(limit_rear, hold_rear * load_rear * 0.6) * TRACTION
+	if absf(push_front) > room_front:
+		spun = maxf(spun, absf(push_front) / room_front - 1.0)
+		push_front = signf(push_front) * room_front * (1.0 if traction_control else 0.86)
+	if absf(push_rear) > room_rear:
+		spun = maxf(spun, absf(push_rear) / room_rear - 1.0)
+		push_rear = signf(push_rear) * room_rear * (1.0 if traction_control else 0.86)
+	if handbrake and throttle > 0.4 and pace < 3.0 and gear > 0:
+		spun = maxf(spun, throttle) # burnout
+	wheelspin = lerpf(wheelspin, clampf(spun * (0.25 if traction_control and not handbrake else 1.0), 0.0, 1.5), 1.0 - exp(-9.0 * dt))
+	if boosting:
+		push_rear += _boost_power
+
+	var stop := _brakes * pedal * minf(1.0, mu / (TIRE * 0.62)) * (1.0 - 0.12 * damage)
+	var stop_front := stop * spec.brake_bias
+	var stop_rear := stop - stop_front
+	_brake_lock = 0.0
+	if not abs_on and pedal > 0.05:
+		if stop_front > limit_front * 0.92:
+			_brake_lock = 1.0
+			stop_front = limit_front * 0.70
+		if stop_rear > limit_rear * 0.92:
+			stop_rear = limit_rear * 0.70
+	stop_front = minf(stop_front, limit_front * 0.94)
+	stop_rear = minf(stop_rear, limit_rear * 0.94)
+	if handbrake:
+		stop_rear = maxf(stop_rear, 5.2 + 2.0 * mu)
+	# Friction ellipse: what is spent on driving or braking is lost sideways.
+	var used_front := clampf((absf(push_front) + stop_front) / maxf(0.1, limit_front), 0.0, 0.95)
+	var used_rear := clampf((absf(push_rear if not boosting else push_rear - _boost_power) + (stop_rear if not handbrake else 0.0)) / maxf(0.1, limit_rear), 0.0, 0.92)
+	var side_front := limit_front * sqrt(1.0 - used_front * used_front) * (0.35 if _brake_lock > 0.0 else 1.0)
+	var side_rear := limit_rear * sqrt(1.0 - used_rear * used_rear) * (1.0 - 0.25 * minf(1.0, wheelspin * (1.0 - spec.front_drive)))
+
+	# --- Lateral tyre forces from the slip angle at each axle.
+	var arm_front := spec.wheelbase * (1.0 - spec.front_weight)
+	var arm_rear := spec.wheelbase - arm_front
+	var turn := -yaw_rate # clockwise, towards the right
+	var cd := cos(delta)
+	var sd := sin(delta)
+	var across := w + arm_front * turn
+	var front_side := across * cd - u * sd
+	var front_roll := u * cd + across * sd
+	var alpha_front := atan2(front_side, maxf(absf(front_roll), 5.0))
+	var alpha_rear := atan2(w - arm_rear * turn, maxf(pace, 5.0))
+	var grab_front := -_tire(alpha_front / PEAK_FRONT) * side_front
+	var grab_rear := -_tire(alpha_rear / PEAK_REAR) * side_rear
+
+	# --- Sum the forces in the body frame.
+	var drive := push_front * cd + push_rear
+	var force_u := drive - grab_front * sd
+	var force_w := grab_front * cd + grab_rear + push_front * sd
+	var drag := (spec.drag * u * absf(u)) / _mass
+	force_u -= drag + G * grade
+	# Part of the energy a slide would waste keeps the car rolling, so drifts carry speed.
+	if u > 4.0:
+		var wasted := -(grab_front * sin(alpha_front) + grab_rear * sin(alpha_rear))
+		force_u += clampf(wasted, 0.0, 14.0) * lerpf(0.35, 0.72, slide if gas > 0.1 else 0.0)
+	var resist := rolling + stop_front * cd + stop_rear
+	if gas < 0.05 and brake < 0.05 and pace < 1.2:
+		resist += 3.0 + G * absf(grade) # automatic hill hold
+	if damage_mode == Damage.FULL:
+		for t in 4:
+			resist += (1.0 - tires[t]) * 0.9 * minf(1.0, pace / 6.0)
+	var next_u := u + force_u * dt
+	next_u = move_toward(next_u, 0.0, resist * dt)
+	var before := velocity
+	var next_w := w + force_w * dt
+	velocity = fwd * next_u + right * next_w
+	var spin_up := (grab_front * cd * arm_front - grab_rear * arm_rear + push_front * sd * arm_front) * _mass / _inertia
+	if damage_mode == Damage.FULL:
+		spin_up += ((1.0 - tires[1]) - (1.0 - tires[0])) * minf(pace, 20.0) * 0.06
+	turn += spin_up * dt
+
+	# --- Stability. Damp rotation the driver did not ask for; keep slides catchable.
+	var geometric := u * tan(delta) / spec.wheelbase
+	var ceiling := mu * press / maxf(pace, 4.0)
+	var wanted := clampf(geometric, -ceiling, ceiling)
+	if stability_control and u > 5.0:
+		var calm := (3.0 + 5.0 * spec.stability) * (1.0 - 0.80 * slide)
+		turn = lerpf(turn, wanted, 1.0 - exp(-calm * dt))
+	var angle := atan2(velocity.dot(right), maxf(absf(next_u), 0.5))
+	if u > 6.0 and absf(angle) > 0.62:
+		# Past 35 degrees the tail stops gaining on the nose.
+		var over := (absf(angle) - 0.62) * signf(angle)
+		if turn * over < 0.0:
+			turn -= turn * minf(1.0, 9.0 * absf(over) * dt * (1.0 if steering_assist else 0.4))
+	# Below walking pace the tyres roll without slip: follow the wheels exactly.
+	var rolling_only := 1.0 - smoothstep(2.0, 7.0, velocity.length())
+	if rolling_only > 0.0:
+		var along := velocity.dot(fwd)
+		turn = lerpf(turn, along * tan(delta) / spec.wheelbase, rolling_only)
+		var follow := turn * arm_rear
+		velocity += right * (follow - velocity.dot(right)) * rolling_only * (1.0 - exp(-30.0 * dt))
+	yaw_rate = -clampf(turn, -4.5, 4.5)
+	yaw = wrapf(yaw + yaw_rate * dt, -PI, PI)
+	if velocity.length_squared() < 0.0009 and throttle < 0.05:
+		velocity = Vector2.ZERO
+	if gear < 0:
+		var back := -velocity.dot(forward())
+		if back > REVERSE_LIMIT:
+			velocity += forward() * (back - REVERSE_LIMIT)
+
+	_move_on_road(dt, steer)
+	_finish(dt, before, wet, throttle)
+
+
+## Normalised lateral force: rises to 1 at the peak, then falls to SLIDING.
+static func _tire(slip: float) -> float:
+	var s := absf(slip)
+	var f := s * (2.0 - s) if s < 1.0 else SLIDING + (1.0 - SLIDING) * exp(-1.1 * (s - 1.0))
+	return f if slip > 0.0 else -f
+
+
+func ratio(index: int) -> float:
+	if index > 0:
+		return _ratios[index - 1]
+	return -_ratios[0] * 0.95 if index < 0 else 0.0
+
+
+## Returns the push of the engine in m/s^2, before traction limits.
+func _engine(dt: float, u: float, throttle: float, pedal: float) -> float:
+	_shift_time = maxf(0.0, _shift_time - dt)
+	_shift_hold = maxf(0.0, _shift_hold - dt)
+	clutch = clampf(pedal, 0.0, 1.0) if gearbox == Gearbox.CLUTCH else 0.0
+	if gearbox == Gearbox.AUTO and gear > 0:
+		_automatic(u, throttle)
+	var idle := spec.idle_rpm
+	var turning := absf(u) * (1.0 + 0.55 * wheelspin) * absf(ratio(gear)) / spec.wheel_radius * 60.0 / TAU
+	var open := gear == 0 or clutch > 0.6 or _shift_time > 0.0
+	var target := turning
+	if gear == 0 or clutch > 0.6:
+		target = idle + throttle * (spec.redline - idle)
+	else:
+		# The clutch slips at launch, holding the engine near its torque.
+		target = maxf(turning, idle + throttle * 2300.0 * (1.0 - clampf(turning / 4200.0, 0.0, 1.0)))
+	if handbrake_burnout(throttle, u):
+		target = maxf(target, spec.redline * 0.82)
+	limiter = target > spec.redline and throttle > 0.1
+	rpm = lerpf(rpm, clampf(target, idle, minf(9000.0, spec.redline * 1.03)), 1.0 - exp(-(22.0 if not open else 9.0) * dt))
+	if limiter:
+		rpm = minf(rpm, spec.redline)
+	# Heat: load warms the engine, road speed cools it. Damage weakens cooling.
+	var work := throttle * rpm / spec.redline
+	if damage_mode == Damage.FULL:
+		var settle := 74.0 + 24.0 * work + 58.0 * engine_wear + 26.0 * zones[0] - 10.0 * minf(1.0, absf(u) / 40.0)
+		engine_temp = lerpf(engine_temp, settle, 1.0 - exp(-0.05 * dt))
+		if engine_temp > 122.0:
+			engine_wear = minf(1.0, engine_wear + (engine_temp - 122.0) * 0.0006 * dt)
+	if open:
+		return 0.0
+	var health := 1.0 - 0.18 * damage
+	if damage_mode == Damage.FULL:
+		health = (1.0 - 0.10 * damage) * (1.0 - 0.55 * engine_wear) * (1.0 - 0.35 * smoothstep(112.0, 130.0, engine_temp))
+	if fuel_on:
+		if fuel <= 0.0:
+			# Limp home on the reserve: never strand the driver.
+			health *= 0.22 if absf(u) < 11.0 else 0.0
+		elif not spec.electric or throttle > 0.0:
+			var kilowatts := spec.torque_at(rpm) * _torque * rpm * TAU / 60000.0 * maxf(0.035, throttle)
+			fuel = maxf(0.0, fuel - kilowatts * 0.001 * spec.burn * (1.0 + 0.6 * float(boosting)) * dt / spec.tank)
+	var torque := spec.torque_at(rpm) * _torque * throttle * health
+	if turning > spec.redline:
+		torque = 0.0
+	var braking_torque := spec.torque * spec.engine_braking * clampf(rpm / spec.redline, 0.0, 1.1) * (1.0 - throttle)
+	var mps := torque * ratio(gear) * 0.92 / spec.wheel_radius / _mass
+	var slow := braking_torque * absf(ratio(gear)) / spec.wheel_radius / _mass
+	if absf(u) > 0.5:
+		mps -= signf(u) * slow * minf(1.0, absf(u) / 4.0) * (1.0 - clutch)
+	return mps * (1.0 - clutch)
+
+
+func handbrake_burnout(throttle: float, u: float) -> bool:
+	return wheelspin > 0.5 and throttle > 0.4 and absf(u) < 3.0
+
+
+func _automatic(u: float, throttle: float) -> void:
+	if _shift_time > 0.0:
+		return
+	var pace := maxf(0.0, u) / spec.wheel_radius * 60.0 / TAU
+	var top := _ratios.size()
+	var eager := smoothstep(0.2, 0.85, gas_input)
+	var up := spec.redline * lerpf(0.60, 0.95, eager)
+	if gear < top and _shift_hold == 0.0 and pace * _ratios[gear - 1] >= up and wheelspin < 0.4 and slide < 0.3:
+		_change(gear + 1)
+	elif gear > 1 and pace * _ratios[gear - 2] < up * 0.80:
+		var to := gear - 1
+		while to > 1 and pace * _ratios[to - 2] < up * 0.80:
+			to -= 1
+		_change(to)
+
+
+func _change(to: int) -> void:
+	_shift_hold = 0.32 if to > gear else 0.12
+	_shift_time = spec.shift_time
+	gear = to
+
+
+## Manual shift by one position; returns to neutral and reverse only near a stop.
+func _request_shift(direction: int) -> void:
+	if gearbox == Gearbox.AUTO:
+		return
+	if gearbox == Gearbox.CLUTCH and clutch < 0.5 and absf(velocity.dot(forward())) > 1.0:
+		return # the lever does not move without the clutch
+	var to := clampi(gear + signi(direction), -1, _ratios.size())
+	var u := velocity.dot(forward())
+	if to == gear or (to < 0 and u > 2.0) or (to > 0 and u < -2.0):
+		return
+	# Refuse a downshift that would over-rev the engine.
+	if to > 0 and to < gear and absf(u) * _ratios[to - 1] / spec.wheel_radius * 60.0 / TAU > spec.redline * 1.04:
+		return
+	_change(to)
+
+
+func _update_boost(dt: float, requested: bool, allowed: bool) -> void:
+	if not requested and nitro > 0.03:
+		_empty = false
+	boosting = requested and allowed and not _empty and nitro > 0.0
+	if boosting:
+		nitro = maxf(0.0, nitro - dt / _tank_seconds)
+		_empty = nitro <= 0.0
+		_refill_wait = 1.0
+	elif _refill_wait > 0.0:
+		_refill_wait -= dt
+	else:
+		nitro = minf(1.0, nitro + (0.052 + drift * 0.12) * dt)
+
+
+func confine_body(center: Vector2, heading: Vector2) -> Vector2:
+	var result: Vector2 = roads.confine(center)
+	var arm := heading * BODY_ARM
+	result += roads.confine(result + arm) - (result + arm)
+	result += roads.confine(result - arm) - (result - arm)
+	return result
+
+
+func _move_on_road(dt: float, steer: float) -> void:
+	var heading := forward()
+	var desired := pos + velocity * dt
+	pos = confine_body(desired, heading)
+	var correction := pos - desired
+	if correction.length_squared() < 0.00000001:
+		return
+	var normal := correction.normalized()
+	var closing := -velocity.dot(normal)
+	if closing <= 0.0:
+		return
+	impact(normal, closing)
+	# Guide glancing hits along the wall. Steering still frees the nose at a
+	# dead stop, where the wheels alone cannot turn the car.
+	var tangent := heading.slide(normal)
+	if tangent.length_squared() > 0.01:
+		yaw = rotate_toward(yaw, atan2(-tangent.x, -tangent.y), 2.8 * dt)
+	else:
+		yaw += steer * signf(heading.dot(normal)) * 1.8 * dt
+
+
+## Normal points away from the obstacle; strength is closing speed in m/s.
+func impact(normal: Vector2, strength: float) -> void:
+	if strength <= 0.0 or normal.is_zero_approx():
+		return
+	var n := normal.normalized()
+	var hit := minf(strength, 100.0)
+	var inward := clampf(-velocity.dot(n), 0.0, hit)
+	var bounce := 0.13 * smoothstep(2.0, 12.0, hit)
+	# Resolve penetration on every contact, but transfer a moving vehicle's
+	# momentum only once while the two cars overlap.
+	var push := (hit - inward) * 0.4 if _impact_time == 0.0 else 0.0
+	velocity += n * (inward * (1.0 + bounce) + push)
+	if hit > 3.5 and _impact_time == 0.0:
+		velocity -= velocity.slide(n) * minf(hit * 0.004, 0.2)
+		_repair_wait = 4.0
+		slide *= 0.4
+		_hurt(n, hit)
+		if hit > hit_strength:
+			hit_strength = hit
+			hit_normal = n
+	if hit > 3.5 or hit - inward > 0.01:
+		_impact_time = 0.32
+	speed = velocity.length() * 3.6
+
+
+func _hurt(n: Vector2, hit: float) -> void:
+	if damage_mode == Damage.OFF:
+		return
+	var amount := (hit - 3.5) * 0.0075
+	damage = minf(1.0, damage + amount)
+	# The struck side faces away from the push.
+	var fwd := forward()
+	var from_front := -n.dot(fwd)
+	var from_right := -n.dot(Vector2(-fwd.y, fwd.x))
+	var zone := (0 if from_front > 0.0 else 1) if absf(from_front) > absf(from_right) else (3 if from_right > 0.0 else 2)
+	zones[zone] = minf(1.0, zones[zone] + amount * 2.4)
+	if damage_mode != Damage.FULL:
+		return
+	if zone == 0:
+		engine_wear = minf(1.0, engine_wear + amount * 0.8)
+	# A heavy blow to a corner that is already bent cuts the nearest tyre.
+	if hit > 16.0 and zones[zone] > 0.45:
+		puncture((0 if from_front >= 0.0 else 2) + (1 if from_right > 0.0 else 0))
+
+
+func puncture(index: int) -> void:
+	if damage_mode == Damage.FULL:
+		tires[index] = 0.0
+
+
+## Return the minimum correction pointing away from the other vehicle.
+func overlap(other: Vector2, heading: Vector2, arm: float = BODY_ARM, width: float = CONTACT_WIDTH) -> Vector2:
+	var reach := BODY_ARM + arm + width + 0.1
+	if pos.distance_squared_to(other) > reach * reach:
+		return Vector2.ZERO
+	var nose := forward() * BODY_ARM
+	var hood := heading * arm
+	var pair := Geometry2D.get_closest_points_between_segments(pos - nose, pos + nose, other - hood, other + hood)
+	var gap := pair[0] - pair[1]
+	var d := gap.length()
+	if d >= width:
+		return Vector2.ZERO
+	if d < 0.001:
+		var side := heading.orthogonal()
+		return side * (width if side.dot(pos - other) >= 0 else -width)
+	return gap * ((width - d) / d)
+
+
+## Solid contact. A cooldown elsewhere limits damage and sound only.
+func separate(correction: Vector2, other_velocity: Vector2) -> void:
+	var n := correction.normalized()
+	pos = confine_body(pos + correction, forward())
+	var closing := (other_velocity - velocity).dot(n)
+	if closing > 0.0:
+		velocity += n * closing
+		speed = velocity.length() * 3.6
+
+
+## Two simulated cars: exchange momentum by mass, with a twist from off-centre hits.
+## Returns the closing speed, or 0 when they do not touch.
+func collide(other) -> float:
+	var correction: Vector2 = overlap(other.pos, other.forward())
+	if correction.is_zero_approx():
+		return 0.0
+	var n := correction.normalized()
+	var total: float = _mass + other._mass
+	var share: float = other._mass / total
+	pos = confine_body(pos + correction * share, forward())
+	other.pos = other.confine_body(other.pos - correction * (1.0 - share), other.forward())
+	var closing: float = (other.velocity - velocity).dot(n)
+	if closing <= 0.0:
+		return 0.0
+	var impulse := closing * (1.0 + 0.12 * smoothstep(2.0, 12.0, closing))
+	velocity += n * impulse * share
+	other.velocity -= n * impulse * (1.0 - share)
+	if closing > 1.0:
+		var touch: Vector2 = (pos + other.pos) * 0.5
+		yaw_rate += _twist(touch - pos, n, impulse * share)
+		other.yaw_rate += _twist(touch - other.pos, -n, impulse * (1.0 - share))
+	for pair in [[self, n], [other, -n]]:
+		var car = pair[0]
+		if closing > 3.5 and car._impact_time == 0.0:
+			car._impact_time = 0.32
+			car._repair_wait = 4.0
+			car._hurt(pair[1], closing)
+			if closing > car.hit_strength:
+				car.hit_strength = closing
+				car.hit_normal = pair[1]
+		car.speed = car.velocity.length() * 3.6
+	return closing
+
+
+func _twist(arm: Vector2, n: Vector2, impulse: float) -> float:
+	# Ground-plane axes are x right, z back, so a positive cross turns clockwise.
+	return clampf(-arm.cross(n) * impulse * 0.22, -1.6, 1.6)
+
+
+func _finish(dt: float, before: Vector2, wet: float, throttle: float) -> void:
+	var fwd := forward()
+	var right := Vector2(-fwd.y, fwd.x)
+	var u := velocity.dot(fwd)
+	var mps := velocity.length()
+	speed = mps * 3.6
+	var change := (velocity - before) / dt
+	longitudinal_g = clampf(change.dot(fwd) / G, -4.0, 4.0)
+	lateral_g = clampf(change.dot(right) / G, -4.0, 4.0)
+	_ax = lerpf(_ax, clampf(change.dot(fwd), -26.0, 22.0), 1.0 - exp(-11.0 * dt))
+	var slip := absf(velocity.dot(right)) / maxf(1.0, mps)
+	var sliding := smoothstep(0.13, 0.52, slip) * smoothstep(5.0, 15.0, mps) if u > 0.0 else 0.0
+	drift = lerpf(drift, sliding, 1.0 - exp(-12.0 * dt))
+	var turning := u / spec.wheel_radius * (1.0 + wheelspin * 0.6)
+	if throttle > 0.4 and mps < 3.0:
+		turning += wheelspin * 40.0
+	spin = fmod(spin + turning * dt, TAU)
+	# Springs carry the body: squat, dive, lean and settle after bumps.
+	var stiff := 95.0 * spec.suspension
+	var damp := 13.5 * sqrt(spec.suspension)
+	_pitch_v += (clampf(_ax * 0.0030, -0.052, 0.040) * stiff - pitch * stiff - _pitch_v * damp) * dt
+	pitch += _pitch_v * dt
+	_roll_v += (clampf(lateral_g * 0.030, -0.066, 0.066) * stiff - roll * stiff - _roll_v * damp) * dt
+	roll += _roll_v * dt
+	var ground: float = roads.altitude(pos)
+	var climb := clampf((ground - _ground) / dt, -30.0, 30.0)
+	_ground = ground
+	var bump := 0.0
+	if surface < 0.95:
+		bump = sin(pos.x * 1.9 + pos.y * 1.3) * (1.0 - surface) * minf(1.0, mps * 0.05) * 3.2
+	_heave_v += (-heave * stiff * 1.3 - _heave_v * damp * 1.15 + bump * 9.0) * dt - clampf(climb * 0.0008, -0.02, 0.02)
+	heave = clampf(heave + _heave_v * dt, -0.075, 0.075)
+	if wet > 0.0 and damage_mode == Damage.FULL:
+		engine_temp = maxf(AMBIENT, engine_temp - 0.02 * wet * dt)

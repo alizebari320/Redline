@@ -11,6 +11,7 @@ class Vehicle extends Node3D:
 	var wheels: Array[Node3D] = []
 	var state := Vector4.ZERO
 	var police := false
+	var shell: MeshInstance3D
 
 static var _bodies := {}
 static var _wheels := {}
@@ -160,6 +161,7 @@ static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, det
 		_bodies[key] = shape.construct(wing)
 	var body = _part(car, "Coachwork", _bodies[key], null)
 	body.set_surface_override_material(0, car.finish)
+	car.shell = body
 	if detail:
 		body.set_surface_override_material(1, _glazing())
 		_contact(car, shape.width, shape.length)
@@ -173,6 +175,12 @@ static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, det
 				rim.scale = Vector3(1.0, shape.radius, shape.radius)
 				car.wheels.append(rim)
 	return car
+
+## Lean the coachwork on its springs while the wheels stay on the road.
+static func suspend(car: Node3D, pitch: float, roll: float, heave: float) -> void:
+	var rig = car as Vehicle
+	if rig and rig.shell:
+		rig.shell.transform = Transform3D(Basis.from_euler(Vector3(pitch, 0.0, roll)), Vector3(0.0, heave, 0.0))
 
 static func animate(car: Node3D, spin: float, steer: float, braking: bool, headlights: bool, siren: float, boost: bool) -> void:
 	var rig = car as Vehicle
