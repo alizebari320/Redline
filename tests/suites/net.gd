@@ -67,7 +67,7 @@ func follow(client: Client) -> Dictionary:
 
 func run(t) -> void:
 	roads = t.roads
-	for part in [_wire, _course, _prediction, _racing, _reconnect, _permissions, _hostile, _soak]:
+	for part in [_wire, _course, _prediction, _contact, _racing, _reconnect, _permissions, _hostile, _soak]:
 		var began := Time.get_ticks_msec()
 		part.call(t)
 		if OS.has_environment("NET_TIMES"): print("NOTE net %s %d ms" % [part.get_method(), Time.get_ticks_msec() - began])
@@ -163,6 +163,35 @@ func _prediction(t) -> void:
 		t._check(worst < 0.45, "others are shown %.2f s late at most at %s" % [worst, label])
 		var down: float = a.transport.bytes_in / 9.0
 		t._check(down < 9000 and a.transport.bytes_out / 9.0 < 3500, "traffic: %.1f kB/s down, %.1f kB/s up" % [down / 1000.0, a.transport.bytes_out / 9000.0])
+
+
+func _contact(t) -> void:
+	setup(4)
+	net.latency = 0.05
+	var a := join("Ana")
+	var b := join("Ben")
+	drivers[a] = Callable()
+	drivers[b] = Callable()
+	run_for(1.0)
+	var target := room.find(b.id).sim
+	var ram := room.find(a.id).sim
+	target.place(Vector2(-476.5, 100), 0.0)
+	ram.place(Vector2(-476.5, 160), 0.0)
+	run_for(0.5)
+	drivers[a] = func(_c): return {"gas": 1.0}
+	run_for(4.5)
+	t._check(target.pos.y < 98.0 and target.damage > 0.0 and ram.damage > 0.0, "cars collide on the server")
+	t._check(ram.overlap(target.pos, target.forward()).length() < 0.3, "cars do not overlap")
+	t._check(a.stats.worst < 1.2, "a collision is predicted within %.2f m, %d corrections" % [a.stats.worst, a.stats.corrections])
+	t._check(b._pos[room.tick % 256].distance_to(target.pos) < 0.6, "the car that was hit agrees after the contact")
+	var rules := P.default_rules()
+	rules.contact = 0
+	room.change_rules(rules)
+	target.place(Vector2(-476.5, 0), 0.0)
+	ram.place(Vector2(-476.5, 60), 0.0)
+	ram.velocity = Vector2(0, -25)
+	run_for(3.0)
+	t._check(ram.pos.y < target.pos.y - 10.0, "contact can be turned off")
 
 
 func _racing(t) -> void:

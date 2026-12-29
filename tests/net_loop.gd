@@ -17,7 +17,6 @@ class ServerEnd:
 		net._send(net._down, id, [2, packet], reliable)
 	func drop(id: int) -> void:
 		net._send(net._down, id, [1, null], true)
-		net._cut.append(id)
 	func address(id: int) -> String: return net.addresses.get(id, "127.0.0.1")
 	func rtt(_id: int) -> int: return int(net.latency * 2000.0)
 	func close() -> void: pass
@@ -47,9 +46,9 @@ class ClientEnd:
 		if id:
 			bytes_out += packet.size()
 			net._send(net._up, id, [2, id, packet], reliable)
-	func close() -> void:
+	func close(goodbye: bool = false) -> void:
 		if id:
-			net._send(net._up, id, [1, id, null], true)
+			net._send(net._up, id, [1, id, int(goodbye)], true)
 			net._forget(id)
 		id = 0
 
@@ -67,7 +66,6 @@ var random := RandomNumberGenerator.new()
 var _next := 1
 var _up: Array = [] # [due, id, event]
 var _down: Array = []
-var _cut: Array[int] = []
 var _ordered := {}
 
 

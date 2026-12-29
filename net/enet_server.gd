@@ -48,7 +48,7 @@ func poll() -> Array:
 			ENetConnection.EVENT_DISCONNECT:
 				var id: int = peer.get_meta("id", 0)
 				if _peers.erase(id):
-					_events.append([LEFT, id, null])
+					_events.append([LEFT, id, event[2]]) # 1 means on purpose
 			ENetConnection.EVENT_RECEIVE:
 				var packet := peer.get_packet()
 				bytes_in += packet.size()
@@ -69,7 +69,8 @@ func drop(id: int) -> void:
 	var peer: ENetPacketPeer = _peers.get(id)
 	if peer:
 		_peers.erase(id)
-		peer.peer_disconnect_later()
+		if peer.is_active():
+			peer.peer_disconnect_later()
 
 
 func address(id: int) -> String:
@@ -87,7 +88,8 @@ func close() -> void:
 	if _host == null:
 		return
 	for peer: ENetPacketPeer in _peers.values():
-		peer.peer_disconnect_now()
+		if peer.is_active():
+			peer.peer_disconnect_now()
 	_host.flush()
 	_peers.clear()
 	_host.destroy()

@@ -145,7 +145,7 @@ func step(dt: float) -> void:
 	for event: Array in _net.poll():
 		match event[0]:
 			0: _joined(event[1])
-			1: _left(event[1])
+			1: _left(event[1], event[2] == 1)
 			2: _packet(event[1], event[2])
 	_carry = minf(_carry + dt, 0.25)
 	while _carry >= P.TICK - 1e-6:
@@ -193,10 +193,14 @@ func _refuse(peer: int, reason: String) -> void:
 	stats.refused += 1
 
 
-func _left(peer: int) -> void:
+func _left(peer: int, on_purpose: bool) -> void:
 	_pending.erase(peer)
 	var player: Player = _by_peer.get(peer)
-	if player:
+	if player and on_purpose:
+		player.peer = 0
+		_by_peer.erase(peer)
+		remove(player)
+	elif player:
 		_lose(player)
 
 
@@ -511,10 +515,6 @@ func _request(player: Player, type: int, r: P.Reader) -> bool:
 				_roster_dirty = true
 				_tell(player, "You are now an administrator.")
 				note("%s is now an administrator" % player.name)
-		P.LEAVE:
-			if not r.ok():
-				return false
-			remove(player)
 		_:
 			return false
 	return true

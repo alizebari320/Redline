@@ -25,7 +25,7 @@ const INPUTS := 12 # newest inputs repeated in every packet, so losing a few pac
 const NOBODY := 255
 
 enum { HELLO = 1, CHALLENGE, JOIN, WELCOME, REFUSED, INPUT, PING, PONG, CHAT, READY, LOOK, RESPAWN, CONFIG, START, STOP, KICK, BAN,
-	AUTH, SPECTATE, LEAVE, ROSTER, ROOM, SNAPSHOT, SAID, NOTICE, STANDINGS, RESULTS }
+	AUTH, SPECTATE, ROSTER, ROOM, SNAPSHOT, SAID, NOTICE, STANDINGS, RESULTS }
 
 const MODES := ["roam", "race", "time", "drag", "drift"]
 const MODE_TITLES := {"roam": "Free roam", "race": "Street race", "time": "Time trial", "drag": "Drag race", "drift": "Drift battle"}

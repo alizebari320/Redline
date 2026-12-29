@@ -51,11 +51,13 @@ func send(channel: int, packet: PackedByteArray, reliable: bool) -> void:
 		bytes_out += packet.size()
 
 
-func close() -> void:
+## With "goodbye" the server frees our place at once instead of holding it.
+func close(goodbye: bool = false) -> void:
 	if _host == null:
 		return
 	if _peer:
-		_peer.peer_disconnect_now()
+		if _peer.is_active():
+			_peer.peer_disconnect_now(int(goodbye))
 		_peer = null
 	_host.flush()
 	_host.destroy()

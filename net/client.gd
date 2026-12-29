@@ -148,9 +148,7 @@ func recovering() -> bool:
 
 
 func close(say_goodbye: bool = true) -> void:
-	if state == ONLINE and say_goodbye:
-		_request(P.Writer.new(P.LEAVE, 1))
-	transport.close()
+	transport.close(say_goodbye and state == ONLINE)
 	state = OFF
 	_lost = 0.0
 	id = -1
