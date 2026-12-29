@@ -14,6 +14,7 @@ func run(t) -> void:
 	_field(t)
 	_chase(t)
 	_recovery(t)
+	_balance(t)
 
 
 func course(name: String) -> PackedVector2Array:
@@ -134,3 +135,40 @@ func _recovery(t) -> void:
 	idle.place(Vector2(3.5, 100), 0.0)
 	for i in 120: idle.step(DT)
 	t._check(idle.sim.speed < 0.1 and idle.sim.pos.is_finite(), "a driver without a course stays put")
+
+
+## The scripted starter car from the regression suite must have a real race.
+func _balance(t) -> void:
+	var player = load("res://drive.gd").new()
+	t.root.add_child(player)
+	player.setup(roads, 0, {})
+	var events = load("res://events.gd").new()
+	t.root.add_child(events)
+	events.setup(roads, player)
+	for mode in ["race", "drag"]:
+		events.start(mode)
+		var moved := 0.0
+		var last: Array = events._opponents.map(func(r): return r.sim.pos)
+		for frame in 60 * 150:
+			if events.finished: break
+			var s: float = events._progress
+			var u: float = player.speed / 3.6
+			var aim: Vector2 = events._at(minf(s + clampf(u * 0.51, 10, 22), events._length))
+			var error := Vector2.UP.rotated(-player.yaw).angle_to(aim - player.pos)
+			var ideal := 55.0
+			var corner: int = events._near_turn(s)
+			if corner > 0 and mode == "race":
+				ideal = minf(ideal, sqrt(196.0 + 26.0 * maxf(0, events._meters[corner] - s - 18)))
+			player.step(DT, {"gas": float(u < ideal), "brake": float(u > ideal + 1.0), "steer": clampf(2.0 * error, -1, 1) if mode == "race" else 0.0, "boost": mode == "drag"})
+			events.step(DT, 0.0)
+			for i in 3:
+				var sim = events._opponents[i].sim
+				moved = maxf(moved, last[i].distance_to(sim.pos) - sim.speed / 3.6 * DT)
+				last[i] = sim.pos
+		var label: String = "%s: %s" % [mode, events.result_text]
+		t._check(events.won and events.rank == 1, "beatable by a modest driver, " + label)
+		t._check(moved < 0.6, "rivals never teleport or slide on rails, " + label)
+		t._check(events._opponents.all(func(r): return r.distance > events._length * 0.84), "rivals stay in contention, " + label)
+		events.cancel()
+	events.free()
+	player.free()
