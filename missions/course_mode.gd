@@ -334,6 +334,15 @@ func standings() -> Array:
 	return rows
 
 
+## Driver ids from first to last, the player as "you".
+func finish_order() -> Array:
+	var others := racers.duplicate()
+	others.sort_custom(func(a, b): return a.finish < b.finish if a.finish != b.finish else a.travel > b.travel)
+	var out: Array = others.map(func(racer): return racer.id)
+	out.insert(clampi(rank - 1, 0, out.size()), "you")
+	return out
+
+
 func recover() -> bool:
 	if mode.is_empty() or finished or course == null:
 		return false
@@ -447,8 +456,10 @@ func _mark_split(index: int, when: float) -> void:
 		_lap_began = when
 
 
-func keep_splits(best: bool) -> void:
-	if best:
+## Remember the gate times of a run that beats the record on this course.
+func _keep_splits() -> void:
+	var record: Variant = _records().get(record_key())
+	if not record is Dictionary or clock < float(record.get("value", INF)):
 		_records()["splits:" + record_key()] = _splits.duplicate()
 
 

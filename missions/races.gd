@@ -186,7 +186,8 @@ func _place(place: int, detail: String) -> void:
 	total = field
 	medal = maxi(0, 4 - place) if field > 2 else (3 if place == 1 else 0)
 	score = clock if place == 1 and mode != "elimination" and mode != "duel" else -1.0
-	keep_splits(place == 1 and score > 0.0 and score < game.profile.best.get(mode, INF))
+	if score > 0.0:
+		_keep_splits()
 	# The podium pays a share, so a close race is never a wasted evening.
 	if field > 2 and place in [2, 3]:
 		reward = roundi(options.payout * (0.4 if place == 2 else 0.2) / 10.0) * 10
