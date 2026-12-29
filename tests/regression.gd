@@ -633,7 +633,7 @@ func _test_main() -> void:
 			await process_frame
 			_check(game.game_state == "result" and game.events.won, "drag result screen")
 			_check(game.result.record and game.profile.best.get("drag") == game.result.time, "first winning time is a personal best")
-			_check(game.events.reward > 0 and game.profile.credits == balance + game.events.reward, "award paid exactly once")
+			_check(game.events.reward > 0 and game.profile.credits == balance + game.events.reward + game.module("career").summary.extras, "award paid exactly once")
 		game.back_to_menu()
 		await process_frame
 		_check(game.game_state == "menu" and game.traffic.heat == 0 and game.events.mode.is_empty(), mode + " returns to menu and clears objectives")

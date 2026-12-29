@@ -325,6 +325,8 @@ func _settle() -> void:
 	var medal := int(activity.medal) if activity and "medal" in activity else (_legacy_medal(result) if won else 0)
 	var level: int = profile.level()
 	var before: int = profile.xp
+	var purse: int = profile.credits
+	var paid: int = result.payout
 	summary = {"medal": medal, "xp": 0, "reputation": 0, "repair": 0, "notes": [], "level_from": level, "xp_from": before, "event": active}
 	_count("events")
 	_count("won" if won else "lost")
@@ -346,15 +348,19 @@ func _settle() -> void:
 		xp += _settle_event(won, medal, result)
 	gain_xp(xp)
 	summary.xp = profile.xp - before
-	summary.repair = _repair_bill()
+	summary.repair = 0 if game.module("condition") else _repair_bill()
 	profile.credits -= summary.repair
 	if profile.level() > level:
 		var bonus: int = 500 * profile.level()
 		profile.credits += bonus
 		summary.notes.append("Driver level %d   /   +%s" % [profile.level(), profile.money(bonus)])
 	_review()
+	# Level, chapter, achievement and challenge money, itemised in the notes.
+	summary.extras = profile.credits - purse + summary.repair - (int(result.payout) - paid)
 	profile.save()
-	game.interface._refresh_page()
+	# The page was built before the books were done.
+	game.interface.focus = 0
+	game.interface._build()
 
 
 ## The original modes only know success, so their medals come from the clock.
@@ -493,6 +499,8 @@ func cup_table() -> Array:
 	return rows
 
 
+## The condition module keeps dents on the car and sells repairs itself. Without it
+## the bill comes at once.
 ## Only full damage costs money, and never more than a fifth of what is there.
 func _repair_bill() -> int:
 	if game.profile.settings.damage != 2 or _peak_damage < 0.05:

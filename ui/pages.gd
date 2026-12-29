@@ -1,6 +1,19 @@
 extends RefCounted
-## Menu screens beyond those built into interface.gd. name: script
+## Every menu screen. name: script. Pages opened by main.gd use its state names;
+## the rest open with game.command("page:<name>").
 
 const TABLE := {
+	"menu": "res://ui/pages/main_menu.gd",
+	"pause": "res://ui/pages/pause.gd",
+	"events": "res://ui/pages/events.gd",
+	"career": "res://ui/pages/career.gd",
+	"garage": "res://ui/pages/garage.gd",
+	"settings": "res://ui/pages/settings.gd",
+	"controls": "res://ui/pages/controls.gd",
+	"map": "res://ui/pages/map.gd",
+	"result": "res://ui/pages/result.gd",
+	"driver": "res://ui/pages/driver.gd",
 	"bindings": "res://ui/pages/bindings.gd",
 }
+## Pages by other systems that the main menu offers once they exist: [name, title].
+const EXTRAS := [["dealership", "Dealership"], ["multiplayer", "Multiplayer"], ["replays", "Replays"]]

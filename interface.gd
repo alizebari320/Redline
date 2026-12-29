@@ -1,24 +1,36 @@
 extends Control
+## Menu engine: layout, navigation, rows, lists, dialogs, story lines and shared
+## drawing. Every screen is a script in ui/pages/, listed in ui/pages.gd.
+##
+## Positions use a 1280×720 safe area. The scene and scrim continue beyond its
+## bounds on ultrawide and 4:3 displays.
 
-# All positions below use a 1280×720 safe area. The scene and scrim continue
-# beyond its bounds on ultrawide and 16:10 displays.
 const P = preload("res://profile.gd")
 const WHITE = Color("fcfbf6")
 const MUTE = Color("b8c5d5")
 const RED = Color("f94332")
 const SELECTED = Color("d12e23")
 const ICE = Color("7ff4ee")
+const GOLD = Color("ffcd72")
 const INK = Color("080f1e")
 const Settings = preload("res://core/settings.gd")
 const Registry = preload("res://missions/registry.gd")
 const Actions = preload("res://core/input_actions.gd")
 const Pages = preload("res://ui/pages.gd")
-const EVENT_KEYS = ["race","drag","time","drift","pursuit"]
-const PLACES = ["Harborfront", "City center", "North pass", "East end", "South coast"]
-## Rows of the controls summary: text, then the actions it covers.
-const HELP = [["Accelerate","throttle"],["Brake / reverse","brake"],["Steer","steer_left","steer_right"],["Drift / handbrake","handbrake"],
-	["Nitro","nitro"],["Shift gears","shift_down","shift_up"],["Camera / look back","camera","look_back"],["Return to road","reset"],
-	["Map","map"],["Headlights / horn","lights","horn"],["Photo mode","photo"],["Pause","pause"]]
+const Drivers = preload("res://missions/drivers.gd")
+const Portrait = preload("res://ui/portrait.gd")
+## The same roles in other colors, for the palettes in the accessibility settings.
+const PALETTES = {
+	"ice": [Color("7ff4ee"), Color("63b3ff"), Color("8ff0a4")],
+	"gold": [Color("ffcd72"), Color("fff0a8"), Color("ffa3d1")],
+	"red": [Color("f94332"), Color("ff9a3c"), Color("ff4b3e")],
+	"selected": [Color("d12e23"), Color("b85a00"), Color("d12e23")],
+	"green": [Color("5fe39a"), Color("63b3ff"), Color("8ff0a4")],
+	"bronze": [Color("d08a57"), Color("c09a70"), Color("d08a57")],
+	"silver": [Color("d3dde8"), Color("d3dde8"), Color("d3dde8")],
+}
+const REPEAT_FIRST = 0.38
+const REPEAT_NEXT = 0.11
 
 var app
 var page = "loading"
@@ -33,12 +45,23 @@ var condensed: Font
 var bold: Font
 var body: Font
 var vignette: GradientTexture1D
-var map_origin = Vector2.ZERO
-var map_unit = 1.0
-var map_bounds = Rect2(515,105,680,510)
 var stick_neutral = [true, true]
+## The screen that a chain of pages was opened from: "menu" or "pause".
+var root_page = "menu"
+## While set, every drawn text is recorded as [text, rect] for the layout tests.
+var audit = null
+
 var _pages = {}
-var settings_tab = "graphics"
+var _list = Vector2.ZERO # top and bottom of the scrolling part
+var _listing = false
+var _scroll = 0.0
+var _hints: Array = [] # [rect, key]
+var _dialog = {}
+var _story = {}
+var _age = 1.0
+var _held = 0 # key code repeated while a pad button stays down
+var _held_time = 0.0
+var _tabs: Array = []
 
 func _face(path: String, heavy: bool, italic: bool) -> Font:
 	if ResourceLoader.exists(path):
@@ -74,7 +97,7 @@ func _layout() -> void:
 func has_page(key: String) -> bool:
 	return Pages.TABLE.has(key)
 
-## The page object for the current screen, or null for the built-in ones.
+## The page object for the current screen, or null while loading and in photo mode.
 func custom():
 	if not Pages.TABLE.has(page): return null
 	if not _pages.has(page):
@@ -84,104 +107,219 @@ func custom():
 	return _pages[page]
 
 func page_input(event: InputEvent) -> bool:
+	if not visible or not _dialog.is_empty() or not _story.is_empty(): return false
 	var screen = custom()
-	return screen != null and visible and screen.input(event)
+	return screen != null and screen.input(event)
 
 func show_screen(next: String, slot: int=0) -> void:
 	if page != next and custom(): custom().closed()
 	var fresh = page != next
 	page = next
-	if fresh and custom(): custom().opened()
+	_dialog = {}
+	_story = {}
+	_held = 0
+	if next in ["menu","pause"]: root_page = next
+	if fresh:
+		_age = 0.0
+		_scroll = 0.0
+		if custom(): custom().opened()
 	focus = slot
 	_build()
 	queue_redraw()
 
-func _add(key: String, title: String, y: int, height: int=45, width: int=365, adjustable: bool=false, subtitle: String="") -> void:
-	panel.append({"key":key,"title":title,"rect":Rect2(70,y,width,height),"adjustable":adjustable,"subtitle":subtitle})
+func option(key: String) -> int:
+	return int(app.profile.settings.get(key,0))
+
+func tone(role: String) -> Color:
+	var set_colors: Array = PALETTES.get(role,[WHITE,WHITE,WHITE])
+	return set_colors[clampi(option("colors"),0,2)]
+
+func medal_tone(medal: int) -> Color:
+	return [Color("5b6b80"),tone("bronze"),tone("silver"),tone("gold")][clampi(medal,0,3)]
+
+# --- Rows -------------------------------------------------------------------
+
+## Add a row. The returned dictionary takes extras: "medal" (0..3), "locked",
+## "badge" (short text on the right), "swatch" (color), "level" (0..3 stages), "small".
+func _add(key: String, title: String, y: int, height: int=45, width: int=365, adjustable: bool=false, subtitle: String="") -> Dictionary:
+	var row = {"key":key,"title":title,"rect":Rect2(70,y,width,height),"adjustable":adjustable,"subtitle":subtitle,"list":_listing}
+	panel.append(row)
+	return row
+
+## Rows added until end_list() scroll together between two heights.
+func begin_list(top: float, bottom: float) -> void:
+	_list = Vector2(top,bottom)
+	_listing = true
+
+func end_list() -> void:
+	_listing = false
 
 func _build() -> void:
 	panel.clear()
-	var p = app.profile
-	if custom(): custom().build()
-	match page:
-		"menu":
-			_add("free","Continue drive" if p.saved_pos.is_finite() else "Free drive",219)
-			_add("events","Events",273)
-			_add("career","Career",327)
-			_add("garage","Garage",381)
-			_add("settings","Settings",435)
-			_add("controls","Controls",489)
-			_add("quit","Quit game",543)
-		"pause":
-			_add("resume","Resume",166)
-			_add("restart","Restart event" if app.mode != "free" else "Return to harbor",220)
-			_add("map","Map",274)
-			_add("photo","Photo mode",328)
-			_add("settings","Settings",382)
-			_add("controls","Controls",436)
-			_add("menu","Save and exit to menu",490)
-			_add("quit","Quit game",544)
-		"events":
-			for i in EVENT_KEYS.size():
-				var key = EVENT_KEYS[i]
-				_add(key,Registry.title(key),159+i*80,71,467,false,Registry.TABLE[key].about)
-			_add("back","Back",566,45,467)
-		"career":
-			_add("contract","Start next event" if p.career < 5 else "Replay events",506,48,424)
-			_add("back","Back",562,44,424)
-		"settings":
-			_add("category","Category",146,38,492,true)
-			var keys = Settings.on_page(settings_tab)
-			for i in keys.size(): _add(keys[i],Settings.label(keys[i]),196+i*43,38,492,true)
-			if settings_tab == "controls": _add("page:bindings","Change controls",196+keys.size()*43,38,492)
-			_add("back","Done",585,43,492)
-		"controls":
-			_add("back","Back",604,43,290)
-			_add("page:bindings","Change controls",604,43,290)
-			panel[-1].rect.position.x = 390
-		"garage":
-			_add("car","Vehicle",151,50,477,true)
-			_add("buy","",208,48,477)
-			_add("paint","Paint",275,41,477,true)
-			_add("wheel","Wheels",322,41,477,true)
-			_add("wing","Rear wing",369,41,477,true)
-			for i in 3: _add(["engine","tires","nitro"][i],["Engine","Tires","Nitro"][i],430+i*46,40,477)
-			_add("back","Done",580,44,477)
-		"result":
-			if app.career_mode and app.result.won and p.career < 5: _add("contract","Next career event",342,48,405)
-			_add("restart","Retry",398,48,405)
-			_add("free","Free drive",454,48,405)
-			_add("menu","Main menu",510,48,405)
-		"map":
-			if app.mode == "free":
-				for i in PLACES.size(): _add("place%d" % i, PLACES[i],195+i*49,43,350)
-				_add("clear","Clear destination",452,43,350)
-			_add("back","Back",560,47,350)
+	_tabs = []
+	_list = Vector2.ZERO
+	_listing = false
+	var screen = custom()
+	if screen: screen.build()
+	_listing = false
 	if not panel.is_empty(): focus = clampi(focus,0,panel.size()-1)
+	_reveal()
 
+func _content_end() -> float:
+	var out = 0.0
+	for row in panel:
+		if row.list: out = maxf(out,row.rect.end.y)
+	return out
+
+## Scroll just far enough that the selected row is completely visible.
+func _reveal() -> void:
+	if _list == Vector2.ZERO or panel.is_empty(): return
+	var last = maxf(0.0,_content_end()-_list.y)
+	if panel[focus].list:
+		var area: Rect2 = panel[focus].rect
+		_scroll = clampf(_scroll,area.end.y-_list.y,area.position.y-_list.x)
+	_scroll = clampf(_scroll,0.0,last)
+
+func row_rect(row: Dictionary) -> Rect2:
+	return Rect2(row.rect.position-Vector2(0,_scroll),row.rect.size) if row.list else row.rect
+
+func row_shown(row: Dictionary) -> bool:
+	if not row.list: return true
+	var area = row_rect(row)
+	return area.position.y >= _list.x-1.0 and area.end.y <= _list.y+1.0
+
+# --- Text -------------------------------------------------------------------
+
+## Text never leaves its width: it shrinks a little first, then ends in dots.
 func _text(f: Font, text: String, x: float, y: float, px: int=20, color: Color=WHITE, align: int=HORIZONTAL_ALIGNMENT_LEFT, width: float=-1) -> void:
 	var font_size = px
-	if width > 0:
-		var measured = f.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
-		if measured > width: font_size = maxi(12,floori(px*width/measured))
+	var measured = f.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	if width > 0 and measured > width:
+		font_size = clampi(floori(px*width/measured),mini(px,maxi(13,roundi(px*0.72))),px)
+		measured = f.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+		if measured > width:
+			var room = width-f.get_string_size("…",HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+			while text.length() > 1 and f.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x > room:
+				text = text.left(-1)
+			text = text.strip_edges(false)+"…"
+			measured = f.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+	if audit != null:
+		var left = x
+		if align == HORIZONTAL_ALIGNMENT_RIGHT and width > 0: left = x+width-measured
+		elif align == HORIZONTAL_ALIGNMENT_CENTER and width > 0: left = x+(width-measured)*.5
+		audit.append([text,Rect2(left,y-font_size*.72,measured,font_size*.74)])
 	draw_string(f,Vector2(x,y),text,align,width,font_size,color)
 
 func _right(f: Font, text: String, x: float, y: float, px: int, color: Color=WHITE, width: float=400) -> void:
 	_text(f,text,x-width,y,px,color,HORIZONTAL_ALIGNMENT_RIGHT,width)
 
+## Wrapped text. Returns the baseline below the last line.
+func _para(f: Font, text: String, x: float, y: float, px: int, color: Color, width: float, lines: int=6) -> float:
+	var line = ""
+	var used = 0
+	for word in text.split(" ",false):
+		var longer = word if line.is_empty() else line+" "+word
+		if f.get_string_size(longer,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x <= width or line.is_empty():
+			line = longer
+			continue
+		used += 1
+		if used == lines:
+			_text(f,line+" …",x,y,px,color,HORIZONTAL_ALIGNMENT_LEFT,width)
+			return y+px*1.38
+		_text(f,line,x,y,px,color,HORIZONTAL_ALIGNMENT_LEFT,width)
+		y += px*1.38
+		line = word
+	if not line.is_empty():
+		_text(f,line,x,y,px,color,HORIZONTAL_ALIGNMENT_LEFT,width)
+		y += px*1.38
+	return y
+
+# --- Shapes -----------------------------------------------------------------
+
 func _stripe(x: float,y: float,w: float,h: float,color: Color,slope: float=9.0) -> void:
+	if w <= 0.0: return
 	draw_colored_polygon(PackedVector2Array([Vector2(x+slope,y),Vector2(x+w+slope,y),Vector2(x+w,y+h),Vector2(x,y+h)]),color)
 
+## A quiet dark card with an accent edge.
+func _card(area: Rect2, accent: String="ice") -> void:
+	draw_rect(area,Color("050b16fa") if option("contrast") else Color("081223e4"))
+	draw_rect(Rect2(area.position,Vector2(3,area.size.y)),tone(accent))
+
+func _meter(x: float,y: float,w: float,h: float,share: float,color: Color) -> void:
+	_stripe(x,y,w,h,Color("ffffff24"),h*.4)
+	_stripe(x,y,w*clampf(share,0.0,1.0),h,color,h*.4)
+
+func _medal(at: Vector2, radius: float, medal: int) -> void:
+	var color = medal_tone(medal)
+	if medal <= 0:
+		draw_arc(at,radius-1.0,0,TAU,28,color,2.0,true)
+		return
+	draw_circle(at,radius,color,true,-1.0,true)
+	draw_circle(at,radius*.72,color.darkened(.28),true,-1.0,true)
+	# One to three bars, so the medal reads without its color.
+	for i in medal:
+		_stripe(at.x-(medal*radius*.34)*.5+i*radius*.34,at.y-radius*.34,radius*.2,radius*.68,color.lightened(.35),radius*.14)
+
+func _lock(at: Vector2, color: Color) -> void:
+	draw_rect(Rect2(at+Vector2(-6,-1),Vector2(12,9)),color)
+	draw_arc(at+Vector2(0,-1),4.2,PI,TAU,12,color,2.0,true)
+
 func _logo(x: float,y: float) -> void:
-	for i in 3: _stripe(x+i*16,y+20,12-i*2,65,RED,16)
+	for i in 3: _stripe(x+i*16,y+20,12-i*2,65,tone("red"),16)
 	_text(display,"REDLINE",x+54,y+85,94,WHITE,HORIZONTAL_ALIGNMENT_LEFT,405)
 	_text(bold,"M  I  D  N  I  G  H  T      R  U  S  H",x+62,y+118,20,WHITE)
-	_stripe(x+344,y+105,75,3,RED,2)
+	_stripe(x+344,y+105,75,3,tone("red"),2)
+
+## Clickable tabs across the page. Q and E, or LB and RB, call the page's tab().
+func tabs(names: Array, index: int, y: float=146.0, width: float=1140.0) -> void:
+	_tabs = [names,index,y,width]
+
+func _tab_rects() -> Array:
+	var out: Array = []
+	var x = 70.0
+	var total = 0.0
+	for title in _tabs[0]: total += bold.get_string_size(title.to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,17).x
+	var pad = minf(38.0,(_tabs[3]-total)/_tabs[0].size())
+	for title in _tabs[0]:
+		var w = bold.get_string_size(title.to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+pad
+		out.append(Rect2(x,_tabs[2],w,34))
+		x += w
+	return out
+
+func _draw_tabs() -> void:
+	if _tabs.is_empty(): return
+	var rects = _tab_rects()
+	draw_line(Vector2(70,_tabs[2]+34),Vector2(70+_tabs[3],_tabs[2]+34),Color("718ea64a"),1)
+	for i in rects.size():
+		var area: Rect2 = rects[i]
+		var active = i == _tabs[1]
+		if active:
+			draw_rect(area,Color("0b182af0"))
+			draw_rect(Rect2(area.position.x,area.end.y-3,area.size.x,3),tone("red"))
+		_text(bold,_tabs[0][i].to_upper(),area.position.x+2,area.position.y+23,17,WHITE if active else MUTE,HORIZONTAL_ALIGNMENT_CENTER,area.size.x-4)
+
+# --- Drawing ----------------------------------------------------------------
+
+func _process(dt: float) -> void:
+	if app == null or not visible: return
+	_age += dt
+	if _held:
+		_held_time -= dt
+		if _held_time <= 0.0:
+			_held_time = REPEAT_NEXT
+			_code(_held)
+	# Pages reached from the main menu keep the showroom camera alive.
+	if app.world_ready and root_page == "menu" and app.activity == null and page not in ["menu","garage","events","career","settings","controls","photo","map"]:
+		app.camera.showroom(dt,false)
 
 func _draw() -> void:
 	if app == null: return
+	if audit != null: audit.clear()
+	var ease_in = 1.0 if option("reduced_motion") else clampf(_age/.14,0.0,1.0)
+	var slide = (1.0-ease_in)*(1.0-ease_in)*-22.0
 	draw_set_transform(inset,0,Vector2(unit,unit))
 	var extent = Rect2(-inset/unit,size/unit)
+	_hints.clear()
 	if page == "loading":
 		draw_rect(extent,INK)
 		_logo(405,245)
@@ -192,225 +330,241 @@ func _draw() -> void:
 		return
 	if page == "photo":
 		if not app.photo_info or app.saving_photo: return
-		if app.using_pad:
-			_footer("LEFT STICK   Orbit      /      LT & RT   Zoom      /      Y   Hide UI      /      A   Save photo      /      B   Exit")
-		else:
-			_footer("DRAG   Orbit      /      SCROLL   Zoom      /      H   Hide UI      /      ENTER   Save photo      /      P   Exit")
+		_footer([["DRAG","LS","Orbit",""],["SCROLL","LT RT","Zoom",""],["H","Y","Hide interface",""],["ENTER","A","Save photo",""],["P","B","Exit","back"]],"")
 		_notice()
 		return
 	var screen = custom()
-	if page in ["controls","map"] or (screen and not screen.scenic): draw_rect(extent,Color("08121af0"))
+	if screen == null: return
+	if not screen.scenic: draw_rect(extent,Color("08121af4"))
 	else:
 		draw_texture_rect(vignette,extent,false)
-		if screen or page in ["pause","result","settings","garage","events"]: draw_rect(extent,Color("07132830"))
-	if page == "menu": _logo(66,41)
+		if page != "menu": draw_rect(extent,Color("07132866") if option("contrast") else Color("07132830"))
+	draw_set_transform(inset+Vector2(slide*unit,0),0,Vector2(unit,unit))
+	if page == "menu": _logo(66,34)
 	else:
-		_stripe(70,49,32,5,RED,3)
+		_stripe(70,49,32,5,tone("red"),3)
 		_text(bold,"REDLINE     /     MIDNIGHT RUSH",116,58,15,MUTE)
-		var title = {"pause":"PAUSED","events":"EVENTS","garage":"GARAGE","controls":"CONTROLS","career":"COASTAL SERIES","settings":"SETTINGS","map":"PORT AZURE","result":"EVENT COMPLETE"}.get(page,screen.title if screen else "")
-		if page == "result": title = "VICTORY" if app.result.won else "TRY AGAIN"
-		_text(condensed,title,68,125,68)
-	if page not in ["controls","map"] and not (screen and not screen.scenic):
-		_stripe(1008,41,194,44,Color("081120dd"))
-		_stripe(1199,41,4,44,ICE)
-		_right(display,P.money(app.profile.credits),1186,71,23,WHITE,162)
-	match page:
-		"menu": _vehicle_caption()
-		"garage": _garage()
-		"events": _event_details()
-		"career": _career()
-		"result": _result()
-		"controls": _controls()
-		"map": _map()
-		"pause": _vehicle_caption()
-	if screen: screen.draw()
-	for i in panel.size(): _row(i,panel[i])
-	var footer = "UP / DOWN    Select          ENTER    Confirm          ESC    Back"
-	if page == "menu": footer = "ENTER    Select          /          F11    Fullscreen"
-	if page == "settings": footer = "LEFT / RIGHT    Adjust          /          Q / E    Category          /          ESC    Save and return"
-	if page == "garage": footer = "Q / E    Change car          /          LEFT / RIGHT    Customize          /          ENTER    Select          /          ESC    Back"
-	if page == "map": footer = "CLICK ROAD    Set waypoint          /          M    Close map" if app.mode == "free" else "M    Close map"
-	if screen and not screen.footer.is_empty(): footer = screen.footer
-	if app.using_pad: footer = "D-PAD    Navigate & adjust          /          A    Select          /          B    Back"
-	_footer(footer)
+		_text(condensed,screen.title,68,125,68,WHITE,HORIZONTAL_ALIGNMENT_LEFT,820)
+	if screen.wallet: _wallet()
+	_draw_tabs()
+	screen.draw()
+	for i in panel.size():
+		if row_shown(panel[i]): _row(i,panel[i])
+	_scrollbar()
+	draw_set_transform(inset,0,Vector2(unit,unit))
+	_footer(screen.hints if not screen.hints.is_empty() else ([] if not screen.footer.is_empty() else _default_hints()),screen.footer)
 	_notice()
+	if not _story.is_empty(): _draw_story(extent)
+	if not _dialog.is_empty(): _draw_dialog(extent)
+
+func _default_hints() -> Array:
+	var out = [["ENTER","A","Select",""],["ESC","B","Back","back"]]
+	if page == "menu": out = [["ENTER","A","Select",""],["F11","","Fullscreen","fullscreen"]]
+	return out
+
+## Driver level and credits, on every screen that spends or earns.
+func _wallet() -> void:
+	var p = app.profile
+	_stripe(928,41,274,44,Color("050b16fa") if option("contrast") else Color("081120dd"))
+	_stripe(1199,41,4,44,tone("ice"))
+	var level = p.level()
+	var base = 250.0*level*(level-1)
+	_text(bold,"LEVEL %d" % level,952,60,14,MUTE)
+	_meter(952,67,84,6,(p.xp-base)/(500.0*level),tone("ice"))
+	_right(display,P.money(p.credits),1186,71,23,WHITE,140)
+
+func _scrollbar() -> void:
+	if _list == Vector2.ZERO: return
+	var content = _content_end()-_list.x
+	var view = _list.y-_list.x
+	if content <= view+1.0: return
+	var x = 60.0
+	draw_rect(Rect2(x,_list.x,3,view),Color("ffffff22"))
+	draw_rect(Rect2(x,_list.x+view*_scroll/content,3,view*view/content),tone("ice"))
 
 func _notice() -> void:
 	if app.message_time <= 0: return
-	var y = 53 if page == "map" else 104
-	_stripe(612,y,592,36,Color("071326ea"))
-	_right(bold,app.message,1186,y+25,18,ICE,550)
+	# Between the title and the level, where no page puts anything.
+	var w = minf(410.0 if page == "menu" else 556.0,bold.get_string_size(app.message,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+46.0)
+	_stripe(906-w,45,w,36,Color("071326f4"))
+	_stripe(906-w,45,4,36,tone("red"))
+	_right(bold,app.message,888,70,18,tone("ice"),w-34)
 
-func _footer(text: String) -> void:
+## Hints are [keyboard, gamepad, label, action when clicked]. A plain string still works.
+func _footer(list: Array, text: String) -> void:
 	draw_rect(Rect2(-inset.x/unit,660,size.x/unit,64+inset.y/unit),Color("060e1cef"))
 	draw_line(Vector2(70,660),Vector2(1210,660),Color("718ea64a"),1)
-	_text(bold,text,70,696,16,MUTE,HORIZONTAL_ALIGNMENT_LEFT,975)
-	_right(bold,"V1.0.0     /     LINUX",1210,696,15,MUTE,161)
+	if not text.is_empty():
+		_text(bold,text,70,696,16,MUTE,HORIZONTAL_ALIGNMENT_LEFT,975)
+	var x = 70.0
+	for hint in list:
+		var key: String = hint[1] if app.using_pad else hint[0]
+		if key.is_empty(): continue
+		var start = x
+		x += _keycap(key,x,696)+9
+		_text(bold,hint[2],x,696,16,MUTE)
+		x += bold.get_string_size(hint[2],HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+		if hint.size() > 3 and not hint[3].is_empty(): _hints.append([Rect2(start-6,672,x-start+12,34),hint[3]])
+		x += 30
+	_right(bold,"PORT AZURE",1210,696,15,MUTE,161)
+
+## A key or pad button. Returns its width.
+func _keycap(key: String, x: float, y: float) -> float:
+	var w = bold.get_string_size(key,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+16
+	if app.using_pad and key in ["A","B","X","Y"]:
+		var color = {"A":Color("4cc26a"),"B":Color("e0524a"),"X":Color("4b8fe6"),"Y":Color("e6b43c")}[key]
+		draw_circle(Vector2(x+12,y-5.5),12,color.darkened(.35),true,-1.0,true)
+		_text(bold,key,x,y,15,WHITE,HORIZONTAL_ALIGNMENT_CENTER,24)
+		return 24.0
+	draw_rect(Rect2(x,y-17,w,23),Color("1c2b44"))
+	draw_rect(Rect2(x,y+4,w,2),Color("3d5273"))
+	_text(bold,key,x,y-1,14,WHITE,HORIZONTAL_ALIGNMENT_CENTER,w)
+	return w
 
 func _value(key: String) -> String:
-	var p = app.profile
-	if custom(): return custom().value(key)
-	if key == "category": return Settings.PAGE_TITLES[settings_tab]
-	if page == "settings" and Settings.TABLE.has(key): return Settings.text(key,p.settings[key])
-	if page == "garage":
-		var id = app.garage_id
-		var custom = p.cars[id]
-		match key:
-			"car": return P.NAMES[id]
-			"wheel": return ["Titanium", "Bronze", "Graphite", "Silver"][custom.wheel]
-			"paint": return P.PAINT_NAMES[custom.paint]
-			"wing": return "Fitted" if custom.wing else "Stock"
-			"engine", "nitro", "tires":
-				if custom[key] == 3: return "MAX"
-				return "Stage %d    /    %s" % [custom[key]+1,P.money(p.price(id,key))]
-	return ""
+	var screen = custom()
+	return screen.value(key) if screen else ""
 
 func _row(i: int, row: Dictionary) -> void:
-	var active = i == focus
-	var area: Rect2 = row.rect
+	var active = i == focus and _dialog.is_empty()
+	var area = row_rect(row)
 	var x = area.position.x
 	var y = area.position.y
 	var w = area.size.x
 	var h = area.size.y
 	var value = _value(row.key)
-	var title = row.title
-	if row.key == "buy":
-		var id: int = app.garage_id
-		title = "Buy     /     "+P.money(P.PRICES[id])
-		if app.profile.cars[id].owned: title = "Equipped" if app.profile.active==id else "Equip car"
-	_stripe(x,y,w,h,SELECTED if active else Color("0b182ae6"))
+	var title: String = row.title
+	var locked: bool = row.get("locked",false)
+	_stripe(x,y,w,h,tone("selected") if active else (Color("040a14f8") if option("contrast") else Color("0b182ae6")))
 	if active:
 		_stripe(x-7,y,4,h,WHITE)
-		_stripe(x+w+3,y,3,h,RED)
-	var large = page in ["menu","pause","events","result","career"]
-	var py = y+31 if row.subtitle else y+h*.5+(8 if large else 7)
-	_text(condensed if large else bold,title.to_upper() if large else title, x+23,py,28 if large else 20,WHITE if active else Color("dfebf6"),HORIZONTAL_ALIGNMENT_LEFT,w*.53 if value else w-62)
-	if row.subtitle: _text(body,row.subtitle,x+23,y+55,17,WHITE if active else MUTE,HORIZONTAL_ALIGNMENT_LEFT,w-45)
+		_stripe(x+w+3,y,3,h,tone("red"))
+	var large = custom() != null and custom().large and not row.get("small",false)
+	var left = x+23
+	var right = x+w-20
+	if row.has("medal"):
+		_medal(Vector2(x+31,y+h*.5),11,row.medal)
+		left += 30
+	if locked:
+		_lock(Vector2(right-8,y+h*.5),WHITE if active else MUTE)
+		right -= 26
+	if row.has("badge"):
+		var badge: String = row.badge
+		_right(bold,badge,right,y+h*.5+6,16,WHITE if active else tone("ice"),150)
+		right -= minf(150.0,bold.get_string_size(badge,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+12
+	var py = y+h*.5-3 if row.subtitle else y+h*.5+(9 if large else 7)
+	var tint = WHITE if active else (MUTE if locked else Color("dfebf6"))
+	var room = right-left-24
+	if value: room = minf(room,w*.53)
+	_text(condensed if large else bold,title.to_upper() if large else title,left,py,mini(28,int(h*.62)) if large else (20 if h >= 38 else 18),tint,HORIZONTAL_ALIGNMENT_LEFT,room)
+	if row.subtitle: _text(body,row.subtitle,left,y+h*.5+18,16,WHITE if active else MUTE,HORIZONTAL_ALIGNMENT_LEFT,right-left-24)
+	if row.has("level"):
+		for k in 3:
+			var empty = INK if active else Color("7790a8")
+			_stripe(x+165+k*17,y+h*.5-4,12,8,tone("ice") if row.level>k else empty,2)
 	if value:
-		if row.key=="paint": draw_circle(Vector2(x+w-192,y+h*.5),8.5,app.profile.paint(app.garage_id))
-		if page == "garage" and row.key in ["engine","tires","nitro"]:
-			var level = app.profile.cars[app.garage_id][row.key]
-			for k in 3:
-				var empty = INK if active else Color("7790a8")
-				_stripe(x+165+k*17,y+h*.5-4,12,8,ICE if level>k else empty,2)
-		_right(bold,value,x+w-(36 if row.adjustable else 20),y+h*.5+6,19,WHITE if active else ICE,176)
-	if row.adjustable or (active and not value):
+		if row.has("swatch"): draw_circle(Vector2(x+w-192,y+h*.5),8.5,row.swatch,true,-1.0,true)
+		_right(bold,value,x+w-(36 if row.adjustable else 20),y+h*.5+6,19 if h >= 38 else 17,WHITE if active else tone("ice"),156 if row.has("swatch") else 176)
+	if row.adjustable or (active and not value and not locked and not row.has("badge")):
 		var at = Vector2(x+w-19,y+h*.5)
 		draw_polyline(PackedVector2Array([at+Vector2(-4,-5),at+Vector2(1,0),at+Vector2(-5,5)]),WHITE,2.4,true)
 		if row.adjustable:
 			at.x = x+w-215
 			draw_polyline(PackedVector2Array([at+Vector2(4,-5),at+Vector2(-1,0),at+Vector2(4,5)]),WHITE,2.4,true)
 
-func _vehicle_caption() -> void:
+func vehicle_caption() -> void:
 	var id: int = app.profile.active
 	_stripe(827,550,378,78,Color("081223cf"),15)
-	_right(condensed,P.NAMES[id].to_upper(),1187,595,43)
-	_right(bold,P.STYLES[id]+"    /    PORT AZURE",1184,616,15,ICE)
+	_right(condensed,P.NAMES[id].to_upper(),1187,595,43,WHITE,330)
+	_right(bold,P.STYLES[id]+"    /    PORT AZURE",1184,616,15,tone("ice"),330)
 
-func _garage() -> void:
-	var id = app.garage_id
-	var custom = app.profile.cars[id]
-	_stripe(605,523,597,105,Color("081223ea"),21)
-	_text(condensed,P.NAMES[id].to_upper(),641,565,38)
-	_right(bold,P.STYLES[id],1176,561,16,MUTE)
-	var info = ["%d KM/H" % roundi(app.stats.top*(1.0+custom.engine*.025)),"%.1f M/S²" % (app.stats.accel*(1.0+custom.engine*.065)),"%d GRIP" % (app.stats.grip+custom.tires*5)]
-	for i in info.size():
-		_text(display,info[i],640+187*i,606,23,ICE)
+# --- Dialogs and story lines ------------------------------------------------
 
-func _event_details() -> void:
-	if focus >= EVENT_KEYS.size(): return
-	var key = EVENT_KEYS[focus]
-	var reward = Registry.TABLE[key].payout
-	var best = app.profile.best.get(key, 0.0)
-	_stripe(783,529,422,82,Color("081223e8"),16)
-	_text(bold,"WIN PRIZE",820,556,15,MUTE)
-	_text(display,P.money(reward),818,590,26,ICE)
-	_right(bold,"PERSONAL BEST",1178,556,15,MUTE)
-	_right(display,"%.2f S" % best if best > 0 else "--",1178,590,26)
+## Ask before something that cannot be undone. The safe answer is selected.
+func confirm(title: String, text: String, yes: String, action: Callable) -> void:
+	_dialog = {"title":title,"text":text,"yes":yes,"action":action,"choice":0}
+	app.effects.cue("tick")
+	queue_redraw()
 
-func _career() -> void:
-	var p = app.profile
-	_text(bold,"%d / 5 WON     •     +3,500 CR FIRST FOUR     •     +12,500 CR FINAL" % p.career,70,170,17,ICE,HORIZONTAL_ALIGNMENT_LEFT,490)
-	for i in P.TOURS.size():
-		var y = 213+i*51
-		var tint = ICE if i < p.career else (WHITE if i==p.career else MUTE)
-		_text(display,"0%d" % (i+1),70,y+13,21,tint)
-		_text(condensed,Registry.title(P.TOURS[i]).to_upper(),127,y+13,26,tint)
-		_right(bold,"WON" if i < p.career else ("NEXT" if i == p.career else "LOCKED"),483,y+11,15,tint)
-		draw_line(Vector2(70,y+28),Vector2(491,y+28),Color("98accc55"))
-	_stripe(621,564,580,64,Color("081628e5"))
-	_right(display,"%.1f KM     /     %d WINS     /     %d KM/H BEST" % [p.distance/1000,p.wins,roundi(p.max_speed)],1178,604,21,WHITE,525)
+func dialog_open() -> bool:
+	return not _dialog.is_empty()
 
-func _result() -> void:
-	var r = app.result
-	_text(bold,Registry.title(app.mode).to_upper()+"    /    %.2f SEC" % r.time,71,174,19,ICE)
-	if r.record: _text(bold,"PERSONAL BEST",400,174,17,ICE)
-	_text(body,r.detail,70,214,23,WHITE,HORIZONTAL_ALIGNMENT_LEFT,535)
-	_text(display,"+ "+P.money(r.payout+r.bonus),70,280,46)
-	if r.bonus: _text(bold,"INCLUDES "+P.money(r.bonus)+" CAREER BONUS",71,315,17,ICE)
+func _dialog_rects() -> Array:
+	return [Rect2(400,404,230,48),Rect2(650,404,230,48)]
 
-func _controls() -> void:
-	_text(bold,"ACTION",75,171,16,ICE)
-	_text(bold,"KEYBOARD",518,171,16,ICE)
-	_text(bold,"GAMEPAD",916,171,16,ICE)
-	var bindings = app.profile.record("bindings")
-	for i in HELP.size():
-		var row = HELP[i]
-		var y = 206+i*34
-		draw_line(Vector2(72,y-24),Vector2(1206,y-24),Color("9faccc33"))
-		var keys = []
-		var pads = []
-		for k in range(1,row.size()):
-			keys.append(Actions.key_name(row[k],bindings))
-			pads.append(Actions.pad_name(row[k],bindings))
-		_text(body,row[0],75,y,20)
-		_text(bold,"     ".join(keys),518,y,19,WHITE,HORIZONTAL_ALIGNMENT_LEFT,380)
-		_text(bold,"     ".join(pads),916,y,19,MUTE,HORIZONTAL_ALIGNMENT_LEFT,290)
+func _draw_dialog(extent: Rect2) -> void:
+	draw_rect(extent,Color("02060dc8"))
+	draw_rect(Rect2(370,238,540,244),Color("0a1626"))
+	draw_rect(Rect2(370,238,540,4),tone("red"))
+	_text(condensed,_dialog.title.to_upper(),400,292,36,WHITE,HORIZONTAL_ALIGNMENT_LEFT,480)
+	_para(body,_dialog.text,400,326,19,MUTE,480,3)
+	var rects = _dialog_rects()
+	for i in 2:
+		var active = _dialog.choice == i
+		_stripe(rects[i].position.x,rects[i].position.y,rects[i].size.x-9,48,tone("selected") if active else Color("16263d"))
+		_text(bold,["Cancel",_dialog.yes][i],rects[i].position.x+8,rects[i].position.y+31,20,WHITE,HORIZONTAL_ALIGNMENT_CENTER,rects[i].size.x-16)
 
-func _point(p: Vector2) -> Vector2:
-	return map_origin + p*map_unit
+func _close_dialog(accept: bool) -> void:
+	var action: Callable = _dialog.action
+	_dialog = {}
+	app.effects.cue("select")
+	if accept: action.call()
+	queue_redraw()
 
-func _map() -> void:
-	var network = app.roads
-	var bounds = Rect2(-535,-530,1070,1060)
-	for node in network.nodes: bounds = bounds.expand(node)
-	map_unit = minf((map_bounds.size.x-66)/bounds.size.x,(map_bounds.size.y-44)/bounds.size.y)
-	map_origin = map_bounds.get_center()-bounds.get_center()*map_unit
-	draw_rect(map_bounds,Color("0b2541"))
-	draw_rect(Rect2(_point(Vector2(-498,-492)),Vector2(991,988)*map_unit),Color("182a38"))
-	for edge in network.edges:
-		draw_line(_point(network.nodes[edge.x]),_point(network.nodes[edge.y]),Color("8394a7"),4,true)
-	var racing = app.activity != null
-	var route = app.activity.route if racing else app.nav.route
-	var target = app.activity.target if racing else app.nav.target
-	for i in range(1,route.size()): draw_line(_point(route[i-1]),_point(route[i]),ICE,5,true)
-	if target.is_finite():
-		draw_circle(_point(target),9,ICE)
-		draw_circle(_point(target),4,INK)
-	var car = _point(app.player.pos)
-	var dir = Vector2(-sin(app.player.yaw),-cos(app.player.yaw))
-	var right = Vector2(-dir.y,dir.x)
-	draw_circle(car,13,RED)
-	draw_colored_polygon(PackedVector2Array([car+dir*10,car-dir*7+right*7,car-dir*4,car-dir*7-right*7]),WHITE)
-	_text(display,"N",map_bounds.end.x-42,map_bounds.position.y+36,20)
-	_text(bold,network.district(app.player.pos).to_upper(),70,160,20,ICE)
-	if app.mode != "free": _text(body,"GPS destinations are available in Free drive.",70,215,19,MUTE)
-	elif target.is_finite(): _text(body,"Route active",72,532,18,ICE)
+## Show spoken lines, one at a time, then call "done". Esc skips the rest.
+func story(lines: Array, done: Callable) -> void:
+	if lines.is_empty():
+		done.call()
+		return
+	_story = {"lines":lines,"index":0,"done":done,"since":_age}
+	queue_redraw()
+
+func story_open() -> bool:
+	return not _story.is_empty()
+
+func _draw_story(extent: Rect2) -> void:
+	draw_rect(extent,Color("030813d0"))
+	var line: Array = _story.lines[_story.index]
+	var person: Dictionary = Drivers.TABLE.get(line[0],{})
+	draw_rect(Rect2(extent.position.x,398,extent.size.x,262),Color("08121ff6"))
+	draw_rect(Rect2(extent.position.x,398,extent.size.x,3),tone("red"))
+	Portrait.draw(self,line[0],Rect2(110,300,250,300))
+	_text(condensed,person.get("name",line[0]).to_upper(),400,452,38,WHITE,HORIZONTAL_ALIGNMENT_LEFT,500)
+	_text(bold,person.get("crew","").to_upper(),402,476,15,tone("ice"),HORIZONTAL_ALIGNMENT_LEFT,500)
+	# The line types itself out, unless motion is reduced.
+	var text: String = line[1]
+	if not option("reduced_motion") and audit == null: text = text.left(int((_age-_story.since)*65.0)+1)
+	_para(body,text,402,520,24,WHITE,760,4)
+	_right(bold,"%d / %d" % [_story.index+1,_story.lines.size()],1170,452,16,MUTE,100)
+	_hints.clear()
+	_footer([["ENTER","A","Continue","story_next"],["ESC","B","Skip","story_skip"]],"")
+
+func _advance_story(skip: bool) -> void:
+	var line: Array = _story.lines[_story.index]
+	if not skip and not option("reduced_motion") and (_age-_story.since)*65.0 < line[1].length():
+		_story.since = -1000.0 # first press completes the line
+		return
+	_story.index += 1
+	_story.since = _age
+	app.effects.cue("tick")
+	if skip or _story.index >= _story.lines.size():
+		var done: Callable = _story.done
+		_story = {}
+		done.call()
+
+# --- Input ------------------------------------------------------------------
 
 func _activate(key: String, delta: int = 1) -> void:
+	if key == "back" and custom() and custom().back(): return
 	if custom() and custom().activate(key,delta):
+		app.effects.cue("select")
 		_refresh_page()
 		return
-	if key == "category":
-		settings_tab = Settings.PAGES[posmod(Settings.PAGES.find(settings_tab)+delta,Settings.PAGES.size())]
-		app.effects.cue("tick")
-		_build()
-		return
-	if key.begins_with("place"):
-		var high = Vector2(0, app.roads.bridge_z)
-		app.set_destination([Vector2(-480,240),Vector2.ZERO,high,Vector2(480,0),Vector2(0,480)][int(key.right(1))])
-	elif key == "clear": app.set_destination(Vector2.INF)
-	else: app.command(key,delta)
+	if key == "fullscreen": app.change_setting("fullscreen",1)
+	else:
+		var before = page
+		app.command(key,delta)
+		if page == before: _refresh_page()
 
 ## Rebuild rows after a page changed its data, keeping the selection.
 func _refresh_page() -> void:
@@ -419,56 +573,121 @@ func _refresh_page() -> void:
 	_build()
 	for i in panel.size():
 		if panel[i].key == key: focus = i
+	_reveal()
 
 func _move(idx: int) -> void:
 	if idx == focus or panel.is_empty(): return
 	focus = posmod(idx,panel.size())
+	_reveal()
 	app.effects.cue("tick")
 
-func handle(event: InputEvent) -> void:
-	if panel.is_empty(): return
-	if event is InputEventMouse:
-		var at: Vector2 = (event.position-inset)/unit
-		var clicked = event is InputEventMouseButton and event.pressed
-		if clicked and event.button_index == MOUSE_BUTTON_RIGHT:
-			_activate("back")
-			return
-		if clicked and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-			_move(focus+(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
-			return
-		if page=="map" and app.mode=="free" and clicked and map_bounds.has_point(at): app.set_destination((at-map_origin)/map_unit)
-		for i in panel.size():
-			var row = panel[i]
-			if row.rect.has_point(at):
-				_move(i)
-				if clicked and event.button_index == MOUSE_BUTTON_LEFT:
-					_activate(row.key,-1 if row.adjustable and at.x < row.rect.end.x-154 else 1)
+func _pointer(event: InputEventMouse) -> void:
+	var at: Vector2 = (event.position-inset)/unit
+	var clicked = event is InputEventMouseButton and event.pressed
+	var left = clicked and event.button_index == MOUSE_BUTTON_LEFT
+	if left:
+		for hint in _hints:
+			if hint[0].has_point(at):
+				match hint[1]:
+					"story_next": _advance_story(false)
+					"story_skip": _advance_story(true)
+					_: _activate(hint[1])
 				return
+	if not _story.is_empty():
+		if left: _advance_story(false)
+		return
+	if not _dialog.is_empty():
+		var rects = _dialog_rects()
+		for i in 2:
+			if rects[i].has_point(at):
+				_dialog.choice = i
+				if left: _close_dialog(i == 1)
+				return
+		return
+	if clicked and event.button_index == MOUSE_BUTTON_RIGHT:
+		_activate("back")
+		return
+	if clicked and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		_move(clampi(focus+(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1),0,maxi(0,panel.size()-1)))
+		return
+	if left and not _tabs.is_empty():
+		var rects = _tab_rects()
+		for i in rects.size():
+			if rects[i].has_point(at):
+				if i != _tabs[1]: _tab(i-_tabs[1])
+				return
+	if not left and not event is InputEventMouseMotion: return
+	for i in panel.size():
+		var row = panel[i]
+		if row_shown(row) and row_rect(row).has_point(at):
+			_move(i)
+			if left: _activate(row.key,-1 if row.adjustable and at.x < row.rect.end.x-154 else 1)
+			return
+
+func _tab(step: int) -> void:
+	if not custom().tab(step): return
+	focus = 0
+	_scroll = 0.0
+	app.effects.cue("tick")
+	_build()
+
+func handle(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_pointer(event)
 		return
 	var code = 0
 	if event is InputEventKey and event.pressed:
 		code = event.keycode
 		if event.echo and code not in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]: return
-	elif event is InputEventJoypadButton and event.pressed:
+	elif event is InputEventJoypadButton:
+		if not event.pressed:
+			_held = 0
+			return
 		code = {JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,
-			JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_START:KEY_ESCAPE,JOY_BUTTON_BACK:KEY_M,
+			JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_START:KEY_ESCAPE,JOY_BUTTON_BACK:KEY_M,JOY_BUTTON_X:KEY_X,JOY_BUTTON_Y:KEY_Y,
 			JOY_BUTTON_LEFT_SHOULDER:KEY_Q,JOY_BUTTON_RIGHT_SHOULDER:KEY_E}.get(event.button_index,0)
+		_hold(code)
 	elif event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
 		if absf(event.axis_value)>.72 and stick_neutral[event.axis]:
 			stick_neutral[event.axis] = false
 			if event.axis == JOY_AXIS_LEFT_X: code = KEY_RIGHT if event.axis_value>0 else KEY_LEFT
 			else: code = KEY_DOWN if event.axis_value>0 else KEY_UP
+			_hold(code)
+		elif absf(event.axis_value)<.35 and _held in ([KEY_LEFT,KEY_RIGHT] if event.axis == JOY_AXIS_LEFT_X else [KEY_UP,KEY_DOWN]): _held = 0
+	_code(code)
+
+## Up and down repeat while a pad button is held, as a keyboard does by itself.
+func _hold(code: int) -> void:
+	_held = code if code in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT] else 0
+	_held_time = REPEAT_FIRST
+
+func _code(code: int) -> void:
+	if not _story.is_empty():
+		if code in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]: _advance_story(false)
+		elif code in [KEY_ESCAPE,KEY_BACKSPACE]: _advance_story(true)
+		return
+	if not _dialog.is_empty():
+		match code:
+			KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D,KEY_UP,KEY_DOWN: _dialog.choice = 1-_dialog.choice
+			KEY_ESCAPE,KEY_BACKSPACE: _close_dialog(false)
+			KEY_ENTER,KEY_KP_ENTER,KEY_SPACE: _close_dialog(_dialog.choice == 1)
+		return
 	match code:
 		KEY_ESCAPE,KEY_BACKSPACE: _activate("back")
 		KEY_M:
 			if page == "map": _activate("back")
+		KEY_Q,KEY_E: if custom(): _tab(-1 if code==KEY_Q else 1)
+	if panel.is_empty(): return
+	match code:
 		KEY_UP,KEY_W: _move(focus-1)
 		KEY_DOWN,KEY_S: _move(focus+1)
-		KEY_Q,KEY_E:
-			if page=="garage": _activate("car",-1 if code==KEY_Q else 1)
-			elif page=="settings":
-				focus = 0
-				_activate("category",-1 if code==KEY_Q else 1)
+		KEY_PAGEUP: _move(maxi(0,focus-6))
+		KEY_PAGEDOWN: _move(mini(panel.size()-1,focus+6))
+		KEY_HOME: _move(0)
+		KEY_END: _move(panel.size()-1)
 		KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D:
-			if panel[focus].adjustable: _activate(panel[focus].key,-1 if code in [KEY_LEFT,KEY_A] else 1)
+			var step = -1 if code in [KEY_LEFT,KEY_A] else 1
+			if panel[focus].adjustable: _activate(panel[focus].key,step)
+			elif custom(): custom().sideways(step)
 		KEY_ENTER,KEY_KP_ENTER,KEY_SPACE: _activate(panel[focus].key)
+		KEY_X,KEY_Y: if custom(): custom().extra("X" if code == KEY_X else "Y")
