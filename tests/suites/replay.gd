@@ -207,4 +207,42 @@ func _game(t) -> void:
 	game.command("back")
 	game.command("back")
 	t._check(game.game_state == "pause", "back leads to where the list was opened")
+	await _photo(t, game)
 	await t.close(game)
+
+
+func _photo(t, game) -> void:
+	game.command("resume")
+	game.command("photo")
+	var studio = game.module("photo")
+	var climate = game.climate
+	var before := [game.player.pos, climate.hour, climate.wet, climate.weather_mode, climate.clock_mode, climate.night, game.profile.settings.duplicate()]
+	await t.process_frame
+	t._check(game.camera.fov == 42.0 and game.interface.visible and not studio.open, "photo mode opens as before")
+	var orbit: float = game.camera.orbit
+	t._check(studio.handle(key(KEY_TAB)) and studio.open, "Tab opens the studio")
+	for i in studio.ROWS.size():
+		for turn in 3:
+			studio.handle(key(KEY_RIGHT))
+		await t.process_frame
+		var text: String = studio.value(studio.ROWS[studio.row][0])
+		if studio.ROWS[i][0] == "size":
+			t._check(climate.hour != before[1] and climate.weather_mode != before[3], "light and weather are previewed")
+			t._check(game.camera.environment != null and studio._depth != null and studio.fov > 42.0 and not game.player.visible, "lens, filter and hidden car are applied " + text)
+		studio.handle(key(KEY_DOWN))
+	t._check(studio.row == 0 and game.camera.environment == null and game.camera.fov == 42.0, "reset undoes every option")
+	t._check(is_equal_approx(game.camera.orbit, orbit), "choosing options does not turn the camera")
+	studio.adjust("camera", 1)
+	var good := true
+	for p: Vector3 in [Vector3(1e5, 1e5, 1e5), Vector3(-900, -50, 20), Vector3.ZERO]:
+		var q: Vector3 = studio.bound(p)
+		var car: Vector3 = game.player.global_position
+		good = good and Vector2(q.x - car.x, q.z - car.z).length() <= studio.FREE_RANGE + 0.1 and q.y > game.roads.altitude(Vector2(q.x, q.z)) and q.y <= car.y + studio.FREE_HEIGHT + 0.1
+	t._check(good, "the free camera keeps its limits")
+	for change in ["weather", "time", "filter", "aperture", "car"]:
+		studio.adjust(change, 1)
+	game.command("back")
+	var after := [game.player.pos, climate.hour, climate.wet, climate.weather_mode, climate.clock_mode, climate.night, game.profile.settings.duplicate()]
+	t._check(after == before, "leaving photo mode restores weather, time and settings")
+	await t.process_frame
+	t._check(game.game_state == "drive" and game.player.visible and game.camera.environment == null and studio._depth == null, "leaving photo mode restores the camera and car")
