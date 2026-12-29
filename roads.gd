@@ -1,9 +1,16 @@
 extends Node3D
-## Port Azure streets and the summit road. All coordinates are in metres (x, z).
+## Port Azure streets, the summit road and the wider road network. All
+## coordinates are in metres (x, z).
+##
+## Segment ids: the original city and ridge first, one per entry of "edges", then
+## everything in "net" (world/network.gd). Queries take an optional segment the
+## caller was on, so a car on a bridge or in a tunnel stays on its own level.
 
 const Batch = preload("res://road_mesh.gd")
 const Grid = preload("res://road_grid.gd")
 const Ridge = preload("res://road_ridge.gd")
+const Network = preload("res://world/network.gd")
+const Plan = preload("res://world/plan.gd")
 const LIMIT := 480.0
 const STEP := 160.0
 const HALF_WIDTH := 14.0
@@ -11,6 +18,8 @@ const CLEARANCE := 1.1
 const BRIDGE_HEIGHT := 42.0
 const BRIDGE_END := 150.0
 const CELL := 64.0
+## Roads further apart than this in height never exchange cars.
+const LEVEL := 3.6
 const TAR := Color("575e70")
 const RUBBER := Color("535a6b")
 const GUTTER := Color("414958")
@@ -24,10 +33,23 @@ var heights := PackedFloat32Array()
 var lengths := PackedFloat32Array()
 var sides := PackedVector3Array()
 var bridge_z: float
+var net := Network.new()
+## Every road outside the original city for maps: {"points", "kind", "deck", "name"}.
+## The original streets stay in nodes, edges and mountain.
+var map_lines: Array[Dictionary] = []
 
 var _graph := AStar2D.new()
 var _bins: Dictionary[Vector2i, PackedInt32Array] = {}
 var _mountain_start: int
+var _legacy: int # number of original segments; larger ids belong to net
+var _cells: Dictionary[Vector2i, PackedInt32Array] = {}
+var _stacked: Dictionary[Vector2i, bool] = {}
+var _everywhere := AStar2D.new()
+var _map_cells: Dictionary[Vector2i, PackedVector2Array] = {}
+var _P: PackedVector2Array
+var _D: PackedVector2Array
+var _L: PackedFloat32Array
+var _H: PackedFloat32Array
 var _direction := Vector2.UP
 var _asphalt: StandardMaterial3D
 var _stone: StandardMaterial3D
@@ -80,6 +102,91 @@ func _build_graph() -> void:
 		_graph.add_point(i, nodes[i])
 	for e in edges:
 		_graph.connect_points(e.x, e.y)
+	_legacy = edges.size()
+	_build_network()
+
+
+func _build_network() -> void:
+	net.build()
+	_P = net.points
+	_D = net.dirs
+	_L = net.lens
+	_H = net.halves
+	# Points of net follow the original junctions in the combined routing graph.
+	var base := nodes.size()
+	_everywhere.reserve_space(base + _P.size() + 2)
+	for i in base:
+		_everywhere.add_point(i, nodes[i])
+	for e in edges:
+		_everywhere.connect_points(e.x, e.y)
+	for i in _P.size():
+		var weight := 1.0
+		match net.links[net.owner[i]].kind:
+			Plan.HIGHWAY: weight = 0.72
+			Plan.DIRT, Plan.LOT: weight = 1.8
+			Plan.CIRCUIT: weight = 4.0
+		_everywhere.add_point(base + i, _P[i], weight)
+	for link in net.links:
+		for i in range(link.first, link.first + link.count - 1):
+			_everywhere.connect_points(base + i, base + i + 1, not link.one_way)
+	for joint in net.joints:
+		var ids := PackedInt32Array()
+		if joint.kind == Network.GATE:
+			ids.append(nodes.find(joint.pos))
+		for arm: Array in joint.arms:
+			var link := net.links[arm[0]]
+			ids.append(base + link.first + (link.count - 1 if arm[1] else 0))
+		for i in ids.size():
+			for j in i:
+				_everywhere.connect_points(ids[i], ids[j])
+	for link in net.links:
+		var line := PackedVector2Array()
+		var last := link.first + link.count - 1
+		for i in range(link.first, last + 1):
+			# Straight runs need only their ends on a map.
+			if i == link.first or i == last or absf(_D[i - 1].angle_to(_D[i])) > 0.02 or net.decks[i] != net.decks[i - 1]:
+				line.append(_P[i])
+		var middle := (link.first + last) >> 1
+		map_lines.append({"points": line, "kind": link.kind, "deck": net.decks[middle], "name": link.name})
+	for i in range(edges.size()):
+		_map_pair(nodes[edges[i].x], nodes[edges[i].y])
+	for line in map_lines:
+		var pts: PackedVector2Array = line.points
+		for i in range(1, pts.size()):
+			_map_pair(pts[i - 1], pts[i])
+
+
+func _map_pair(a: Vector2, b: Vector2) -> void:
+	var lo := Vector2i((a.min(b) / 512.0).floor())
+	var hi := Vector2i((a.max(b) / 512.0).floor())
+	for x in range(lo.x, hi.x + 1):
+		for y in range(lo.y, hi.y + 1):
+			var key := Vector2i(x, y)
+			if not _map_cells.has(key):
+				_map_cells[key] = PackedVector2Array()
+			_map_cells[key].append(a)
+			_map_cells[key].append(b)
+
+
+## Street centre lines around a point as pairs of ends, for the minimap.
+## A long street may appear twice. Cheap: joins at most nine cached lists.
+func map_near(p: Vector2, radius: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var lo := Vector2i(((p - Vector2(radius, radius)) / 512.0).floor())
+	var hi := Vector2i(((p + Vector2(radius, radius)) / 512.0).floor())
+	for x in range(lo.x, hi.x + 1):
+		for y in range(lo.y, hi.y + 1):
+			if _map_cells.has(Vector2i(x, y)):
+				out.append_array(_map_cells[Vector2i(x, y)])
+	return out
+
+
+## Area of the whole map, for full-screen maps.
+func map_bounds() -> Rect2:
+	var box := Rect2(-LIMIT, bridge_z, LIMIT * 2.0, LIMIT - bridge_z)
+	for link in net.links:
+		box = box.merge(link.box)
+	return box.grow(60.0)
 
 
 func _line_to(p: Vector2) -> void:
@@ -192,13 +299,171 @@ func _project(p: Vector2, edge: Vector2i) -> Vector2:
 	return Geometry2D.get_closest_point_to_segment(p, nodes[edge.x], nodes[edge.y])
 
 
-func closest(p: Vector2) -> Vector2:
-	return _project(p, edges[_edge(p)])
+## Every network segment that can win somewhere in a 64 m cell. Empty when the
+## original streets are nearest everywhere in it; starts with -1 when they may be.
+func _cell(key: Vector2i) -> PackedInt32Array:
+	var center := (Vector2(key) + Vector2(0.5, 0.5)) * CELL
+	var original := center.distance_to(_project(center, edges[_edge(center)])) - HALF_WIDTH
+	var best := original
+	var ids := PackedInt32Array()
+	var gaps := PackedFloat32Array()
+	for link in net.links:
+		var box := link.box
+		var out := (center - center.clamp(box.position, box.end)).length() - link.half
+		if out > best + CELL * 1.415:
+			continue
+		for i in range(link.first, link.first + link.count - 1):
+			var t := clampf((center - _P[i]).dot(_D[i]), 0.0, _L[i])
+			var d := center.distance_to(_P[i] + _D[i] * t) - _H[i]
+			if d <= best + CELL * 1.415:
+				ids.append(i)
+				gaps.append(d)
+				best = minf(best, d)
+	var entries := PackedInt32Array()
+	if original <= best + CELL * 1.415:
+		entries.append(-1)
+	var low := INF
+	var high := -INF
+	for k in ids.size():
+		if gaps[k] <= best + CELL * 1.415:
+			entries.append(ids[k])
+			if gaps[k] < CELL:
+				var h := net.height_at(ids[k], center)
+				low = minf(low, h)
+				high = maxf(high, h)
+	if entries.size() == 1 and entries[0] == -1:
+		entries.clear()
+	_cells[key] = entries
+	_stacked[key] = high - low > LEVEL
+	return entries
+
+
+## The road segment under a point, or the nearest one. Pass the segment the
+## caller was on to stay on that level where roads cross above each other.
+func segment_at(p: Vector2, hint := -1) -> int:
+	if absf(p.x) <= LIMIT and absf(p.y) <= LIMIT:
+		return _edge(p)
+	var here := hint - _legacy
+	if here >= 0 and net.alone[here] == 1:
+		var arm := p - _P[here]
+		var s := arm.dot(_D[here])
+		if s >= 0.0 and s <= _L[here] and absf(arm.cross(_D[here])) <= _H[here] + 0.5:
+			return hint
+	var key := Vector2i((p / CELL).floor())
+	var list := _cells[key] if _cells.has(key) else _cell(key)
+	if list.is_empty():
+		return _edge(p)
+	var guard := false
+	var level := 0.0
+	if here >= 0 and _stacked[key]:
+		var t := clampf((p - _P[here]).dot(_D[here]), 0.0, _L[here])
+		# A caller far from its old segment has been moved: start afresh.
+		if p.distance_to(_P[here] + _D[here] * t) < 40.0:
+			guard = true
+			level = net.height_at(here, p)
+	var best := INF
+	var result := -1
+	for i in list:
+		if i < 0:
+			var e := _edge(p)
+			if guard and absf(level) > LEVEL and p.y > -512.0:
+				continue
+			best = p.distance_to(_project(p, edges[e])) - HALF_WIDTH
+			result = e
+			continue
+		var t := clampf((p - _P[i]).dot(_D[i]), 0.0, _L[i])
+		var d := p.distance_to(_P[i] + _D[i] * t) - _H[i]
+		if d < best:
+			if guard and absf(net.height_at(i, p) - level) > LEVEL:
+				continue
+			best = d
+			result = _legacy + i
+	return result if result >= 0 else segment_at(p)
+
+
+func _snap(p: Vector2, id: int) -> Vector2:
+	if id < _legacy:
+		return _project(p, edges[id])
+	var i := id - _legacy
+	return _P[i] + _D[i] * clampf((p - _P[i]).dot(_D[i]), 0.0, _L[i])
+
+
+func closest(p: Vector2, hint := -1) -> Vector2:
+	if absf(p.x) <= LIMIT and absf(p.y) <= LIMIT:
+		return _project(p, edges[_edge(p)])
+	return _snap(p, segment_at(p, hint))
+
+
+## Half the width of the drivable surface of a segment.
+func half_width(id: int) -> float:
+	return HALF_WIDTH if id < _legacy else _H[id - _legacy]
+
+
+## Distance outside the nearest road edge; negative while on a road.
+func clearance(p: Vector2, hint := -1) -> float:
+	var id := segment_at(p, hint)
+	return p.distance_to(_snap(p, id)) - half_width(id)
+
+
+## Unit vector along a segment. One-way roads point with their traffic.
+func direction_of(id: int) -> Vector2:
+	if id < _legacy:
+		return nodes[edges[id].x].direction_to(nodes[edges[id].y])
+	return _D[id - _legacy]
+
+
+func is_one_way(id: int) -> bool:
+	return id >= _legacy and net.links[net.owner[id - _legacy]].one_way
+
+
+## "street", "highway", "bridge", "dirt" ... (Plan.CLASS_NAMES)
+func road_class(id: int) -> String:
+	if id < _mountain_start:
+		return "avenue"
+	if id < _legacy:
+		var a := mountain[id - _mountain_start]
+		var b := mountain[id - _mountain_start + 1]
+		return "bridge" if absf(a.x + b.x) * 0.5 < BRIDGE_END and a.y == bridge_z else "mountain"
+	var i := id - _legacy
+	if net.decks[i] != Network.GROUND:
+		return "bridge" if net.decks[i] == Network.BRIDGE else "tunnel"
+	return Plan.CLASS_NAMES[net.links[net.owner[i]].kind]
+
+
+func road_name(id: int) -> String:
+	if id >= _legacy:
+		return net.links[net.owner[id - _legacy]].name
+	return "Azure Ridge" if id >= _mountain_start else "Port Azure"
+
+
+## km/h
+func speed_limit(id: int) -> float:
+	return net.links[net.owner[id - _legacy]].limit if id >= _legacy else 60.0
+
+
+## x: tyre grip, y: rolling resistance in m/s^2, as vehicle_sim.gd expects.
+func surface_at(p: Vector2, hint := -1) -> Vector2:
+	if absf(p.x) <= LIMIT and absf(p.y) <= LIMIT:
+		return Vector2(1.0, 0.16)
+	var id := segment_at(p, hint)
+	if id < _legacy:
+		return Vector2(1.0, 0.16)
+	var data: Array = Plan.KINDS[net.links[net.owner[id - _legacy]].kind]
+	return Vector2(data[5], data[6])
+
+
+## Inside a tunnel, for lights, rain and sound.
+func in_tunnel(id: int) -> bool:
+	return id >= _legacy and net.decks[id - _legacy] == Network.TUNNEL
 
 
 # At a junction, choose the connected street best aligned with the car.
 # At the map edge only headings leading back onto asphalt are valid.
-func recovery_direction(point: Vector2, facing: Vector2) -> Vector2:
+func recovery_direction(point: Vector2, facing: Vector2, hint := -1) -> Vector2:
+	var id := segment_at(point, hint)
+	if id >= _legacy:
+		var along := _D[id - _legacy]
+		return -along if along.dot(facing) < 0.0 and not is_one_way(id) else along
 	var best = -INF
 	var result = facing
 	for edge in edges:
@@ -218,9 +483,13 @@ func recovery_direction(point: Vector2, facing: Vector2) -> Vector2:
 	return result
 
 
-func confine(p: Vector2) -> Vector2:
-	var q := closest(p)
-	return q + (p - q).limit_length(HALF_WIDTH - CLEARANCE)
+func confine(p: Vector2, hint := -1) -> Vector2:
+	if absf(p.x) <= LIMIT and absf(p.y) <= LIMIT:
+		var near := _project(p, edges[_edge(p)])
+		return near + (p - near).limit_length(HALF_WIDTH - CLEARANCE)
+	var id := segment_at(p, hint)
+	var q := _snap(p, id)
+	return q + (p - q).limit_length((HALF_WIDTH if id < _legacy else _H[id - _legacy]) - CLEARANCE)
 
 
 func _station(p: Vector2, i: int) -> float:
@@ -246,14 +515,28 @@ func ridge_height(p: Vector2, i: int) -> float:
 	return lerpf(heights[i], heights[i + 1], clampf(t, 0.0, 1.0))
 
 
-func altitude(p: Vector2) -> float:
-	if p.y >= -512.0:
+func altitude(p: Vector2, hint := -1) -> float:
+	if absf(p.x) <= LIMIT and absf(p.y) <= LIMIT:
 		return 0.0
-	var i := _edge(p) - _mountain_start
-	return ridge_height(p, i) if i >= 0 else 0.0
+	return height_on(p, segment_at(p, hint))
+
+
+## Height of a known segment's surface at a point.
+func height_on(p: Vector2, id: int) -> float:
+	if id >= _legacy:
+		return net.height_at(id - _legacy, p)
+	if p.y >= -512.0 or id < _mountain_start:
+		return 0.0
+	return ridge_height(p, id - _mountain_start)
 
 
 func district(p: Vector2) -> String:
+	if absf(p.x) > 520.0 or p.y > 500.0 or p.y < -860.0:
+		var i := Plan.district(p)
+		if i >= 0:
+			return Plan.DISTRICTS[i][0]
+		if p.x < -900.0:
+			return "Bay Bridge"
 	if p.y < -500.0:
 		if absf(p.x) < BRIDGE_END and absf(p.y - bridge_z) < 24.0:
 			return "Skyline Bridge"
@@ -269,9 +552,13 @@ func district(p: Vector2) -> String:
 	return "Port Azure"
 
 
-func route(a: Vector2, b: Vector2) -> PackedVector2Array:
-	var e := edges[_edge(a)]
-	var f := edges[_edge(b)]
+func route(a: Vector2, b: Vector2, hint_a := -1, hint_b := -1) -> PackedVector2Array:
+	var from := segment_at(a, hint_a)
+	var to := segment_at(b, hint_b)
+	if from >= _legacy or to >= _legacy:
+		return _long_route(a, b, from, to)
+	var e := edges[from]
+	var f := edges[to]
 	var start := _project(a, e)
 	var finish := _project(b, f)
 	if start == finish:
@@ -294,6 +581,43 @@ func route(a: Vector2, b: Vector2) -> PackedVector2Array:
 	var result := PackedVector2Array()
 	for point in points:
 		if result.is_empty() or point != result[-1]:
+			result.append(point)
+	return result
+
+
+func _long_route(a: Vector2, b: Vector2, from: int, to: int) -> PackedVector2Array:
+	var start := _snap(a, from)
+	var finish := _snap(b, to)
+	if start.is_equal_approx(finish):
+		return PackedVector2Array([start])
+	var forward := direction_of(from)
+	if from == to and (not is_one_way(from) or (finish - start).dot(forward) > 0.0):
+		return PackedVector2Array([start, finish])
+	var base := nodes.size()
+	var s := base + _P.size()
+	var t := s + 1
+	_everywhere.add_point(s, start)
+	_everywhere.add_point(t, finish)
+	if from < _legacy:
+		_everywhere.connect_points(s, edges[from].x, false)
+		_everywhere.connect_points(s, edges[from].y, false)
+	else:
+		_everywhere.connect_points(s, base + from - _legacy + 1, false)
+		if not is_one_way(from):
+			_everywhere.connect_points(s, base + from - _legacy, false)
+	if to < _legacy:
+		_everywhere.connect_points(edges[to].x, t, false)
+		_everywhere.connect_points(edges[to].y, t, false)
+	else:
+		_everywhere.connect_points(base + to - _legacy, t, false)
+		if not is_one_way(to):
+			_everywhere.connect_points(base + to - _legacy + 1, t, false)
+	var found := _everywhere.get_point_path(s, t)
+	_everywhere.remove_point(t)
+	_everywhere.remove_point(s)
+	var result := PackedVector2Array()
+	for point in found:
+		if result.is_empty() or point.distance_squared_to(result[-1]) > 0.01:
 			result.append(point)
 	return result
 

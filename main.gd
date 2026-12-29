@@ -486,8 +486,8 @@ func _controls() -> Dictionary:
 		"clutch":Input.get_action_strength("clutch"), "shift":shift, "wet":climate.wet}
 
 func _recover_free_drive() -> bool:
-	var point: Vector2 = roads.closest(player.pos)
-	var forward: Vector2 = roads.recovery_direction(point, Vector2.UP.rotated(-player.yaw))
+	var point: Vector2 = roads.closest(player.pos, player.sim.segment)
+	var forward: Vector2 = roads.recovery_direction(point, Vector2.UP.rotated(-player.yaw), player.sim.segment)
 	var right = Vector2(-forward.y, forward.x)
 	var vehicles = traffic.traffic_positions + traffic.cop_positions
 	for lane in [3.5, 10.5, -3.5, -10.5]:

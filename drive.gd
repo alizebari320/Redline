@@ -95,8 +95,8 @@ func _update_pose() -> void:
 ## Stand any car node on the road where its simulation says it is.
 static func pose(node: Node3D, car: Sim, roads) -> void:
 	var half := car.forward() * (0.5 * car.spec.wheelbase)
-	var front: float = roads.altitude(car.pos + half)
-	var rear: float = roads.altitude(car.pos - half)
-	var ground: float = roads.altitude(car.pos)
+	var front: float = car.ground_at(car.pos + half)
+	var rear: float = car.ground_at(car.pos - half)
+	var ground: float = car.ground_at(car.pos)
 	node.position = Vector3(car.pos.x, maxf(ground, (front + rear) * 0.5), car.pos.y)
 	node.rotation = Vector3(atan2(front - rear, car.spec.wheelbase), car.yaw, 0.0)
