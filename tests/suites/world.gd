@@ -5,6 +5,9 @@ const Plan = preload("res://world/plan.gd")
 const Network = preload("res://world/network.gd")
 const Sim = preload("res://vehicles/vehicle_sim.gd")
 const Catalog = preload("res://vehicles/catalog.gd")
+const Terrain = preload("res://world/terrain.gd")
+const Lots = preload("res://world/lots.gd")
+const Chunk = preload("res://world/chunk.gd")
 const DT := 1.0 / 60.0
 
 var t
@@ -22,6 +25,9 @@ func run(harness) -> void:
 	_levels()
 	_routes()
 	_drive()
+	_mouths()
+	_paved()
+	await _stream()
 
 
 ## The first city and the ridge answer every query as they always did.
@@ -199,3 +205,155 @@ func _drive() -> void:
 			copy.setup(roads, Catalog.spec(0))
 			copy.restore(car.snapshot())
 			t._check(copy.segment == car.segment and copy.ground_at(copy.pos) == car.ground_at(car.pos), "a snapshot keeps the road level")
+
+
+## A car on a city street passes the mouth of a new road without being caught
+## by it, at speed, both ways, also when it drifts into the mouth.
+func _mouths() -> void:
+	var tried := 0
+	var caught := ""
+	for joint in net.joints:
+		if joint.kind != Network.GATE: continue
+		var out: Vector2 = net.bearing(joint.arms[0])
+		for side: float in [-1.0, 1.0]:
+			var way := Vector2(-out.y, out.x) * side
+			var from: Vector2 = joint.pos - way * 70.0
+			var to: Vector2 = joint.pos + way * 70.0
+			if roads.closest(from).distance_to(from) > 1.0 or roads.closest(to).distance_to(to) > 1.0:
+				continue # a corner of the city: the street does not run past
+			for drift: float in [0.0, 5.0, 11.0]:
+				for speed: float in [20.0, 45.0, 75.0]:
+					var car := Sim.new()
+					car.setup(roads, Catalog.spec(0))
+					car.place(from + out * drift, atan2(-way.x, -way.y))
+					car.velocity = way * speed
+					for frame in 60 * 8:
+						car.advance(DT, {"gas": 0.6, "steer": 0.0})
+						if (car.pos - to).dot(way) > 0.0: break
+					tried += 1
+					if (car.pos - to).dot(way) < 0.0 or absf((car.pos - to).dot(out)) > 15.0:
+						caught = "%s at %.0f m/s, %.0f m off centre: ends at %s" % [joint.key, speed, drift, car.pos]
+	t._check(tried >= 60 and caught == "", "cars pass every gate mouth freely (%d runs) %s" % [tried, caught])
+
+
+## Every road has a surface to drive on and ground under it, and no hill,
+## wall or building stands on it.
+func _paved() -> void:
+	var world := {"net": net, "terrain": Terrain.new(), "lots": Lots.new()}
+	world.terrain.build(roads)
+	world.lots.build(net, world.terrain)
+	var poking := 0
+	var hollow := ""
+	for i in net.points.size():
+		if net.lens[i] == 0.0 or net.decks[i] != Network.GROUND: continue
+		var mid: Vector2 = net.points[i].lerp(net.points[i + 1], 0.5)
+		var h: float = (net.heights[i] + net.heights[i + 1]) * 0.5
+		for offset: float in [-1.0, 0.0, 1.0]:
+			var ground: float = world.terrain.height(mid + net.sides[i] * net.halves[i] * offset)
+			if ground > h - 0.05: poking += 1
+			if ground < h - 1.0: hollow = "%s %.1f" % [mid, ground - h]
+	t._check(poking == 0 and hollow == "", "the land meets every road (%d poke through) %s" % [poking, hollow])
+	var keys := {}
+	for i in net.points.size():
+		if net.lens[i] > 0.0: keys[Lots._chunk((net.points[i] + net.points[i + 1]) * 0.5)] = true
+	var builders: Array[Chunk] = []
+	var tasks := PackedInt64Array()
+	for key: Vector2i in keys:
+		builders.append(Chunk.new(key, true, world))
+		tasks.append(WorkerThreadPool.add_task(builders[-1].run))
+	for task in tasks: WorkerThreadPool.wait_for_task_completion(task)
+	var cells := {}
+	var slowest := 0
+	var most := 0
+	for builder in builders:
+		slowest = maxi(slowest, builder.cost)
+		for part: Array in builder.surfaces:
+			var points: PackedVector3Array = part[0][Mesh.ARRAY_VERTEX]
+			most = maxi(most, points.size())
+			if part[1] != "asphalt": continue
+			var order: PackedInt32Array = part[0][Mesh.ARRAY_INDEX] if part[0][Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(points.size()))
+			for k in range(0, order.size(), 3):
+				var tri := [points[order[k]], points[order[k + 1]], points[order[k + 2]]]
+				var low := Vector2i((Vector2(minf(tri[0].x, minf(tri[1].x, tri[2].x)), minf(tri[0].z, minf(tri[1].z, tri[2].z))) / 16.0).floor())
+				var high := Vector2i((Vector2(maxf(tri[0].x, maxf(tri[1].x, tri[2].x)), maxf(tri[0].z, maxf(tri[1].z, tri[2].z))) / 16.0).floor())
+				for x in range(low.x, high.x + 1):
+					for y in range(low.y, high.y + 1):
+						var cell := Vector2i(x, y)
+						if not cells.has(cell): cells[cell] = []
+						cells[cell].append(tri)
+	var bare := 0
+	var tested := 0
+	for i in range(0, net.points.size()):
+		if net.lens[i] == 0.0: continue
+		for offset: float in [-0.7, 0.07, 0.7]:
+			var p: Vector2 = net.points[i].lerp(net.points[i + 1], 0.47) + net.sides[i] * net.halves[i] * offset
+			if roads.half_width(roads.segment_at(p, i)) == 0.0: continue
+			var h: float = net.height_at(i, p)
+			tested += 1
+			if not _over(cells.get(Vector2i((p / 16.0).floor()), []), p, h):
+				if maxf(absf(p.x), absf(p.y)) < 494.5: continue # laid by the original city
+				bare += 1
+				if bare < 6: print("NOTE no surface at ", p, " h ", snappedf(h, 0.1), " ", net.links[net.owner[i]].name, " ", Plan.CLASS_NAMES[net.links[net.owner[i]].kind])
+	t._check(tested > 9000 and bare == 0, "all roads are paved (%d of %d points bare)" % [bare, tested])
+	print("NOTE %d squares, slowest %d ms, largest surface %d vertices" % [builders.size(), slowest / 1000, most])
+
+
+static func _over(list: Array, p: Vector2, h: float) -> bool:
+	for tri: Array in list:
+		var a := Vector2(tri[0].x, tri[0].z)
+		var b := Vector2(tri[1].x, tri[1].z)
+		var c := Vector2(tri[2].x, tri[2].z)
+		var area := (b - a).cross(c - a)
+		if absf(area) < 0.0001: continue
+		var u := (p - a).cross(c - a) / area
+		var v := (b - a).cross(p - a) / area
+		if u < -0.001 or v < -0.001 or u + v > 1.001: continue
+		if absf(tri[0].y + (tri[1].y - tri[0].y) * u + (tri[2].y - tri[0].y) * v - h) < 0.35: return true
+	return false
+
+
+## Loading around the player: across the map at speed and after teleports.
+func _stream() -> void:
+	var game = await t.launch()
+	var world = game.module("streamer")
+	t._check(world != null and world.counts().x > 0, "the map around the menu car is loaded")
+	game.start_mode("free")
+	game.player.teleport(Vector2(810.8, 1100), 0.0)
+	await t.process_frame
+	await t.process_frame
+	t._check(_complete(game, world), "detail is there right after a jump")
+	# North along the ring at 95 m/s, moving the car directly.
+	var holes := 0
+	var peak := 0
+	game.player.sim.velocity = Vector2(0, -95)
+	for step in 60 * 14:
+		var p: Vector2 = game.player.pos + Vector2(0, -95.0 / 60.0)
+		game.player.teleport(p, 0.0)
+		await t.process_frame
+		if step % 10 == 0 and not _complete(game, world): holes += 1
+		peak = maxi(peak, world.get_child_count())
+	t._check(holes == 0, "no hole or coarse ground near a car at 342 km/h (%d of 84)" % holes)
+	t._check(peak < 190, "squares behind are dropped (%d at most)" % peak)
+	var before := 0
+	for turn in 3:
+		for p: Vector2 in [Vector2(-600, 1300), Vector2(1800, -1500), Vector2(0, 0), Vector2(-990, 300), Vector2(1500, 1200)]:
+			game.player.teleport(p, 0.0)
+			await t.process_frame
+			await t.process_frame
+			if not _complete(game, world): holes += 1
+		for i in 3000:
+			await t.process_frame
+			if world.settled(): break
+			OS.delay_msec(1) # the workers need real time, not frames
+		if turn == 0: before = world.get_child_count()
+	t._check(holes == 0, "teleports land on finished ground (%d of 15 did not)" % holes)
+	t._check(world.settled(), "loading comes to rest")
+	t._check(world.get_child_count() == before, "teleports leave nothing behind (%d, %d squares)" % [before, world.get_child_count()])
+	await t.close(game)
+
+
+static func _complete(game, world) -> bool:
+	var p: Vector2 = game.player.pos
+	for key: Vector2i in world._squares:
+		if world._distance(key, p) < 90.0 and world._squares[key].shown != 2: return false
+	return world._squares.has(Lots._chunk(p))

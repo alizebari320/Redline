@@ -133,3 +133,43 @@ func shot_joins() -> void:
 		place(stop[1], stop[2])
 		await frames(4)
 		await snap("join-" + stop[0])
+
+## Look along a road of the wider map from the driver's seat.
+func road(label: String, p: Vector2, yaw: float, wait := 6) -> void:
+	place(p, yaw)
+	var world = game.module("streamer")
+	for i in 600:
+		await process_frame
+		if world.settled(): break
+	await frames(wait)
+	await snap(label)
+
+## The same spot from high above.
+func above(label: String, p: Vector2, height: float, tilt := 0.0) -> void:
+	place(p, 0.0)
+	var world = game.module("streamer")
+	for i in 600:
+		await process_frame
+		if world.settled(): break
+	var eye := Camera3D.new()
+	game.add_child(eye)
+	eye.far = 6000
+	eye.fov = 60
+	eye.look_at_from_position(Vector3(p.x, height, p.y + height * tilt + 0.1), Vector3(p.x, 0, p.y))
+	eye.current = true
+	game.climate.atmosphere.fog_enabled = false
+	await frames(2)
+	await snap(label)
+	game.climate.atmosphere.fog_enabled = true
+	game.camera.current = true
+	eye.free()
+
+func shot_ring() -> void:
+	await roam(1)
+	await road("ring-east-gate", Vector2(470, 3.5), -PI / 2)
+	await road("ring-under", Vector2(700, 3.5), -PI / 2)
+	await road("ring-road", Vector2(810.8, 330), 0)
+	await road("ring-tunnel", Vector2(-160, -1409), -PI / 2)
+	await road("ring-inside", Vector2(100, -1409), -PI / 2)
+	await road("ring-bay", Vector2(-989, 300), 0)
+	await above("ring-interchange", Vector2(800, 0), 420, 0.6)

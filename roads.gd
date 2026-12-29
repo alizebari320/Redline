@@ -55,8 +55,9 @@ var _asphalt: StandardMaterial3D
 var _stone: StandardMaterial3D
 var _paint: StandardMaterial3D
 var _lamps: StandardMaterial3D
-var _signals: MeshInstance3D
+var _signals: Array[MeshInstance3D] = []
 var _signal_axis := 0
+var _signal_off: StandardMaterial3D
 var asphalt: Batch
 var stone: Batch
 var paint: Batch
@@ -677,12 +678,24 @@ func submit_signals(lenses: Array[Batch]) -> void:
 	var mesh := ArrayMesh.new()
 	for batch in lenses:
 		batch.submit(mesh, off)
-	_signals = MeshInstance3D.new()
-	_signals.name = "TrafficSignals"
-	_signals.mesh = mesh
-	_signals.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_signals)
-	_apply_signals()
+	var lights := MeshInstance3D.new()
+	lights.name = "TrafficSignals"
+	lights.mesh = mesh
+	lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lights)
+	_signal_off = off
+	add_signals(lights)
+
+
+## Lamp surfaces in the order red, green for north/south, then for east/west.
+## They follow the common phase until removed.
+func add_signals(lights: MeshInstance3D) -> void:
+	_signals.append(lights)
+	_light(lights)
+
+
+func remove_signals(lights: MeshInstance3D) -> void:
+	_signals.erase(lights)
 
 
 func set_signals(axis: int) -> void:
@@ -690,15 +703,15 @@ func set_signals(axis: int) -> void:
 	if axis == _signal_axis:
 		return
 	_signal_axis = axis
-	if _signals != null:
-		_apply_signals()
+	for lights in _signals:
+		_light(lights)
 
 
-func _apply_signals() -> void:
+func _light(lights: MeshInstance3D) -> void:
 	for axis in 2:
 		var go := axis == _signal_axis
-		_signals.set_surface_override_material(axis * 2, null if go else _lamps)
-		_signals.set_surface_override_material(axis * 2 + 1, _lamps if go else null)
+		lights.set_surface_override_material(axis * 2, null if go else _lamps)
+		lights.set_surface_override_material(axis * 2 + 1, _lamps if go else null)
 
 
 func _begin_sector() -> void:

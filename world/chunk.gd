@@ -1,0 +1,225 @@
+extends RefCounted
+## Builds everything in one 256 m square of the map as plain arrays. run() is safe
+## on a worker thread; world/streamer.gd turns the result into nodes.
+
+const Network = preload("res://world/network.gd")
+const Terrain = preload("res://world/terrain.gd")
+const Pavement = preload("res://world/pavement.gd")
+const Plan = preload("res://world/plan.gd")
+const Kit = preload("res://world/kit.gd")
+const Lots = preload("res://world/lots.gd")
+const Buildings = preload("res://world/buildings.gd")
+const Landmarks = preload("res://world/landmarks.gd")
+const Batch = preload("res://road_mesh.gd")
+const SIZE := 256.0
+const FINE := 20 # terrain cells across a near chunk
+const COARSE := 6
+## Trees tried per chunk, by district style.
+const PLANTS := [0, 5, 34, 30, 10, 62, 26, 150, 210]
+
+var key: Vector2i
+var detailed: bool
+var net: Network
+var terrain: Terrain
+var lots: Lots
+## [surface arrays, material name], ready for ArrayMesh.
+var surfaces: Array = []
+var lenses: Array = []
+## Instance kind -> MultiMesh buffer of 12 floats each.
+var instances: Dictionary[String, PackedFloat32Array] = {}
+var cost := 0 # microseconds spent
+
+
+func _init(chunk: Vector2i, near: bool, world) -> void:
+	key = chunk
+	detailed = near
+	net = world.net
+	terrain = world.terrain
+	lots = world.lots
+
+
+func run() -> void:
+	var began := Time.get_ticks_usec()
+	var corner := Vector2(key) * SIZE
+	var ground := Batch.new()
+	_land(ground, corner)
+	var road := Pavement.new()
+	road.net = net
+	road.terrain = terrain
+	var kit := Kit.new()
+	var area := Rect2(corner, Vector2(SIZE, SIZE))
+	for i: int in lots.segments_in(key):
+		if detailed:
+			road.segment(i)
+		else:
+			road.far(i)
+	if detailed:
+		for joint: Network.Joint in lots.joints_in(key):
+			road.joint(joint)
+		for circle in net.circles:
+			if area.has_point(circle.pos):
+				road.circle(circle)
+		for link in net.links:
+			if link.kind == Plan.LOT and area.has_point(net.points[link.first]):
+				road.lot(link)
+	for lot: Lots.Lot in lots.in_chunk(key):
+		kit.rng.seed = lot.mark
+		kit.place(Vector3(lot.pos.x, lot.height, lot.pos.y), lot.yaw)
+		if detailed:
+			Buildings.build(kit, lot, self)
+		else:
+			Buildings.far(kit, lot)
+	kit.at = Transform3D.IDENTITY
+	Landmarks.build(kit, area, detailed, self)
+	_plants(corner, kit.rng)
+	for post: Array in road.posts:
+		add("lamp", post[0], post[1])
+	_store(ground, "ground")
+	_store(road.asphalt, "asphalt")
+	_store(road.paint, "paint")
+	_store(road.lamps, "lamps")
+	if not road.lenses[0].is_empty() or not road.lenses[2].is_empty():
+		for lens in road.lenses:
+			# Every axis needs a surface, even an invisible one.
+			if lens.is_empty():
+				var hidden := Vector3(corner.x, -90, corner.y)
+				lens.quad(hidden, hidden, hidden, hidden, Color.BLACK)
+			lenses.append(lens.surface())
+	_store(road.stone, "stone")
+	if not kit.empty():
+		surfaces.append([kit.take(), "city"])
+	cost = Time.get_ticks_usec() - began
+
+
+func _store(batch: Batch, material: String) -> void:
+	if not batch.is_empty():
+		surfaces.append([batch.surface(material == "asphalt"), material])
+
+
+## Place one instance of a shared model.
+func add(kind: String, p: Vector3, yaw: float, scale := Vector3.ONE) -> void:
+	if not instances.has(kind):
+		instances[kind] = PackedFloat32Array()
+	var c := cos(yaw)
+	var s := sin(yaw)
+	instances[kind].append_array(PackedFloat32Array([c * scale.x, 0.0, s * scale.z, p.x, 0.0, scale.y, 0.0, p.y, -s * scale.x, 0.0, c * scale.z, p.z]))
+
+
+static func _downtown(a: Vector3, b: Vector3) -> bool:
+	return maxf(maxf(absf(a.x), absf(b.x)), maxf(absf(a.z), absf(b.z))) < 494.0
+
+
+func _land(batch: Batch, corner: Vector2) -> void:
+	var cells := FINE if detailed else COARSE
+	var step := SIZE / cells
+	var n := cells + 1
+	var points := PackedVector3Array()
+	points.resize(n * n)
+	var highest := -INF
+	for z in n:
+		for x in n:
+			var p := corner + Vector2(x, z) * step
+			var h := terrain.height(p, not detailed)
+			highest = maxf(highest, h)
+			points[z * n + x] = Vector3(p.x, h, p.y)
+	if highest < -6.0:
+		return # open sea
+	for z in cells:
+		for x in cells:
+			var a := points[z * n + x]
+			var b := points[z * n + x + 1]
+			var c := points[(z + 1) * n + x]
+			var d := points[(z + 1) * n + x + 1]
+			if maxf(maxf(a.y, b.y), maxf(c.y, d.y)) < -7.5 or _downtown(a, d):
+				continue # deep water, or the original city, which has its own ground
+			# Alternate the diagonal so slopes do not look combed.
+			if (x + z) % 2 == 0:
+				_face(batch, a, b, c)
+				_face(batch, b, d, c)
+			else:
+				_face(batch, a, b, d)
+				_face(batch, a, d, c)
+	# A skirt hides cracks against neighbours of another detail level.
+	var deep := Vector3.DOWN * (3.0 if detailed else 14.0)
+	for k in cells:
+		for edge: Array in [[k, k + 1], [cells * n + k, cells * n + k + 1], [k * n, (k + 1) * n], [k * n + cells, (k + 1) * n + cells]]:
+			var a := points[edge[0]]
+			var b := points[edge[1]]
+			if maxf(a.y, b.y) < -7.0 or _downtown(a, b):
+				continue
+			var tint := terrain.tint(Vector2(a.x, a.z), a.y, 1.0, Plan.style(Vector2(a.x, a.z)))
+			batch.quad(a, b, b + deep, a + deep, tint)
+
+
+func _face(batch: Batch, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var mid := (a + b + c) / 3.0
+	var flat := Vector2(mid.x, mid.z)
+	var up := absf((b - a).cross(c - a).normalized().y)
+	if detailed and up < 0.93 and _in_portal(flat, mid.y):
+		return
+	# Blend the borders between districts.
+	var shift := Vector2(terrain._fine.get_noise_2dv(flat), terrain._fine.get_noise_2dv(flat + Vector2(900, 0))) * 34.0
+	batch.triangle(a, c, b, terrain.tint(flat, mid.y, up, Plan.style(flat + shift)))
+
+
+## The hillside must not close the mouth of a tunnel.
+func _in_portal(p: Vector2, h: float) -> bool:
+	for i in net.near(p):
+		if net.decks[i] == Network.BRIDGE:
+			continue
+		var s := (p - net.points[i]).dot(net.dirs[i])
+		if s < -1.0 or s > net.lens[i] + 1.0:
+			continue
+		if absf((p - net.points[i]).cross(net.dirs[i])) > net.halves[i] + 6.0:
+			continue
+		var road := net.height_at(i, p)
+		if h > road - 0.25 and h < road + 10.5:
+			for j in range(maxi(i - 2, 0), mini(i + 3, net.points.size())):
+				if net.decks[j] == Network.TUNNEL and net.owner[j] == net.owner[i]:
+					return true
+	return false
+
+
+func _plants(corner: Vector2, rng: RandomNumberGenerator) -> void:
+	rng.seed = key.x * 8887 + key.y * 104729
+	var tries: int = PLANTS[Plan.style(corner + Vector2(SIZE, SIZE) * 0.5)]
+	for k in tries:
+		var p := corner + Vector2(rng.randf(), rng.randf()) * SIZE
+		var size := rng.randf_range(0.75, 1.3)
+		var tall := size * rng.randf_range(0.85, 1.2)
+		var yaw := rng.randf_range(0.0, TAU)
+		var pick := rng.randf()
+		if not detailed and k % 3 != 0:
+			continue
+		var style := Plan.style(p)
+		if absf(p.x) < 512.0 and absf(p.y) < 512.0:
+			continue
+		if terrain.shore(p) < (14.0 if style == Plan.BEACH else 26.0):
+			continue
+		if net.clearance(p) < (4.5 if style != Plan.PORT else 7.0) or lots.covers(p, 2.5) or terrain.ridge_gap(p) < 5.0:
+			continue
+		var h := terrain.height(p)
+		if h < -0.8 or h > 236.0 + 14.0 * pick:
+			continue
+		var kind := "tree"
+		match style:
+			Plan.BEACH:
+				kind = "palm" if pick < 0.8 else "bush"
+			Plan.PORT:
+				kind = "bush"
+			Plan.ALPINE:
+				kind = "pine" if pick < 0.93 else "rock"
+			Plan.FOREST:
+				kind = "pine" if pick < 0.74 else ("birch" if pick < 0.94 else "rock")
+			Plan.FARM:
+				if Terrain.crop(Terrain.plot(p)) < 5 and pick < 0.8:
+					continue
+				kind = "tree" if pick > 0.3 else "bush"
+			Plan.SUBURB, Plan.MARKET:
+				kind = "tree" if pick < 0.7 else ("bush" if pick < 0.88 else "birch")
+		if not detailed:
+			if kind in ["bush", "rock"]:
+				continue
+			kind = "far_pine" if kind == "pine" else "far_tree"
+			size *= 1.25
+		add(kind, Vector3(p.x, h - 0.15, p.y), yaw, Vector3(size, tall, size))

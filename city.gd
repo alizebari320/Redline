@@ -155,7 +155,6 @@ func setup() -> void:
 			_block(i, j)
 			_flush("Block_%d_%d" % [i, j])
 	_coast()
-	_hills()
 	_lamp_model()
 	_scatter("BoulevardLights", _lamps)
 	_palm_model()
@@ -621,7 +620,8 @@ func _tree_model() -> void:
 
 
 func _coast() -> void:
-	_plane(Vector3(-1552, -1.62, 552), 2100, 2100, Color.WHITE)
+	# One sheet under the whole map; the land rises above it.
+	_plane(Vector3(300, -1.62, -200), 11000, 11000, Color.WHITE)
 	_flush("Pacific", true)
 	_box(Vector3(-500, -1.24, 0), Vector3(4, 2.3, 996), Color("9da3ab"))
 	_box(Vector3(-501.76, .15, 0), Vector3(.48, .54, 996), STEEL)
@@ -730,37 +730,3 @@ func _crane(p: Vector3) -> void:
 		var end = top - SOUTH * 42 + EAST * offset
 		_beam(end + UP * 2, end - UP * 12, .16, INK)
 	_box(top - SOUTH * 42 - UP * 12, Vector3(4.1, 1.17, 2.4), GOLD, -.44, true)
-
-
-func _hills() -> void:
-	# The road mesh owns everything north of the grid, including the ridge.
-	_plane(Vector3(998, -.1, 500), 1000, 1996, Color("5e816f"))
-	_plane(Vector3(-2, -.1, 998), 1000, 1000, Color("637f72"))
-	for n in [EAST, SOUTH]:
-		var along = UP.cross(n)
-		for k in range(-464, 470, 26):
-			var point = n * 502 + along * k - UP * .1
-			_plant(point, k % 3 == 0)
-			if k % 4 == 0:
-				_place_lamp(point - n * 1.7 - along * 9, -n)
-		for row in 3:
-			var normal = n * (536 + 144 * row)
-			var lateral = SOUTH if n == EAST else EAST
-			var shade = [Color("567469"), Color("526587"), Color("596593")][row]
-			var step_size = 64 + 24 * row
-			for k in range(-498, 1000, step_size):
-				var start = normal + lateral * k
-				var end = start + lateral * step_size
-				var peak = start + lateral * _rng.randf_range(12, step_size - 9) + n * _rng.randf_range(35, 91)
-				peak.y = _rng.randf_range(19, 45) * (1.0 + row * 1.48)
-				var ridge = end + n * 48 + UP * (16 + 32 * row)
-				var base = start + n * 48 + UP * (16 + 32 * row)
-				if n == EAST:
-					_tri(start, base, peak, shade)
-					_tri(start, peak, end, shade.darkened(.14))
-					_tri(end, peak, ridge, shade.lightened(.06))
-				else:
-					_tri(start, peak, base, shade)
-					_tri(start, end, peak, shade.darkened(.14))
-					_tri(end, ridge, peak, shade.lightened(.06))
-	_flush("Foothills")

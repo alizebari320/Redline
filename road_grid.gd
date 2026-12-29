@@ -41,6 +41,12 @@ func build(roads) -> void:
 
 
 func _connected(p: Vector3, f: Vector3) -> bool:
+	for joint in _r.net.joints:
+		# A road of the wider network continues here.
+		if joint.kind == _r.Network.GATE and joint.pos.distance_squared_to(Vector2(p.x, p.z)) < 1.0:
+			var out: Vector2 = _r.net.bearing(joint.arms[0])
+			if out.dot(Vector2(f.x, f.z)) > 0.9:
+				return true
 	var next := p + f * 160.0
 	if absf(next.x) <= 480.0 and absf(next.z) <= 480.0:
 		return true

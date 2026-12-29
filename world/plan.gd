@@ -95,7 +95,7 @@ const ROADS := [
 	[STREET, "Crane Street", ["h5", "h6", Vector3(-660, 0, 1150), "h7"], {}],
 	[STREET, "Quay Road", ["w1", "w2"], {}],
 	[STREET, "Container Way", ["w2", "h7", "h2", "ax"], {}],
-	[LOT, "Freight Yard", ["w1", Vector3(-1130, 0, 860), Vector3(-1100, 0, 860), Vector3(-1100, 0, 900)], {"half": 30.0}],
+	[LOT, "Freight Yard", ["w1", Vector3(-1146, 0, 860), Vector3(-1146, 0, 930)], {"half": 26.0}],
 	[COUNTRY, "Shore Road", ["w2", Vector3(-1190, 5, 1640), Vector3(-1060, 6, 1800), "b00"], {"r": 110.0}],
 	[STREET, "West Promenade", ["b00", "b01", "b02", Vector3(-1000, 2, 2620), "b13"], {"r": 70.0}],
 	[STREET, "South Promenade", ["b13", "b23", "b33"], {}],
@@ -183,6 +183,7 @@ enum { CITY, PORT, BEACH, MARKET, AIRPORT, SUBURB, FARM, ALPINE, FOREST }
 const DISTRICTS := [
 	["Harbour Works", Rect2(-1320, 500, 1140, 1240), PORT],
 	["Coral Sands", Rect2(-1320, 1740, 1240, 1100), BEACH],
+	["Eastgate", Rect2(496, -640, 224, 1130), MARKET],
 	["Market Quarter", Rect2(-180, 490, 900, 860), MARKET],
 	["Azure Airfield", Rect2(-80, 1350, 2560, 1500), AIRPORT],
 	["Linden Park", Rect2(720, -640, 1190, 1440), SUBURB],
