@@ -86,8 +86,8 @@ func impact(normal: Vector2, strength: float) -> void:
 
 func _update_pose() -> void:
 	var half := Vector2(-sin(yaw), -cos(yaw)) * (0.5 * sim.spec.wheelbase)
-	var front: float = _roads.altitude(pos + half)
-	var rear: float = _roads.altitude(pos - half)
-	var ground: float = _roads.altitude(pos)
+	var front: float = sim.ground_at(pos + half)
+	var rear: float = sim.ground_at(pos - half)
+	var ground: float = sim.ground_at(pos)
 	position = Vector3(pos.x, maxf(ground, (front + rear) * 0.5), pos.y)
 	rotation = Vector3(atan2(front - rear, sim.spec.wheelbase), yaw, 0.0)

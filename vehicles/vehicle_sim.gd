@@ -31,7 +31,7 @@ enum Damage { OFF, ARCADE, FULL }
 const STATE := ["pos", "yaw", "velocity", "yaw_rate", "gear", "rpm", "nitro", "damage", "fuel", "engine_temp",
 	"engine_wear", "zones", "tires", "gas_input", "steer_input", "slide", "wheelspin", "drift", "boosting", "braking",
 	"spin", "clutch", "pitch", "roll", "heave", "speed", "steer_angle", "_ax", "_pitch_v", "_roll_v", "_heave_v",
-	"_shift_time", "_shift_hold", "_reverse_wait", "_refill_wait", "_empty", "_impact_time", "_repair_wait", "_carry", "_ground", "_brake_lock"]
+	"_shift_time", "_shift_hold", "_reverse_wait", "_refill_wait", "_empty", "_impact_time", "_repair_wait", "_carry", "_ground", "_brake_lock", "segment"]
 
 var spec: Spec
 var roads
@@ -50,6 +50,9 @@ var pos := Vector2.ZERO
 var yaw := 0.0
 var velocity := Vector2.ZERO
 var yaw_rate := 0.0
+## Road segment below the car. Keeps it on its own level where roads cross;
+## set it before place() to choose between a bridge and the road beneath.
+var segment := -1
 var speed := 0.0 # km/h
 # Powertrain
 var gear := 1 # -1 reverse, 0 neutral
@@ -107,13 +110,14 @@ var _heave_v := 0.0
 var _ground := 0.0
 var _carry := 0.0
 var _brake_lock := 0.0
-var _altitude_flat := false
+var _levels := false # the network knows about segments; test tracks do not
 
 
 ## Upgrade stages 0..3 for engine, tires, nitro, brakes, gearbox, weight and
 ## suspension; unknown parts are ignored. "tuning" adjusts gear lengths.
 func setup(network, vehicle: Spec, upgrades: Dictionary = {}) -> void:
 	roads = network
+	_levels = roads.has_method("segment_at")
 	spec = vehicle
 	var engine := _stage(upgrades, "engine")
 	var tire := _stage(upgrades, "tires")
@@ -151,7 +155,9 @@ func repair() -> void:
 
 func place(p: Vector2, heading: float) -> void:
 	yaw = heading
-	pos = confine_body(roads.confine(p), forward())
+	if _levels:
+		segment = roads.segment_at(p, segment)
+	pos = confine_body(_confine(p), forward())
 	velocity = Vector2.ZERO
 	yaw_rate = 0.0
 	speed = 0.0
@@ -182,7 +188,16 @@ func place(p: Vector2, heading: float) -> void:
 	_carry = 0.0
 	hit_strength = 0.0
 	_empty = nitro <= 0.0
-	_ground = roads.altitude(pos)
+	_ground = ground_at(pos)
+
+
+func _confine(p: Vector2) -> Vector2:
+	return roads.confine(p, segment) if _levels else roads.confine(p)
+
+
+## Height of the road surface near the car, on the car's level.
+func ground_at(p: Vector2) -> float:
+	return roads.altitude(p, segment) if _levels else roads.altitude(p)
 
 
 func forward() -> Vector2:
@@ -267,11 +282,11 @@ func _integrate(dt: float, controls: Dictionary) -> void:
 	# --- Ground: surface, slope and tyre loads.
 	surface = 1.0
 	var rolling := 0.16
-	if roads.has_method("surface_at"):
-		var ground: Vector2 = roads.surface_at(pos) # x grip, y rolling resistance in m/s^2
+	if _levels:
+		var ground: Vector2 = roads.surface_at(pos, segment) # x grip, y rolling resistance in m/s^2
 		surface = ground.x
 		rolling = ground.y
-	var slope := (float(roads.altitude(pos + fwd * 1.5)) - float(roads.altitude(pos - fwd * 1.5))) / 3.0
+	var slope := (ground_at(pos + fwd * 1.5) - ground_at(pos - fwd * 1.5)) / 3.0
 	slope = clampf(slope, -0.6, 0.6)
 	var grade := slope / sqrt(1.0 + slope * slope)
 	var press := G * sqrt(1.0 - grade * grade) + spec.downforce * u * u / _mass
@@ -541,10 +556,12 @@ func _update_boost(dt: float, requested: bool, allowed: bool) -> void:
 
 
 func confine_body(center: Vector2, heading: Vector2) -> Vector2:
-	var result: Vector2 = roads.confine(center)
+	var result: Vector2 = _confine(center)
 	var arm := heading * BODY_ARM
-	result += roads.confine(result + arm) - (result + arm)
-	result += roads.confine(result - arm) - (result - arm)
+	result += _confine(result + arm) - (result + arm)
+	result += _confine(result - arm) - (result - arm)
+	if _levels:
+		segment = roads.segment_at(result, segment)
 	return result
 
 
@@ -710,7 +727,7 @@ func _finish(dt: float, before: Vector2, wet: float, throttle: float) -> void:
 	pitch += _pitch_v * dt
 	_roll_v += (clampf(lateral_g * 0.030, -0.066, 0.066) * stiff - roll * stiff - _roll_v * damp) * dt
 	roll += _roll_v * dt
-	var ground: float = roads.altitude(pos)
+	var ground: float = ground_at(pos)
 	var climb := clampf((ground - _ground) / dt, -30.0, 30.0)
 	_ground = ground
 	var bump := 0.0
