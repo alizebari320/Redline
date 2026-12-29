@@ -5,7 +5,7 @@ extends RefCounted
 
 const PAGES := ["graphics", "world", "driving", "controls", "audio", "camera", "accessibility"]
 const PAGE_TITLES := {"graphics": "Graphics", "world": "World", "driving": "Driving", "controls": "Input",
-	"audio": "Audio", "camera": "Camera", "accessibility": "Accessibility"}
+	"audio": "Audio", "camera": "Camera and HUD", "accessibility": "Accessibility"}
 const ONOFF := ["Off", "On"]
 const QUALITY := ["Low", "Medium", "High", "Ultra"]
 
@@ -39,6 +39,15 @@ const TABLE := {
 	"hud_scale": ["accessibility", "Instrument size", 1, ["90%", "100%", "115%", "130%"]],
 	"units": ["accessibility", "Speed units", 0, ["km/h", "mph"]],
 	"voice_volume": ["audio", "Radio and navigation", 7, 10],
+	"difficulty": ["driving", "Opponents", 1, ["Beginner", "Normal", "Hard", "Expert"]],
+	"radio": ["audio", "Car radio", 1, ["Off", "Neon Tide", "Harbor Dub", "Redline Radio", "Late Glass"]],
+	"hud_detail": ["camera", "Instruments", 1, ["Essential", "Standard", "Full"]],
+	"hints": ["camera", "Driving tips", 1, ONOFF],
+	"contrast": ["accessibility", "High contrast", 0, ONOFF],
+	"colors": ["accessibility", "Color palette", 0, ["Standard", "Red-green safe", "Blue-yellow safe"]],
+	"subtitles": ["accessibility", "Subtitles", 1, ONOFF],
+	"reduced_motion": ["accessibility", "Reduced motion", 0, ONOFF],
+	"flashes": ["accessibility", "Flashing effects", 1, ONOFF],
 }
 
 
