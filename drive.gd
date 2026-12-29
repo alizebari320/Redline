@@ -10,6 +10,10 @@ const CARS = [
 ]
 const WHEELBASE = 2.64
 const WHEEL_RADIUS = 0.34
+# A capsule approximates the body between the bumpers. The road already
+# reserves the radius on both sides of the lane.
+const BODY_ARM = 1.25
+const CONTACT_WIDTH = 2.02
 const REVERSE_LIMIT = 12.0
 const SHIFT_POINTS = [0.0, 0.25, 0.405, 0.565, 0.723, 0.868, 1.055]
 
@@ -70,8 +74,8 @@ func setup(roads, car_id: int, upgrades: Dictionary) -> void:
 
 
 func teleport(p: Vector2, heading: float) -> void:
-	pos = _roads.confine(p)
 	yaw = heading
+	pos = _confine_body(_roads.confine(p), Vector2.UP.rotated(-yaw))
 	velocity = Vector2.ZERO
 	speed = 0.0
 	gear = 1
@@ -106,13 +110,14 @@ func step(dt: float, controls: Dictionary) -> void:
 	var elapsed = minf(dt, 0.25)
 	var slices = ceili(elapsed * 120.0)
 	var h = elapsed / slices
+	var response = clampf(controls.get("response", 1.0), 0.7, 1.3)
 	for i in slices:
-		_integrate(h, gas, brake, steer, handbrake, boost, traction)
+		_integrate(h, gas, brake, steer, handbrake, boost, traction, response)
 	_update_pose()
 
 
 func _integrate(dt: float, gas: float, brake: float, steer: float, handbrake: bool,
-		boost: bool, traction: float) -> void:
+		boost: bool, traction: float, response: float) -> void:
 	_impact_time = maxf(0.0, _impact_time - dt)
 	_repair_wait = maxf(0.0, _repair_wait - dt)
 	if _repair_wait == 0.0:
@@ -124,7 +129,7 @@ func _integrate(dt: float, gas: float, brake: float, steer: float, handbrake: bo
 	var turn_speed = lerpf(10.5, 6.0, smoothstep(15.0, 70.0, pace))
 	if steer * _steer <= 0.0:
 		turn_speed = 16.0
-	_steer = lerpf(_steer, steer, 1.0 - exp(-turn_speed * dt))
+	_steer = lerpf(_steer, steer, 1.0 - exp(-turn_speed * response * dt))
 	# Bicycle steering: full-lock radius grows with speed squared. Reverse
 	# flips the yaw response naturally through the signed axle speed below.
 	var radius = 5.1 + pace * pace / (52.0 * grip)
@@ -178,7 +183,7 @@ func _drive_axle(dt: float, along: float, gas: float, brake: float,
 			along = move_toward(along, -REVERSE_LIMIT * brake, dt * 7.8 * traction)
 	else:
 		_reverse_wait = 0.0
-		if gear < 0 and along > -0.1:
+		if gear < 0 and along >= -0.1:
 			gear = 1
 		if gas > 0.05 and along < -0.1:
 			along = move_toward(along, 0.0, stopping * gas)
@@ -233,9 +238,46 @@ func _update_gearbox(dt: float, pace: float, gas: float) -> void:
 	rpm = lerpf(rpm, target, 1.0 - exp(-17.0 * dt))
 
 
+func _confine_body(center: Vector2, forward: Vector2) -> Vector2:
+	var result: Vector2 = _roads.confine(center)
+	var arm = forward * BODY_ARM
+	result += _roads.confine(result + arm) - (result + arm)
+	result += _roads.confine(result - arm) - (result - arm)
+	return result
+
+
+# Return the minimum correction pointing away from the other vehicle.
+func overlap(other: Vector2, heading: Vector2) -> Vector2:
+	if pos.distance_squared_to(other) > 4.6 * 4.6:
+		return Vector2.ZERO
+	var nose = Vector2.UP.rotated(-yaw) * BODY_ARM
+	var hood = heading * BODY_ARM
+	var pair = Geometry2D.get_closest_points_between_segments(
+		pos - nose, pos + nose, other - hood, other + hood)
+	var gap = pair[0] - pair[1]
+	var d = gap.length()
+	if d >= CONTACT_WIDTH:
+		return Vector2.ZERO
+	if d < 0.001:
+		var side = heading.orthogonal()
+		return side * (CONTACT_WIDTH if side.dot(pos - other) >= 0 else -CONTACT_WIDTH)
+	return gap * ((CONTACT_WIDTH - d) / d)
+
+
+# A cooldown limits damage and sound only. Never disable solid contact.
+func separate(correction: Vector2, other_velocity: Vector2) -> void:
+	var n = correction.normalized()
+	pos = _confine_body(pos + correction, Vector2.UP.rotated(-yaw))
+	var closing = (other_velocity - velocity).dot(n)
+	if closing > 0.0:
+		velocity += n * closing
+		speed = velocity.length() * 3.6
+	_update_pose()
+
+
 func _move_on_road(dt: float, forward: Vector2) -> void:
 	var desired = pos + velocity * dt
-	pos = _roads.confine(desired)
+	pos = _confine_body(desired, forward)
 	var correction = pos - desired
 	if correction.length_squared() < 0.00000001:
 		return

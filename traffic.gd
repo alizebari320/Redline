@@ -21,6 +21,7 @@ class Driver:
 	var cooldown := 0.0
 	var stagger := 0.0
 	var slide := 0.0
+	var slide_target := 0.0
 	var stopped := 0.0
 	# Commuter
 	var road: Network.Lane
@@ -145,7 +146,8 @@ func step(dt: float, night: float) -> void:
 				_spawn(car, -1)
 			if car.pos.is_finite():
 				_drive(car, delta)
-				_contact(car, delta)
+				if car.pos.is_finite():
+					_contact(car, delta)
 		if _enforcement and not busted and not escaped:
 			if heat > 0:
 				_chase(delta)
@@ -226,6 +228,10 @@ func _spawn(car: Driver, seed_index: int) -> void:
 			if _room(candidate.pos):
 				spot = candidate
 				break
+	if spot == null and seed_index < 0 and not _ring.is_empty():
+		# A narrow stretch of ridge can exhaust the outer spawn ring.
+		_spawn(car, MAX_TRAFFIC)
+		return
 	if spot == null:
 		car.pos = Vector2.INF
 		return
@@ -240,6 +246,7 @@ func _spawn(car: Driver, seed_index: int) -> void:
 	car.stopped = 0.0
 	car.offset = 0.0
 	car.slide = 0.0
+	car.slide_target = 0.0
 	car.steer = 0.0
 	car.braking = false
 
@@ -336,7 +343,7 @@ func _drive(car: Driver, dt: float) -> void:
 	car.heading = forward
 	var shift := clampf(car.offset + car.slide, -2.8, 2.35 if car.road.outer else 2.8)
 	car.pos = path.sample_baked(s) + Vector2(-forward.y, forward.x) * shift
-	if in_junction and shift != 0.0:
+	if shift != 0.0:
 		car.pos = _roads.confine(car.pos)
 
 
@@ -344,21 +351,16 @@ func _contact(car: Driver, dt: float) -> void:
 	car.spin = fmod(car.spin + car.speed * dt / 0.34, TAU)
 	car.cooldown = maxf(0.0, car.cooldown - dt)
 	car.stagger = maxf(0.0, car.stagger - dt)
-	car.slide = move_toward(car.slide, 0.0, dt * 1.6)
-	if car.cooldown > 0.0 or car.pos.distance_squared_to(_player.pos) > 4.7 * 4.7:
+	car.slide = move_toward(car.slide, car.slide_target, dt * 9.0)
+	if is_equal_approx(car.slide, car.slide_target):
+		car.slide_target = 0.0
+	var separation: Vector2 = _player.overlap(car.pos, car.heading)
+	if separation.is_zero_approx():
 		return
-	# Two oriented capsules: a sideswipe should not behave like a head-on hit.
-	var nose := Vector2.UP.rotated(-_player.yaw) * 1.25
-	var hood := car.heading * 1.25
-	var pair := Geometry2D.get_closest_points_between_segments(
-		_player.pos - nose, _player.pos + nose, car.pos - hood, car.pos + hood)
-	var separation := pair[0] - pair[1]
-	if separation.length_squared() > 1.95 * 1.95:
-		return
-	var relative: Vector2 = _player.velocity - car.heading * car.speed
-	var normal := separation.normalized() if separation.length_squared() > 0.01 else -relative.normalized()
-	var closing := -relative.dot(normal)
-	if closing < 0.5:
+	var normal := separation.normalized()
+	var closing: float = (car.heading * car.speed - _player.velocity).dot(normal)
+	if car.cooldown > 0.0 or closing < 0.5:
+		_player.separate(separation, car.heading * car.speed)
 		return
 	if _enforcement and heat == 0 and _player.speed > 80.0 and normal.dot(_player.velocity) < -16.0 and closing > 13.0:
 		_reckless += clampf(closing / 65.0, 0.28, 0.58)
@@ -366,7 +368,9 @@ func _contact(car: Driver, dt: float) -> void:
 	car.cooldown = 0.7
 	car.stagger = clampf(closing * 0.038, 0.18, 1.3)
 	car.speed *= 0.34
-	car.slide = (-1.0 if car.heading.cross(normal) > 0.0 else 1.0) * minf(2.7, closing * 0.12)
+	_player.separate(separation, car.heading * car.speed)
+	# Ease into the deflection over several frames instead of jumping lanes.
+	car.slide_target = (-1.0 if car.heading.cross(normal) > 0.0 else 1.0) * minf(2.7, closing * 0.12)
 	car.rethink = 0.0
 
 
@@ -466,7 +470,7 @@ func _pursue(unit: Driver, dt: float) -> void:
 	var side := 0.0
 	for other in _traffic:
 		var gap := other.pos - unit.pos
-		if gap.length_squared() > 35.0 * 35.0 or gap.dot(aim) < 0.0:
+		if not gap.is_finite() or gap.length_squared() > 35.0 * 35.0 or gap.dot(aim) < 0.0:
 			continue
 		var lateral := aim.cross(gap)
 		if absf(lateral) < 3.0:

@@ -196,6 +196,28 @@ func closest(p: Vector2) -> Vector2:
 	return _project(p, edges[_edge(p)])
 
 
+# At a junction, choose the connected street best aligned with the car.
+# At the map edge only headings leading back onto asphalt are valid.
+func recovery_direction(point: Vector2, facing: Vector2) -> Vector2:
+	var best = -INF
+	var result = facing
+	for edge in edges:
+		if _project(point, edge).distance_squared_to(point) > 0.01:
+			continue
+		for end in [nodes[edge.x], nodes[edge.y]]:
+			if end.distance_squared_to(point) < 0.01:
+				continue
+			var direction = point.direction_to(end)
+			var ahead = point + direction * 6.0
+			if ahead.distance_to(closest(ahead)) > 1.0:
+				continue
+			var score = direction.dot(facing)
+			if score > best:
+				best = score
+				result = direction
+	return result
+
+
 func confine(p: Vector2) -> Vector2:
 	var q := closest(p)
 	return q + (p - q).limit_length(HALF_WIDTH - CLEARANCE)

@@ -22,9 +22,9 @@ Use **WASD** or the **arrow keys** to steer, accelerate and brake. Hold the brak
 
 - **Space:** handbrake. Tap while steering to start a slide, then release and straighten the car.
 - **C** cycles chase, cockpit, hood and bumper cameras. Hold **V** to look back. **L** switches between automatic, off and on for the headlights.
-- **R** returns your car to the road. **H** hides the instruments. **F11** switches fullscreen. **Esc** pauses or goes back.
+- **R** looks for an open lane. During a timed event it returns you to the course facing forward, before the next gate. Cross gates in the direction of the route. **H** hides the instruments. **F11** switches fullscreen. **Esc** pauses or goes back.
 - **P** enters photo mode. Drag or use the arrow keys to orbit, scroll to zoom, and press **Enter** or **F12** to save a clean PNG. Press **P** again to return.
-- **Gamepad:** use the left stick, RT and LT to drive. **A** drifts, **X** boosts, **Y** changes cameras, **LB** looks back, **RB** resets, **View** opens GPS, and **Start** pauses. In menus use the D-pad, A and B. Choose Photo mode from Pause, orbit with the left stick, zoom with the triggers, hide the overlay with Y, and save with A.
+- **Gamepad:** use the left stick, RT and LT to drive. **A** drifts, **X** boosts, **Y** changes cameras, **LB** looks back, **RB** resets, **View** opens GPS, and **Start** pauses. In menus use the D-pad, A and B. The Steering response setting changes how quickly the wheels turn while retaining full steering lock. Choose Photo mode from Pause, orbit with the left stick, zoom with the triggers, hide the overlay with Y, and save with A.
 
 ![Cockpit camera at Sunset Bay](docs/cockpit.png)
 

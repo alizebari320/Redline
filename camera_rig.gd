@@ -15,6 +15,7 @@ var shake = 0.0
 var fov_extra = 0.0
 var current_pitch = 0.0
 var last_view = -1
+var last_rear = false
 
 func setup(car, network) -> void:
 	player = car
@@ -57,10 +58,11 @@ func snap() -> void:
 	last_view = -1
 
 func drive(dt: float, view: int, rear: bool, vibrate: bool) -> void:
-	if view != last_view:
+	var cut = view != last_view or rear != last_rear
+	if cut:
 		last_view = view
+		last_rear = rear
 		yaw_follow = player.yaw
-		current_pitch = 0.0
 	var mode = 0 if rear else view
 	if dashboard: dashboard.visible = mode == 1
 	car_body.visible = mode == 0 or mode == 2
@@ -73,7 +75,8 @@ func drive(dt: float, view: int, rear: bool, vibrate: bool) -> void:
 	var flat = Vector2(-sin(aim_angle),-cos(aim_angle))
 	var fwd = Vector3(flat.x,0,flat.y)
 	var slope = (roads.altitude(player.pos+flat*4.0)-roads.altitude(player.pos-flat*2.0))/6.0
-	current_pitch = lerpf(current_pitch,clampf(slope,-0.53,0.53),1.0-exp(-10.0*dt))
+	var grade = clampf(slope,-0.53,0.53)
+	current_pitch = grade if cut else lerpf(current_pitch,grade,1.0-exp(-10.0*dt))
 	var origin = player.global_position
 	var speed_ratio = clampf(player.speed/240.0,0.0,1.0)
 	fov_extra = lerpf(fov_extra,8.5 if player.boosting else 0.0,1-exp(-5*dt))
@@ -82,11 +85,12 @@ func drive(dt: float, view: int, rear: bool, vibrate: bool) -> void:
 	if mode == 0:
 		var distance = 6.35+speed_ratio*.85
 		eye = origin - fwd * distance + Vector3.UP * (2.84 - current_pitch*distance)
+		eye = _clear_eye(origin, eye)
 		eye.y = maxf(eye.y,roads.altitude(Vector2(eye.x,eye.z))+1.1)
 		focus = origin + fwd*5.8 + Vector3.UP*(1.08+current_pitch*5.8)
 		fov = 57.0 + speed_ratio*8.0 + fov_extra
 	else:
-		var offset = [0.0,0.19,0.85,2.36][mode]
+		var offset = [0.0,0.19,1.23,2.36][mode]
 		eye = origin + fwd*offset + Vector3.UP*([0.0,1.04,1.13,0.55][mode]+current_pitch*offset)
 		if mode == 1: eye -= Vector3(-fwd.z,0,fwd.x)*.30
 		focus = eye+fwd*20.0+Vector3.UP*(current_pitch*20.0-1.35)
@@ -95,13 +99,37 @@ func drive(dt: float, view: int, rear: bool, vibrate: bool) -> void:
 	if vibrate and shake > 0: eye += Vector3(randf()-.5,randf()-.5,0)*shake
 	look_at_from_position(eye,focus)
 
+# The scenery has no physics colliders. Shorten the boom before it goes
+# through roadside buildings, using the same road boundary as the cars.
+func _clear_eye(origin: Vector3, eye: Vector3) -> Vector3:
+	var start = Vector2(origin.x, origin.z)
+	var end = Vector2(eye.x, eye.z)
+	var length = start.distance_to(end)
+	var steps = maxi(1, ceili(length / 1.5))
+	for i in range(1, steps + 1):
+		var point = start.lerp(end, float(i) / steps)
+		if point.distance_to(roads.closest(point)) > 17.5:
+			# Refine the edge so a slow orbit doesn't jump by a whole step.
+			var lo = float(i - 1) / steps
+			var hi = float(i) / steps
+			for j in 7:
+				var mid = (lo + hi) * 0.5
+				point = start.lerp(end, mid)
+				if point.distance_to(roads.closest(point)) > 17.5:
+					hi = mid
+				else:
+					lo = mid
+			var safe = start.lerp(end, lo)
+			return Vector3(safe.x, eye.y, safe.y)
+	return eye
+
 func photo() -> void:
 	if dashboard: dashboard.visible = false
 	car_body.visible = true
 	var center = player.global_position + Vector3.UP*.86
 	var angle = player.yaw + orbit
 	var ray = Vector3(sin(angle)*cos(elevation),sin(elevation),cos(angle)*cos(elevation))
-	var eye = center + zoom*ray
+	var eye = _clear_eye(center, center + zoom*ray)
 	eye.y = maxf(eye.y,roads.altitude(Vector2(eye.x,eye.z))+.28)
 	fov = 42
 	look_at_from_position(eye,center)

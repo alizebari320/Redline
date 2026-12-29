@@ -45,6 +45,15 @@ func setup(player, camera: Camera3D) -> void:
 	_build_tracks()
 
 
+func reset_drive() -> void:
+	_clear_tracks()
+	_previous_gear = 0
+	_impact_cooldown = 0.0
+	for emitter in [_smoke, _rain, _jets, _sparks, _streaks]:
+		emitter.restart()
+		emitter.emitting = false
+
+
 func pause_effects(paused: bool) -> void:
 	if _paused == paused:
 		return

@@ -29,6 +29,7 @@ var free_restore = false
 var hud_enabled = true
 var photo_info = true
 var photo_origin = "drive"
+var saving_photo = false
 var lights_override = -1
 var stats = {}
 var world_ready = false
@@ -124,6 +125,7 @@ func _ready() -> void:
 	if not profile.warning.is_empty(): toast(profile.warning,5.0)
 
 func _controller_changed(_device: int, _connected: bool) -> void:
+	interface.stick_neutral.fill(true)
 	device = Input.get_connected_joypads()[0] if not Input.get_connected_joypads().is_empty() else -1
 	if device < 0: using_pad = false
 
@@ -188,8 +190,13 @@ func _quit_game() -> void:
 		world_ready = false
 		effects.pause_effects(true)
 		effects.set_volume(0.0)
-		# Stopped streams are retired asynchronously by Godot's mixer.
-		await get_tree().create_timer(.15,true,false,true).timeout
+		# The audio mixer runs in real time, even with a fixed simulation FPS.
+		# Allow it to retire the stopped voices before releasing their samples.
+		var deadline = Time.get_ticks_msec() + 150
+		while Time.get_ticks_msec() < deadline:
+			if DisplayServer.get_name() == "headless":
+				OS.delay_msec(5)
+			await get_tree().process_frame
 	get_tree().quit()
 
 func _notification(what: int) -> void:
@@ -244,6 +251,7 @@ func start_mode(next: String, contract: bool = false) -> void:
 	if mode == "pursuit": traffic.start_pursuit(2)
 	camera.snap()
 	camera.drive(0.0,profile.settings.camera,false,false)
+	effects.reset_drive()
 	hud_enabled = true
 	countdown = 0.0 if mode == "free" else 3.0
 	_screen("drive" if mode=="free" else "countdown")
@@ -294,6 +302,7 @@ func garage_action(key: String, direction: int) -> void:
 			return
 		effects.cue("select" if owned else "cash")
 		toast(Profile.NAMES[garage_id]+" equipped")
+		if not profile.warning.is_empty(): toast(profile.warning,5)
 		return
 	if not choice.owned:
 		toast("Buy this car to customize it")
@@ -306,17 +315,18 @@ func garage_action(key: String, direction: int) -> void:
 			if profile.tune(garage_id,key):
 				effects.cue("cash")
 				toast(key.capitalize()+" upgraded to stage "+str(choice[key]))
+				if not profile.warning.is_empty(): toast(profile.warning,5)
 			else: toast("Fully upgraded" if choice[key]==3 else "Insufficient credits")
 			return
 	_model(garage_id)
-	profile.save()
+	_save()
 
 func set_destination(location: Vector2) -> void:
 	nav.navigate(location)
 	nav.refresh(player.pos)
 	profile.waypoint = nav.target
-	_save()
 	toast("GPS destination set" if nav.target.is_finite() else "Route cleared")
+	_save()
 
 func command(key: String, direction: int = 1) -> void:
 	if not world_ready: return
@@ -336,6 +346,7 @@ func command(key: String, direction: int = 1) -> void:
 				free_restore = false
 				profile.saved_pos = Vector2.INF
 			start_mode(mode,career_mode)
+			if mode == "free": _save()
 		"contract":
 			if profile.career < Profile.TOURS.size(): start_mode(Profile.TOURS[profile.career],true)
 			else: _screen("events")
@@ -372,16 +383,17 @@ func command(key: String, direction: int = 1) -> void:
 				"drive", "countdown": pause_drive()
 
 func photograph() -> void:
-	if DisplayServer.get_name() == "headless": return
-	var previous = photo_info
-	photo_info = false
+	if DisplayServer.get_name() == "headless" or saving_photo: return
+	saving_photo = true
 	interface.queue_redraw()
 	await RenderingServer.frame_post_draw
+	saving_photo = false
+	if game_state != "photo": return
+	interface.queue_redraw()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://photos"))
 	var name_part = Time.get_datetime_string_from_system().replace(":","-")
 	var path = "user://photos/Port-Azure-"+name_part+"-"+str(Time.get_ticks_msec())+".png"
 	var error = get_viewport().get_texture().get_image().save_png(path)
-	photo_info = previous
 	if error == OK and OS.is_stdout_verbose(): print("REDLINE photo saved")
 	toast("Saved in redline-midnight-rush/photos" if error==OK else "Unable to save photo")
 
@@ -400,22 +412,39 @@ func _controls() -> Dictionary:
 	var turn = _key(KEY_D,KEY_RIGHT)-_key(KEY_A,KEY_LEFT)+_controller_axis(JOY_AXIS_LEFT_X)
 	return {"gas":maxf(_key(KEY_W,KEY_UP),_controller_axis(JOY_AXIS_TRIGGER_RIGHT)),
 		"brake":maxf(_key(KEY_S,KEY_DOWN),_controller_axis(JOY_AXIS_TRIGGER_LEFT)),
-		"steer":clampf(turn*(.7+profile.settings.steering*.15),-1.0,1.0),
+		"steer":clampf(turn,-1.0,1.0), "response":.7+profile.settings.steering*.15,
 		"handbrake":_key(KEY_SPACE)>0 or _button(JOY_BUTTON_A), "boost":_key(KEY_SHIFT)>0 or _button(JOY_BUTTON_X),"wet":climate.wet}
 
+func _recover_free_drive() -> bool:
+	var point: Vector2 = roads.closest(player.pos)
+	var forward: Vector2 = roads.recovery_direction(point, Vector2.UP.rotated(-player.yaw))
+	var right = Vector2(-forward.y, forward.x)
+	var vehicles = traffic.traffic_positions + traffic.cop_positions
+	for lane in [3.5, 10.5, -3.5, -10.5]:
+		var candidate = point + right * lane
+		var safe = true
+		for vehicle in vehicles:
+			if candidate.distance_squared_to(vehicle) < 7.0 * 7.0:
+				safe = false
+				break
+		if safe:
+			player.teleport(candidate, atan2(-forward.x,-forward.y))
+			nav.refresh(player.pos)
+			return true
+	return false
+
 func _reset_position() -> void:
-	var point = roads.closest(player.pos)
-	var facing = player.yaw
-	var here = Vector2(-sin(facing),-cos(facing))
-	var ahead = roads.closest(point + here*6)
-	if ahead.distance_to(point)<.5: ahead = roads.closest(point+Vector2(-here.y,here.x)*6)
-	if ahead.distance_to(point)>.1: facing = atan2(point.x-ahead.x,point.y-ahead.y)
-	player.teleport(point+Vector2(cos(facing),-sin(facing))*3.5,facing)
+	var recovered = events.recover() if mode in ROUTE_EVENTS else _recover_free_drive()
+	if not recovered:
+		toast("Road blocked. Try again in a moment.")
+		return
 	camera.snap()
 	toast("Back on the road")
 
 func _input(event: InputEvent) -> void:
 	if not world_ready: return
+	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y] and absf(event.axis_value) < .35:
+		interface.stick_neutral[event.axis] = true
 	if (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value) > .3):
 		device = event.device
 		using_pad = true
@@ -477,21 +506,23 @@ func _physics_process(dt: float) -> void:
 	var old_pos: Vector2 = player.pos
 	var damage_before: float = player.damage
 	player.step(dt,_controls())
+	var driven = old_pos.distance_to(player.pos)
 	if mode not in ROUTE_EVENTS:
 		traffic.step(dt,climate.night)
+	else:
+		events.step(dt,climate.night)
 	if player.damage > damage_before + .015:
 		camera.shake = minf(.38,(player.damage-damage_before)*2.0)
 		if elapsed > last_warning:
 			effects.cue("crash")
 			last_warning = elapsed+.45
 	var previous_segment = floori(profile.distance/500.0)
-	profile.distance += minf(5.0,old_pos.distance_to(player.pos))
+	profile.distance += minf(5.0,driven)
 	profile.max_speed = maxf(profile.max_speed,player.speed)
 	if previous_segment != floori(profile.distance/500.0):
 		profile.credits += 400
 		toast("+400 CR   /   500 m driven")
 	if mode in ROUTE_EVENTS:
-		events.step(dt,climate.night)
 		if events.finished:
 			_finish(events.won,events.reward,events.result_text,events.clock)
 			return
@@ -499,6 +530,7 @@ func _physics_process(dt: float) -> void:
 		if nav.step(dt,player.pos):
 			profile.waypoint = Vector2.INF
 			toast("Destination reached")
+			_save()
 		if traffic.escaped or traffic.busted:
 			var escaped: bool = traffic.escaped
 			if mode == "pursuit":
@@ -510,6 +542,8 @@ func _physics_process(dt: float) -> void:
 				toast("Escaped   /   +1,800 CR")
 			else:
 				player.teleport(SPAWN,0.0)
+				traffic.reset()
+				nav.refresh(player.pos)
 				camera.snap()
 				toast("Busted   /   Released at the harbor")
 	save_in -= dt

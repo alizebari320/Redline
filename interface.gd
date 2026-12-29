@@ -50,7 +50,7 @@ var vignette: GradientTexture1D
 var map_origin = Vector2.ZERO
 var map_unit = 1.0
 var map_bounds = Rect2(515,105,680,510)
-var stick_neutral = true
+var stick_neutral = [true, true]
 
 func _face(path: String, heavy: bool, italic: bool) -> Font:
 	if ResourceLoader.exists(path):
@@ -177,7 +177,7 @@ func _draw() -> void:
 		_right(bold,"%d%%" % roundi(progress*100),865,477,16)
 		return
 	if page == "photo":
-		if not app.photo_info: return
+		if not app.photo_info or app.saving_photo: return
 		if app.using_pad:
 			_footer("LEFT STICK   Orbit      /      LT & RT   Zoom      /      Y   Hide UI      /      A   Save photo      /      B   Exit")
 		else:
@@ -377,8 +377,7 @@ func _map() -> void:
 
 func _activate(key: String, delta: int = 1) -> void:
 	if key.begins_with("place"):
-		var peaks = app.roads.mountain
-		var high = peaks[peaks.size()/2] if peaks.size()>0 else Vector2(0,-480)
+		var high = Vector2(0, app.roads.bridge_z)
 		app.set_destination([Vector2(-480,240),Vector2.ZERO,high,Vector2(480,0),Vector2(0,480)][int(key.right(1))])
 	elif key == "clear": app.set_destination(Vector2.INF)
 	else: app.command(key,delta)
@@ -417,9 +416,8 @@ func handle(event: InputEvent) -> void:
 			JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_START:KEY_ESCAPE,JOY_BUTTON_BACK:KEY_M,
 			JOY_BUTTON_LEFT_SHOULDER:KEY_Q,JOY_BUTTON_RIGHT_SHOULDER:KEY_E}.get(event.button_index,0)
 	elif event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
-		if absf(event.axis_value)<.35: stick_neutral = true
-		if absf(event.axis_value)>.72 and stick_neutral:
-			stick_neutral = false
+		if absf(event.axis_value)>.72 and stick_neutral[event.axis]:
+			stick_neutral[event.axis] = false
 			if event.axis == JOY_AXIS_LEFT_X: code = KEY_RIGHT if event.axis_value>0 else KEY_LEFT
 			else: code = KEY_DOWN if event.axis_value>0 else KEY_UP
 	match code:

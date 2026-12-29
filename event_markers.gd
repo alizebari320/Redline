@@ -66,7 +66,7 @@ func gate(p: Vector2, forward: Vector2, turn: int, finish: bool, drift: bool) ->
 		_previous.transform = _board.transform
 		_previous.visible = true
 		_board.visible = false
-	var key = 10 if finish else (5 if drift else turn)
+	var key = 10 if finish else (5 + turn if drift else turn)
 	if not _models.has(key):
 		_models[key] = _arch_mesh(turn, finish, drift)
 	_arch.mesh = _models[key]
