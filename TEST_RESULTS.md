@@ -28,7 +28,17 @@ Grip is deliberately above real tyres so that the cars stay catchable on a keybo
 
 - The isolation check accepts the per-suite folders used by the parallel runner.
 - Setting defaults are read from `core/settings.gd`, because the list moved out of `profile.gd`.
+- "Award paid exactly once" adds the career bonuses of that result (`summary.extra`), because a first win now also pays an achievement. A new check requires every extra to be itemised.
 - No check was removed or loosened.
+
+## Integration 1 (rivals on real physics, 15 further modes, career, replays)
+
+| Check | Result |
+|---|---|
+| `./tests/run.sh` | 1,114 of 1,114 passed, 15 suites |
+| Menus and day driving rendered with Compatibility on Xvfb | Passed |
+
+The new road network is not merged yet: its roads have no visible surface.
 
 ## Never verified here
 

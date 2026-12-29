@@ -325,6 +325,7 @@ func _settle() -> void:
 	var medal := int(activity.medal) if activity and "medal" in activity else (_legacy_medal(result) if won else 0)
 	var level: int = profile.level()
 	var before: int = profile.xp
+	var purse: int = profile.credits
 	summary = {"medal": medal, "xp": 0, "reputation": 0, "repair": 0, "notes": [], "level_from": level, "xp_from": before, "event": active}
 	_count("events")
 	_count("won" if won else "lost")
@@ -353,6 +354,8 @@ func _settle() -> void:
 		profile.credits += bonus
 		summary.notes.append("Driver level %d   /   +%s" % [profile.level(), profile.money(bonus)])
 	_review()
+	# What this result paid or cost on top of the prize itself.
+	summary.extra = profile.credits - purse
 	profile.save()
 	game.interface._refresh_page()
 
