@@ -344,15 +344,17 @@ func segment_at(p: Vector2, hint := -1) -> int:
 	if absf(p.x) <= LIMIT and absf(p.y) <= LIMIT:
 		return _edge(p)
 	var here := hint - _legacy
-	if here >= 0 and net.alone[here] == 1:
-		var arm := p - _P[here]
-		var s := arm.dot(_D[here])
-		if s >= 0.0 and s <= _L[here] and absf(arm.cross(_D[here])) <= _H[here] + 0.5:
-			return hint
 	var key := Vector2i((p / CELL).floor())
 	var list := _cells[key] if _cells.has(key) else _cell(key)
 	if list.is_empty():
 		return _edge(p)
+	# Beside an original street a car crossing the mouth of a new road must be
+	# free to leave it again, so only skip the search well away from them.
+	if here >= 0 and list[0] != -1 and net.alone[here] == 1:
+		var arm := p - _P[here]
+		var s := arm.dot(_D[here])
+		if s >= 0.0 and s <= _L[here] and absf(arm.cross(_D[here])) <= _H[here] + 0.5:
+			return hint
 	var guard := false
 	var level := 0.0
 	if here >= 0 and _stacked[key]:

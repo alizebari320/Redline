@@ -112,6 +112,7 @@ var _ground := 0.0
 var _carry := 0.0
 var _brake_lock := 0.0
 var _levels := false # the network knows about segments; test tracks do not
+var _surfaces := false
 
 
 ## Upgrade stages 0..3 for engine, tires, nitro, brakes, gearbox, weight and
@@ -119,6 +120,7 @@ var _levels := false # the network knows about segments; test tracks do not
 func setup(network, vehicle: Spec, upgrades: Dictionary = {}) -> void:
 	roads = network
 	_levels = roads.has_method("segment_at")
+	_surfaces = roads.has_method("surface_at")
 	spec = vehicle
 	var engine := _stage(upgrades, "engine")
 	var tire := _stage(upgrades, "tires")
@@ -283,8 +285,9 @@ func _integrate(dt: float, controls: Dictionary) -> void:
 	# --- Ground: surface, slope and tyre loads.
 	surface = 1.0
 	var rolling := 0.16
-	if _levels:
-		var ground: Vector2 = roads.surface_at(pos, segment) # x grip, y rolling resistance in m/s^2
+	if _surfaces:
+		# x grip, y rolling resistance in m/s^2
+		var ground: Vector2 = roads.surface_at(pos, segment) if _levels else roads.surface_at(pos)
 		surface = ground.x
 		rolling = ground.y
 	var slope := (ground_at(pos + fwd * 1.5) - ground_at(pos - fwd * 1.5)) / 3.0

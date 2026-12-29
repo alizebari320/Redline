@@ -125,3 +125,11 @@ func shot_replay() -> void:
 	viewer.seek(1.7)
 	await frames(3)
 	await snap("replay-clean")
+
+## Joins between areas built by different systems.
+func shot_joins() -> void:
+	await roam(1)
+	for stop in [["east-gate", Vector2(470, -320), -PI / 2], ["east-road", Vector2(620, -320), -PI / 2]]:
+		place(stop[1], stop[2])
+		await frames(4)
+		await snap("join-" + stop[0])
