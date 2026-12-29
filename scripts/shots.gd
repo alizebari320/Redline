@@ -96,3 +96,32 @@ func shot_views() -> void:
 		game.change_setting("camera", 1)
 	key(KEY_W, false)
 	key(KEY_A, false)
+
+func shot_replay() -> void:
+	setting("traffic", 3)
+	await roam(1)
+	place(Vector2(3.5, 300), 0)
+	key(KEY_W, true)
+	await frames(260)
+	key(KEY_A, true)
+	await frames(30)
+	key(KEY_A, false)
+	key(KEY_W, false)
+	game.pause_drive()
+	game.command("page:replays")
+	await frames(2)
+	await snap("replay-list")
+	game.interface._activate("last")
+	var viewer = game.module("replay").viewer
+	viewer.playing = false
+	for view in viewer.VIEWS.size():
+		viewer.seek(1.2 + view * 0.5)
+		if viewer.VIEWS[view] == "Cinematic": viewer.seek(0.8)
+		await frames(3)
+		await snap("replay-" + viewer.VIEWS[view].to_lower())
+		viewer.change_view(1)
+	viewer.show_ui = false
+	viewer.change_view(1)
+	viewer.seek(1.7)
+	await frames(3)
+	await snap("replay-clean")
