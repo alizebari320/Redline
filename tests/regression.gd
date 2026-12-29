@@ -70,6 +70,29 @@ func _run() -> void:
 	quit(0 if failures.is_empty() else 1)
 
 
+## Start the whole game for a suite. Returns null after recording a failure.
+func launch():
+	var game = load("res://main.tscn").instantiate()
+	root.add_child(game)
+	for i in 600:
+		if game.world_ready: break
+		await process_frame
+	_check(game.world_ready, "the game loads")
+	if game.world_ready: return game
+	game.free()
+	return null
+
+
+func close(game) -> void:
+	game.back_to_menu()
+	game.effects.set_volume(0.0)
+	game.free()
+	# The mixer retires stopped playbacks on real time, not on fixed frames.
+	for i in 5:
+		OS.delay_msec(40)
+		await process_frame
+
+
 func _check(ok: bool, description: String) -> void:
 	checks += 1
 	if not ok:

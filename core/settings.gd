@@ -36,6 +36,8 @@ const TABLE := {
 	"ambient_volume": ["audio", "Environment", 7, 10],
 	"music_volume": ["audio", "Music", 5, 10],
 	"ui_volume": ["audio", "Interface", 7, 10],
+	"hud_scale": ["accessibility", "Instrument size", 1, ["90%", "100%", "115%", "130%"]],
+	"units": ["accessibility", "Speed units", 0, ["km/h", "mph"]],
 	"voice_volume": ["audio", "Radio and navigation", 7, 10],
 }
 

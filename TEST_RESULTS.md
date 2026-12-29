@@ -1,0 +1,38 @@
+# Test results
+
+Environment for every run below: cloud container, 4 CPU cores, **no GPU**, Godot 4.8.stable.official.6b1d9928d,
+Xvfb with Mesa llvmpipe. Rendering is checked for correctness only. No frame rate from here is meaningful.
+
+## Milestone 0 (foundation and new vehicle simulation)
+
+| Check | Result |
+|---|---|
+| Original suite on the unmodified base `8347aa5` | 417 of 417 passed |
+| `./tests/run.sh` after the milestone | 559 of 559 passed, 10 suites |
+| `scripts/check-render.py --backend xvfb` (Compatibility, 18 captures of menus, cameras, race, pursuit, photo) | Passed; no errors or leaks |
+| 1.0 saves (new, mid-game, veteran) converted to format 2 | Passed; original kept as `driver.json.v1` |
+
+Measured by simulation, stock cars on a flat dry road:
+
+| Car | Top km/h | 0-100 s | Lateral g |
+|---|---|---|---|
+| Kairo S1 | 231.7 | 3.50 | 2.21 |
+| Tempest RS | 217.7 | 2.50 | not recorded |
+| Vanta GT | 258.6 | 3.40 | not recorded |
+| Mistral X | 245.6 | 3.45 | not recorded |
+| Solstice R | 295.6 | 1.90 | not recorded |
+
+Grip is deliberately above real tyres so that the cars stay catchable on a keyboard.
+
+### Changes to existing tests, with reasons
+
+- The isolation check accepts the per-suite folders used by the parallel runner.
+- Setting defaults are read from `core/settings.gd`, because the list moved out of `profile.gd`.
+- No check was removed or loosened.
+
+## Never verified here
+
+- Frame rate, frame time or VRAM on the RTX 4060 laptop, or on any real GPU.
+- Fedora, a real Wayland desktop session, multi-monitor use.
+- Physical Xbox and PlayStation controllers, vibration.
+- How the game sounds through speakers. Only signal levels were checked.

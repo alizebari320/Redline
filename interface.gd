@@ -11,15 +11,14 @@ const ICE = Color("7ff4ee")
 const INK = Color("080f1e")
 const Settings = preload("res://core/settings.gd")
 const Registry = preload("res://missions/registry.gd")
+const Actions = preload("res://core/input_actions.gd")
 const Pages = preload("res://ui/pages.gd")
 const EVENT_KEYS = ["race","drag","time","drift","pursuit"]
-const PREFS = ["graphics","time","weather","traffic","camera","steering","sound","shake","fps","fullscreen"]
 const PLACES = ["Harborfront", "City center", "North pass", "East end", "South coast"]
-const KEYS = [["Drive / brake / reverse","W / S    or    Up / Down","RT / LT"],
-	["Steer","A / D    or    Left / Right","Left stick"],["Handbrake / drift","Space","A"],
-	["Nitro","Shift","X"],["Camera / look back","C / hold V","Y / LB"],
-	["Reset position","R","RB"],["GPS map","M","View"],["Photo mode / save","P / Enter","Pause / A"],
-	["Lights / hide HUD","L / H",""],["Pause / back","Esc","Start / B"],["Fullscreen","F11",""]]
+## Rows of the controls summary: text, then the actions it covers.
+const HELP = [["Accelerate","throttle"],["Brake / reverse","brake"],["Steer","steer_left","steer_right"],["Drift / handbrake","handbrake"],
+	["Nitro","nitro"],["Shift gears","shift_down","shift_up"],["Camera / look back","camera","look_back"],["Return to road","reset"],
+	["Map","map"],["Headlights / horn","lights","horn"],["Photo mode","photo"],["Pause","pause"]]
 
 var app
 var page = "loading"
@@ -39,6 +38,7 @@ var map_unit = 1.0
 var map_bounds = Rect2(515,105,680,510)
 var stick_neutral = [true, true]
 var _pages = {}
+var settings_tab = "graphics"
 
 func _face(path: String, heavy: bool, italic: bool) -> Font:
 	if ResourceLoader.exists(path):
@@ -130,9 +130,15 @@ func _build() -> void:
 			_add("contract","Start next event" if p.career < 5 else "Replay events",506,48,424)
 			_add("back","Back",562,44,424)
 		"settings":
-			for i in PREFS.size(): _add(PREFS[i],Settings.label(PREFS[i]),146+i*43,38,492,true)
+			_add("category","Category",146,38,492,true)
+			var keys = Settings.on_page(settings_tab)
+			for i in keys.size(): _add(keys[i],Settings.label(keys[i]),196+i*43,38,492,true)
+			if settings_tab == "controls": _add("page:bindings","Change controls",196+keys.size()*43,38,492)
 			_add("back","Done",585,43,492)
-		"controls": _add("back","Back",598,45,290)
+		"controls":
+			_add("back","Back",604,43,290)
+			_add("page:bindings","Change controls",604,43,290)
+			panel[-1].rect.position.x = 390
 		"garage":
 			_add("car","Vehicle",151,50,477,true)
 			_add("buy","",208,48,477)
@@ -221,7 +227,7 @@ func _draw() -> void:
 	for i in panel.size(): _row(i,panel[i])
 	var footer = "UP / DOWN    Select          ENTER    Confirm          ESC    Back"
 	if page == "menu": footer = "ENTER    Select          /          F11    Fullscreen"
-	if page == "settings": footer = "LEFT / RIGHT    Adjust          /          ESC    Save and return"
+	if page == "settings": footer = "LEFT / RIGHT    Adjust          /          Q / E    Category          /          ESC    Save and return"
 	if page == "garage": footer = "Q / E    Change car          /          LEFT / RIGHT    Customize          /          ENTER    Select          /          ESC    Back"
 	if page == "map": footer = "CLICK ROAD    Set waypoint          /          M    Close map" if app.mode == "free" else "M    Close map"
 	if screen and not screen.footer.is_empty(): footer = screen.footer
@@ -244,6 +250,7 @@ func _footer(text: String) -> void:
 func _value(key: String) -> String:
 	var p = app.profile
 	if custom(): return custom().value(key)
+	if key == "category": return Settings.PAGE_TITLES[settings_tab]
 	if page == "settings" and Settings.TABLE.has(key): return Settings.text(key,p.settings[key])
 	if page == "garage":
 		var id = app.garage_id
@@ -346,13 +353,19 @@ func _controls() -> void:
 	_text(bold,"ACTION",75,171,16,ICE)
 	_text(bold,"KEYBOARD",518,171,16,ICE)
 	_text(bold,"GAMEPAD",916,171,16,ICE)
-	for i in KEYS.size():
-		var row = KEYS[i]
-		var y = 208+i*35
+	var bindings = app.profile.record("bindings")
+	for i in HELP.size():
+		var row = HELP[i]
+		var y = 206+i*34
 		draw_line(Vector2(72,y-24),Vector2(1206,y-24),Color("9faccc33"))
+		var keys = []
+		var pads = []
+		for k in range(1,row.size()):
+			keys.append(Actions.key_name(row[k],bindings))
+			pads.append(Actions.pad_name(row[k],bindings))
 		_text(body,row[0],75,y,20)
-		_text(bold,row[1],518,y,19)
-		_text(bold,row[2],916,y,19,MUTE)
+		_text(bold,"     ".join(keys),518,y,19,WHITE,HORIZONTAL_ALIGNMENT_LEFT,380)
+		_text(bold,"     ".join(pads),916,y,19,MUTE,HORIZONTAL_ALIGNMENT_LEFT,290)
 
 func _point(p: Vector2) -> Vector2:
 	return map_origin + p*map_unit
@@ -387,6 +400,11 @@ func _map() -> void:
 func _activate(key: String, delta: int = 1) -> void:
 	if custom() and custom().activate(key,delta):
 		_refresh_page()
+		return
+	if key == "category":
+		settings_tab = Settings.PAGES[posmod(Settings.PAGES.find(settings_tab)+delta,Settings.PAGES.size())]
+		app.effects.cue("tick")
+		_build()
 		return
 	if key.begins_with("place"):
 		var high = Vector2(0, app.roads.bridge_z)
@@ -448,6 +466,9 @@ func handle(event: InputEvent) -> void:
 		KEY_DOWN,KEY_S: _move(focus+1)
 		KEY_Q,KEY_E:
 			if page=="garage": _activate("car",-1 if code==KEY_Q else 1)
+			elif page=="settings":
+				focus = 0
+				_activate("category",-1 if code==KEY_Q else 1)
 		KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D:
 			if panel[focus].adjustable: _activate(panel[focus].key,-1 if code in [KEY_LEFT,KEY_A] else 1)
 		KEY_ENTER,KEY_KP_ENTER,KEY_SPACE: _activate(panel[focus].key)

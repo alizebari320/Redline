@@ -72,7 +72,7 @@ func update_hud(d: Dictionary) -> void:
 func _draw() -> void:
 	if _state.is_empty() or _bold == null or size.x <= 0.0 or size.y <= 0.0:
 		return
-	_scale = minf(size.x / 1280.0, size.y / 720.0)
+	_scale = minf(size.x / 1280.0, size.y / 720.0) * _state.get("scale", 1.0)
 	_view = size / _scale
 	_corner(Vector2.ZERO, Vector2(490, 182), Vector2.ONE)
 	_corner(Vector2(_view.x, 0), Vector2(330, 185), Vector2(-1, 1))
@@ -462,8 +462,8 @@ func _instruments() -> void:
 	var gear_text = "R" if gear < 0 else ("N" if gear == 0 else str(gear))
 	_bar(203, 49, 51, 47, 9, ICE if boosting else RED)
 	_text(gear_text, 205, 86, 38, INK if boosting else WHITE, true, 54, HORIZONTAL_ALIGNMENT_CENTER)
-	_text("KM/H", 195, 123, 18, WHITE, true, 61, HORIZONTAL_ALIGNMENT_CENTER)
-	var kmh = clampi(roundi(float(_state.get("speed", 0.0))), 0, 999)
+	_text("MPH" if _state.get("mph", false) else "KM/H", 195, 123, 18, WHITE, true, 61, HORIZONTAL_ALIGNMENT_CENTER)
+	var kmh = clampi(roundi(float(_state.get("speed", 0.0)) * (0.621371 if _state.get("mph", false) else 1.0)), 0, 999)
 	for i in 3:
 		var divisor = [100, 10, 1][i]
 		var digit = int(kmh / divisor) % 10 if i == 2 or kmh >= divisor else -1

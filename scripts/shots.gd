@@ -16,6 +16,10 @@ func _run() -> void:
 	for i in 600:
 		if game.world_ready: break
 		await process_frame
+	if not game.world_ready:
+		print("RENDER: the game did not load")
+		quit(1)
+		return
 	drawing(false)
 	await call("shot_" + wanted)
 	drawing(true)
@@ -72,3 +76,23 @@ func shot_cars() -> void:
 		await frames(3)
 		await snap("car-%02d" % game.garage_id)
 		game.garage_action("car", 1)
+
+func shot_menus() -> void:
+	setting("graphics", 2)
+	for page in ["menu", "settings", "controls", "page:bindings"]:
+		if page != "menu": game.command(page)
+		await frames(3)
+		await snap("ui-" + page.replace("page:", ""))
+		if page == "settings": game.command("back")
+
+func shot_views() -> void:
+	await roam(1)
+	key(KEY_W, true)
+	key(KEY_A, true)
+	await frames(90)
+	for view in game.Camera.VIEWS.size():
+		await frames(4)
+		await snap("view-%d" % view)
+		game.change_setting("camera", 1)
+	key(KEY_W, false)
+	key(KEY_A, false)

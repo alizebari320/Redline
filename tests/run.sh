@@ -21,7 +21,7 @@ isolated() { # isolated <name> <command...>: private HOME and save directory
     HOME="$box/home" XDG_DATA_HOME="$box/data" XDG_CONFIG_HOME="$box/config" \
         XDG_CACHE_HOME="$box/cache" "$@"
 }
-godot=(timeout "${SUITE_TIMEOUT:-240}s" "${GODOT_BIN:-godot}" --headless --audio-driver Dummy --path "$sandbox/game")
+godot=(timeout "${SUITE_TIMEOUT:-90}s" "${GODOT_BIN:-godot}" --headless --audio-driver Dummy --path "$sandbox/game")
 isolated import "${godot[@]}" --import >"$sandbox/import.log" 2>&1 || { cat "$sandbox/import.log"; exit 1; }
 if grep -Eq 'SCRIPT ERROR:|Parse Error' "$sandbox/import.log"; then cat "$sandbox/import.log"; exit 1; fi
 if [[ ${GODOT_VERBOSE:-0} == 1 ]]; then godot+=(--verbose); fi

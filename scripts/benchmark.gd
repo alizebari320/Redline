@@ -61,8 +61,8 @@ func _run() -> void:
 	var startup := Time.get_unix_time_from_system() - OS.get_environment("REDLINE_BENCH_START").to_float()
 	var cache := OS.get_cmdline_user_args()[0]
 	print("BENCH %s launch to menu %.3f s; %s %s; vsync=%d, max_fps=%d" % [cache, startup, DisplayServer.get_name(), root.size, DisplayServer.window_get_vsync_mode(), Engine.max_fps])
-	if game.game_state != "menu" or game.profile.settings.graphics != 1 or root.size != Vector2i(1280, 720) or DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED or Engine.max_fps != 0:
-		push_error("Expected a fresh Medium menu at 1280x720 with vsync and FPS cap disabled.")
+	if game.game_state != "menu" or game.profile.settings.graphics != 1 or "%dx%d" % [root.size.x, root.size.y] != OS.get_environment("REDLINE_BENCH_SIZE") or DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED or Engine.max_fps != 0:
+		push_error("Expected a fresh Medium menu at the requested size with vsync and FPS cap disabled.")
 		quit(1)
 		return
 	if cache == "warm":

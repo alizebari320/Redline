@@ -1,0 +1,42 @@
+# Architecture
+
+Godot 4.8, typed GDScript. `main.tscn` holds one node; `main.gd` builds everything in code.
+There are no physics bodies: cars run a custom simulation against the road network.
+
+## Folders
+
+| Path | Owns |
+|---|---|
+| `main.gd` | State machine, input dispatch, 60 Hz step order, saving. Keep feature code out of it |
+| `core/` | `input_actions` (named rebindable controls), `audio_buses`, `settings` (registry), `module` + `modules` (plug-in systems) |
+| `vehicles/` | `catalog` (data per car), `vehicle_spec`, `vehicle_sim` (the simulation), `performance` (measured ratings) |
+| `persistence/`, `profile.gd` | Save format, migration, four slots, atomic writes with backup |
+| `missions/` | `mode` (contract), `registry` (every selectable mode). `events.gd` runs the four original routes |
+| `ui/`, `interface.gd`, `hud.gd` | Menus (`ui/pages/*` plug in through `ui/pages.gd`) and the driving overlay |
+| `drive.gd` | The player's car node: wraps `VehicleSim`, places it in the world |
+| `roads.gd`, `road_grid.gd`, `road_ridge.gd`, `road_mesh.gd` | Network queries (`closest`, `confine`, `altitude`, `route`) and geometry |
+| `city.gd`, `climate.gd`, `effects.gd`, `fx_audio.gd`, `cars.gd`, `car_*.gd` | Scenery, sky and weather, particles, synthesised sound, car meshes |
+| `traffic.gd`, `traffic_lanes.gd` | Civilian traffic and police |
+| `scripts/`, `tests/`, `linux/` | Development tools, checks, packaging. Never shipped in the PCK |
+
+Positions are `Vector2(x, z)` in metres. Yaw 0 faces -Z. Speeds are km/h in the public API and m/s inside the simulation.
+
+## Rules
+
+1. **Vehicle simulation is deterministic.** `vehicle_sim.gd` has no nodes, no randomness and a fixed
+   1/120 s step with an accumulator. `snapshot()`/`restore()` hold the complete state. Replays, ghosts,
+   network prediction and the server depend on this.
+2. **New systems are modules.** Extend `core/module.gd`, add one line to `core/modules.gd`. Do not add branches to `main.gd`.
+3. **New modes extend `missions/mode.gd`** and are listed in `missions/registry.gd`.
+4. **New menu screens extend `ui/page.gd`** and are listed in `ui/pages.gd`.
+5. **Settings** are one line in `core/settings.gd`. Never change what a stored index means; append.
+6. **Cars** are appended to `vehicles/catalog.gd`. Never reorder or rename an id: saves use it.
+7. **Saves:** bump `CURRENT` in `persistence/migrations.gd` and add a step and a fixture. New per-feature
+   data goes in `profile.record("<feature>")`, which needs no migration.
+8. Sound goes to a bus from `core/audio_buses.gd`, never to Master.
+9. Scripts are loaded by path (`preload`), without `class_name`, so parallel work cannot collide on global names.
+
+## Step order while driving (60 Hz)
+
+input → `player.step` (two 120 Hz substeps) → traffic → active mode → modules → progress, rewards, saving.
+Rendering, camera, HUD and `module.frame` run once per drawn frame.
