@@ -344,3 +344,38 @@ func shot_photo() -> void:
 	game.command("back")
 	await frames(3)
 	await snap("photo-after")
+
+func shot_hud() -> void:
+	setting("graphics", 0)
+	setting("fuel", 1)
+	setting("damage", 2)
+	setting("hud_detail", 2)
+	game.profile.record("tips")["drive"] = true
+	game.start_mode("circuit")
+	await frames(200)
+	key(KEY_W, true)
+	await frames(260)
+	game.module("career").speak("tomas", "You brake where I accelerate. Keep doing that.")
+	game.module("career").notify("ACHIEVEMENT", "Off the Line   +500 CR", "gold")
+	await frames(30)
+	await snap("hud-race")
+	key(KEY_W, false)
+	game.start_mode("highway")
+	await frames(230)
+	key(KEY_W, true)
+	await frames(200)
+	await snap("hud-highway")
+	key(KEY_W, false)
+	game.start_mode("free")
+	game.player.sim.tires[1] = 0.2
+	game.player.sim.fuel = 0.1
+	game.player.sim.engine_temp = 121.0
+	game.module("lights").signals = 2
+	game.module("coach").reset_drive()
+	game.module("coach")._rest = 0.0
+	game.traffic.start_pursuit(3)
+	await frames(24)
+	await snap("hud-free")
+	game.start_mode("parking")
+	await frames(220)
+	await snap("hud-parking")
