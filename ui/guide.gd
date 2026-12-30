@@ -69,6 +69,8 @@ func look(pos: Vector2, yaw: float, route: PackedVector2Array) -> void:
 		elif absf(heading.angle_to(leg)) > 0.70:
 			turn = 1 if heading.angle_to(leg) > 0.0 else -1
 			street = game.roads.road_name(game.roads.segment_at(from + leg.limit_length(30.0)))
+			if street == "Port Azure": # the old grid has no street names
+				street = ""
 			return
 		heading = leg
 		distance += leg.length()
@@ -82,7 +84,7 @@ func far(metres: float) -> String:
 
 
 func instruction() -> String:
-	return "Turn %s in %s onto %s." % ["right" if turn > 0 else "left", far(distance), street]
+	return "Turn %s in %s%s." % ["right" if turn > 0 else "left", far(distance), " onto " + street if street else ""]
 
 
 func hud(state: Dictionary) -> void:
@@ -92,6 +94,8 @@ func hud(state: Dictionary) -> void:
 		state.limit = roundi(limit / 1.609 / 5.0) * 5 if state.mph else roundi(limit)
 		state.speeding = game.player.speed > limit * 1.08
 	if active():
-		var ahead := "Turn around" if turn == 2 else (street if turn != 0 else "Straight on")
+		var ahead := "Turn around" if turn == 2 else "Straight on"
+		if turn in [-1, 1]:
+			ahead = street if street else ["Left turn", "", "Right turn"][turn + 1]
 		state.guide = "%s   /   %s   /   %d min" % [ahead, far(game.nav.distance), maxi(1, roundi(eta / 60.0))]
 		state.info = ""

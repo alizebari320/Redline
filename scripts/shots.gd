@@ -748,7 +748,7 @@ func shot_hud() -> void:
 	game.nav.navigate(game.player.pos + Vector2(260, -330))
 	await frames(40)
 	game.module("guide").distance = 120.0
-	game.module("career").speak("gps", "Turn right in 120 m onto Port Azure.")
+	game.module("career").speak("gps", "Turn right in 120 m onto Harbor Tunnel.")
 	await frames(6)
 	await snap("hud-guide")
 	setting("colors", 0)
