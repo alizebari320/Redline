@@ -5,7 +5,7 @@ const MapArt = preload("res://ui/map_art.gd")
 const AREA := Rect2(470, 105, 732, 535)
 const PLACES := [["Harborfront", Vector2(-480, 240)], ["City center", Vector2.ZERO], ["North pass", Vector2.INF], ["East end", Vector2(480, 0)], ["South coast", Vector2(0, 480)]]
 const Places = preload("res://world/places.gd")
-const KIND_TINT := {"dealer": "red", "poi": "white", "fuel": "gold", "repair": "ice", "garage": "ice", "business": "gold"}
+const KIND_TINT := {"dealer": "red", "poi": "white", "fuel": "gold", "repair": "ice", "garage": "ice", "business": "gold", "camera": "white", "works": "gold"}
 
 var _zoom := 1.0
 var _center := Vector2.ZERO
@@ -151,6 +151,23 @@ func _area(center: Vector2, radius: float, tint: Color) -> void:
 	_line(ring, tint, 2.0)
 
 
+## Everything to mark. The road view hides stations on the way to a destination; the map does not.
+func places() -> Array:
+	var activity = game.activity
+	if activity:
+		var state := {}
+		if activity.has_method("hud"): activity.hud(state)
+		return state.get("places", [])
+	var list := Places.LIST.duplicate()
+	var condition = game.module("condition")
+	if condition: list.append_array(condition.Stops.PLACES)
+	var estate = game.module("estate")
+	if estate and game.mode == "free": list.append_array(estate.places())
+	var roadside = game.module("roadside")
+	if roadside: list.append_array(roadside.places())
+	return list
+
+
 func draw() -> void:
 	_pad()
 	ui.draw_rect(AREA, Color("0b2541"))
@@ -172,14 +189,7 @@ func draw() -> void:
 	var police = game.traffic.police
 	if not activity and police.search_center.is_finite() and police.search_radius > 0.0:
 		_area(police.search_center, police.search_radius, ui.tone("red"))
-	var state := {}
-	var condition = game.module("condition")
-	if condition: condition.hud(state)
-	var estate = game.module("estate")
-	if estate and game.mode == "free": state.places = state.get("places", []) + estate.places()
-	if activity and activity.has_method("hud"): activity.hud(state)
-	else: state.places = state.get("places", []) + Places.LIST
-	for place: Variant in state.get("places", []):
+	for place: Variant in places():
 		var at := to_map(MapArt.spot(place))
 		if AREA.grow(-8).has_point(at):
 			if place is Dictionary and place.get("kind", "") == "poi" and _zoom < 1.5: continue

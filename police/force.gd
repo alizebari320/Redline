@@ -347,7 +347,9 @@ func _pursuit(dt: float) -> void:
 	var nearest := INF
 	for unit in units:
 		if unit.job != Job.WRECK and unit.job != Job.BLOCK:
-			nearest = minf(nearest, unit.pos.distance_to(_player.pos))
+			var level_gap := absf(unit.ai.sim._ground - _player.sim._ground)
+			# Nobody is arrested through the floor of a car park.
+			nearest = minf(nearest, maxf(unit.pos.distance_to(_player.pos), 10.0 if level_gap > 3.5 else 0.0))
 	var pinned: bool = nearest < 8.5 and _player.speed < 15.0 and not _asked and not hidden
 	_pinned = maxf(0.0, _pinned + dt * (1.0 if pinned else -2.0))
 	if capture_progress >= 1.0:
@@ -696,6 +698,9 @@ func _look_around(unit: Unit) -> void:
 	for car in _traffic.civilians():
 		if car.pos.distance_squared_to(unit.pos) < 70.0 * 70.0 and absf(car.height - unit.ai.sim._ground) < 5.0:
 			unit.near.append(car)
+	for car in _traffic.parked:
+		if car.pos.distance_squared_to(unit.pos) < 70.0 * 70.0 and absf(car.height - unit.ai.sim._ground) < 5.0:
+			unit.near.append(car)
 	for other in bodies:
 		if other != unit and other.pos.distance_squared_to(unit.pos) < 45.0 * 45.0:
 			unit.near.append(other)
@@ -798,6 +803,8 @@ func _set_block(block: Roadblock, level: Dictionary) -> bool:
 		var layout := Roadblock.plan(level.cars - int(spikes and level.cars > 2), spikes, random, _roads.half_width(spot[3]))
 		var right := Vector2(-course.y, course.x)
 		var free := true
+		for zone in _traffic.zones:
+			free = free and zone.pos.distance_to(at) > 130.0 # never two obstacles in a row
 		for lane: float in layout.cars:
 			free = free and _room(at + right * lane, 6.5)
 		if not free:
@@ -958,6 +965,12 @@ func crash(closing: float, at_fault: bool) -> void:
 	elif _grace <= 0.0:
 		var rules: Dictionary = Units.STRICTNESS[strictness]
 		offences.crash(closing, player_seen, rules.rate, rules.public)
+
+
+## A speed camera caught the player. It never starts a pursuit alone.
+func flashed(kph: float, limit: float) -> void:
+	if enforcement and heat == 0 and not busted and not escaped:
+		offences.camera(kph, limit, Units.STRICTNESS[strictness].rate)
 
 
 func _publish() -> void:

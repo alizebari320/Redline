@@ -603,7 +603,7 @@ func _radar(pos: Vector2, target: Vector2, route: PackedVector2Array) -> void:
 		if p.length() < RADIUS - 6.0:
 			var kind: String = place.get("kind", "") if place is Dictionary else ""
 			_bar(p.x - 6, p.y - 6, 12, 12, 0, INK)
-			_bar(p.x - 4.5, p.y - 4.5, 9, 9, 0, gold if kind == "fuel" else (ice if kind == "repair" else red))
+			_bar(p.x - 4.5, p.y - 4.5, 9, 9, 0, gold if kind in ["fuel", "works"] else (ice if kind == "repair" else (WHITE if kind == "camera" else red)))
 	for p in _state.get("hideouts", _empty):
 		var at = _project(p)
 		if at.length() < RADIUS - 6.0:

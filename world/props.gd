@@ -14,7 +14,7 @@ static func models(city) -> Dictionary[String, Mesh]:
 	out["palm"] = city._mesh(city._city)
 	city._tree_model()
 	out["tree"] = city._mesh(city._city)
-	for name: String in ["pine", "birch", "bush", "rock", "far_pine", "far_tree", "rotor"]:
+	for name: String in ["pine", "birch", "bush", "rock", "cactus", "sage", "boulder", "far_pine", "far_tree", "rotor"]:
 		var kit := Kit.new()
 		kit.rng.seed = 5
 		Callable(new(), "_" + name).call(kit)
@@ -46,6 +46,25 @@ func _bush(kit: Kit) -> void:
 func _rock(kit: Kit) -> void:
 	_crown(kit, U * 0.5, 1.5, 1.1, Color("717781"), 5)
 	_crown(kit, Vector3(1.4, 0.2, 0.6), 0.8, 0.6, Color("7d8087"), 5)
+
+
+func _cactus(kit: Kit) -> void:
+	var green := Color("4f7a4a")
+	kit.drum(Vector3.ZERO, 0.34, 4.2, green, 0.0, 0.27, 7)
+	for arm: Array in [[1.0, 1.7, 1.5], [-1.0, 2.3, 1.1]]:
+		var s: float = arm[0]
+		kit.beam(Vector3(s * 0.2, arm[1], 0), Vector3(s * 0.95, arm[1] + 0.12, 0), 0.38, green.darkened(0.06))
+		kit.drum(Vector3(s * 0.95, arm[1] - 0.05, 0), 0.22, arm[2], green.lightened(0.05), 0.0, 0.17, 6)
+
+
+func _sage(kit: Kit) -> void:
+	_crown(kit, U * 0.32, 0.75, 0.55, Color("9a9a68"), 5)
+	_crown(kit, Vector3(0.7, 0.22, 0.3), 0.45, 0.4, Color("8a8a58"), 5)
+
+
+func _boulder(kit: Kit) -> void:
+	_crown(kit, U * 0.7, 1.9, 1.5, Color("b8603c"), 6)
+	_crown(kit, Vector3(1.7, 0.3, 0.8), 1.0, 0.9, Color("a34f33"), 5)
 
 
 func _far_pine(kit: Kit) -> void:

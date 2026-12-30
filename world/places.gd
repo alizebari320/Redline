@@ -15,6 +15,7 @@ const LIST := [
 	{"title": "Airport Terminal", "kind": "poi", "road": Vector2(1110, 1720), "side": Vector2(0, 1)},
 	{"title": "Vale Circuit", "kind": "poi", "road": Vector2(1560, 1000), "side": Vector2.ZERO},
 	{"title": "Greenfield Windmill", "kind": "poi", "road": Vector2(2472, 383), "side": Vector2(-1, 0)},
+	{"title": "Redrock Arch", "kind": "poi", "road": Vector2(3997, 309), "side": Vector2.ZERO},
 	{"title": "Corvus Observatory", "kind": "poi", "road": Vector2(1880, -1930), "side": Vector2(1, 0)},
 	{"title": "Cape Lookout", "kind": "poi", "road": Vector2(-800, -1160), "side": Vector2(-1, 0)},
 ]

@@ -58,7 +58,7 @@ Upgrades are claimed by each player's own game and cannot be verified, which is 
    sudo firewall-cmd --add-port=27460/udp
    sudo firewall-cmd --add-port=27461-27463/udp   # only for discovery
    ```
-3. Players enter `address:port` under **Multiplayer**.
+3. Players enter `address:port` under **Online** in the main menu.
 
 For players outside your network, also set `public = yes`, set a `password`, and forward the UDP port in your router. Consider a VPN such as WireGuard instead: its addresses are private, so `public` can stay off and the port stays closed to strangers. Traffic is not encrypted. The password itself is never sent, only a proof made with a one-time value.
 

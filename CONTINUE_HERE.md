@@ -9,7 +9,7 @@
 
 1. Merge open work from the local `agent/*` branches, if this container still has them (`git branch --list 'agent/*'`). They are not on GitHub until merged.
 2. Close the gaps listed at the end of `PROGRESS.md`.
-3. Put the label `long-run` on the pull request for the 32-minute stress run and the package check, and fix what they find.
+3. Put the label `long-run` on the pull request for the 64-minute stress run and the package check, and fix what they find.
 4. Set the version in `project.godot` once the owner agrees to a release.
 
 ## Instructions for the next session

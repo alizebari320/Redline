@@ -98,7 +98,7 @@ def window(work, exe, env):
                             capture_output=True, text=True, timeout=540)
     text = result.stdout + result.stderr
     check(result.returncode == 0 and "REDLINE state: menu" in text and "SCRIPT ERROR" not in text, f"no menu in a window\n{text[-3000:]}")
-    device = re.search(r"Using Device: .*", text)
+    device = re.search(r"(?:Vulkan|OpenGL).* Using (?:Vulkan )?Device.*", text)
     print(f"PASS menu in an X11 window ({device[0] if device else 'unknown device'})", flush=True)
 
 

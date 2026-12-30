@@ -13,8 +13,9 @@ const Batch = preload("res://road_mesh.gd")
 const SIZE := 256.0
 const FINE := 20 # terrain cells across a near chunk
 const COARSE := 6
+const CLIFFS := 34 # a finer grid where the canyon walls stand
 ## Trees tried per chunk, by district style.
-const PLANTS := [0, 5, 34, 30, 10, 62, 26, 150, 210]
+const PLANTS := [0, 5, 34, 30, 10, 62, 26, 150, 210, 70]
 
 var key: Vector2i
 var detailed: bool
@@ -61,7 +62,8 @@ func run() -> void:
 				road.circle(circle)
 		for link in net.links:
 			if link.kind == Plan.LOT and area.has_point(net.points[link.first]):
-				road.lot(link)
+				if link.garage >= 0: road.storey(link)
+				else: road.lot(link)
 	for lot: Lots.Lot in lots.in_chunk(key):
 		kit.rng.seed = lot.mark
 		kit.place(Vector3(lot.pos.x, lot.height, lot.pos.y), lot.yaw)
@@ -110,6 +112,8 @@ func _land(batch: Batch, corner: Vector2) -> void:
 		_bored = _bored or net.decks[i] == Network.TUNNEL
 	_bored = _bored and detailed
 	var cells := FINE if detailed else COARSE
+	if detailed and Terrain.canyon(corner + Vector2(SIZE, SIZE) * 0.5) > 0.0:
+		cells = CLIFFS
 	var step := SIZE / cells
 	var n := cells + 1
 	var points := PackedVector3Array()
@@ -212,6 +216,12 @@ func _plants(corner: Vector2, rng: RandomNumberGenerator) -> void:
 				if Terrain.crop(Terrain.plot(p)) < 5 and pick < 0.8:
 					continue
 				kind = "tree" if pick > 0.3 else "bush"
+			Plan.DESERT:
+				if not detailed:
+					continue
+				kind = "sage" if pick < 0.46 else ("cactus" if pick < 0.72 else "boulder")
+				if kind != "boulder" and absf(terrain.height(p + Vector2(2.5, 0)) - h) + absf(terrain.height(p + Vector2(0, 2.5)) - h) > 1.6:
+					continue
 			Plan.SUBURB, Plan.MARKET:
 				kind = "tree" if pick < 0.7 else ("bush" if pick < 0.88 else "birch")
 		if not detailed:

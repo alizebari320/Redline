@@ -129,10 +129,10 @@ static func make_barn_yard(kit: Kit, w: float, d: float, chunk) -> void:
 static func make_orchard(kit: Kit, w: float, d: float, chunk) -> void:
 	for row in 5:
 		for col in 6:
-			B.plant(kit, chunk, "tree", Vector3((col - 2.5) * w / 6.2, -0.4, (row - 2) * d / 5.2), kit.rng.randf_range(0.42, 0.55))
+			B.plant(kit, chunk, "tree", B.settle(kit, chunk, Vector3((col - 2.5) * w / 6.2, -0.2, (row - 2) * d / 5.2)), kit.rng.randf_range(0.42, 0.55))
 	if chunk.detailed:
 		for k in 5:
-			kit.box(Vector3(-w * 0.4 + k * 2.2, 0.2, d * 0.5 - 1.5), Vector3(1.1, 0.7, 0.8), Color("a47c4a"))
+			kit.box(B.settle(kit, chunk, Vector3(-w * 0.4 + k * 2.2, 0.2, d * 0.5 - 1.5)), Vector3(1.1, 0.7, 0.8), Color("a47c4a"))
 
 
 static func make_greenhouse(kit: Kit, w: float, d: float, chunk) -> void:
@@ -154,7 +154,7 @@ static func make_bales(kit: Kit, w: float, d: float, chunk) -> void:
 	if not chunk.detailed:
 		return
 	for k in 9:
-		_bale(kit, Vector3(kit.rng.randf_range(-0.42, 0.42) * w, -0.15, kit.rng.randf_range(-0.42, 0.42) * d), kit.rng.randf() * PI)
+		_bale(kit, B.settle(kit, chunk, Vector3(kit.rng.randf_range(-0.42, 0.42) * w, -0.15, kit.rng.randf_range(-0.42, 0.42) * d)), kit.rng.randf() * PI)
 
 
 static func make_chalet(kit: Kit, w: float, d: float, chunk) -> void:
@@ -222,3 +222,70 @@ static func make_windmill(kit: Kit, w: float, d: float, chunk) -> void:
 		kit.quad(hub + r * 2.5 + s * 2, hub + r * 10.6 + s * 2, hub + r * 10.6, hub + r * 2.5, TRIM)
 	if chunk.detailed:
 		Homes._door(kit, Vector3(0, 0, 4.95), Color("3a6ea5"), 1.3)
+
+
+# --- Redrock Canyon ---------------------------------------------------------
+
+const REDROCK := [Color("b9522f"), Color("d27a48"), Color("a3432a"), Color("e0a070"), Color("c4633a")]
+
+
+## Weathered pillars, each with a harder cap that kept the rain off.
+static func make_hoodoo(kit: Kit, w: float, d: float, _chunk) -> void:
+	for k in kit.rng.randi_range(2, 4):
+		var at := Vector3(kit.rng.randf_range(-0.32, 0.32) * w, -1.2, kit.rng.randf_range(-0.32, 0.32) * d)
+		var tall := kit.rng.randf_range(5.0, 13.0)
+		var wide := kit.rng.randf_range(1.1, 1.9)
+		var up := 0.0
+		var i := kit.rng.randi_range(0, 4)
+		while up < tall:
+			var layer := kit.rng.randf_range(1.2, 2.4)
+			var next := wide * kit.rng.randf_range(0.78, 1.02)
+			kit.drum(at + Vector3.UP * up, wide, layer, REDROCK[i % 5], 0.0, next, 7, false)
+			wide = maxf(0.55, next)
+			up += layer
+			i += 1
+		kit.drum(at + Vector3.UP * up, wide * 1.7, 0.9, Color("8f3d2b"), 0.0, wide * 1.25, 7)
+		kit.drum(at + Vector3.UP * (up - 0.35), wide * 0.95, 0.35, Color("8f3d2b"), 0.0, wide * 1.7, 7, false)
+
+
+## A natural arch over the road. Local X runs across the road.
+static func make_rock_arch(kit: Kit, w: float, d: float, _chunk) -> void:
+	w *= 0.5
+	d *= 0.5
+	var inner := w - 7.0
+	var steps := 14
+	for i in steps:
+		var a := PI * i / steps
+		var b := PI * (i + 1) / steps
+		var ia := Vector3(-cos(a) * inner, sin(a) * 13.0 + 1.0, 0)
+		var ib := Vector3(-cos(b) * inner, sin(b) * 13.0 + 1.0, 0)
+		var oa := Vector3(-cos(a) * (w + 1.0), sin(a) * (18.0 + 2.0 * sin(a * 3.0)) + 1.0, 0)
+		var ob := Vector3(-cos(b) * (w + 1.0), sin(b) * (18.0 + 2.0 * sin(b * 3.0)) + 1.0, 0)
+		var deep := Vector3(0, 0, d * (0.75 + 0.25 * absf(cos(a))))
+		var next := Vector3(0, 0, d * (0.75 + 0.25 * absf(cos(b))))
+		var tint: Color = REDROCK[i % 5]
+		kit.quad(ia + deep, oa + deep, ob + next, ib + next, tint)
+		kit.quad(ib - next, ob - next, oa - deep, ia - deep, tint.darkened(0.06))
+		kit.quad(oa + deep, oa - deep, ob - next, ob + next, tint.lightened(0.08))
+		kit.quad(ib + next, ib - next, ia - deep, ia + deep, tint.darkened(0.2))
+	for s: float in [-1.0, 1.0]:
+		var foot := Vector3(s * (w - 3.0), 0, 0)
+		kit.drum(foot + Vector3.DOWN * 5.0, 6.4, 7.5, REDROCK[2], 0.0, 4.2, 9, false)
+
+
+## A flat-roofed store with a porch, a pump and a water tank.
+static func make_trading_post(kit: Kit, w: float, d: float, chunk) -> void:
+	B.slab(kit, w, d, Color("c69a68"))
+	w *= 0.5
+	d *= 0.5
+	var wall := kit.pick([Color("c98a5e"), Color("d9b48a"), Color("a86a48")])
+	kit.block(Vector3(-w * 0.15, 0, -d * 0.3), w * 1.2, d * 0.95, 4.2, wall, 3.0)
+	kit.box(Vector3(-w * 0.15, 4.4, -d * 0.3), Vector3(w * 1.26, 0.5, d * 1.0), wall.darkened(0.15))
+	kit.box(Vector3(-w * 0.15, 3.0, d * 0.32), Vector3(w * 1.2, 0.18, 3.2), Color("7a4a32"))
+	for k in 5:
+		kit.box(Vector3(-w * 0.72 + k * w * 0.285, 1.5, d * 0.46), Vector3(0.2, 3.0, 0.2), Color("6a3f2b"))
+	kit.drum(Vector3(w * 0.78, 5.0, -d * 0.5), 1.8, 3.4, Color("8d6e58"), 0.0, -1.0, 10)
+	for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		kit.box(Vector3(w * 0.78 + s.x * 1.2, 2.5, -d * 0.5 + s.y * 1.2), Vector3(0.22, 5.0, 0.22), Color("5b4030"))
+	if chunk.detailed:
+		kit.sign_board(Vector3(-w * 0.15, 5.6, d * 0.12), Vector3.BACK, 9.0, 1.5, kit.word(["TRADING POST", "REDROCK", "LAST FUEL"]), Kit.GOLD, Color("5a2f22"))

@@ -38,7 +38,7 @@ const NODES := {
 	"p1": Vector3(1120, 0, 320), "p2": Vector3(1400, 0, 320), "p3": Vector3(1700, 1, 320),
 	"o1": Vector3(1250, 2, 620), "o2": Vector3(1290, 3, 1000),
 	# South: Market Quarter and the harbour
-	"mk": Vector3(0, 0, 760), "mk2": Vector3(320, 0, 760),
+	"pk": Vector3(-160, 0, 760), "mk": Vector3(0, 0, 760), "mk2": Vector3(320, 0, 760),
 	"sn": Vector3(0, 1, 1030), "ss": Vector3(0, 1, 1270), "ax": Vector3(0, 1, 1420),
 	"h1": Vector3(-320, 0, 760), "h2": Vector3(-320, 1, 1420), "h5": Vector3(-660, 0, 760),
 	"h6": Vector3(-660, 0, 1000), "h7": Vector3(-660, 1, 1420), "h8": Vector3(-320, 0, 1000),
@@ -86,7 +86,7 @@ const ROADS := [
 	[AVENUE, "South Avenue", ["city_s", "mk", "sn", "ss", "ax", "av1"], {}],
 	[AVENUE, "Harbour Way", ["city_sw", "h1"], {}],
 	[STREET, "Harbour Way", ["h1", "h8", Vector3(-320, 0, 1150), "h2"], {}],
-	[AVENUE, "Market Street", ["h1", "mk", "mk2"], {}],
+	[AVENUE, "Market Street", ["h1", "pk", "mk", "mk2"], {}],
 	[AVENUE, "Commerce Street", ["city_ss", "mk2"], {}],
 	[STREET, "Market Street", ["mk2", Vector3(560, 0, 760), Vector3(640, 0, 640), "m1"], {"r": 80.0}],
 	[STREET, "Commerce Street", ["mk2", Vector3(320, 0, 1000), Vector3(330, 0, 1250), Vector3(430, 2, 1430), "a1"], {"r": 90.0}],
@@ -138,8 +138,18 @@ const ROADS := [
 		"nwn"], {"r": 60.0}],
 	[DIRT, "Loggers Trail", ["v1", Vector3(1400, 112, -1500), Vector3(1230, 120, -1580), Vector3(1000, 126, -1770), Vector3(700, 126, -1840), "f1"], {}],
 	[STREET, "Cape Gate", ["nwn", "nws"], {"half": 9.0}],
+	[COUNTRY, "Redrock Canyon Road", ["c2", Vector3(3130, 13, 40), Vector3(3420, 18, 30), Vector3(3620, 26, -170), Vector3(3560, 34, -420),
+		Vector3(3760, 40, -620), Vector3(4040, 36, -560), Vector3(4070, 30, -270), Vector3(3850, 26, -40), Vector3(3970, 24, 240),
+		Vector3(4080, 22, 520), Vector3(3900, 20, 770), Vector3(3620, 18, 700), Vector3(3440, 16, 600), "c3"], {"r": 85.0}],
 	[COUNTRY, "Cape Road", ["nws", Vector3(-580, 12, -1200), "cape"], {}],
 	[LOT, "Cape Lookout", ["cape", Vector3(-760, 16, -1175), Vector3(-790, 16, -1170)], {"half": 22.0}],
+]
+
+## Multi-storey car parks: identical floors joined by ramps that climb beside them, so
+## every road here lies a full "rise" above the one below. "at" is the near end of the
+## ground floor, "way" the direction from there to its far end.
+const GARAGES := [
+	{"name": "Market Garage", "from": "pk", "at": Vector3(-160, 0, 700), "way": Vector2(0, -1), "long": 64.0, "half": 17.0, "levels": 4, "rise": 6.0},
 ]
 
 ## The dual carriageway. Traffic on the right of this direction follows it.
@@ -174,13 +184,16 @@ const PEAKS := [
 	[1000, -1300, 128, 130], [1930, -2120, 318, 200], [1580, -1930, 262, 90], [1250, -1880, 226, 130], [2050, -1700, 236, 190],
 	[1650, -1300, 118, 60], [1000, -2330, 250, 220], [500, -2350, 210, 230], [100, -2300, 178, 200], [150, -1720, 150, 130],
 	[-330, -2250, 140, 190], [-760, -1950, 96, 170], [2250, -1300, 128, 220], [2700, -1100, 84, 200], [3000, -900, 66, 160],
-	[620, -1100, 46, 60], [1500, -2450, 300, 260], [2300, -2300, 260, 260], [3350, 250, 40, 120], [3500, -500, 70, 200],
-	[3520, 900, 52, 160], [3050, 1650, 34, 160], [170, 2120, 16, 130], [2050, 380, 12, 90], [560, 900, 5, 60],
+	[620, -1100, 46, 60], [1500, -2450, 300, 260], [2300, -2300, 260, 260], [3050, 1650, 34, 160], [170, 2120, 16, 130], [2050, 380, 12, 90], [560, 900, 5, 60],
 ]
 
+## Red rock country east of the farms; world/terrain.gd raises its walls and mesas.
+const CANYON := Rect2(3300, -900, 1180, 2060)
+
 ## District, area, look. The first area containing a point wins.
-enum { CITY, PORT, BEACH, MARKET, AIRPORT, SUBURB, FARM, ALPINE, FOREST }
+enum { CITY, PORT, BEACH, MARKET, AIRPORT, SUBURB, FARM, ALPINE, FOREST, DESERT }
 const DISTRICTS := [
+	["Redrock Canyon", CANYON, DESERT],
 	["Harbour Works", Rect2(-1320, 500, 1140, 1240), PORT],
 	["Coral Sands", Rect2(-1320, 1740, 1240, 1100), BEACH],
 	["Eastgate", Rect2(496, -640, 224, 1130), MARKET],

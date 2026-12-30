@@ -501,8 +501,10 @@ func _recover_free_drive() -> bool:
 	var forward: Vector2 = roads.recovery_direction(point, Vector2.UP.rotated(-player.yaw), player.sim.segment)
 	var right = Vector2(-forward.y, forward.x)
 	var vehicles = traffic.traffic_positions + traffic.cop_positions
+	# Beside a narrow road another one may pass at a different height.
+	var room: float = roads.half_width(player.sim.segment) - 1.5 if player.sim.segment >= 0 else 12.5
 	for lane in [3.5, 10.5, -3.5, -10.5]:
-		var candidate = point + right * lane
+		var candidate = point + right * clampf(lane, -room, room)
 		var safe = true
 		for vehicle in vehicles:
 			if candidate.distance_squared_to(vehicle) < 7.0 * 7.0:

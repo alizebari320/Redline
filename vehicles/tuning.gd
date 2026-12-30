@@ -17,6 +17,7 @@ const SLIDERS := {
 	"downforce": ["Wing angle", 0.40, 2.0, 0.20, 1.0, "x", "aero", "Grip at speed, paid for in top speed."],
 	"diff": ["Differential lock", 0.0, 1.0, 0.10, 0.4, "", "diff", "Locked drives harder out of corners but pushes wide."],
 	"steer_lock": ["Steering lock", 0.75, 1.35, 0.05, 1.0, "x", "", "More angle for hairpins and long slides."],
+	"valve": ["Nitro valve", 0.60, 1.50, 0.10, 1.0, "x", "nitro", "Open pushes harder and empties the bottle sooner."],
 }
 
 ## Parts beyond profile.PARTS: price per stage.
@@ -141,6 +142,9 @@ static func apply(spec: Spec, upgrades: Dictionary) -> Spec:
 	s.traction *= (1.0 - 0.012 * maxf(0.0, -t.camber - 1.0)) * (1.0 + (0.03 + 0.05 * (t.diff - 0.4)) * t.diff_kit)
 	s.downforce *= t.downforce * (1.0 - 2.0 * t.ride)
 	s.drag *= rubber.drag * (1.0 + 0.09 * (t.downforce - 1.0)) * (1.0 + 0.35 * t.ride) * (1.0 - 0.045 * (t.pressure - 2.2))
+	# The simulation adds the upgrade stages on top of these two.
+	s.nitro_power *= t.valve
+	s.nitro_seconds /= pow(t.valve, 1.15)
 	s.steer_lock = clampf(s.steer_lock * t.steer_lock, 0.35, 0.85)
 	return s
 

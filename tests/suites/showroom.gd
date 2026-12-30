@@ -149,7 +149,7 @@ func _effects() -> void:
 		var low = Tuning.apply(spec, {"tuning": parts.merged({key: row[1]})})
 		var high = Tuning.apply(spec, {"tuning": parts.merged({key: row[2]})})
 		var differs := key == "final_drive" # read by the simulation itself
-		for field in ["gears", "brake_bias", "suspension", "cg_height", "tire_grip", "downforce", "stability", "traction", "steer_lock", "drag"]:
+		for field in ["gears", "brake_bias", "suspension", "cg_height", "tire_grip", "downforce", "stability", "traction", "steer_lock", "drag", "nitro_power", "nitro_seconds"]:
 			differs = differs or low.get(field) != high.get(field)
 		t._check(differs, key + " changes the car")
 	t._check(Ratings.rating(0, {"tuning": {"final_drive": 1.25}}).top < Ratings.rating(0, {"tuning": {"final_drive": 0.95}}).top, "short gearing costs top speed")
@@ -407,6 +407,7 @@ func _dealer_page() -> void:
 	_key(KEY_RIGHT)
 	_key(KEY_ENTER)
 	t._check(game.profile.cars[id].owned and game.profile.credits == credits - Catalog.DATA[id].price, "or confirmed")
+	t._check(not ui.panel.any(func(r): return r.key == "deal" and r.title.begins_with("Buy")), "and the page no longer offers it")
 	var held: Array = game.profile.cars.map(func(c): return c.owned)
 	for other in Catalog.size(): game.profile.cars[other].owned = other < game.module("estate").capacity()
 	game.garage_id = 14

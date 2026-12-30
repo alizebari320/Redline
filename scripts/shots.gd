@@ -13,6 +13,7 @@ func _run() -> void:
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	current_scene = game
+	drawing(false) # nobody looks at the loading screen
 	for i in 600:
 		if game.world_ready: break
 		await process_frame
@@ -20,7 +21,6 @@ func _run() -> void:
 		print("RENDER: the game did not load")
 		quit(1)
 		return
-	drawing(false)
 	await call("shot_" + wanted)
 	drawing(true)
 	game.back_to_menu()
@@ -128,8 +128,6 @@ func shot_replay() -> void:
 
 
 ## Joins between areas built by different systems.
-## Look along a road of the wider map from the driver's seat.
-## The same spot from high above.
 ## Damage stages on each car, from the outside.
 func shot_damage() -> void:
 	setting("damage", 2)
@@ -457,69 +455,70 @@ func examples(from: int, to: int, time: int) -> void:
 	await cars_only(part.map(func(e): return e[0]), {"front": AROUND.front}, part.map(func(e): return e.slice(1)), time)
 
 ## The dealership, workshop and customisation pages, and a test drive.
-func shot_showroom() -> void:
-	setting("graphics", 2)
-	setting("time", 1)
-	game.profile.credits = 90000
-	game.command("page:dealership")
-	var page = game.interface.custom()
-	await frames(4)
-	await snap("dealer-first")
-	page.activate("filter", 1)
-	page.activate("filter", 1)
+func shot_dealer() -> void:
+	var page = _shop("dealership")
 	while page.filter != "muscle": page.activate("filter", 1)
-	page.activate("car", 1)
 	game.interface._refresh_page()
-	game.module("showroom").next_mood()
-	await frames(30)
-	await snap("dealer-muscle")
+	await _settled("dealer")
+	game.profile.cars[6].custom = {"paint": "17307a", "vinyl": 1}
 	page._pay(game.garage_id)
-	game.command("page:customize")
-	page = game.interface.custom()
-	await frames(6)
-	await snap("custom-stock")
-	for step in [["finish", 1], ["vinyl", 1], ["vinyl_paint", 4]]: page._step(step[0], step[1])
-	page.draft.paint = "17307a"
+	game.interface._refresh_page()
+	game.module("showroom").mood = 2
+	game.module("showroom")._light()
+	await _settled("dealer-owned")
+
+
+## The lighting moods, on a pale car at night.
+func shot_moods() -> void:
+	_shop("dealership")
+	setting("time", 2)
+	game.interface.hide()
+	var room = game.module("showroom")
+	room.show_car(11)
+	setting("graphics", 0)
+	for i in 3:
+		room.next_mood()
+		await _settled("mood-%d" % room.mood)
+
+
+func shot_customize() -> void:
+	var page = _shop("customize")
+	page.draft.merge({"paint": "17307a", "vinyl": 1, "vinyl_paint": "ff7a1a", "front": 2, "skirts": 1, "spoiler": 3, "wide": 1}, true)
 	page._show()
 	game.interface._refresh_page()
-	await frames(30)
-	await snap("custom-paint")
+	await _settled("custom-paint")
 	page.section = "Body"
-	for key in ["front", "skirts", "bonnet", "spoiler", "wide"]: page._step(key, 2)
 	game.interface._refresh_page()
 	game.interface.focus = 5
-	await frames(40)
-	await snap("custom-body")
+	await _settled("custom-body")
 	page.section = "Paint"
 	page._begin_mix("paint")
-	await frames(10)
-	await snap("custom-mixer")
-	page.activate("keep", 1)
-	page._fit()
-	game.command("page:tuning")
-	page = game.interface.custom()
-	game.interface.focus = 0
-	await frames(20)
-	await snap("tuning-parts")
-	page.sheet_open = true
-	page.preset = 0
+	await _settled("custom-mixer")
+
+
+func shot_workshop() -> void:
+	var page = _shop("tuning")
+	await _settled("workshop-parts")
+	game.interface._tab(1)
 	page.activate("preset", 1)
 	game.interface._refresh_page()
-	game.module("showroom").next_mood()
-	await frames(20)
-	await snap("tuning-setup")
-	game.module("showroom").begin_test(16)
-	await frames(200)
-	key(KEY_W, true)
-	await frames(120)
-	await snap("test-drive")
-	key(KEY_W, false)
-	game.pause_drive()
-	await frames(3)
-	await snap("test-pause")
-	game.interface.custom().activate("return", 1)
-	await frames(30)
-	await snap("test-return")
+	await _settled("workshop-setup")
+
+
+func _shop(name: String):
+	setting("graphics", 1)
+	setting("time", 1)
+	game.profile.credits = 90000
+	game.command("page:" + name)
+	return game.interface.custom()
+
+
+## The camera glides to its place without drawing every step.
+func _settled(name: String) -> void:
+	for i in 60: game.module("showroom")._process(1.0 / 30.0)
+	if game.interface.visible: await frames(12) # the workshop measures once the selection rests
+	await snap(name)
+
 
 func shot_presets() -> void:
 	for level in 4:
@@ -651,6 +650,7 @@ func above(label: String, p: Vector2, height: float, tilt := 0.0) -> void:
 	game.camera.current = true
 	eye.free()
 
+## Look along a road of the wider map from the driver's seat.
 func shot_ring() -> void:
 	await roam(1)
 	await road("ring-east-gate", Vector2(470, 3.5), -PI / 2)
@@ -726,12 +726,13 @@ func shot_hud() -> void:
 func shot_online() -> void:
 	const P = preload("res://net/protocol.gd")
 	var guests := []
-	var step := func(count: int) -> void:
-		for i in count:
-			await frames(1)
-			for guest in guests:
-				guest.poll(1.0 / 60.0)
-				guest.drive({"gas": 0.6 if guest.sim and guest.sim.speed < 60.0 else 0.0})
+	# Also while a picture is taken: a guest that falls silent loses its place.
+	var drive := func() -> void:
+		for guest in guests:
+			guest.poll(1.0 / 60.0)
+			guest.drive({"gas": 0.6 if guest.sim and guest.sim.speed < 60.0 else 0.0})
+	var step := func(count: int) -> void: await frames(count)
+	process_frame.connect(drive)
 	game.command("page:multiplayer")
 	await frames(2)
 	await snap("online-menu")
@@ -756,7 +757,7 @@ func shot_online() -> void:
 	var ahead = online.room.find(online.client.id).sim
 	for i in 2:
 		var sim = online.room.find(guests[i].id).sim
-		sim.place(ahead.pos + ahead.forward() * (14.0 + i * 12.0), ahead.yaw)
+		sim.place(ahead.pos + ahead.forward() * (9.0 + i) + ahead.forward().orthogonal() * (i * 6.0 - 3.0), ahead.yaw)
 	await step.call(40)
 	await snap("online-roam")
 	guests[0].say("Race to the ridge?")
@@ -775,6 +776,7 @@ func shot_online() -> void:
 	await step.call(300)
 	key(KEY_W, false)
 	await snap("online-race")
+	process_frame.disconnect(drive)
 	for guest in guests: guest.close()
 	online.leave()
 	await frames(3)
@@ -851,6 +853,58 @@ func shot_estate() -> void:
 		await snap("estate-page-%d" % i)
 		game.interface.custom().tab(1)
 		game.interface._build()
+## People on the pavements and a crossing, by day and at night.
+func shot_people() -> void:
+	setting("pedestrians", 3)
+	await roam(1)
+	var people = game.module("people")
+	await road("people-street", Vector2(3.5, 185), 0)
+	var eye := Camera3D.new()
+	game.add_child(eye)
+	eye.look_at_from_position(Vector3(12, 1.9, 172), Vector3(17, 1.0, 150))
+	eye.fov = 50
+	eye.current = true
+	# Bring a few of them into the picture.
+	var leg = null
+	for id in people.ways.near(Vector2(15.7, 150), 20.0):
+		var l = people.ways.legs[id]
+		if not l.crossing and absf(l.line[0].x - 15.7) < 0.2 and absf(l.line[-1].x - 15.7) < 0.2: leg = l
+	for i in 7:
+		var person = people.walkers[i]
+		person.leg = leg
+		person.forth = i % 2 == 0
+		person.i = 1 if person.forth else 0
+		person.pause = 0.0
+		person.pos = Vector3(15.7, 0.16, 164.0 - i * 2.6)
+		person.drift = -0.7 + i * 0.23
+	await frames(8)
+	await snap("people-close")
+	eye.free()
+	game.camera.current = true
+
+## The multi-storey car park from the street, on a ramp, on a middle floor and on the roof.
+func shot_garage() -> void:
+	await roam(1)
+	game.traffic.set_density(0.0)
+	await road("garage-street", Vector2(-172, 757), deg_to_rad(-20))
+	var net = game.roads.net
+	for stop in [["floor", 1, 20.0], ["ramp", 1, 70.0], ["roof", 3, 15.0]]:
+		for link in net.links:
+			if link.garage == stop[1] and (link.kind == 8) == (stop[0] == "ramp"):
+				var at: Array = net.along(link, stop[2])
+				place(Vector2(at[0].x, at[0].z), atan2(-at[1].x, -at[1].y))
+				game.player.sim.segment = game.roads._legacy + int(at[2])
+				await frames(6)
+				await snap("garage-" + stop[0])
+
+func shot_canyon() -> void:
+	await roam(1)
+	game.traffic.set_density(0.0)
+	await road("canyon-arch", Vector2(3440, 8), deg_to_rad(-45))
+	await road("canyon-walls", Vector2(3946, -580), deg_to_rad(-102))
+	await road("canyon-south", Vector2(3881, 33), deg_to_rad(-157))
+	await above("canyon-above", Vector2(3850, -100), 620, 0.7)
+
 func shot_linden() -> void:
 	await roam(1)
 	await road("linden-avenue", Vector2(1010, 3.5), -PI / 2)
@@ -1044,6 +1098,52 @@ func shot_smoke() -> void:
 		break
 	key(KEY_W, false)
 
+
+## The train on its bridge, an airliner on the runway, boats in the bay, the crane.
+func shot_skyline() -> void:
+	await roam(1)
+	var sky = game.module("skyline")
+	for view: Array in [["train", 60.0, Vector2(-1000, 100), Vector3(-1150, 34, 60), Vector3(-1075, 20, 180)],
+			["station", 5.0, Vector2(-1000, 420), Vector3(-1130, 27, 415), Vector3(-1075, 15, 470)],
+			["takeoff", 186.0, Vector2(1000, 1900), Vector3(960, 12, 2050), Vector3(700, 22, 2160)],
+			["boats", 100.0, Vector2(-490, 0), Vector3(-560, 9, -60), Vector3(-760, 2, -40)],
+			["crane", 30.0, Vector2(440, 640), Vector3(385, 14, 640), Vector3(438, 18, 704)]]:
+		place(view[2], 0.0)
+		game.module("streamer").arrive()
+		await frames(6)
+		sky.clock = view[1]
+		sky._pose()
+		game.set_process(false)
+		game.camera.look_at_from_position(view[3], view[4])
+		for node in game.find_children("*", "CanvasLayer", true, false): node.hide()
+		await frames(3)
+		await snap("skyline-" + view[0])
+		game.set_process(true)
+
+## Works from the driver's seat, a crash on the shoulder, and a camera going off.
+func _roadside(time: int) -> void:
+	await roam(time, 0, int(OS.get_environment("SHOT_GRAPHICS")) if OS.has_environment("SHOT_GRAPHICS") else 2)
+	var label := "night" if time == 2 else "day"
+	var side = game.module("roadside")
+	var site = side.works.sites[2]
+	var spot: Array = side.works.at(site, -26.0, -7.0)
+	await road("works-" + label, spot[0], atan2(-spot[1].x, -spot[1].y), 40)
+	spot = side.works.at(site, 18.0, -6.0)
+	await road("plant-" + label, spot[0], atan2(-spot[1].x, -spot[1].y) - 0.12, 10)
+	spot = side.works.at(site, -side.works.APPROACH - 9.0, 0.5)
+	await road("signs-" + label, spot[0], atan2(-spot[1].x, -spot[1].y), 10)
+	for near in game.traffic.network.sites_near(site.zone.pos, 400.0):
+		var place: Dictionary = side.incidents.shoulder(near.lane, near.distance)
+		if place.is_empty(): continue
+		side.incidents.place(place, "crash")
+		side._share()
+		await road("crash-" + label, place.pos + place.way * -31.0 + Vector2(place.way.y, -place.way.x) * 3.5, atan2(-place.way.x, -place.way.y), 40)
+		break
+	var view: Dictionary = side.cameras.spots.northgate
+	await road("camera-" + label, view.pos + view.way * 18.0 + Vector2(-view.way.y, view.way.x) * 7.0, atan2(view.way.x, view.way.y), 10)
+
+func shot_roadside() -> void: await _roadside(1)
+func shot_roadsiden() -> void: await _roadside(2)
 ## Short check of the features that differ most between the renderers.
 func shot_renderer() -> void:
 	await roam(2, 6, 3)

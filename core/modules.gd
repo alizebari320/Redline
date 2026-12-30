@@ -3,6 +3,8 @@ extends RefCounted
 
 const LIST := [
 	"res://world/streamer.gd",
+	"res://world/skyline.gd",
+	"res://world/people.gd",
 	"res://replay/replay.gd",
 	"res://vehicles/condition.gd",
 	"res://missions/estate.gd",
@@ -13,9 +15,11 @@ const LIST := [
 	"res://police/police.gd",
 	"res://audio/radio.gd",
 	"res://audio/soundscape.gd",
+	"res://audio/horns.gd",
 	"res://ui/coach.gd",
 	"res://ui/guide.gd",
 	"res://ui/screen.gd",
+	"res://world/roadside.gd",
 	"res://missions/career.gd", # last: settles results after the car has stored its wear
 	"res://net/online.gd",
 	# Last, so that nothing written after a test drive survives it.

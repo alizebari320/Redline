@@ -2,6 +2,7 @@ extends "res://core/module.gd"
 ## The world around the car: sea, city, wind, birds, crickets and thunder, chosen by
 ## place, height, time and weather. Also tells the engine sound which car it is.
 
+const Buses = preload("res://core/audio_buses.gd")
 const Synth = preload("res://audio/synth.gd")
 ## Loop: [seconds, gain]
 const LAYERS := {"sea": [8.0, 0.85], "city": [7.0, 0.62], "wind": [6.0, 0.8], "night": [5.0, 0.30], "birds": [7.0, 0.42]}
@@ -13,7 +14,7 @@ var _strikes: Array = [] # [seconds left, near]
 var _claps := {}
 var _task := -1
 var _ready_streams := {}
-var _place := 0.0
+var _echo := 0.0
 
 
 func setup(owner) -> void:
@@ -82,6 +83,11 @@ func frame(dt: float) -> void:
 		_task = -1
 		for kind: String in LAYERS:
 			_players[kind].stream = _ready_streams[kind]
+	var inside: bool = game.game_state in ["drive", "countdown"] and game.player.sim.segment >= 0 and game.roads.in_tunnel(game.player.sim.segment)
+	var echo := move_toward(_echo, float(inside), dt * 3.0)
+	if echo != _echo:
+		_echo = echo
+		Buses.echo(echo)
 	var grip: Variant = game.player.sim.get("surface")
 	game.effects._sound.rough = clampf((0.94 - grip) * 3.5, 0.0, 1.0) if grip is float else 0.0
 	if _task >= 0 or _ready_streams.is_empty():

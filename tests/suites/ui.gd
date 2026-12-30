@@ -438,6 +438,12 @@ func _map() -> void:
 	t._check(map._zoom > 1.0 and map.to_world(at).distance_to(world) < 40.0, "the wheel zooms at the pointer")
 	click(map.to_map(Vector2(480, 0)))
 	t._check(game.nav.target.is_finite() and game.nav.target.distance_to(Vector2(480, 0)) < 30.0, "a click sets the destination")
+	var marked := {}
+	for place: Variant in map.places(): marked[place.kind] = marked.get(place.kind, 0) + 1
+	t._check(marked.get("fuel", 0) > 5 and marked.get("repair", 0) > 3 and marked.get("dealer", 0) > 1 and marked.has("garage"), "stations, garages and dealers stay on the map with a destination set %s" % [marked])
+	ui._activate("mode")
+	t._check(game.profile.settings.gps_route == 1 and game.nav.mode == 1 and game.game_state == "map", "the map switches to the shortest route")
+	ui._activate("mode")
 	var center: Vector2 = map._center
 	for step in 3:
 		var event: InputEventMouse = InputEventMouseButton.new() if step != 1 else InputEventMouseMotion.new()

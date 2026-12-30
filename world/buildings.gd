@@ -41,6 +41,13 @@ static func plant(kit: Kit, chunk, kind: String, local: Vector3, size := 1.0) ->
 		chunk.add("far_pine" if kind == "pine" else "far_tree", kit.at * local, 0.0, Vector3(size, size, size))
 
 
+## The same place on the plot, but at the level of the ground there. For loose things
+## on a plot without a slab.
+static func settle(kit: Kit, chunk, local: Vector3) -> Vector3:
+	var p := kit.at * local
+	return local + Vector3.UP * (chunk.terrain.height(Vector2(p.x, p.z)) - kit.at.origin.y)
+
+
 ## A plot surface that reaches down to sloping ground.
 static func slab(kit: Kit, w: float, d: float, tint: Color, rise := 0.0) -> void:
 	kit.box(Vector3(0, rise - 1.75, 0), Vector3(w, 3.5, d), tint)
