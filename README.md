@@ -4,7 +4,23 @@
 
 Explore Port Azure, race rivals, drift through mountain roads, customize cars and evade patrols. Play solo or host multiplayer races with friends. Built with Godot.
 
-![Street race on the coast of Port Azure](docs/race.png)
+## Screenshots
+
+### Linux — desktop gameplay
+
+| Street racing | Cockpit view |
+|---|---|
+| ![Street race on the coast of Port Azure](docs/race.png) | ![Cockpit camera at Sunset Bay](docs/cockpit.png) |
+| **Garage and upgrades** | **Skyline Bridge** |
+| ![Garage customization and performance upgrades](docs/upgrades.png) | ![Daytime drive across Skyline Bridge](docs/bridge.png) |
+
+### Android — ARM64 emulator gameplay (v1.10.0)
+
+| Touch controls at Sunset Bay | Driving with touch controls |
+|---|---|
+| ![Android emulator at the start of a drive](docs/android-first-drive.jpg) | ![Android emulator driving at 53 km/h](docs/android-driving.jpg) |
+
+*Desktop screenshots are from the original Linux version; Android screenshots are genuine captures from the ARM64 first-drive emulator test.*
 
 ## Download REDLINE
 
@@ -26,10 +42,6 @@ This is a private repository: sign in to GitHub with repository access to downlo
 1. Download the APK above on an ARM64 phone running Android 7 or newer.
 2. Open the downloaded file and, if Android asks, allow app installation from the browser or file manager you used.
 3. Launch REDLINE. Use the on-screen steering, gas, brake, drift and nitro controls. Touch buttons can be moved and resized, and tilt steering is optional.
-
-![Android gameplay with touch steering, gas, brake, drift and nitro controls](docs/android-driving.jpg)
-
-*Actual ARM64 Android emulator screenshot from a v1.10.0 first-drive test.*
 
 See the [Android guide](https://github.com/alizebari320/Redline/blob/v1.10.0/ANDROID.md) for installation, controls and testing.
 
@@ -63,8 +75,6 @@ Use **WASD** or the **arrow keys** to steer, accelerate and brake. Hold the brak
 
 The gearbox shifts automatically unless you choose otherwise. Release nitro to recharge it, or drift to refill faster. Rain reduces grip. Patrols respond to speeding and collisions in Free drive.
 
-![Cockpit camera at Sunset Bay](docs/cockpit.png)
-
 ## What to do
 
 - **Events** has 19 disciplines: street and circuit races, elimination, downhill, duels, endurance, drag, time trials, checkpoint sprints, speed traps, ghost races, drifting, highway traffic, parking, street challenges, pursuits, taxi shifts and deliveries. Most have bronze, silver and gold targets.
@@ -74,13 +84,9 @@ The gearbox shifts automatically unless you choose otherwise. Release nitro to r
 - **Replays** keeps the last five minutes of driving, with six cameras, slow motion and files you can save.
 - **Online** opens free roam, races, time trials, drag races and drift battles for 2 to 16 players. No account is needed.
 
-![Garage customization and performance upgrades](docs/upgrades.png)
-
 ## Saves
 
 On Linux, progress lives in `${XDG_DATA_HOME:-$HOME/.local/share}/redline-midnight-rush/`. The game saves while driving, when pausing, after purchases and events, and on exit. Updating or removing the game leaves saves, replays and photos alone.
-
-![Daytime drive across Skyline Bridge](docs/bridge.png)
 
 ## Run from source and test
 
