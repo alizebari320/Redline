@@ -11,7 +11,6 @@ const Goals = preload("res://missions/goals.gd")
 const Registry = preload("res://missions/registry.gd")
 const Drivers = preload("res://missions/drivers.gd")
 const Catalog = preload("res://vehicles/catalog.gd")
-const REPAIR_RATE := 1500 # credits for a wreck, before the car's own price is considered
 const RUNNING := ["drive", "countdown", "pause", "result"]
 
 ## The career event being driven, or empty.
@@ -22,7 +21,6 @@ var summary := {}
 var _launching := false
 var _knocks := 0
 var _damage := 0.0
-var _peak_damage := 0.0
 var _credits := -1
 var _slot := -1
 var _check := 0.0
@@ -201,7 +199,6 @@ func reset_drive() -> void:
 	summary = {}
 	_knocks = 0
 	_damage = game.player.damage
-	_peak_damage = 0.0
 	_subtitle_time = 0.0
 	_check = 1.0
 	_heat = game.traffic.heat
@@ -236,7 +233,6 @@ func drive_step(dt: float) -> void:
 	if damage > _damage + 0.015:
 		_knocks += 1
 	_damage = damage
-	_peak_damage = maxf(_peak_damage, damage)
 	log.seconds = float(log.get("seconds", 0.0)) + dt
 	log.km = float(log.get("km", 0.0)) + player.speed / 3600.0 * dt
 	if player.drift > 0.12 and player.speed > 28.0:
@@ -327,7 +323,7 @@ func _settle() -> void:
 	var before: int = profile.xp
 	var purse: int = profile.credits
 	var paid: int = result.payout
-	summary = {"medal": medal, "xp": 0, "reputation": 0, "repair": 0, "notes": [], "level_from": level, "xp_from": before, "event": active}
+	summary = {"medal": medal, "xp": 0, "reputation": 0, "notes": [], "level_from": level, "xp_from": before, "event": active}
 	_count("events")
 	_count("won" if won else "lost")
 	if won:
@@ -348,15 +344,13 @@ func _settle() -> void:
 		xp += _settle_event(won, medal, result)
 	gain_xp(xp)
 	summary.xp = profile.xp - before
-	summary.repair = 0 if game.module("condition") else _repair_bill()
-	profile.credits -= summary.repair
 	if profile.level() > level:
 		var bonus: int = 500 * profile.level()
 		profile.credits += bonus
 		summary.notes.append("Driver level %d   /   +%s" % [profile.level(), profile.money(bonus)])
 	_review()
 	# Level, chapter, achievement and challenge money, itemised in the notes.
-	summary.extras = profile.credits - purse + summary.repair - (int(result.payout) - paid)
+	summary.extras = profile.credits - purse - (int(result.payout) - paid)
 	profile.save()
 	# The page was built before the books were done.
 	game.interface.focus = 0
@@ -497,17 +491,6 @@ func cup_table() -> Array:
 		rows.append([id, int(cup.points[id])])
 	rows.sort_custom(func(a, b): return a[1] > b[1] or (a[1] == b[1] and a[0] == "you"))
 	return rows
-
-
-## The condition module keeps dents on the car and sells repairs itself. Without it
-## the bill comes at once.
-## Only full damage costs money, and never more than a fifth of what is there.
-func _repair_bill() -> int:
-	if game.profile.settings.damage != 2 or _peak_damage < 0.05:
-		return 0
-	var price: int = Catalog.DATA[game.player.car_id].price
-	var bill := _peak_damage * (REPAIR_RATE + price * 0.03)
-	return roundi(minf(bill, game.profile.credits * 0.2) / 10.0) * 10
 
 
 func gain_xp(amount: int) -> void:

@@ -227,22 +227,6 @@ func shot_weathers() -> void:
 			await still(Vector2(3.5, 200) if kind % 2 else Vector2(-476.5, 265), 0)
 			await snap("weather-%02d-%d" % [hour, kind])
 
-func shot_presets() -> void:
-	for level in 4:
-		await roam(0, 1, level)
-		await still(Vector2(3.5, 200), 0)
-		await snap("preset-%d-rain" % level)
-		await roam(1, 0, level)
-		await still(Vector2(-476.5, 265), 0)
-		await snap("preset-%d-day" % level)
-
-func shot_wetnight() -> void:
-	await roam(2, 7)
-	await still(Vector2(3.5, 200), 0)
-	await snap("wetnight-town")
-	await still(Vector2(-476.5, 265), 0)
-	await snap("wetnight-coast")
-
 func shot_photo() -> void:
 	setting("traffic", 3)
 	await roam(1)
@@ -359,6 +343,22 @@ func shot_portraits() -> void:
 	await frames(2)
 	await snap("portraits")
 	sheet.queue_free()
+func shot_presets() -> void:
+	for level in 4:
+		await roam(0, 1, level)
+		await still(Vector2(3.5, 200), 0)
+		await snap("preset-%d-rain" % level)
+		await roam(1, 0, level)
+		await still(Vector2(-476.5, 265), 0)
+		await snap("preset-%d-day" % level)
+
+func shot_wetnight() -> void:
+	await roam(2, 7)
+	await still(Vector2(3.5, 200), 0)
+	await snap("wetnight-town")
+	await still(Vector2(-476.5, 265), 0)
+	await snap("wetnight-coast")
+## A police pursuit at one heat level. The player drives itself so units get close.
 func _pursuit(level: int, time: int, seconds: float) -> void:
 	await roam(time)
 	game.traffic.police.random.seed = 40 + level
