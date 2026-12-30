@@ -1,7 +1,9 @@
 name: Tests
 
+# Branches are tested through their pull request, so nothing runs twice.
 on:
   push:
+    branches: [main]
   pull_request:
 
 # Nothing here writes to the repository or needs a secret.

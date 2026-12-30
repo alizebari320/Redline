@@ -1,7 +1,7 @@
 extends "res://core/module.gd"
 ## Multiplayer inside the game: hosting, joining, the other cars and when to show which
 ## screen. Nothing here runs, and no socket is opened, until the player asks for it.
-## Menu entry point: game.command("page:online").
+## Menu entry point: game.command("page:multiplayer").
 
 const P = preload("res://net/protocol.gd")
 const Room = preload("res://net/room.gd")
@@ -11,7 +11,7 @@ const Link = preload("res://net/enet_client.gd")
 const Discovery = preload("res://net/discovery.gd")
 const Preview = preload("res://replay/preview.gd")
 const Cars = preload("res://cars.gd")
-const Sim = preload("res://vehicles/vehicle_sim.gd")
+const Dress = preload("res://vehicles/customization.gd")
 const ID := "online"
 
 class Other:
@@ -138,7 +138,7 @@ func _closed(text: String) -> void:
 	var driving: bool = game.activity != null and game.mode == ID
 	leave.call_deferred()
 	if driving or game.game_state == "lobby":
-		_show.call_deferred("online")
+		_show.call_deferred("multiplayer")
 
 
 func _raced(results: Array) -> void:
@@ -218,6 +218,9 @@ func state_changed(state: String) -> void:
 		_on_road = false
 		leave()
 		game.toast("You left the online game")
+	# "Restart" from the pause menu: there is no private countdown online.
+	if state == "countdown" and game.mode == ID and not _moving and connected():
+		enter.call_deferred()
 	if state != "drive" and state != "pause":
 		for other: Other in _others.values():
 			other.node.visible = state in ["photo", "lobby"] and game.mode == ID
@@ -280,7 +283,9 @@ func show_others(dt: float, night: float) -> void:
 func _build(entry: Dictionary) -> Other:
 	var other := Other.new()
 	other.look = entry.look
-	other.node = Cars.build(entry.look.car, entry.look.paint, entry.look.wheel, entry.look.wing, true)
+	var look: Dictionary = entry.look
+	other.node = Dress.build(look.car, look, look.paint)
+	other.node.set_meta("look", {"car": look.car, "paint": look.paint, "wheel": look.wheel, "wing": look.wing, "custom": look.custom}) # for replays
 	add_child(other.node)
 	other.label = Label3D.new()
 	other.label.text = entry.name

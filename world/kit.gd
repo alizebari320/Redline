@@ -68,6 +68,10 @@ func place(p: Vector3, yaw: float) -> void:
 	at = Transform3D(Basis(UP, yaw), p)
 
 
+func word(names: Array) -> String:
+	return names[rng.randi_range(0, names.size() - 1)]
+
+
 func pick(colors: Array) -> Color:
 	return colors[rng.randi_range(0, colors.size() - 1)]
 

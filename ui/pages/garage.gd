@@ -36,8 +36,8 @@ func build() -> void:
 	var rows: Array = [["car", "Car", true]]
 	rows.append(["buy", ("Equipped" if game.profile.active == id else "Equip car") if owned else "Buy     /     " + ui.P.money(ui.P.PRICES[id]), false])
 	var condition = game.module("condition")
-	if condition and owned and condition.repair_price(_car().wear) > 0:
-		rows.append(["repair", "Repair     /     " + ui.P.money(condition.repair_price(_car().wear)), false])
+	if condition and owned and condition.bill(_car().wear) > 0:
+		rows.append(["repair", "Repair     /     " + ui.P.money(condition.bill(_car().wear)), false])
 	if Pages.TABLE.has("customize"):
 		if owned: rows.append(["page:customize", "Paint, wheels and body", false])
 	else:
@@ -46,6 +46,7 @@ func build() -> void:
 		rows.append([part, PART_NAMES.get(part, part.capitalize()), false])
 	if Pages.TABLE.has("dealership"):
 		rows.append(["page:dealership", "Dealership", false])
+	rows.append(["page:estate", "Garages and property", false])
 	for i in rows.size():
 		var row: Dictionary = ui._add(rows[i][0], rows[i][1], 146 + i * 42, 36, 500, rows[i][2])
 		if ui.P.PARTS.has(rows[i][0]):

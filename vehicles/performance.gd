@@ -26,7 +26,7 @@ static func measure(spec: Spec, upgrades: Dictionary = {}) -> Dictionary:
 	var car := Sim.new()
 	car.damage_mode = Sim.Damage.OFF
 	car.setup(road, spec, upgrades)
-	var out := {"power": spec.peak_power_kw() * car._torque, "mass": car._mass}
+	var out := {"power": car.spec.peak_power_kw() * car._torque, "mass": car._mass}
 	# Standing start until speed stops rising. Coarse 40 ms calls keep this quick;
 	# the physics inside still advances in its fixed slices.
 	car.place(Vector2.ZERO, 0.0)

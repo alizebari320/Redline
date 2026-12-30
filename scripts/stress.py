@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory(prefix='redline-stress-') as tmp:
     sp.run([godot, '--headless', '--path', project, '--import'], env=env, check=True, stdout=sp.DEVNULL, stderr=sp.DEVNULL, timeout=120)
     host = ['xvfb-run', '-a', '-s', '-screen 0 640x360x24 +extension GLX'] if args.xvfb else []
     display = ['--display-driver', 'x11', '--rendering-method', 'gl_compatibility', '--resolution', '640x360'] if args.xvfb else ['--headless']
-    process = sp.Popen([*host, godot, *display, '--audio-driver', 'Dummy', '--fixed-fps', '60', '--disable-vsync', '--path', project,
+    process = sp.Popen([*host, 'stdbuf', '-oL', godot, *display, '--audio-driver', 'Dummy', '--fixed-fps', '60', '--disable-vsync', '--path', project,
                         '--script', 'res://scripts/stress.gd'], env=env, stdout=sp.PIPE, stderr=sp.STDOUT, text=True)
     passed, errors, detail = False, 0, 0
     try:
