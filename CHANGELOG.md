@@ -27,7 +27,7 @@
 ### Changed
 - Save format 2. A 1.0 save is converted automatically and the original is kept as `driver.json.v1`.
 - Car ratings come from measured simulation runs.
-- Photo mode opens with P while driving as well as from the pause menu. The turn signal, horn and radio keys are reserved but do nothing yet.
+- Photo mode opens with P while driving as well as from the pause menu.
 
 ### Development
 - Test suites run in parallel, each with its own isolated profile. Any file in `tests/suites/` is a suite.
