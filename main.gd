@@ -17,6 +17,8 @@ var profile = Profile.new()
 var camera = Camera.new()
 var climate = Climate.new()
 var nav = Navigator.new()
+var navigation:
+	get: return nav
 var game_state = "loading"
 var mode = "free"
 var career_mode = false

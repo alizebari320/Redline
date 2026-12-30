@@ -73,9 +73,10 @@ func _game(t) -> void:
 	var module = game.module("condition")
 	var profile = game.profile
 	for place in Stops.PLACES:
-		var lane: Vector2 = place.road + place.side * 9.0
+		var out: float = place.get("kerb", 14.0) - 5.0 # in the lane at the kerb
+		var lane: Vector2 = place.road + place.side * out
 		t._check(game.roads.closest(place.road).distance_to(place.road) < 0.1 and game.roads.confine(lane).distance_to(lane) < 0.1, "%s is beside a lane" % place.title)
-		t._check(Stops.at(lane) == place and Stops.at(place.road - place.side * 9.0).is_empty(), "%s serves its own side only" % place.title)
+		t._check(Stops.at(lane) == place and Stops.at(place.road - place.side * out).is_empty(), "%s serves its own side only" % place.title)
 
 	# Defaults: arcade damage, no fuel. Nothing sticks to the car.
 	game.start_mode("free")

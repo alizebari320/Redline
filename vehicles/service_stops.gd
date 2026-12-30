@@ -19,6 +19,14 @@ const PLACES := [
 	{"kind": "repair", "title": "Center Garage", "road": Vector2(-60, 0), "side": Vector2(0, 1)},
 	{"kind": "repair", "title": "Eastside Garage", "road": Vector2(480, -220), "side": Vector2(-1, 0)},
 	{"kind": "repair", "title": "Quay Garage", "road": Vector2(-60, 320), "side": Vector2(0, 1)},
+	# Outside the original city. "kerb" is the half width of a narrower road.
+	{"kind": "fuel", "title": "Linden Fuel", "road": Vector2(1250, 0), "side": Vector2(0, 1)},
+	{"kind": "fuel", "title": "Market Fuel", "road": Vector2(0, 860), "side": Vector2(1, 0)},
+	{"kind": "fuel", "title": "Airport Fuel", "road": Vector2(300, 1580), "side": Vector2(0, 1)},
+	{"kind": "fuel", "title": "Sands Fuel", "road": Vector2(-700, 2200), "side": Vector2(0, 1), "kerb": 7.0},
+	{"kind": "repair", "title": "Northgate Garage", "road": Vector2(820, -320), "side": Vector2(0, -1)},
+	{"kind": "repair", "title": "Airport Garage", "road": Vector2(620, 1580), "side": Vector2(0, 1)},
+	{"kind": "repair", "title": "Sands Garage", "road": Vector2(-540, 2262), "side": Vector2(1, 0), "kerb": 7.0},
 ]
 
 var _glow: StandardMaterial3D
@@ -47,7 +55,7 @@ func setup(roads) -> void:
 
 
 static func kerb_of(place: Dictionary) -> Vector2:
-	return place.road + place.side * 14.0
+	return place.road + place.side * place.get("kerb", 14.0)
 
 
 ## The closest place of a kind ("" for any), or {}.
@@ -69,7 +77,7 @@ static func at(p: Vector2) -> Dictionary:
 	var kerb := kerb_of(place)
 	var along := absf((p - kerb).cross(place.side))
 	var away := (kerb - p).dot(place.side)
-	return place if along < 9.0 and away > -2.0 and away < REACH else {}
+	return place if along < 9.0 and away > -2.0 and away < minf(REACH, place.get("kerb", REACH)) else {}
 
 
 func _build(shape: Callable) -> ArrayMesh:
