@@ -195,6 +195,79 @@ func shot_lamps() -> void:
 			await snap("lamps-%d-%s" % [id, "front" if side > 1 else "rear"])
 		key(KEY_S, false)
 		game.command("back")
+
+func shot_cockpits() -> void:
+	await roam(1)
+	setting("camera", 1)
+	var first := int(OS.get_environment("SHOT_FROM"))
+	for id in range(first, mini(first + 5, game.profile.cars.size())): # a few at a time: each takes seconds to draw
+		game.profile.active = id
+		game.start_mode("free")
+		place(Vector2(3.5, 200), 0)
+		key(KEY_W, true)
+		await frames(45)
+		await snap("cockpit-%d-day" % id)
+		key(KEY_W, false)
+
+func shot_cockpit_detail() -> void:
+	await roam(2, 1)
+	setting("camera", 1)
+	game.profile.active = 0
+	game.start_mode("free")
+	place(Vector2(3.5, 200), 0)
+	key(KEY_W, true)
+	await frames(80)
+	await snap("cockpit-night-rain")
+	key(KEY_D, true)
+	await frames(25)
+	await snap("cockpit-turn")
+	key(KEY_D, false)
+	key(KEY_W, false)
+	setting("weather", 0)
+	setting("time", 1)
+	for look in [["left", KEY_KP_4], ["right", KEY_KP_6], ["down", KEY_KP_2], ["up", KEY_KP_8]]:
+		key(look[1], true)
+		await frames(50)
+		await snap("cockpit-look-" + look[0])
+		key(look[1], false)
+		await frames(20)
+
+func shot_cameras() -> void:
+	await roam(1)
+	for view in [2, 3, 4, 5, 6]:
+		setting("camera", view)
+		place(Vector2(3.5, 200), 0)
+		key(KEY_W, true)
+		await frames(60)
+		await snap("camera-%d" % view)
+		if view == 6:
+			for shot in [1, 2]:
+				game.camera._shot_left = 0.0001
+				await frames(40)
+				await snap("camera-6-%d" % shot)
+		key(KEY_W, false)
+
+func shot_cockpit_damage() -> void:
+	await roam(2)
+	setting("camera", 1)
+	setting("damage", 2)
+	game.profile.active = 2
+	game.start_mode("free")
+	place(Vector2(3.5, 200), 0)
+	game.player.sim.zones[0] = 0.9
+	game.player.sim.tires[0] = 0.0
+	game.player.sim.engine_wear = 0.7
+	await frames(170)
+	await snap("cockpit-damage-dome")
+	key(KEY_KP_4, true)
+	await frames(40)
+	await snap("cockpit-look-left")
+	key(KEY_KP_4, false)
+	key(KEY_KP_6, true)
+	await frames(50)
+	await snap("cockpit-look-right")
+	key(KEY_KP_6, false)
+
 ## A fixed view with the instruments hidden, for comparing light and weather.
 func still(p: Vector2, yaw: float, view: int = 0) -> void:
 	place(p, yaw)
@@ -373,13 +446,21 @@ func _pursuit(level: int, time: int, seconds: float) -> void:
 	var label = "police%d-%s" % [level, "night" if time == 2 else "day"]
 	for i in int(seconds * 60.0):
 		driver.controls = driver._drive(1.0 / 60.0, game.traffic.civilians())
+		driver._find(false)
 		for pair in [["throttle", "gas"], ["brake", "brake"]]:
 			Input.action_press(pair[0], driver.controls[pair[1]])
 		Input.action_press("steer_right" if driver.controls.steer > 0 else "steer_left", absf(driver.controls.steer))
 		Input.action_release("steer_left" if driver.controls.steer > 0 else "steer_right")
 		await process_frame
 		if game.traffic.heat == 0: break
-		if i % 300 == 299: await snap("%s-%d" % [label, i / 60 + 1])
+		var wall = game.traffic.police.blocks[0]
+		if wall.active and not wall.passed and not has_meta(label) and game.player.pos.distance_to(wall.center) < 62.0:
+			set_meta(label, true)
+			await snap(label + "-roadblock")
+		if i % 300 == 299:
+			Input.action_press("look_back")
+			await snap("%s-%d" % [label, i / 60 + 1])
+			Input.action_release("look_back")
 	for action in ["throttle", "brake", "steer_left", "steer_right"]: Input.action_release(action)
 
 func shot_police1() -> void:
@@ -489,6 +570,40 @@ func shot_ring() -> void:
 	await road("ring-bay", Vector2(-989, 300), 0)
 	await above("ring-interchange", Vector2(800, 0), 420, 0.6)
 
+func shot_hud() -> void:
+	setting("graphics", 0)
+	setting("fuel", 1)
+	setting("damage", 2)
+	setting("hud_detail", 2)
+	game.profile.record("tips")["drive"] = true
+	game.start_mode("circuit")
+	await frames(200)
+	key(KEY_W, true)
+	await frames(260)
+	game.module("career").speak("tomas", "You brake where I accelerate. Keep doing that.")
+	game.module("career").notify("ACHIEVEMENT", "Off the Line   +500 CR", "gold")
+	await frames(30)
+	await snap("hud-race")
+	key(KEY_W, false)
+	game.start_mode("highway")
+	await frames(230)
+	key(KEY_W, true)
+	await frames(200)
+	await snap("hud-highway")
+	key(KEY_W, false)
+	game.start_mode("free")
+	game.player.sim.tires[1] = 0.2
+	game.player.sim.fuel = 0.1
+	game.player.sim.engine_temp = 121.0
+	game.module("lights").signals = 2
+	game.module("coach").reset_drive()
+	game.module("coach")._rest = 0.0
+	game.traffic.start_pursuit(3)
+	await frames(24)
+	await snap("hud-free")
+	game.start_mode("parking")
+	await frames(220)
+	await snap("hud-parking")
 
 ## Two extra drivers join a game hosted by this process on 127.0.0.1.
 func shot_online() -> void:
