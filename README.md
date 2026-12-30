@@ -35,7 +35,7 @@ Explore Port Azure, race rivals, drift through mountain roads, customize cars an
 
 [Release notes and all available files](https://github.com/alizebari320/Redline/releases/tag/v1.10.0) · [Stable Linux v1.0.0](https://github.com/alizebari320/Redline/releases/tag/v1.0.0)
 
-This is a private repository: sign in to GitHub with repository access to download. Version 1.10.0 is a pre-release; Android has passed an ARM64 emulator launch and first-drive smoke test, but complete testing on physical phones is still pending. The portable Linux archive is the currently published v1.10.0 desktop package.
+Downloads are publicly available without a GitHub account. Version 1.10.0 is a pre-release; Android has passed an ARM64 emulator launch and first-drive smoke test, but complete testing on physical phones is still pending. The portable Linux archive is the currently published v1.10.0 desktop package.
 
 ## Play on Android
 
