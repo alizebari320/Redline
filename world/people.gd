@@ -281,14 +281,14 @@ func _dodge(person: Walker, at: Vector2, dt: float) -> float:
 			danger = true
 			person.fright = 0.8
 			person.hurry = 3.0
-			person.aside += out * RUNNING * dt
+			own += _shove(person, out * RUNNING * dt)
 			moved = RUNNING
 		# Whatever happens, no car touches anybody.
 		gap = own + person.aside - car[0]
 		side = way.cross(gap)
 		along = way.dot(gap)
 		if along > -car[6] and along < car[6] + pace * dt and absf(side) < MARGIN:
-			person.aside += (right if side >= 0.0 else -right) * (MARGIN - absf(side))
+			own += _shove(person, (right if side >= 0.0 else -right) * (MARGIN - absf(side)))
 			moved = maxf(moved, 2.0)
 	if not danger and person.fright <= 0.0 and person.aside != Vector2.ZERO:
 		var back := person.aside.move_toward(Vector2.ZERO, 1.6 * dt)
@@ -301,6 +301,22 @@ func _dodge(person: Walker, at: Vector2, dt: float) -> float:
 			person.aside = back
 			moved = maxf(moved, 1.6)
 	return moved
+
+
+## Move somebody aside. On a crossing they run along it, so that they end up on a
+## pavement. Returns how far that carried them along their path.
+func _shove(person: Walker, by: Vector2) -> Vector2:
+	if person.leg.crossing:
+		var from := person.leg.line[0]
+		var run := person.leg.line[-1] - from
+		var way := Vector2(run.x, run.z).normalized()
+		if absf(way.dot(by)) > 0.6 * by.length():
+			var s := way.dot(Vector2(person.pos.x - from.x, person.pos.z - from.z))
+			var to := clampf(s + by.length() * signf(way.dot(by)), -1.8, person.leg.length + 1.8)
+			person.pos += Vector3(way.x, 0, way.y) * (to - s)
+			return way * (to - s)
+	person.aside += by
+	return Vector2.ZERO
 
 
 ## The person's own strip of the pavement, sideways from its middle.
