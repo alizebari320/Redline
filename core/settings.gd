@@ -15,6 +15,7 @@ const TABLE := {
 	"time": ["world", "Time of day", 0, ["Sunset", "Day", "Midnight", "Dawn", "Day cycle", "Morning", "Afternoon", "Golden hour", "Blue hour"]],
 	"weather": ["world", "Weather", 0, ["Clear", "Rain", "Fog", "Partly cloudy", "Overcast", "Light rain", "Heavy rain", "Thunderstorm", "Changing"]],
 	"traffic": ["world", "Traffic", 2, ["Off", "Light", "Normal", "Busy"]],
+	"pedestrians": ["world", "Pedestrians", 2, ["Off", "Few", "Normal", "Many"]],
 	"camera": ["camera", "Camera view", 0, ["Chase", "Cockpit", "Hood", "Bumper", "Far chase", "Roof", "Cinematic"]],
 	"steering": ["controls", "Steering response", 2, ["Gentle", "Soft", "Standard", "Quick", "Direct"]],
 	"sound": ["audio", "Master volume", 7, 10],

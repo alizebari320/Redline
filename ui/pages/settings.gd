@@ -39,6 +39,7 @@ const ABOUT := {
 	"resolution": "Size of the window. Fullscreen always uses the size of the screen.",
 	"vsync": "Prevents torn pictures. Off reacts fastest, Mailbox avoids tearing without waiting.",
 	"dynamic": "Lowers the 3D picture while driving when the frame rate drops, and restores it when there is time to spare.",
+	"pedestrians": "How many people are on the pavements. Fewer come out at night and in rain.",
 	"gps_route": "Fastest prefers highways and open roads. Shortest saves distance.",
 	"guidance": "Two notes before each turn on a map route: rising for right, falling for left. Text needs subtitles on.",
 	"frame_limit": "A steady lower rate saves power and noise.",
