@@ -356,7 +356,9 @@ func _settle() -> void:
 		summary.notes.append("Driver level %d   /   +%s" % [profile.level(), profile.money(bonus)])
 	_review()
 	# Level, chapter, achievement and challenge money, itemised in the notes.
-	summary.extras = profile.credits - purse + summary.repair - (int(result.payout) - paid)
+	summary.bonuses = profile.credits - purse + summary.repair - (int(result.payout) - paid)
+	# What this result paid or cost on top of the prize itself.
+	summary.extra = profile.credits - purse
 	profile.save()
 	# The page was built before the books were done.
 	game.interface.focus = 0

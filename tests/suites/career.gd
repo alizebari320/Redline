@@ -107,7 +107,7 @@ func _first_chapter() -> void:
 	var extras := 0
 	for note: String in career.summary.notes:
 		if note.contains("+"): extras += note.get_slice("+", 1).replace(",", "").to_int()
-	t._check(career.summary.extras == extras and game.profile.credits == credits + 1400 + 3500 + extras, "every extra credit is itemised (%d)" % extras)
+	t._check(career.summary.bonuses == extras and game.profile.credits == credits + 1400 + 3500 + extras, "every extra credit is itemised (%d)" % extras)
 	t._check(career.medal_of("coast1") == 2 and game.profile.reputation > 0 and career.next_event() == "coast2", "progress, medal and reputation")
 	var reputation: int = game.profile.reputation
 	career.launch("coast1")
@@ -195,9 +195,25 @@ func _repairs() -> void:
 	game.change_setting("damage", 1)
 	game.start_mode("sprint")
 	game.player.sim.damage = 0.5
+	game.player.sim.engine_wear = 0.4
 	career.drive_step(1.0 / 60.0)
 	game.profile.credits = 10000
 	settle(false)
+	var condition = game.module("condition")
+	if condition:
+		t._check(career.summary.repair == 0 and condition.repair_price(game.profile.cars[game.profile.active].wear) > 100, "damage stays on the car until it is repaired")
+		t._check(game.interface.panel.any(func(row): return row.key == "repair"), "and the result page offers the repair")
+		var bill: int = condition.repair_price(game.profile.cars[game.profile.active].wear)
+		game.interface._activate("repair")
+		t._check(game.profile.credits == 10000 - bill and condition.repair_price(game.profile.cars[game.profile.active].wear) == 0, "which costs what it says")
+		# Without that system the event sends its own bill.
+		game.modules.erase("condition")
+		game.start_mode("sprint")
+		game.player.sim.damage = 0.5
+		career.drive_step(1.0 / 60.0)
+		game.profile.credits = 10000
+		settle(false)
+		game.modules.condition = condition
 	t._check(career.summary.repair > 500 and career.summary.repair <= 2000 and game.profile.credits == 10000 - career.summary.repair, "full damage costs a fair repair (%d)" % career.summary.repair)
 	game.change_setting("damage", -1)
 	game.start_mode("sprint")

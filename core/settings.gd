@@ -12,8 +12,8 @@ const QUALITY := ["Low", "Medium", "High", "Ultra"]
 ## key: [page, label, default, values, or maximum with a percentage step]
 const TABLE := {
 	"graphics": ["graphics", "Quality preset", 1, QUALITY],
-	"time": ["world", "Time of day", 0, ["Sunset", "Day", "Midnight", "Dawn", "Day cycle"]],
-	"weather": ["world", "Weather", 0, ["Clear", "Rain", "Fog"]],
+	"time": ["world", "Time of day", 0, ["Sunset", "Day", "Midnight", "Dawn", "Day cycle", "Morning", "Afternoon", "Golden hour", "Blue hour"]],
+	"weather": ["world", "Weather", 0, ["Clear", "Rain", "Fog", "Partly cloudy", "Overcast", "Light rain", "Heavy rain", "Thunderstorm", "Changing"]],
 	"traffic": ["world", "Traffic", 2, ["Off", "Light", "Normal", "Busy"]],
 	"camera": ["camera", "Camera view", 0, ["Chase", "Cockpit", "Hood", "Bumper"]],
 	"steering": ["controls", "Steering response", 2, ["Gentle", "Soft", "Standard", "Quick", "Direct"]],

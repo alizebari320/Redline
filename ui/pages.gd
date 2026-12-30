@@ -14,6 +14,8 @@ const TABLE := {
 	"result": "res://ui/pages/result.gd",
 	"driver": "res://ui/pages/driver.gd",
 	"bindings": "res://ui/pages/bindings.gd",
+	"replay": "res://ui/pages/replay.gd",
+	"replays": "res://ui/pages/replays.gd",
 }
 ## Pages by other systems that the main menu offers once they exist: [name, title].
 const EXTRAS := [["dealership", "Dealership"], ["multiplayer", "Multiplayer"], ["replays", "Replays"]]

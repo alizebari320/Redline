@@ -153,7 +153,7 @@ func draw() -> void:
 	var state := {}
 	var condition = game.module("condition")
 	if condition: condition.hud(state)
-	if activity and activity.get("info") is Dictionary: state.merge(activity.info, true)
+	if activity and activity.has_method("hud"): activity.hud(state)
 	for place: Variant in state.get("places", []):
 		var at := to_map(MapArt.spot(place))
 		if AREA.grow(-8).has_point(at):

@@ -13,6 +13,9 @@ var _pitted := false
 var _hold := 0.0
 var _dry := 0.0
 var _own_fuel := -1.0
+## True while the race, not the driver's own car, provides what is in the tank.
+var supplies_fuel: bool:
+	get: return _own_fuel >= 0.0
 
 
 func setup(owner) -> void:
