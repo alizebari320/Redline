@@ -199,12 +199,13 @@ func shot_lamps() -> void:
 func shot_cockpits() -> void:
 	await roam(1)
 	setting("camera", 1)
-	for id in game.Profile.NAMES.size():
+	var first := int(OS.get_environment("SHOT_FROM"))
+	for id in range(first, mini(first + 5, game.profile.cars.size())): # a few at a time: each takes seconds to draw
 		game.profile.active = id
 		game.start_mode("free")
 		place(Vector2(3.5, 200), 0)
 		key(KEY_W, true)
-		await frames(70)
+		await frames(45)
 		await snap("cockpit-%d-day" % id)
 		key(KEY_W, false)
 
