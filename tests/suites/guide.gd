@@ -58,6 +58,16 @@ func _directions() -> void:
 
 func _driving() -> void:
 	game.start_mode("free")
+	var screen = game.module("screen")
+	var view: Viewport = game.get_viewport()
+	setting("dynamic", 1)
+	var top := view.scaling_3d_scale
+	for i in 10: screen.frame(1.0 / 30.0)
+	t._check(is_equal_approx(view.scaling_3d_scale, top), "desktop resolution still waits for a half-second window")
+	for i in 10: screen.frame(1.0 / 30.0)
+	t._check(is_equal_approx(view.scaling_3d_scale, top - 0.1), "desktop still takes the original full step")
+	setting("dynamic", 0)
+	t._check(is_equal_approx(view.scaling_3d_scale, top) and not screen._active, "disabling dynamic scale restores the desktop preset")
 	var roads = game.roads
 	t._check(roads.road_name(roads.segment_at(Vector2(80, 0))) == "Central Avenue" and roads.road_name(roads.segment_at(Vector2(0, 80))) == "Crown Street", "streets of the original city have names")
 	var guide = game.module("guide")

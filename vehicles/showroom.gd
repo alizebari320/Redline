@@ -45,6 +45,7 @@ func setup(owner) -> void:
 
 
 func state_changed(state: String) -> void:
+	silence()
 	var on := state in PAGES
 	if on and not _open:
 		# Leave the city's own showroom sweep where it was standing.
@@ -53,7 +54,6 @@ func state_changed(state: String) -> void:
 		reach = 8.0
 		_aim = Vector3(turn, lift, reach)
 	if _open and not on:
-		silence()
 		if state == "garage": refresh()
 		elif state not in ["drive", "countdown"]:
 			game.garage_id = game.profile.active
@@ -65,6 +65,7 @@ func state_changed(state: String) -> void:
 
 ## Put a car on the stage as its owner has it.
 func show_car(id: int) -> void:
+	silence()
 	game.garage_id = id
 	game._prepare_car(id)
 	_bare = Dress.clean(id, game.profile.cars[id].custom).spoiler > 0
@@ -85,7 +86,7 @@ func preview(draft: Dictionary) -> void:
 		_bare = look.spoiler > 0
 		game.body.hide()
 		game.body.queue_free()
-		game.body = Dress.build(id, car, game.profile.paint(id))
+		game.body = Dress.build(id, car, game.profile.paint(id), game.profile.settings.graphics)
 		game.player.add_child(game.body)
 		game.camera.car_body = game.body
 	else:
@@ -136,7 +137,12 @@ func _light() -> void:
 
 
 func rev_engine() -> void:
+	# _prepare_car already applied any engine swap to the simulation spec.
+	var sound = game.effects._sound
+	sound.set_car(game.player.sim.spec, game.profile.cars[game.garage_id])
+	sound.set_volume(1.0 if game.profile.settings.sound else 0.0)
 	_rev = 0.0
+	_run_engine(0.0)
 
 
 func silence() -> void:
@@ -144,14 +150,20 @@ func silence() -> void:
 	_rev = -1.0
 
 
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]: silence()
+
+
 func _process(dt: float) -> void:
-	if not _open or not game.world_ready: return
+	if not game.world_ready: return
+	# The Garage can rev the car while its own camera keeps moving.
+	if _rev >= 0.0: _run_engine(dt)
+	if not _open: return
 	if game.device >= 0:
 		var stick := Vector2(Input.get_joy_axis(game.device, JOY_AXIS_RIGHT_X), Input.get_joy_axis(game.device, JOY_AXIS_RIGHT_Y))
 		if stick.length() > 0.2: orbit(stick * Vector2(-1, 1) * dt * 2.2)
 	_aim = _aim.lerp(Vector3(turn, lift, reach), 1.0 - exp(-dt * 7.0))
 	stand()
-	if _rev >= 0.0: _run_engine(dt)
 
 
 func stand() -> void:
@@ -160,30 +172,40 @@ func stand() -> void:
 	if camera.dashboard: camera.dashboard.visible = false
 	game.body.visible = true
 	var angle: float = player.yaw + _aim.x
-	var out := Vector3(sin(angle) * cos(_aim.y), sin(_aim.y), cos(angle) * cos(_aim.y))
-	var centre := player.global_position + Vector3.UP * 0.72
-	# Menus cover the left side and figures the bottom: the car stands up and to the right.
-	var shift := (Vector3(out.z, 0, -out.x).normalized() * -0.225 - Vector3.UP * 0.095) * _aim.z * aside
-	shift.y = maxf(shift.y, 0.22 - 0.72 - out.y * _aim.z)
-	camera.fov = 39.0
-	camera.look_at_from_position(centre + out * _aim.z + shift, centre + shift)
+	if game.game_state == "dealership" and aside == 1.0:
+		game.camera.frame_car(game.interface, angle, _aim.y - 0.06, _aim.z / 8.0)
+	else:
+		var out := Vector3(sin(angle) * cos(_aim.y), sin(_aim.y), cos(angle) * cos(_aim.y))
+		var centre := player.global_position + Vector3.UP * 0.72
+		var shift := (Vector3(out.z, 0, -out.x).normalized() * -0.225 - Vector3.UP * 0.095) * _aim.z * aside
+		shift.y = maxf(shift.y, 0.22 - 0.72 - out.y * _aim.z)
+		camera.fov = 39.0
+		camera.look_at_from_position(centre + out * _aim.z + shift, centre + shift)
 	for i in _lamps.size():
 		if _lamps[i].visible: _lamps[i].global_position = player.global_transform * (MOODS[mood][1][i][2] as Vector3)
 
 
 ## Idle, two blips and a pull to the limiter through the game's own engine sound.
 func _run_engine(dt: float) -> void:
+	var sound = game.effects._sound
+	if not sound.engine_ready(): return # don't spend the first blip rendering the kit
 	_rev += dt
+	if _rev >= REV_TIME:
+		silence()
+		return
 	var spec = game.player.sim.spec
 	var t := _rev
 	var level := 0.0
-	if t < 1.1: level = maxf(sin(clampf(t / 0.45, 0, 1) * PI), 0.75 * sin(clampf((t - 0.5) / 0.5, 0, 1) * PI)) * 0.55
-	elif t < 2.8: level = smoothstep(1.1, 2.6, t)
-	else: level = 1.0 - smoothstep(2.8, REV_TIME, t)
-	var low: float = maxf(spec.idle_rpm, 700.0)
-	game.effects._sound.set_volume(1.0 if game.profile.settings.sound else 0.0)
-	game.effects._sound.drive(minf(dt, 0.05), lerpf(low, spec.redline, level) * spec.voice_pitch, 0.0, 1.0 if t > 1.1 and t < 2.8 else level, 0.0, false, 0.0, false)
-	if t >= REV_TIME: silence()
+	var throttle := 0.0
+	if t < 1.1:
+		var blip := t if t < 0.5 else t - 0.5
+		var peak := 0.38 if t < 0.5 else 0.62
+		level = peak * smoothstep(0.04, 0.22, blip) * (1.0 - smoothstep(0.22, 0.54, blip))
+		if blip > 0.04 and blip < 0.22: throttle = peak * 1.5
+	else:
+		level = smoothstep(1.1, 2.55, t) * (1.0 - smoothstep(2.8, REV_TIME, t))
+		if t < 2.8: throttle = 1.0
+	sound.preview(minf(dt, 0.05), lerpf(spec.idle_rpm, spec.redline, level), throttle)
 
 
 # --- Test drives

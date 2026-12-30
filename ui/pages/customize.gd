@@ -63,7 +63,9 @@ func build() -> void:
 		return
 	hints = [["A - Z", "", "Up to %d letters, digits, spaces or dashes" % Dress.PLATE_LENGTH, ""], ["ENTER", "A", "Done", ""]] if typing \
 		else [["Q / E", "LB RB", "Section", ""], TURN, ["X", "X", "Before and after", "extra_X"], MOOD, REV, ["ESC", "B", "Back", "back"]]
-	ui.tabs(Dress.SECTIONS, Dress.SECTIONS.find(section), 146, WIDE)
+	var sections := _sections()
+	if section not in sections: section = sections[0]
+	ui.tabs(sections, sections.find(section), 146, WIDE)
 	var y := 192
 	for key in Dress.keys_in(section, game.garage_id):
 		row("look_" + key, Dress.OPTIONS[key][1], y, true)
@@ -144,9 +146,14 @@ func extra(button: String) -> void:
 	game.toast("As it is now" if compare else "With your changes", 1.6)
 
 
+func _sections() -> Array:
+	return Dress.SECTIONS.filter(func(name): return not Dress.keys_in(name, game.garage_id).is_empty())
+
+
 func tab(direction: int) -> bool:
 	if not mixing.is_empty(): return false
-	section = Dress.SECTIONS[posmod(Dress.SECTIONS.find(section) + direction, Dress.SECTIONS.size())]
+	var sections := _sections()
+	section = sections[posmod(sections.find(section) + direction, sections.size())]
 	return true
 
 

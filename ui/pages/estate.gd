@@ -64,7 +64,7 @@ func draw() -> void:
 		return
 	ui._card(Rect2(700, 200, 502, 232))
 	if _tab == 0:
-		var parked: int = game.profile.cars.filter(func(car): return car.owned).size()
+		var parked: int = game.profile.collection().size()
 		ui._text(ui.bold, "PARKING SPACES", 724, 236, 14, ui.MUTE)
 		ui._text(ui.condensed, "%d / %d" % [parked, estate.capacity()], 722, 286, 44)
 		ui._para(ui.body, "A new car needs a free space. Choose a garage you own to drive from there, or stop at its blue sign and %s." % ("tap USE" if ui.touch else "press the interact key"), 724, 326, 17, ui.MUTE, 450, 4)

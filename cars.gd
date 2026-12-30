@@ -5,6 +5,7 @@ extends RefCounted
 const Body = preload("res://car_body.gd")
 const Trim = preload("res://car_trim.gd")
 const Cockpit = preload("res://vehicles/cockpit.gd")
+const Extra = preload("res://vehicles/extra.gd")
 const NAMES = ["Kairo S1", "Tempest RS", "Vanta GT", "Mistral X", "Solstice R", "Patrol"]
 
 class Vehicle extends Node3D:
@@ -63,7 +64,10 @@ static func model(id: int) -> int:
 	return list[clampi(id, 0, list.size() - 1)].model
 
 
-static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, detail: bool = true, bare: bool = false) -> Node3D:
+static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, detail: bool = true, bare: bool = false, level := 1) -> Node3D:
+	if Extra.MODELS.has(id):
+		var path := "%s-%d.scn" % [Extra.MODELS[id], clampi(level, 0, 3) if detail else 0]
+		return _from_scene(path, paint)
 	if id > 5: return load("res://vehicles/bodies/factory.gd").build(id - 6, paint, wheel, wing, detail, bare)
 	id = clampi(id, 0, 5)
 	wheel = posmod(wheel, 4)
@@ -91,6 +95,28 @@ static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, det
 				rim.rotation.y = PI if side < 0.0 else 0.0
 				rim.scale = Vector3(1.0, shape.radius, shape.radius)
 				car.wheels.append(rim)
+	return car
+
+
+## Only the selected model is loaded. Packed meshes are shared, paint is local.
+static func _from_scene(path: String, paint: Color) -> Vehicle:
+	var source: Node3D = load(path).instantiate()
+	var car := Vehicle.new()
+	car.name = source.name
+	car.finish = _material(paint)
+	for part: MeshInstance3D in source.get_children():
+		part.owner = null
+		part.reparent(car, false)
+		if part.name == &"Coachwork":
+			# As on the other cars, the cockpit copies the finish from surface 0.
+			part.set_surface_override_material(0, car.finish)
+			car.shell = part
+		else:
+			part.material_override = car.finish
+			car.wheels.append(part)
+	source.free()
+	var size := car.shell.mesh.get_aabb().size
+	_contact(car, size.x * 0.5, size.z * 0.5)
 	return car
 
 ## Lean the coachwork on its springs while the wheels stay on the road.

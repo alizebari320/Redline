@@ -41,11 +41,12 @@ func screen(at: Vector2) -> Vector2:
 	return t.root.get_final_transform() * (ui.inset + at * ui.unit)
 
 
-func finger(at: Vector2, down: bool, index := 0) -> void:
+func finger(at: Vector2, down: bool, index := 0, canceled := false) -> void:
 	var event := InputEventScreenTouch.new()
 	event.index = index
 	event.position = screen(at)
 	event.pressed = down
+	event.canceled = canceled
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
@@ -204,6 +205,68 @@ func _lists() -> void:
 func _garage() -> void:
 	await row("garage")
 	var before: int = game.garage_id
+	var strip = ui.custom().strip
+	var body = game.body
+	var credits: int = game.profile.credits
+	var active: int = game.profile.active
+	finger(Vector2(385, 580), true)
+	finger(Vector2(385, 580), false, 0, true)
+	t._check(game.garage_id == before and game.body == body, "a canceled touch never loads a preview")
+	finger(Vector2(385, 580), true)
+	ui.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	finger(Vector2(385, 580), false)
+	t._check(game.garage_id == before and game.body == body, "a release after focus loss never selects a car")
+	var room = game.module("showroom")
+	var sound = game.effects._sound
+	await button("extra_V")
+	t._check(room._rev > 0.0 and sound._running and not room._open, "the Garage Engine button starts a preview with the automatic camera")
+	await drag(Vector2(1050, 580), Vector2(370, 580))
+	t._check(strip.offset == 680 and game.body == body and game.garage_id == before and ui._scroll == 0.0, "swipe moves only the horizontal strip")
+	t._check(room._rev > 0.1 and sound._running, "swiping past other cars keeps the selected engine playing")
+	await tap(Vector2(385, 580))
+	t._check(game.garage_id == 5 and game.profile.active == active and credits == game.profile.credits and not ui.dialog_open(), "tap the sixth picture to preview without buying or equipping")
+	t._check(room._rev < 0.0 and not sound._running, "tapping another picture stops the first car's engine")
+	await button("extra_V")
+	t._check(sound._cylinders == 3 and room._rev >= 0.0 and game.profile.active == active and credits == game.profile.credits, "the unowned hatchback can be heard without charging or equipping it")
+	await drag(Vector2(370, 580), Vector2(1050, 580))
+	t._check(strip.offset == 0.0 and game.garage_id == 5, "swiping back does not select")
+	finger(Vector2(1050, 580), true)
+	slide(Vector2(1050, 580), Vector2(850, 580))
+	ui._activate("car", 1)
+	finger(Vector2(850, 580), false)
+	t._check(strip.offset == strip.STEP and game.garage_id == 6, "changing car mid-swipe leaves six whole tiles and ignores the old release")
+	t._check(room._rev < 0.0 and not sound._running, "changing car with the arrows also cancels pending audio")
+	await tap(Vector2(100, 580))
+	await tap(Vector2(215, 580))
+	t._check(game.garage_id == before, "return to the first picture")
+	body = game.body
+	ui.audit = []
+	for i in range(0, strip.ids.size(), 5): await tap(Vector2(1180, 580))
+	var labels: Array = ui.audit.filter(func(item): return strip.TRACK.encloses(item[1])).map(func(item): return item[0])
+	ui.audit = null
+	t._check(labels == ui.P.NAMES.slice(-6) and game.body == body, "paging stops at six complete captions without loading another car")
+	await button("extra_V")
+	game.command("page:dealership")
+	t._check(room._rev < 0.0 and not sound._running, "leaving the Garage stops the preview even on another vehicle page")
+	var dealer = ui.custom()
+	var turn_before: float = game.module("showroom").turn
+	var reach: float = game.module("showroom").reach
+	body = game.body
+	finger(Vector2(800, 580), true)
+	finger(Vector2(950, 580), true, 1)
+	slide(Vector2(950, 580), Vector2(1050, 580), 1)
+	finger(Vector2(1050, 580), false, 1)
+	finger(Vector2(800, 580), false)
+	t._check(game.module("showroom").reach == reach and game.body == body, "a second finger on the strip cancels the tap without zooming the showroom")
+	await drag(Vector2(1050, 580), Vector2(370, 580))
+	t._check(game.body == body and game.garage_id == before and game.profile.active == active, "dealer swipes leave the loaded and equipped cars alone")
+	var slot: int = roundi(dealer.strip.offset / dealer.strip.STEP) + 1
+	await tap(Vector2(385, 580))
+	t._check(game.garage_id == dealer.shown()[slot] and game.module("showroom").turn == turn_before, "dealer pictures use showroom order and never rotate the preview")
+	await row("filter", 1)
+	t._check(dealer.strip.ids == dealer.shown() and dealer.strip.offset == 0.0, "owned filter resets the strip")
+	await button("back")
+	await tap(Vector2(215, 580))
 	await row("car", 1)
 	t._check(game.garage_id == before + 1, "the right arrow shows the next car")
 	await row("car", -1)
@@ -273,6 +336,45 @@ func _map() -> void:
 func _settings() -> void:
 	await row("settings")
 	var page = ui.custom()
+	await tap(ui._tab_rects()[page.shown().find("graphics")].get_center())
+	await row("graphics")
+	finger(page._button(2).get_center(), true)
+	finger(page._button(2).get_center(), false, 0, true)
+	t._check(game.profile.settings.graphics == page.Settings.TABLE.graphics[2], "a canceled press leaves the graphics preset alone")
+	await tap(page._button(2).get_center())
+	t._check(game.profile.settings.graphics == 2, "choose a graphics preset directly")
+	await tap(page.RESET.get_center())
+	t._check(game.profile.settings.graphics == page.Settings.TABLE.graphics[2], "reset only this setting")
+	await tap(ui._tab_rects()[page.shown().find("audio")].get_center())
+	await inspect("audio mixer")
+	var saved: Dictionary = game.profile.settings.duplicate()
+	await drag(Vector2(300, 530), Vector2(300, 380))
+	await tap(Vector2(730, page._slider(0).get_center().y))
+	t._check(ui.row_shown(ui.panel[0]) and game.profile.settings == saved, "tapping a mixer label reveals its row without adjusting the level")
+	var y: float = page._slider(1).get_center().y
+	await drag(Vector2(1100, y), Vector2(page.TRACK_X + page.TRACK_WIDTH * 0.2, y))
+	var expected := saved.duplicate()
+	expected.engine_volume = 2
+	t._check(game.profile.settings == expected, "the engine slider leaves all other levels alone")
+	await tap(page.RESET.get_center())
+	t._check(game.profile.settings == saved, "reset the engine only")
+	finger(Vector2(page.TRACK_X, y), true)
+	var index := AudioServer.get_bus_index("Engine")
+	t._check(AudioServer.is_bus_mute(index) and game.profile.settings == saved, "listen to the proposed level before saving")
+	finger(Vector2(1100, y), true, 1)
+	finger(Vector2(1100, y), false, 1)
+	finger(Vector2(page.TRACK_X, y), false)
+	t._check(not AudioServer.is_bus_mute(index) and game.profile.settings == saved, "interrupted drags restore the mixer")
+	finger(Vector2(page.TRACK_X, y), true)
+	finger(Vector2(page.TRACK_X, y), false, 0, true)
+	t._check(not AudioServer.is_bus_mute(index) and game.profile.settings == saved, "canceling the touch restores the preview without saving")
+	finger(Vector2(page.TRACK_X, y), true)
+	ui.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	t._check(not AudioServer.is_bus_mute(index), "backgrounding restores the engine mix even without a release")
+	finger(Vector2(page.TRACK_X, y), false)
+	t._check(game.profile.settings == saved, "the delayed release cannot save the interrupted adjustment")
+	await drag(Vector2(page.TRACK_X, y), Vector2(1100, page._slider(4).get_center().y))
+	t._check(game.profile.settings == saved and not AudioServer.is_bus_mute(index), "swiping across the mixer rows cancels the adjustment")
 	for key: String in page.DESKTOP_ONLY:
 		for i in page.shown().size():
 			page._page = i

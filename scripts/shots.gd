@@ -403,6 +403,248 @@ func shot_portraits() -> void:
 	await snap("portraits")
 	sheet.queue_free()
 
+## Rebuild the garage atlas with check-render.py DEST --shots thumbnails.
+## Render each car once, isolated from the city and from player customisation.
+func shot_thumbnails() -> void:
+	const Dress = preload("res://vehicles/customization.gd")
+	const Profile = preload("res://profile.gd")
+	var stock := Profile.new()
+	var view := SubViewport.new()
+	view.size = Vector2i(768, 384)
+	view.own_world_3d = true
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	root.add_child(view)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.environment = Environment.new()
+	cam.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	cam.environment.ambient_light_color = Color("e0eeff")
+	cam.environment.ambient_light_energy = 0.85
+	view.add_child(cam)
+	for light in [[Vector3(5, 7, -3), 1.65, "fff4e6"], [Vector3(-3, 4, 5), 2.1, "c0e0ff"]]:
+		var sun := DirectionalLight3D.new()
+		view.add_child(sun)
+		sun.look_at_from_position(light[0], Vector3.ZERO)
+		sun.light_energy = light[1]
+		sun.light_color = Color(light[2])
+	setting("time", 1)
+	await frames(5)
+	var atlas := Image.create_empty(6 * 256, ceili(stock.cars.size() / 6.0) * 128, false, Image.FORMAT_RGBA8)
+	for id in stock.cars.size():
+		var car := Dress.build(id, stock.cars[id], stock.paint(id))
+		view.add_child(car)
+		var dims := Dress.dimensions(id)
+		var target := Vector3.UP * dims.w * 0.49
+		cam.look_at_from_position(target + Vector3(5.6, 1.85, -4.1), target)
+		cam.size = maxf(dims.y * 0.85 + dims.x * 0.65, dims.w + 1.05) * 1.07
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		drawing(true)
+		await RenderingServer.frame_post_draw
+		var picture := view.get_texture().get_image()
+		picture.convert(Image.FORMAT_RGBA8)
+		picture.resize(256, 128, Image.INTERPOLATE_LANCZOS)
+		picture.fix_alpha_edges()
+		atlas.blit_rect(picture, Rect2i(0, 0, 256, 128), Vector2i(id % 6 * 256, id / 6 * 128))
+		car.free()
+	view.free()
+	assert(atlas.save_webp(dest + "/cars.webp", true, 0.94) == OK)
+	print("SHOT cars.webp ", stock.cars.size(), " vehicles ", atlas.get_size())
+	captures += 1
+
+
+## Project actual vertices into the menu's design space, including the wheels.
+func _check_car_view(report := true) -> void:
+	var bounds := Rect2()
+	var first := true
+	var ui = game.interface
+	for part: MeshInstance3D in [game.body.shell] + game.body.wheels:
+		for surface in part.mesh.get_surface_count():
+			var points: PackedVector3Array = part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			for point in points:
+				var at: Vector2 = (game.camera.unproject_position(part.to_global(point)) - ui.inset) / ui.unit
+				bounds = Rect2(at, Vector2.ZERO) if first else bounds.expand(at)
+				first = false
+	var info := "%s %s bounds %s to %s" % [ui.page, ui.P.NAMES[game.garage_id], bounds.position.round(), bounds.end.round()]
+	if report: print("NOTE ", info)
+	assert(ui.custom().CAR_VIEW.grow(2.0).encloses(bounds), "Car overlaps menu controls: " + info)
+	assert(bounds.size.y >= 110.0 and bounds.size.x >= 130.0, "Car preview is too small: " + info)
+
+
+func shot_framing() -> void:
+	const Platform = preload("res://mobile/platform.gd")
+	Platform.forced = 1
+	Platform.forced_insets = Vector4(54, 0, 14, 20)
+	var ui = game.interface
+	ui.touch = true
+	ui._layout()
+	for page in ["garage", "page:dealership"]:
+		game.command(page)
+		for id in game.profile.cars.size():
+			game.module("showroom").show_car(id)
+			ui._refresh_page()
+			for turn in [2.48, 0.0, PI * 0.5]:
+				if ui.page == "garage": game.camera.cinema = (turn - 2.48) / 0.185
+				else:
+					game.module("showroom").turn = turn
+					game.module("showroom")._aim.x = turn
+				await frames(2)
+				_check_car_view(false)
+		await snap("framing-" + ui.page)
+		game.back_to_menu()
+	Platform.forced_insets = Vector4(-1, -1, -1, -1)
+	Platform.forced = -1
+	print("ASSERT ", game.profile.cars.size(), " cars, two menus, three views and asymmetric safe area")
+
+
+func shot_trial() -> void:
+	const Catalog = preload("res://vehicles/catalog.gd")
+	const Dress = preload("res://vehicles/customization.gd")
+	const Cars = preload("res://cars.gd")
+	const Platform = preload("res://mobile/platform.gd")
+	const Trade = preload("res://vehicles/dealership.gd")
+	assert(Catalog.Extra.DATA.size() == 3)
+	assert(game.profile.collection() == [0] and game.module("career").counter("cars") == 1)
+	assert(Trade.collect(game.profile).is_empty() and Trade.classes(game.profile) == 1)
+	var test_profile = game.Profile.new()
+	for i in 7: test_profile.cars[i].owned = true
+	assert(Trade.full(test_profile, 8).is_empty())
+	test_profile.cars[7].owned = true
+	assert(not Trade.full(test_profile, 8).is_empty())
+	for i in Catalog.collection_size(): test_profile.cars[i].owned = true
+	assert(Trade.reached(test_profile, "full_house"))
+	print("ASSERT Preview cars use no parking spaces and award no collection bonuses")
+	Platform.forced = 1
+	game.interface.touch = true
+	game.interface._layout()
+	for entry: Dictionary in Catalog.Extra.DATA:
+		var id := Catalog.index_of(entry.id)
+		assert(id >= 18 and game.profile.cars[id].owned)
+		assert(not Trade.refusal(game.profile, id).is_empty() and Trade.sell(game.profile, id) == 0 and game.profile.cars[id].owned)
+		var stock: Dictionary = game.profile.cars[id]
+		var paint: Color = game.profile.paint(id)
+		var looks := Dress.clean(id, {"number": 13, "plate": "PREVIEW", "roof": 1, "wheel_paint": "ffcc11"})
+		assert(looks.number == -1 and looks.plate == "" and looks.roof == 0)
+		assert(Dress.keys_in("Body", id).is_empty() and Dress.offered(id, "wheel_paint"))
+		var levels := []
+		for level in 4:
+			var car = Dress.build(id, stock, paint, level)
+			assert(car.wheels.size() == 4 and car.shell.mesh.get_surface_count() == 1)
+			assert(car.shell.get_surface_override_material(0) == car.finish)
+			levels.append(car.shell.mesh.surface_get_array_index_len(0))
+			var triangles: int = car.shell.mesh.surface_get_array_index_len(0) / 3
+			for wheel in car.wheels:
+				triangles += wheel.mesh.surface_get_array_index_len(0) / 3
+				assert(absf(wheel.position.y - entry.wheel_radius) < 0.035)
+				assert(absf((wheel.transform * wheel.mesh.get_aabb()).position.y) < 0.055)
+			assert(triangles <= [7000, 16000, 27000, 39000][level])
+			assert(absf(car.wheels[2].position.z - car.wheels[0].position.z - entry.wheelbase) < 0.08)
+			var arrays: Array = car.shell.mesh.surface_get_arrays(0)
+			var lamps := {}
+			for k in arrays[Mesh.ARRAY_VERTEX].size():
+				var p: Vector3 = arrays[Mesh.ARRAY_VERTEX][k]
+				var tag := roundi(arrays[Mesh.ARRAY_TEX_UV][k].x)
+				if tag == 4 and p.z > 0 or tag == 6 and p.z < 0: lamps[Vector2i(tag, signi(roundi(p.x * 100)))] = true
+			for tag in [4, 6]:
+				for side in [-1, 1]: assert(lamps.has(Vector2i(tag, side)), entry.id + " missing lamps")
+			var original: Array = car.wheels.map(func(w): return w.mesh)
+			Dress.restyle(car, id, stock, looks, paint)
+			for i in 4: assert(car.wheels[i].mesh == original[i])
+			Dress.restyle(car, id, stock, Dress.clean(id, {"wheel": 1}), paint)
+			for i in 4: assert(car.wheels[i].mesh != original[i])
+			Dress.restyle(car, id, stock, Dress.clean(id, {}), paint)
+			for i in 4: assert(car.wheels[i].mesh == original[i])
+			Cars.animate(car, 1.25, .25, true, true, -1.0, false)
+			assert(absf(car.wheels[0].rotation.x) > 1.0 and absf(car.wheels[1].rotation.y) > .1)
+			print("ASSERT ", entry.title, " graphics ", level, ": ", triangles, " triangles, four wheels, lamps")
+			car.free()
+		setting("graphics", 1)
+		game.command("garage")
+		game.garage_action("car", id - game.garage_id)
+		game.interface._refresh_page()
+		game.interface.audit = []
+		await frames(20)
+		await snap("garage-" + entry.id)
+		_check_car_view()
+		var ui = game.interface
+		var track: Rect2 = ui.custom().strip.TRACK
+		var labels: Array = ui.audit.filter(func(item): return track.encloses(item[1])).map(func(item): return item[0])
+		assert(labels.size() == 6 and entry.title in labels, "Missing Garage caption: " + str(labels))
+		assert(ui._hints.any(func(hint): return hint[1] == "extra_V"))
+		var sound = game.effects._sound
+		ui._activate("extra_V")
+		for i in 900:
+			if sound._running: break
+			await process_frame
+		assert(sound._running and sound._cylinders == entry.cylinders and is_equal_approx(sound._pitch, entry.voice_pitch))
+		assert((sound._turbo > 0) == (entry.cylinders == 16))
+		print("ASSERT ", entry.title, ": Garage engine ", sound._kit, ", turbo stage ", sound._turbo)
+		game.command("page:dealership")
+		assert(not sound._running and game.module("showroom")._rev < 0.0)
+		ui._activate("extra_V")
+		await frames(30)
+		assert(sound._running and sound._cylinders == entry.cylinders)
+		await snap("dealer-" + entry.id)
+		_check_car_view()
+		assert(ui.audit.any(func(item): return item[0] == entry.title.to_upper()), "Missing Dealership title: " + entry.title)
+		ui.audit = null
+		game.command("back")
+		var money: int = game.profile.credits
+		game.garage_action("buy", 1)
+		assert(game.profile.active == id and game.profile.credits == money)
+		var saved = game.Profile.new()
+		saved.restore()
+		assert(saved.active == id and saved.cars[id].owned and saved.paint(id) == paint)
+		game.back_to_menu()
+		game.start_mode("free")
+		place(Vector2(3.5, 200.0), 0)
+		Input.action_press("throttle")
+		await frames(110)
+		Input.action_release("throttle")
+		assert(game.player.speed > 10 and game.player.car_id == id)
+		await snap("drive-" + entry.id)
+		setting("camera", 1)
+		await frames(4)
+		assert(game.camera.dashboard.visible and game.camera.dashboard._nose.get_surface_override_material(0) == game.body.finish)
+		await snap("cockpit-" + entry.id)
+		game.pause_drive()
+		game.command("settings")
+		var pos: Vector2 = game.player.pos
+		for level in [3, 0, 2, 1]:
+			setting("graphics", level)
+			assert(game.body.shell.mesh.surface_get_array_index_len(0) == levels[level])
+			assert(game.player.pos == pos and game.player.car_id == id)
+		game.command("back")
+		game.command("resume")
+		await frames(3)
+		assert(game.camera.dashboard.visible and game.camera.dashboard._nose.get_surface_override_material(0) == game.body.finish)
+		setting("camera", 0)
+		print("ASSERT ", entry.title, ": original rims, save, drive, cockpit and paused graphic changes")
+		game.back_to_menu()
+	Platform.forced = -1
+
+
+func shot_picker() -> void:
+	const Platform = preload("res://mobile/platform.gd")
+	Platform.forced = 1
+	var ui = game.interface
+	ui.touch = true
+	ui._layout()
+	setting("graphics", 1)
+	for page in ["garage", "page:dealership", "settings"]:
+		game.command(page)
+		await frames(22)
+		await snap("picker-" + ui.page)
+		if page != "settings": _check_car_view()
+		if page == "settings":
+			ui._tab(5)
+			ui._move(1)
+			await frames(3)
+			await snap("picker-audio")
+		game.back_to_menu()
+	Platform.forced = -1
+
+
 ## Pictures of catalog cars alone, from the showroom camera.
 func cars_only(ids: Array, views: Dictionary, looks: Array = [], time: int = 1) -> void:
 	setting("graphics", 2)

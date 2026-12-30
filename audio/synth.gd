@@ -4,7 +4,7 @@ extends RefCounted
 
 const RATE := 24000
 const PERIOD := 7680 # 0.32 s; whole four-stroke cycles at each band speed close the loop
-const BANDS := [1500.0, 3750.0, 7500.0]
+const BANDS := [1500.0, 3750.0, 7500.0, 5625.0] # idle, mid, high, open throttle
 const LOUDNESS := 0.27
 
 
@@ -41,34 +41,50 @@ static func endless(wav: AudioStreamWAV) -> AudioStreamWAV:
 	return wav
 
 
-## How strongly each cylinder fires. Uneven engines beat at half their firing order.
+## The two banks need not reach the tailpipe with the same strength or delay.
 static func firing(cylinders: int, pitch: float) -> PackedFloat32Array:
 	match cylinders:
 		3: return PackedFloat32Array([1.0, 0.86, 0.93])
-		4: return PackedFloat32Array([1.0, 0.88, 0.96, 0.84])
+		4:
+			if _boxer(pitch): return PackedFloat32Array([1.0, 0.65, 0.90, 0.59])
+			return PackedFloat32Array([1.0, 0.88, 0.96, 0.84])
 		5: return PackedFloat32Array([1.0, 0.70, 0.92, 0.76, 0.86])
 		6: return PackedFloat32Array([1.0, 0.94, 0.97, 0.91, 0.99, 0.93])
 		8: # A slow cross-plane V8 burbles; a quick flat-plane one screams evenly.
 			return PackedFloat32Array([1.0, 0.52, 0.94, 0.88, 0.48, 1.0, 0.60, 0.90]) if pitch < 0.9 else PackedFloat32Array([1.0, 0.9, 0.97, 0.88, 1.0, 0.91, 0.96, 0.89])
+		16: # Four groups of four through separate collectors.
+			return PackedFloat32Array([1.0, 0.68, 0.81, 0.57, 0.91, 0.65, 0.83, 0.61, 0.98, 0.69, 0.87, 0.56, 0.93, 0.63, 0.79, 0.60])
 	var out := PackedFloat32Array()
 	for i in maxi(2, cylinders): out.append(0.94 + 0.06 * cos(i * 2.1))
 	return out
 
 
-## One engine loop. band 0..2 is the speed range, 3 the harsh layer heard under load.
+## The low sports four sits between the van and the higher-pitched inlines.
+static func _boxer(pitch: float) -> bool:
+	return pitch >= 0.8 and pitch < 0.9
+
+
+## One engine loop. Three speed bands share a fourth, open-throttle intake layer.
 static func engine(cylinders: int, pitch: float, band: int, seed_value := 71) -> AudioStreamWAV:
-	var speed: float = BANDS[mini(band, 2)] if band < 3 else BANDS[1]
-	var turns := roundi(speed * PERIOD / (RATE * 60.0))
+	var turns := roundi(BANDS[band] * PERIOD / (RATE * 60.0))
 	if cylinders <= 0:
 		return pack(_motor(turns, band))
 	var random := RandomNumberGenerator.new()
 	random.seed = seed_value + cylinders * 13 + band
 	var power := firing(cylinders, pitch)
-	var harsh := band == 3
-	# One exhaust pulse: a low thump, a pipe resonance and a short crack.
-	var low := TAU * (118.0 if cylinders == 8 and pitch < 0.9 else 90.0 + 15.0 * cylinders) * pitch / RATE
-	var pipe := TAU * (310.0 + 14.0 * cylinders) * pitch / RATE
-	var crack := TAU * 1230.0 * pitch / RATE
+	var intake := band == 3
+	var boxer := cylinders == 4 and _boxer(pitch)
+	var crossplane := cylinders == 8 and pitch < 0.9
+	var deep := crossplane or cylinders == 16
+	var bright := cylinders in [10, 12] and pitch >= 1.0
+	# Fixed-frequency exhaust resonances. The turbo collectors damp the sharp edge;
+	# the short runners of the high-revving engines let more of it through.
+	var low := TAU * (112.0 if deep else 135.0 + 8.0 * cylinders) * pitch / RATE
+	var pipe := TAU * (315.0 if deep else 375.0 + 21.0 * cylinders) * pitch / RATE
+	# Near redline the firing tone crosses the pipe resonance. Keep it from
+	# masking the higher orders as the short runners come on song.
+	var pipe_gain := 0.26 if bright and band == 2 else 0.58
+	var crack := TAU * (1820.0 if bright else 1270.0) * pitch / RATE
 	var spacing := PERIOD / (turns * cylinders * 0.5)
 	var length := clampi(int(spacing * 5.0), 220, 700)
 	var pulse := PackedFloat32Array()
@@ -76,21 +92,49 @@ static func engine(cylinders: int, pitch: float, band: int, seed_value := 71) ->
 	var smooth := 0.0
 	for i in length:
 		smooth = lerpf(smooth, random.randf_range(-1.0, 1.0), 0.45)
-		var body := exp(-i / 230.0) * sin(low * i) + 0.62 * exp(-i / 120.0) * sin(pipe * i + 0.5)
-		var edge := exp(-i / 46.0) * (0.5 * sin(crack * i) + smooth * 0.9)
-		pulse[i] = (body * 0.35 + edge * 1.1 if harsh else body + edge * (0.16 + 0.10 * band)) * minf(1.0, i / 6.0) * minf(1.0, (length - i) / 40.0)
+		var body := exp(-i / 195.0) * sin(low * i) + pipe_gain * exp(-i / 105.0) * sin(pipe * i + 0.5)
+		var edge := exp(-i / 52.0) * (0.55 * sin(crack * i) + smooth * 0.92)
+		var hit := body * 0.22 + edge if intake else body + edge * (0.16 + 0.12 * band)
+		pulse[i] = hit * minf(1.0, i / 5.0) * minf(1.0, (length - i) / 40.0)
 	var out := PackedFloat32Array()
 	out.resize(PERIOD)
+	var scatter := 0.035 if band == 0 else 0.012
 	for shot in turns * cylinders / 2:
-		var gain := power[shot % cylinders] * random.randf_range(0.93, 1.07)
-		var at := int(shot * spacing + random.randf_range(-0.02, 0.02) * spacing + PERIOD) % PERIOD
+		var gain := power[shot % cylinders] * random.randf_range(0.91, 1.09)
+		var delay := random.randf_range(-scatter, scatter)
+		if boxer and shot % 2 == 1: delay += 0.17
+		if crossplane and gain < 0.72: delay += 0.10
+		var at := roundi((shot + delay) * spacing + PERIOD) % PERIOD
 		for i in length:
 			out[(at + i) % PERIOD] += pulse[i] * gain
-	# Intake noise that breathes with the crank.
+	# At high firing rates the overlapping pulses build a DC offset. Remove it
+	# before adding the crank orders so it doesn't eat the W16's headroom.
+	var bias := 0.0
+	for sample in out: bias += sample
+	bias /= PERIOD
+	# Each bank resonates below the combined firing frequency. On the W16 this
+	# brings out the two low orders even at 8 exhaust pulses per revolution.
+	var bank := 0.48 if boxer else 0.58 if crossplane else 0.08
+	if cylinders == 16: bank = 0.92
+	var bank_order := 2.0 if cylinders == 16 else 1.0
+	var fundamental := 0.28 if intake else 0.68 if bright else 0.48
+	var second := 0.64 if intake else 0.16 + band * 0.08
+	var third := 0.38 if intake else 0.09 + band * 0.04
+	var treble := 0.42 if deep else 1.0
+	if bright: treble = 1.9 if band == 2 else 1.35
+	var breath := 0.42 if intake else 0.075 + 0.035 * band
 	smooth = 0.0
 	for i in PERIOD:
-		smooth = lerpf(smooth, random.randf_range(-1.0, 1.0), 0.3)
-		out[i] += smooth * (0.05 if not harsh else 0.16) * (1.0 + 0.7 * sin(TAU * turns * i / PERIOD)) * minf(1.0, minf(i, PERIOD - i) / 50.0)
+		var time := TAU * i / PERIOD
+		var crank := turns * time
+		var fire := crank * cylinders * 0.5 + 0.10 * sin(time * 2.0)
+		var note := sin(fire)
+		var banks := bank * (sin(crank * bank_order) + 0.48 * sin(crank * 1.5 + 0.3))
+		var bite := second * sin(2.0 * fire + 0.7) + third * sin(3.0 * fire + 1.3)
+		smooth = lerpf(smooth, random.randf_range(-1.0, 1.0), 0.27)
+		var air := smooth * breath * (1.0 + 0.7 * note) * minf(1.0, minf(i, PERIOD - i) / 50.0)
+		var s := out[i] - bias + banks + fundamental * note + treble * bite + air
+		out[i] = s / (1.0 + 0.28 * absf(s))
 	return pack(out)
 
 
@@ -101,8 +145,12 @@ static func _motor(turns: int, band: int) -> PackedFloat32Array:
 	for i in PERIOD:
 		var phase := TAU * turns * i / PERIOD
 		var slow := TAU * i / PERIOD
-		out[i] = 0.5 * sin(phase * 2.0) + 0.34 * sin(phase * 6.0 + 0.4 * sin(slow)) + 0.20 * sin(phase * 9.0 + 0.3 * sin(slow * 2.0))
-		if band != 0: out[i] += 0.13 * sin(phase * 12.0) + 0.07 * sin(phase * 18.0 + sin(slow * 3.0))
+		if band == 3:
+			# Under torque the inverter adds a rising pair of close sidebands.
+			out[i] = 0.42 * sin(phase * 12.0 + 0.6 * sin(slow * 3.0)) + 0.23 * sin(phase * 18.0 + 0.5 * sin(slow * 5.0))
+		else:
+			out[i] = 0.5 * sin(phase * 2.0) + 0.34 * sin(phase * 6.0 + 0.4 * sin(slow)) + 0.20 * sin(phase * 9.0 + 0.3 * sin(slow * 2.0))
+			if band > 0: out[i] += 0.10 * sin(phase * 12.0 + sin(slow * 3.0))
 	return out
 
 

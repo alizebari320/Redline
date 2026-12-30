@@ -3,6 +3,7 @@ extends RefCounted
 ## and back button. Also that a desktop notices none of it.
 
 const Platform = preload("res://mobile/platform.gd")
+const Device = preload("res://mobile/device.gd")
 const Budget = preload("res://mobile/budget.gd")
 const Blackbox = preload("res://mobile/blackbox.gd")
 const Quality = preload("res://rendering/quality.gd")
@@ -27,6 +28,7 @@ func run(harness) -> void:
 		_defaults()
 		_budgets()
 		await _rates()
+		_resolution()
 		await _battery()
 		await _background()
 		await _back()
@@ -160,6 +162,9 @@ func _budgets() -> void:
 
 
 func _rates() -> void:
+	t._check(Device.drive_limit(240, 59.94) == 60 and Device.drive_limit(120, 90.0) == 90, "a saved high limit stops at the display rate")
+	t._check(Device.drive_limit(75, 120.0) == 75 and Device.drive_limit(30, 120.0) == 30, "a lower explicit cap wins")
+	t._check(Device.drive_limit(0, 120.0) == 60 and Device.drive_limit(240, -1.0) == 60, "unlimited and an unknown panel have safe defaults")
 	game.start_mode("free")
 	t._check(Engine.max_fps == 60, "driving runs at 60")
 	_choose("frame_limit", 1)
@@ -190,6 +195,74 @@ func _rates() -> void:
 	_choose("frame_limit", 2)
 
 
+## Feed simulated frame durations to the actual phone controller and viewport.
+func _resolution() -> void:
+	game.start_mode("free")
+	var screen = game.module("screen")
+	var view: Window = game.get_window()
+	var size := view.size
+	_choose("frame_limit", 8)
+	_choose("scale", 3) # 80% of 1080 lines
+	view.size = Vector2i(2400, 1080)
+	var top := view.scaling_3d_scale
+	t._check(Engine.max_fps == 60 and game.profile.settings.frame_limit == 8 and is_equal_approx(top, 0.8), "a resize respects the display cap and the saved settings")
+	for i in 90: screen.frame(0.25 if i == 12 else 1.0 / 60.0)
+	t._check(is_equal_approx(view.scaling_3d_scale, top), "one 250 ms stall leaves the picture sharp")
+	# 60 FPS on a 90 Hz panel can alternate between one and two refreshes.
+	for i in 120: screen.frame((1.0 if i % 2 else 2.0) / 90.0)
+	t._check(is_equal_approx(view.scaling_3d_scale, top), "uneven cadence on budget retains the chosen scale")
+	for i in 18:
+		screen.frame((1.0 if i % 3 else 2.0) / 60.0)
+		if view.scaling_3d_scale < top: break # start the recovery trace on a fresh window
+	t._check(view.scaling_3d_scale < top, "repeated missed refreshes lower the scale")
+	var reduced := view.scaling_3d_scale
+	for i in 150: screen.frame(0.0175) # just outside the recovery margin
+	for i in 60: screen.frame(1.0 / 60.0)
+	t._check(is_equal_approx(view.scaling_3d_scale, reduced), "marginal frames do not count toward recovery")
+	for i in 90: screen.frame(1.0 / 60.0)
+	t._check(view.scaling_3d_scale > reduced, "two steady seconds earn a step back up")
+
+	# A scene that misses every other refresh at 80% but holds 60 FPS at 76%.
+	_choose("frame_limit", 2)
+	var elapsed := 0.0
+	var first_drop := 0.0
+	var changes := 0
+	for i in 1200:
+		var before := view.scaling_3d_scale
+		var dt := 1.0 / 30.0 if before > 0.77 else 1.0 / 60.0
+		elapsed += dt
+		screen.frame(dt)
+		if not is_equal_approx(before, view.scaling_3d_scale):
+			if changes == 0: first_drop = elapsed
+			changes += 1
+	var held := view.scaling_3d_scale
+	t._check(first_drop >= 0.2 and first_drop <= 0.33, "sustained misses get a prompt response")
+	t._check(changes <= 8 and is_equal_approx(held, 0.76), "failed steps back off and hold the last good scale")
+	for i in 1080: screen.frame(1.0 / 60.0)
+	t._check(is_equal_approx(view.scaling_3d_scale, top), "a lighter scene recovers to the selected scale")
+	print("NOTE simulated phone: 250 ms spike kept %.2f; 33 ms frames triggered a drop at %.0f ms; %d changes over %.1f s, held %.2f, recovered %.2f" % [top, first_drop * 1000.0, changes, elapsed, held, view.scaling_3d_scale])
+	for i in 120: screen.frame(1.0 / 30.0)
+	t._check(roundi(view.scaling_3d_scale * 1080.0) == 480, "prolonged overload stops at 480 lines")
+	game.pause_drive()
+	screen.frame(1.0 / 30.0)
+	t._check(is_equal_approx(view.scaling_3d_scale, top), "the pause menu restores the chosen picture")
+	game.command("resume")
+	_choose("frame_limit", 1)
+	for i in 90: screen.frame(1.0 / 30.0)
+	t._check(is_equal_approx(view.scaling_3d_scale, top), "30 FPS is steady at a 30 FPS cap")
+	# Change only the effective cap mid-window, as on a panel switching rates.
+	Engine.max_fps = 60
+	for i in 16: screen.frame(1.0 / 60.0)
+	t._check(is_equal_approx(view.scaling_3d_scale, top), "the new cap ignores samples from the previous refresh rate")
+	_choose("frame_limit", 2)
+	_choose("dynamic", 0)
+	for i in 90: screen.frame(1.0 / 30.0)
+	t._check(is_equal_approx(view.scaling_3d_scale, top), "turning off dynamic resolution locks the chosen scale")
+	_choose("dynamic", 1)
+	_choose("scale", 0)
+	view.size = size
+
+
 func _battery() -> void:
 	var device = game.module("device")
 	game.start_mode("free")
@@ -208,9 +281,13 @@ func _battery() -> void:
 	Budget.forced_charge = -1
 	device.frame(60.0)
 	t._check(not device.saving, "an unknown charge saves nothing")
+	_choose("scale", 5)
 	_choose("battery", 1)
 	t._check(device.saving and Engine.max_fps == 30, "On saves always")
+	t._check(game.module("graphics").quality.lines == 720, "switching the saver on applies its graphics cap immediately")
 	_choose("battery", 0)
+	t._check(game.module("graphics").quality.lines == 0 and game.profile.settings.scale == 5, "switching it off immediately restores the manual scale")
+	_choose("scale", 0)
 	Budget.forced_charge = 5
 	device.frame(60.0)
 	t._check(not device.saving and Engine.max_fps == 60, "Off never does")

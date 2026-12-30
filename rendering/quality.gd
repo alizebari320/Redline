@@ -152,8 +152,9 @@ static func _antialias(level: int, viewport: Viewport, advanced: bool) -> void:
 
 
 static func _window(settings: Dictionary) -> void:
+	if Platform.mobile(): return # device.gd owns the effective cap, including on resize
 	Engine.max_fps = FRAME_LIMITS[settings.get("frame_limit", 0)]
-	if DisplayServer.get_name() == "headless" or Platform.mobile():
+	if DisplayServer.get_name() == "headless":
 		return
 	var modes := [DisplayServer.VSYNC_DISABLED, DisplayServer.VSYNC_ENABLED, DisplayServer.VSYNC_ADAPTIVE, DisplayServer.VSYNC_MAILBOX]
 	var vsync: DisplayServer.VSyncMode = modes[settings.get("vsync", 1)]

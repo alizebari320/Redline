@@ -24,6 +24,7 @@ parser.add_argument('backend_name', nargs='?', choices=('wayland', 'x11', 'xvfb'
 parser.add_argument('--backend', choices=('wayland', 'x11', 'xvfb'))
 parser.add_argument('--method', default='gl_compatibility', choices=('gl_compatibility', 'forward_plus', 'mobile'))
 parser.add_argument('--shots', nargs='+')
+parser.add_argument('--trial', action='store_true', help='include the private, locally prepared cars')
 parser.add_argument('--size', default='1280x720')
 parser.add_argument('--jobs', type=int, default=2)
 parser.add_argument('--timeout', type=int, default=280)
@@ -62,6 +63,9 @@ def launch(sandbox, name, script, extra, limit):
 
 with tempfile.TemporaryDirectory(prefix='redline-render-') as sandbox:
     copy_project(Path(sandbox) / 'game', ('.gdignore', 'render-proof.gd', 'shots.gd'))
+    if args.trial:
+        from trial import install_trial
+        install_trial(Path(sandbox) / 'game', making_atlas=args.shots == ['thumbnails'])
     # The scripts folder is hidden from exports, but must be visible to this copy.
     (Path(sandbox) / 'game/scripts/.gdignore').unlink()
     imported = sp.run([editor, '--headless', '--path', str(Path(sandbox) / 'game'), '--import'],

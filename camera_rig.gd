@@ -51,20 +51,55 @@ func set_model(body: Node3D, dash: Node3D) -> void:
 		dashboard.visible = false
 	last_view = -1
 
-func showroom(dt: float, garage: bool) -> void:
+func showroom(dt: float, garage_ui = null) -> void:
 	if dashboard: dashboard.visible = false
 	car_body.visible = true
 	last_view = -1
 	cinema += dt
-	var spin = cinema * 0.185 if garage else sin(cinema * 0.19) * 0.125
-	var angle = player.yaw + (2.48 if garage else 0.62) + spin
+	if garage_ui:
+		frame_car(garage_ui, player.yaw + 2.48 + cinema * 0.185, 0.10)
+		return
+	var angle = player.yaw + 0.62 + sin(cinema * 0.19) * 0.125
 	var radial = Vector3(sin(angle),0,cos(angle))
 	var side = Vector3(radial.z,0,-radial.x)
 	var origin = player.drawn().origin
-	var focus = origin + Vector3.UP * 1.0 - side * (1.45 if garage else 1.58)
-	var eye = origin + radial * (6.6 if garage else 6.25) + Vector3.UP * (1.69 + sin(cinema*.23)*.18)
-	fov = 39.5 if garage else 38.0
+	var focus = origin + Vector3.UP - side * 1.58
+	var eye = origin + radial * 6.25 + Vector3.UP * (1.69 + sin(cinema*.23)*.18)
+	fov = 38.0
 	look_at_from_position(eye, focus)
+
+## Fit the rotating car between the menu panels. Work in the same safe area
+## as the UI so that a tablet or a camera cutout doesn't move the wheels under it.
+func frame_car(ui, angle: float, lift: float, distance := 1.0) -> void:
+	var area: Rect2 = ui.custom().CAR_VIEW
+	var focal: float = 980.0 * ui.unit
+	var screen: Vector2 = ui.size * 0.5
+	fov = rad_to_deg(2.0 * atan(screen.y / focal))
+	var slope: Vector2 = (ui.inset + area.get_center() * ui.unit - screen) * Vector2(1, -1) / focal
+	var half: Vector2 = area.size * ui.unit * 0.5 / focal
+	var view := Basis.from_euler(Vector3(-lift - atan(slope.y), angle + atan(slope.x), 0))
+	var shell: MeshInstance3D = car_body.shell
+	var box: AABB = shell.transform * shell.get_aabb()
+	var kit: MeshInstance3D = shell.get_node_or_null("Kit")
+	if kit and kit.mesh: box = box.merge(shell.transform * kit.transform * kit.get_aabb())
+	box = box.expand(Vector3.DOWN * 0.04) # tire contact plane
+	var centre := car_body.to_global(box.get_center())
+	var axes := view.transposed() * car_body.global_basis
+	# Each edge of the picture is a plane. Find the closest distance at which
+	# all eight corners fit between each pair, then centre the spare space.
+	var low := Vector2(INF, INF)
+	var high := -low
+	for i in 8:
+		var corner := axes * (box.get_endpoint(i) - box.get_center())
+		var xy := Vector2(corner.x, corner.y)
+		low = low.min(xy + (slope - half) * corner.z)
+		high = high.max(xy + (slope + half) * corner.z)
+	var fit := (high - low) / (2.0 * half)
+	var depth := maxf(6.0, maxf(fit.x, fit.y)) * distance
+	var shift := slope * depth - (low + high) * 0.5
+	var eye := centre + view * Vector3(-shift.x, -shift.y, depth)
+	eye.y = maxf(eye.y, car_body.global_position.y + 0.22)
+	global_transform = Transform3D(view, eye)
 
 func snap() -> void:
 	yaw_follow = player.yaw

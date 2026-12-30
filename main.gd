@@ -171,7 +171,7 @@ func _reveal() -> void:
 		return
 	traffic.visible = false
 	brake_light.visible = Platform.mobile()
-	camera.showroom(0,false)
+	camera.showroom(0)
 	var groups = Warmup.groups(self)
 	for group in groups:
 		for item in group: item.visible = false
@@ -229,7 +229,7 @@ func _model(id: int) -> void:
 		body.hide()
 		body.queue_free()
 	var custom = profile.cars[id]
-	body = Dress.build(id,custom,profile.paint(id))
+	body = Dress.build(id,custom,profile.paint(id),profile.settings.graphics)
 	player.add_child(body)
 	camera.set_model(body,Dress.cockpit(id,custom))
 	headlights.light_color = Dress.lamp_light(id,custom)
@@ -310,7 +310,7 @@ func back_to_menu() -> void:
 	garage_id = profile.active
 	_prepare_car(garage_id)
 	last_page = "menu"
-	camera.showroom(0,false)
+	camera.showroom(0)
 	_screen("menu")
 
 func _end_activity() -> void:
@@ -398,8 +398,12 @@ func _finish(won: bool, payout: int, detail: String, seconds: float) -> void:
 func change_setting(key: String, delta: int) -> void:
 	var s = profile.settings
 	s[key] = posmod(s[key]+delta,Settings.limit(key)+1)
+	if key == "graphics" and Profile.Catalog.Extra.MODELS.has(player.sim.spec.model): _model(player.car_id)
 	if key=="fullscreen": _fullscreen(s.fullscreen)
 	if key == "deadzone": _bind_controls()
+	elif key == "sound" or key in Buses.BUSES.values():
+		Buses.apply(s)
+		effects.set_volume(1.0 if s.sound else 0.0)
 	elif key not in ["camera","shake","fps","fullscreen","steering"]: _apply_settings()
 	if key == "camera" and last_page == "pause": camera.drive(0,s.camera,false,false)
 	if key == "sound": effects.cue("tick")
@@ -408,8 +412,7 @@ func change_setting(key: String, delta: int) -> void:
 func garage_action(key: String, direction: int) -> void:
 	var choice = profile.cars[garage_id]
 	if key == "car":
-		garage_id = posmod(garage_id+direction,Profile.NAMES.size())
-		_prepare_car(garage_id)
+		module("showroom").show_car(posmod(garage_id+direction,Profile.NAMES.size()))
 		message_time = 0.0
 		return
 	if key == "buy":
@@ -734,7 +737,7 @@ func _process(dt: float) -> void:
 	cars.suspend(body,player.sim.pitch,player.sim.roll,player.sim.heave)
 	cars.animate(body,player.spin,player.steer_angle,player.braking,lights,-1.0,player.boosting)
 	if game_state in ["menu","garage","events","career"] or (game_state in ["settings","controls"] and last_page == "menu"):
-		camera.showroom(dt,game_state == "garage")
+		camera.showroom(dt,interface if game_state == "garage" else null)
 	elif game_state in ["drive","countdown"]:
 		camera.drive(dt,profile.settings.camera,Input.is_action_pressed("look_back"),profile.settings.shake==1)
 		if game_state == "drive":

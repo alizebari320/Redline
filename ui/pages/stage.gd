@@ -1,14 +1,12 @@
-extends "res://ui/page.gd"
+extends "res://ui/car_page.gd"
 ## Shared by the pages that show a car on the showroom stage: turning and zooming
 ## the camera, lighting, sound, column layout and comparison bars.
 
-const Catalog = preload("res://vehicles/catalog.gd")
 const Dress = preload("res://vehicles/customization.gd")
 const Tuning = preload("res://vehicles/tuning.gd")
 const Trade = preload("res://vehicles/dealership.gd")
 const TURN := ["DRAG", "RS", "Turn", ""]
 const MOOD := ["Y", "Y", "Lighting", "extra_Y"]
-const REV := ["V", "R3", "Engine", "extra_V"]
 const LEFT := 70
 const WIDE := 477
 ## key, label, unit, value of an empty bar, value of a full bar
@@ -23,13 +21,6 @@ const BARS := [
 ]
 
 var _dragging := false
-
-
-func room():
-	return game.module("showroom")
-
-func car() -> Dictionary:
-	return game.profile.cars[game.garage_id]
 
 
 func opened() -> void:
@@ -55,7 +46,7 @@ func ask(title_text: String, price: int, action: Callable) -> void:
 
 func extra(button: String) -> void:
 	if button == "Y": game.toast("Lighting: " + room().next_mood(), 1.4)
-	elif button == "V": room().rev_engine()
+	else: super(button)
 
 
 func pinch(at: Vector2, factor: float, _slide: Vector2) -> void:
@@ -94,16 +85,13 @@ func input(event: InputEvent) -> bool:
 			else: room().orbit(event.relative * Vector2(0.008, 0.006))
 			return true
 		return false
-	var code := 0
-	if event is InputEventKey and event.pressed: code = event.keycode
-	elif event is InputEventJoypadButton and event.pressed:
-		code = {JOY_BUTTON_RIGHT_STICK: KEY_V}.get(event.button_index, 0)
-	match code:
+	if super(event): return true
+	if not event is InputEventKey or not event.pressed: return false
+	match event.keycode:
 		KEY_COMMA: room().orbit(Vector2(-0.16, 0))
 		KEY_PERIOD: room().orbit(Vector2(0.16, 0))
 		KEY_EQUAL, KEY_PLUS, KEY_KP_ADD: room().zoom(-0.4)
 		KEY_MINUS, KEY_KP_SUBTRACT: room().zoom(0.4)
-		KEY_V: room().rev_engine()
 		_: return false
 	return true
 

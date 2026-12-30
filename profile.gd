@@ -52,10 +52,17 @@ func _init():
 	for i in Catalog.size(): cars.append(_new_car(i))
 
 static func _new_car(i: int) -> Dictionary:
-	var car = {"owned": i == 0, "paint": Catalog.DATA[i].get("paint", i % SWATCHES.size()) if i > 4 else [0, 1, 5, 3, 2][i],
+	var car = {"owned": i == 0 or Catalog.preview(i), "paint": Catalog.DATA[i].get("paint", i % SWATCHES.size()) if i > 4 else [0, 1, 5, 3, 2][i],
 		"wheel": 0, "wing": false, "custom": {}, "tuning": {}, "fuel": 1.0, "wear": {}, "km": 0.0}
 	for part in PARTS: car[part] = 0
 	return car
+
+## Garage spaces, achievements and collection bonuses count the same cars.
+func collection() -> Array[int]:
+	var out: Array[int] = []
+	for i in Catalog.collection_size():
+		if cars[i].owned: out.append(i)
+	return out
 
 func record(section: String) -> Dictionary:
 	if not records.get(section) is Dictionary: records[section] = {}
@@ -180,7 +187,7 @@ func restore() -> void:
 	waypoint = _point(d.get("waypoint"))
 
 func _restore_car(car: Dictionary, item: Dictionary, i: int) -> void:
-	car.owned = item.get("owned") == true or i == 0
+	car.owned = item.get("owned") == true or i == 0 or Catalog.preview(i)
 	car.paint = int(_number(item.get("paint"), 0, SWATCHES.size()-1, car.paint))
 	car.wheel = int(_number(item.get("wheel"), 0, 63))
 	car.wing = item.get("wing") == true

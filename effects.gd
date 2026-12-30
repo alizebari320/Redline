@@ -142,13 +142,10 @@ func step(dt: float, wet: float, volume: float, patrol: float = 0.0) -> void:
 		_impact(clampf(0.35 + (damage - _previous_damage) * 4.0, 0.35, 1.0))
 	if _driver.braking:
 		slip = maxf(slip, 0.36 * smoothstep(36.0, 112.0, speed))
-	# Estimate throttle from acceleration, allowing for drag at high speed.
-	var load_hint := smoothstep(-0.6, 6.5, accel + minf(speed * 0.018, 4.6))
-	if _driver.braking:
-		load_hint = 0.0
-	elif boost:
-		load_hint = 1.0
-	_sound.drive(dt, _driver.rpm * _driver.sim.spec.voice_pitch, speed, load_hint, slip, boost, wet, shifted, patrol)
+	# The simulated pedal also works in reverse, during a burnout and at top
+	# speed, when acceleration alone says little about engine load.
+	var load_hint: float = 1.0 if boost else _driver.sim.gas_input
+	_sound.drive(dt, _driver.rpm, speed, load_hint, slip, boost, wet, shifted, patrol, gear < _previous_gear)
 	if _particles_on:
 		if shifted and gear > _previous_gear and load_hint > 0.5 and _driver.rpm > 4200.0: _pop = 0.13
 		_update_particles(dt, _driver.drawn(), speed, slip, wet, boost)

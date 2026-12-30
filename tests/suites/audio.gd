@@ -20,6 +20,7 @@ func run(harness) -> void:
 		return
 	_routing()
 	await _car_voice()
+	_pedals()
 	_drive_mix()
 	_horns()
 	_echo()
@@ -41,13 +42,15 @@ func measure(wav: AudioStreamWAV) -> Dictionary:
 		peak = maxf(peak, absf(s))
 		energy += s * s
 	var channels := 2 if wav.stereo else 1
-	return {"peak": peak, "rms": sqrt(energy * stride / count), "seam": absf(data.decode_s16(0) - data.decode_s16(data.size() - 2 * channels)) / 32768.0}
+	# Exclude the duplicated first frame when measuring the actual wrap.
+	var last := data.size() - channels * (4 if wav.loop_mode == AudioStreamWAV.LOOP_FORWARD else 2)
+	return {"peak": peak, "rms": sqrt(energy * stride / count), "seam": absf(data.decode_s16(0) - data.decode_s16(last)) / 32768.0}
 
 
 ## Share of the energy at a multiple of the loop's own frequency.
 func tone(wav: AudioStreamWAV, cycles: int) -> float:
 	var data := wav.data
-	var count := data.size() / 2
+	var count := wav.loop_end
 	var a := 0.0
 	var b := 0.0
 	for i in range(0, count, 2):
@@ -61,15 +64,20 @@ func _engines() -> void:
 	var kinds := {}
 	for spec in Catalog.all():
 		kinds["%d %.2f" % [spec.cylinders, spec.voice_pitch]] = [spec.cylinders, spec.voice_pitch]
-	kinds["0 1.30"] = [0, 1.3]
-	kinds["12 0.84"] = [12, 0.84]
+	# The private trial pack is optional, so exercise these voices in every build.
+	kinds["4 0.86"] = [4, 0.86]
+	kinds["12 1.10"] = [12, 1.10]
+	kinds["16 0.78"] = [16, 0.78]
 	t._check(kinds.size() >= 6, "cars have %d different engines" % kinds.size())
 	var levels := []
 	var bad := ""
 	for key: String in kinds:
 		for band in 4:
-			var m := measure(Synth.engine(kinds[key][0], kinds[key][1], band))
+			var wav := Synth.engine(kinds[key][0], kinds[key][1], band)
+			var m := measure(wav)
 			levels.append(m.rms)
+			if wav.loop_mode != AudioStreamWAV.LOOP_FORWARD or wav.loop_end != Synth.PERIOD or wav.data.size() != 2 * (Synth.PERIOD + 1) or wav.data.decode_s16(0) != wav.data.decode_s16(Synth.PERIOD * 2):
+				bad += "%s/%d unsafe loop endpoint  " % [key, band]
 			if m.peak > 0.95 or m.seam > 0.35: bad += "%s/%d peak %.2f seam %.2f  " % [key, band, m.peak, m.seam]
 	t._check(bad.is_empty(), "engine loops close and never clip " + bad)
 	t._check(levels.max() / levels.min() < 1.9, "engines are equally loud (%.2f to %.2f)" % [levels.min(), levels.max()])
@@ -80,6 +88,17 @@ func _engines() -> void:
 	var burble := Synth.engine(8, 0.7, 1)
 	var flat := Synth.engine(8, 1.0, 1)
 	t._check(tone(burble, 10) + tone(burble, 20) + tone(burble, 30) > 1.4 * (tone(flat, 10) + tone(flat, 20) + tone(flat, 30)), "a big V8 burbles below its firing order")
+	var boxer := Synth.engine(4, 0.86, 1)
+	t._check(tone(boxer, 20) > 2.0 * tone(four, 20), "the boxer has a stronger once-per-turn beat than the inline four")
+	# At 7,500 rpm the loop holds 40 turns. Listen for the W16's collectors
+	# at order two and the V12's upper harmonics at orders twelve and eighteen.
+	var w16 := Synth.engine(16, 0.78, 2)
+	var v12 := Synth.engine(12, 1.10, 2)
+	t._check(tone(w16, 80) > 0.15 and tone(w16, 80) > 3.0 * tone(v12, 80), "the W16 keeps its bass at high revs")
+	var upper := tone(v12, 480) + tone(v12, 720)
+	t._check(upper > 0.18, "the V12 has a bright top end (firing %.3f, second %.3f, third %.3f)" % [tone(v12, 240), tone(v12, 480), tone(v12, 720)])
+	var motor := Synth.engine(0, 1.3, 3)
+	t._check(tone(motor, 360) > 0.2 and tone(motor, 60) < 0.01, "the loaded EV adds an inverter tone")
 
 
 func _ambience() -> void:
@@ -112,22 +131,68 @@ func _routing() -> void:
 		t._check(m.peak < 0.96 and m.rms > 0.01, "cue %s (peak %.2f)" % [kind, m.peak])
 
 
+func _wait_for_kit() -> void:
+	for i in 900:
+		if game.effects._sound._task < 0: return
+		await t.process_frame
+	t._check(false, "engine worker completed")
+
+
 func _car_voice() -> void:
 	var sound = game.effects._sound
 	var first: AudioStream = sound._loops[1].stream
 	game.profile.cars[2].owned = true
 	game.profile.active = 2
 	game.start_mode("free")
-	for i in 900:
-		if sound._task < 0: break
-		await t.process_frame
+	await _wait_for_kit()
 	t._check(sound._loops[1].stream != first and sound._kit.begins_with("8 "), "the next car brings its own engine")
+	var eight: AudioStream = sound._loops[1].stream
+	var sixteen := Catalog.make({"cylinders": 16, "voice_pitch": 0.78, "redline": 6800.0})
+	sound.set_car(sixteen)
+	sound.drive(0.02, 5500.0, 120.0, 1.0, 0.0, false, 0.0, false)
+	t._check(not sound._running and not sound._loops[1].playing, "a missing kit never plays the last car's samples")
+	sound.set_car(Catalog.spec(2))
+	await _wait_for_kit()
+	t._check(sound._loops[1].stream == eight, "a late worker cannot replace a reselected cached voice")
+	sound.set_car(sixteen)
+	for i in 60: sound.drive(1.0 / 60.0, 5500.0, 120.0, 1.0, 0.0, false, 0.0, false)
+	t._check(sound._loops[5].playing and sound._whistle > 0.15, "the stock W16 spools without any upgrades or nitrous")
+	sound.set_car(Catalog.spec(11), {"turbo": 3})
+	await _wait_for_kit()
+	var before: int = sound._voice_index
+	for i in 60: sound.drive(1.0 / 60.0, 6500.0, 120.0, 1.0, 0.0, true, 0.0, i == 30)
+	for i in 60: sound.drive(1.0 / 60.0, 0.0, 0.0, 0.0, 0.0, false, 0.0, false)
+	t._check(sound._loops[0].volume_linear < 0.01 and sound._whistle == 0.0 and before == sound._voice_index, "EV stops silently without shifts, turbo or exhaust pops")
 	game.profile.active = 0
 	game.start_mode("free")
-	for i in 900:
-		if sound._task < 0: break
-		await t.process_frame
+	await _wait_for_kit()
 	t._check(sound._loops[1].stream == first, "and the first car sounds as before")
+
+
+func _pedals() -> void:
+	var sound = game.effects._sound
+	var sim = game.player.sim
+	var saved: Dictionary = sim.snapshot()
+	sim.gear = 2
+	sim.rpm = 6500.0
+	sim.gas_input = 1.0
+	for i in 20: game.effects.step(1.0 / 60.0, 0.0, 1.0)
+	var loud: float = sound._loops[8].volume_linear
+	sim.gear = 3
+	game.effects.step(1.0 / 60.0, 0.0, 1.0)
+	t._check(loud > 0.35 and sound._loops[8].volume_linear < 0.01, "the pedal opens the intake even at fixed speed, and an upshift cuts it")
+	for i in 20: game.effects.step(1.0 / 60.0, 0.0, 1.0)
+	t._check(sound._loops[8].volume_linear > 0.95 * loud, "thrust returns after clutch engagement")
+	var next: int = sound._voice_index
+	for i in 30:
+		sim.gas_input *= exp(-14.0 / 60.0)
+		game.effects.step(1.0 / 60.0, 0.0, 1.0)
+	t._check(sound._voice_index == (next + 1) % sound._voices.size() and sound._voices[next].stream == sound._samples.crackle, "a gradual lift pops once without venting a naturally aspirated engine")
+	sim.gear = 2
+	game.effects.step(1.0 / 60.0, 0.0, 1.0)
+	t._check(sound._loops[8].volume_linear > 0.2, "a downshift blips the throttle")
+	sim.restore(saved)
+	sound.stop_drive()
 
 
 func _drive_mix() -> void:
@@ -140,7 +205,7 @@ func _drive_mix() -> void:
 		worst = maxf(worst, sqrt(engine))
 	t._check(worst > 0.08 and worst < 0.4, "engine loudness stays in range (%.2f)" % worst)
 	var heard: Array = []
-	sound._turbo = 2
+	sound.set_car(Catalog.spec(0), {"turbo": 2})
 	for i in 60: sound.drive(1.0 / 60.0, 7000.0, 180.0, 1.0, 0.0, false, 0.0, false, 0.0)
 	t._check(sound._whistle > 0.1, "a fitted turbo whistles under load")
 	sound.drive(1.0 / 60.0, 7000.0, 180.0, 0.0, 0.0, false, 0.0, false, 0.0)
@@ -148,11 +213,6 @@ func _drive_mix() -> void:
 		if voice.stream == sound._samples.crackle: heard.append("crackle")
 		if voice.stream == sound._samples.vent: heard.append("vent")
 	t._check(heard.has("crackle") and heard.has("vent"), "lifting off vents the turbo and crackles")
-	sound._cylinders = 0
-	sound._turbo = 0
-	for i in 120: sound.drive(1.0 / 60.0, 900.0, 0.0, 0.0, 0.0, false, 0.0, false, 0.0)
-	t._check(sound._loops[0].volume_linear < 0.01, "an electric car is silent at rest")
-	sound._cylinders = 4
 	sound.stop_drive()
 
 

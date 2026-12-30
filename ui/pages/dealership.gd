@@ -2,16 +2,18 @@ extends "res://ui/pages/stage.gd"
 ## Browse every car by class, compare measured figures, try, buy and sell.
 
 const FILTERS := ["all", "owned", "favourites"]
+const CAR_VIEW := Rect2(574, 93, 648, 205)
 
 var filter := "all"
 var rival := -1 # compared car, -1 for the one being driven
 
 var _said := false
+var strip := preload("res://ui/car_strip.gd").new()
 
 
 func _init() -> void:
 	title = "DEALERSHIP"
-	touch_bottom = 612
+	touch_bottom = 482
 	hints = [["Q / E", "LB RB", "Class", ""], ["LEFT / RIGHT", "D-PAD", "Car", ""], TURN, MOOD, REV, ["ESC", "B", "Back", "back"]]
 
 
@@ -41,9 +43,34 @@ func other() -> int:
 	return game.profile.active if rival < 0 else rival
 
 
+func input(event: InputEvent) -> bool:
+	return strip.input(ui, event, room().show_car) or super(event)
+
+
+func pinch(at: Vector2, factor: float, slide: Vector2) -> void:
+	if not strip.AREA.has_point(at): super(at, factor, slide)
+
+
+func let_go() -> void:
+	super()
+	strip.cancel()
+
+
+func closed() -> void:
+	let_go()
+	strip.ids = []
+	strip.offset = 0.0
+
+
 func build() -> void:
 	var id: int = game.garage_id
 	var p = game.profile
+	var order := shown()
+	if id not in order:
+		filter = "all"
+		order = shown()
+	strip.sync(order, id)
+	ui.begin_list(146, 482)
 	row("filter", "Show", 146, true, 38)
 	row("car", "Vehicle", 190, true, 48)
 	var label: String = "Buy     /     " + p.money(Catalog.DATA[id].price)
@@ -59,6 +86,7 @@ func build() -> void:
 	row("page:customize", "Customize", 512, false, 40, 1)
 	row("page:tuning", "Workshop", 512, false, 40, 2)
 	row("back", "Back", 566, false, 40)
+	ui.end_list()
 
 
 func value(key: String) -> String:
@@ -95,7 +123,6 @@ func _filter(direction: int) -> void:
 func _browse(direction: int) -> void:
 	var list := shown()
 	if list.is_empty(): return
-	room().silence()
 	room().show_car(list[posmod(list.find(game.garage_id) + direction, list.size())])
 
 
@@ -144,25 +171,27 @@ func _hand_over(id: int) -> void:
 
 
 func draw() -> void:
+	strip.draw(ui)
 	var id: int = game.garage_id
 	var entry: Dictionary = Catalog.DATA[id]
 	var spec = Catalog.spec(id)
 	var against := other()
-	ui._stripe(700, 398, 502, 254, Color("081223ec"), 12)
-	ui._text(ui.condensed, entry.title.to_upper(), 730, 432, 34, ui.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 215)
-	ui._right(ui.bold, Catalog.CLASSES[Catalog.class_of(id)].to_upper(), 1184, 420, 14, ui.ICE, 190)
+	ui._stripe(700, 306, 502, 208, Color("081223ec"), 12)
+	ui._text(ui.condensed, entry.title.to_upper(), 722, 340, 32, ui.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 242)
+	ui._right(ui.bold, Catalog.CLASSES[Catalog.class_of(id)].to_upper(), 1184, 326, 14, ui.ICE, 205)
 	var drive := "FRONT" if spec.front_drive > 0.9 else "REAR" if spec.front_drive < 0.02 else "ALL WHEELS"
 	var engine := "ELECTRIC" if spec.electric else "%d CYL" % spec.cylinders
-	ui._right(ui.body, "%s  ·  %s  ·  %d GEARS" % [engine, drive, spec.gears.size()], 1184, 438, 13, ui.MUTE, 260)
+	ui._right(ui.body, "%s  ·  %s  ·  %d GEARS" % [engine, drive, spec.gears.size()], 1184, 344, 13, ui.MUTE, 212)
 	var mine: Dictionary = room().figures(id, car())
-	bars(mine, room().figures(against, game.profile.cars[against]) if against != id else {}, 722, 446, 26)
+	bars(mine, room().figures(against, game.profile.cars[against]) if against != id else {}, 722, 351, 20.5)
 	if against != id:
-		ui.draw_rect(Rect2(730, 635, 18, 4), Color("f0a65a"))
-		ui._text(ui.body, Catalog.DATA[against].title, 754, 642, 13, ui.MUTE)
+		ui.draw_rect(Rect2(730, 500, 18, 4), Color("f0a65a"))
+		ui._text(ui.body, Catalog.DATA[against].title, 754, 507, 13, ui.MUTE)
 	var next := ""
 	for bonus: Array in Trade.BONUSES:
 		if not Trade.reached(game.profile, bonus[0]):
 			next = "%s: +%s" % [bonus[1], game.profile.money(bonus[2])]
 			break
-	ui._text(ui.bold, "%d / %d CARS OWNED" % [Trade.owned(game.profile).size(), Catalog.size()], LEFT, 630, 15, ui.ICE)
-	ui._right(ui.body, next, LEFT + WIDE, 630, 15, ui.MUTE, 300)
+	ui._stripe(LEFT, 487, WIDE, 28, Color("081223ec"), 5)
+	ui._text(ui.bold, "%d / %d CARS OWNED" % [game.profile.collection().size(), Catalog.collection_size()], LEFT + 8, 506, 15, ui.ICE)
+	ui._right(ui.body, next, LEFT + WIDE - 8, 506, 15, ui.MUTE, 280)

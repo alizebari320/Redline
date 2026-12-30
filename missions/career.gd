@@ -529,7 +529,7 @@ func counter(key: String) -> float:
 		"top_speed": return profile.max_speed
 		"level": return profile.level()
 		"chapters": return chapters_done()
-		"cars": return profile.cars.filter(func(car): return car.owned).size()
+		"cars": return profile.collection().size()
 		"upgrades":
 			var stages := 0
 			for car: Dictionary in profile.cars:

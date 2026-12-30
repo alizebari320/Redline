@@ -3,6 +3,7 @@ extends RefCounted
 ## five ids match the order used by version 1 save files.
 
 const Spec = preload("res://vehicles/vehicle_spec.gd")
+const Extra = preload("res://vehicles/extra.gd")
 
 const DATA := [
 	{"id": "kairo_s1", "title": "Kairo S1", "style": "SPORT COUPE", "maker": "Kairo", "price": 0, "model": 0,
@@ -95,7 +96,7 @@ const DATA := [
 		"curve": [0.64, 0.80, 0.93, 1.0, 1.0, 0.93, 0.78], "gears": [3.4, 2.25, 1.62, 1.26, 1.0],
 		"tire_grip": 1.06, "wet_loss": 0.27, "brakes": 22.4, "stability": 0.38, "cg_height": 0.38, "steer_lock": 0.58, "suspension": 1.10, "downforce": 0.80, "shift_time": 0.12,
 		"half_width": 0.985, "half_length": 2.18, "tank": 85.0, "burn": 0.60, "cylinders": 12, "voice_pitch": 1.02},
-]
+] + Extra.DATA
 
 ## Showroom classes in browsing order. Cars 0..4 predate the "class" key.
 const CLASSES := {"economy": "Economy", "sport": "Sports coupes", "muscle": "Muscle", "rally": "Rally", "luxury": "Luxury",
@@ -114,6 +115,15 @@ static func all() -> Array[Spec]:
 
 static func size() -> int:
 	return DATA.size()
+
+
+## Preview vehicles are appended to the playable catalog, outside career progress.
+static func collection_size() -> int:
+	return DATA.size() - Extra.DATA.size()
+
+
+static func preview(id: int) -> bool:
+	return id >= collection_size() and id < size()
 
 
 static func spec(index: int) -> Spec:
@@ -144,7 +154,7 @@ static func in_class(key: String) -> Array[int]:
 static func make(data: Dictionary) -> Spec:
 	var s := Spec.new()
 	for key: String in data:
-		if key in ["top", "class", "paint"]:
+		if key in ["top", "class", "paint", "omit"]:
 			continue
 		var value: Variant = data[key]
 		s.set(key, PackedFloat32Array(value) if value is Array else value)

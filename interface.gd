@@ -105,6 +105,16 @@ func setup(game) -> void:
 	touch = phone
 	resized.connect(_layout)
 
+func _notification(what: int) -> void:
+	# A phone may lose the release event when a call or the app switcher takes focus.
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		_held = 0
+		_press = {}
+		_fling = 0.0
+		_fingers = Fingers.new()
+		if _pages.has(page): _pages[page].let_go()
+		queue_redraw()
+
 func _layout() -> void:
 	phone = Platform.mobile()
 	var safe = Platform.safe_rect(size) if phone else Rect2(Vector2.ZERO,size)
@@ -426,7 +436,7 @@ func _process(dt: float) -> void:
 			_code(_held)
 	# Pages reached from the main menu keep the showroom camera alive.
 	if app.world_ready and root_page == "menu" and app.activity == null and page not in ["menu","garage","events","career","settings","controls","photo","map"]:
-		app.camera.showroom(dt,false)
+		app.camera.showroom(dt)
 
 func _draw() -> void:
 	if app == null: return
@@ -843,7 +853,7 @@ func _finger(event: InputEventMouse, at: Vector2) -> void:
 			return
 		var press = _press
 		_press = {}
-		if press.is_empty() or press.fired: return
+		if press.is_empty() or press.fired or event.is_canceled(): return
 		if press.moved:
 			if absf(press.get("speed",0.0)) > 120.0 and _age-press.time < .08: _fling = clampf(press.speed,-3200.0,3200.0)
 			return

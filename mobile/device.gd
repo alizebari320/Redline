@@ -14,21 +14,36 @@ const REDUCED := 30
 const LINGER := 1.5 # seconds of the full rate in menus after a touch
 const LOW_CHARGE := 20
 const CHECK := 30.0 # seconds between looks at the battery
+const DISPLAY_CHECK := 5.0 # phones can switch refresh rates during a drive
 
 var saving := false # the battery saver is at work
 var away := false # in the background
 var _silent := false
 var _touched := 0.0
 var _look := 0.0
+var _display_left := 0.0
 var _limit := FULL
 var _pictures := 0 # drawn since the drive began, for the crash record
 
 
+## A desktop save can ask for 240 FPS on a 60 Hz phone. Do not make dynamic
+## resolution chase frames the display cannot show, or change the saved choice.
+static func drive_limit(requested: int, hz: float) -> int:
+	var display := roundi(hz) if hz >= 1.0 else FULL
+	return mini(display, requested if requested > 0 else FULL)
+
+
+func _read_display() -> void:
+	_display_left = DISPLAY_CHECK
+	var hz := 0.0 if DisplayServer.get_name() == "headless" else DisplayServer.screen_get_refresh_rate()
+	_limit = drive_limit(Quality.FRAME_LIMITS[game.profile.settings.frame_limit], hz)
+
+
 func settings_changed(settings: Dictionary) -> void:
 	if not Platform.mobile(): return
-	var limit: int = Quality.FRAME_LIMITS[settings.frame_limit]
-	_limit = limit if limit > 0 else FULL # a 120 Hz screen would only drain the battery
-	_judge(settings)
+	_read_display()
+	# Graphics runs first. A manual switch or a cold start can change the saver here.
+	if _judge(settings): game.module("graphics").settings_changed(settings)
 	_pace()
 
 
@@ -37,6 +52,7 @@ func state_changed(state: String) -> void:
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.screen_set_keep_on(state in ["drive", "countdown", "replay"])
 	if state in ["drive", "countdown"]: _pictures = 0
+	if state == "drive": _read_display()
 	_pace()
 
 
@@ -46,6 +62,8 @@ func frame(dt: float) -> void:
 		_pictures += 1
 		if _pictures < 20 or _pictures % 20 == 0: Blackbox.mark("drive: picture %d" % _pictures)
 	_touched = maxf(0.0, _touched - dt)
+	_display_left -= dt
+	if _display_left <= 0.0: _read_display()
 	_look -= dt
 	if _look <= 0.0:
 		_look = CHECK
@@ -98,6 +116,7 @@ func _notification(what: int) -> void:
 				Blackbox.mark(game.game_state)
 			away = false
 			_look = 0.0
+			_display_left = 0.0
 			_hush(false)
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			back()

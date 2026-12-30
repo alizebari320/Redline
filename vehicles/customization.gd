@@ -71,6 +71,8 @@ static func list_of(key: String) -> Array:
 ## cars, no roof parts on open ones.
 static func offered(id: int, key: String) -> bool:
 	if not OPTIONS.has(key) or id < 0 or id >= Catalog.size(): return false
+	if Catalog.Extra.MODELS.has(Catalog.DATA[id].model):
+		return key not in KIT_KEYS and key != "tint" and key not in Catalog.DATA[id].get("omit", [])
 	if key == "exhaust": return not Catalog.spec(id).electric
 	if key in ["roof", "tint"]: return not _open(id)
 	return true
@@ -106,10 +108,11 @@ static func clean(id: int, raw: Variant) -> Dictionary:
 	var out := {}
 	for key: String in OPTIONS:
 		var value: Variant = source.get(key)
+		if value != null and not offered(id, key): value = null
 		match OPTIONS[key][2]:
 			"list":
 				var size := list_of(key).size()
-				out[key] = int(value) if (value is int or value is float) and is_finite(value) and value >= 0 and value < size and offered(id, key) else 0
+				out[key] = int(value) if (value is int or value is float) and is_finite(value) and value >= 0 and value < size else 0
 			"colour": out[key] = colour(value)
 			"text": out[key] = plate_text(value)
 			"number": out[key] = int(value) if (value is int or value is float) and is_finite(value) and value >= 0 and value <= 99 else -1
@@ -195,17 +198,17 @@ static func text(key: String, value: Variant) -> String:
 static func _factory(id: int, car: Dictionary) -> Array:
 	var model: int = Catalog.DATA[id].model
 	var wheel := posmod(int(Tuning.number(car.get("wheel"), 0, 63, 0)), 4)
-	if model < Designs.FIRST: return [wheel, 1, 0]
+	if model < Designs.FIRST or Catalog.Extra.MODELS.has(model): return [wheel, 1, 0]
 	var design: Dictionary = Designs.DATA[model - Designs.FIRST]
 	return [wheel if wheel > 0 else design.get("wheel", 0), design.get("size_step", 1), design.get("tyre", 0)]
 
 
 ## The complete car as its owner built it. car is an entry of profile.cars.
-static func build(id: int, car: Dictionary, paint: Color) -> Node3D:
+static func build(id: int, car: Dictionary, paint: Color, level := 1) -> Node3D:
 	id = clampi(id, 0, Catalog.size() - 1)
 	var look := clean(id, car.get("custom"))
 	var model: int = Catalog.DATA[id].model
-	var body: Node3D = Cars.build(model, paint, int(car.get("wheel", 0)), car.get("wing", false) == true and look.spoiler == 0, true, look.spoiler > 0)
+	var body: Node3D = Cars.build(model, paint, int(car.get("wheel", 0)), car.get("wing", false) == true and look.spoiler == 0, true, look.spoiler > 0, level)
 	restyle(body, id, car, look, paint)
 	return body
 
@@ -228,7 +231,7 @@ static func restyle(body: Node3D, id: int, car: Dictionary, look: Dictionary, pa
 			glass.set_shader_parameter("film", FILMS[look.tint])
 		body.shell.set_surface_override_material(1, glass)
 	_fit_wheels(body, id, car, look, tuning)
-	_fit_kit(body, model, look)
+	if not Catalog.Extra.MODELS.has(model): _fit_kit(body, model, look)
 	_fit_glow(body, look, size)
 	body.ride = tuning.ride
 	body.shell.position.y = tuning.ride
@@ -241,6 +244,9 @@ static func _tint(html: String) -> Color:
 ## Half width, half length, waist and roof height in metres.
 static func dimensions(id: int) -> Vector4:
 	var model: int = Catalog.DATA[id].model
+	if Catalog.Extra.MODELS.has(model):
+		var spec := Catalog.spec(id)
+		return Vector4(spec.half_width, spec.half_length, 0.79, 1.30)
 	if model < Designs.FIRST:
 		var d: Array = Cars.Body.MODELS[model]
 		return Vector4(d[1], d[0], d[6], d[8])
@@ -252,16 +258,20 @@ static func _fit_wheels(body: Node3D, id: int, car: Dictionary, look: Dictionary
 	if body.wheels.is_empty(): return
 	var stock := _factory(id, car)
 	var style := [look.wheel - 1 if look.wheel > 0 else stock[0], look.wheel_size - 1 if look.wheel_size > 0 else stock[1], look.tyre - 1 if look.tyre > 0 else stock[2]]
-	var changed: bool = look.wheel > 0 or look.wheel_size > 0 or look.tyre > 0 or not look.wheel_paint.is_empty()
+	var imported := Catalog.Extra.MODELS.has(Catalog.DATA[id].model)
+	var changed: bool = look.wheel > 0 or look.wheel_size > 0 or look.tyre > 0 or (not imported and not look.wheel_paint.is_empty())
 	var mesh: Mesh = null
-	if changed or Catalog.DATA[id].model >= Designs.FIRST: mesh = rim(style[0], style[1], style[2])
+	if changed or (not imported and Catalog.DATA[id].model >= Designs.FIRST): mesh = rim(style[0], style[1], style[2])
 	elif body.has_meta("stock_wheel"): mesh = body.get_meta("stock_wheel")
 	if not body.has_meta("stock_wheel"): body.set_meta("stock_wheel", body.wheels[0].mesh)
 	var push: float = 0.030 if look.wide > 0 else 0.0
 	var lean := deg_to_rad(tuning.camber - Tuning.SLIDERS.camber[4])
 	for i in body.wheels.size():
 		var wheel: Node3D = body.wheels[i]
-		if mesh: wheel.mesh = mesh
+		if imported:
+			if not wheel.has_meta("original"): wheel.set_meta("original", wheel.mesh)
+			wheel.mesh = mesh if changed else wheel.get_meta("original")
+		elif mesh: wheel.mesh = mesh
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var hub: Node3D = wheel.get_parent()
 		if hub == body:

@@ -29,6 +29,7 @@ func run(harness) -> void:
 	if not game: return
 	ui = game.interface
 	await _pages()
+	await _engine_preview()
 	_customize_page()
 	_workshop_page()
 	_dealer_page()
@@ -321,6 +322,65 @@ func _key(code: int, unicode: int = 0) -> void:
 func _focus(key: String) -> void:
 	for i in ui.panel.size():
 		if ui.panel[i].key == key: ui.focus = i
+
+
+func _engine_preview() -> void:
+	var room = game.module("showroom")
+	var sound = game.effects._sound
+	game.command("garage")
+	var camera: Transform3D = game.camera.global_transform
+	_key(KEY_V)
+	room._process(0.1)
+	t._check(room._rev > 0.0 and sound._running and game.camera.global_transform == camera, "V revs in the Garage without moving the camera")
+	room._process(room.REV_TIME)
+	t._check(room._rev < 0.0 and not sound._running, "the Garage preview stops at the end of the rev sequence")
+	var stick := InputEventJoypadButton.new()
+	stick.button_index = JOY_BUTTON_RIGHT_STICK
+	stick.pressed = true
+	game._input(stick)
+	t._check(room._rev == 0.0 and sound._running, "R3 starts the same Garage preview")
+	room.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	t._check(room._rev < 0.0 and not sound._running, "losing focus stops a preview")
+	_key(KEY_V)
+	_key(KEY_ESCAPE)
+	t._check(game.game_state == "menu" and room._rev < 0.0 and not sound._running, "the Garage leaves no audio on the main menu")
+	game.command("page:dealership")
+	room.show_car(0)
+	_key(KEY_V)
+	t._check(sound._loops[0].playing and sound._loops[0].volume_linear > 0.1, "a cached preview starts at idle immediately")
+	room.show_car(15)
+	t._check(room._rev < 0.0 and not sound._running, "changing the displayed car stops the old preview")
+	room.rev_engine()
+	room._run_engine(0.05)
+	t._check(room._rev == 0.0 and not sound._loops[0].playing, "the preview waits in silence for the requested kit")
+	# Supersede the uncached V12 with another uncached engine before it finishes.
+	var original: Dictionary = game.profile.cars[0].duplicate()
+	game.profile.cars[0].tuning = {"swap": 2}
+	game.profile.cars[0].turbo = 2
+	game.profile.cars[0].engine = 3
+	room.show_car(0)
+	room.rev_engine()
+	await _pull(room, sound)
+	var fitted: bool = sound._kit == "8 0.78" and sound.engine_ready()
+	for i in sound.ENGINE_LAYERS.size():
+		var layer: AudioStreamPlayer = sound._loops[sound.ENGINE_LAYERS[i]]
+		fitted = fitted and layer.playing and layer.stream == sound._kits[sound._kit][i]
+	t._check(fitted and sound._stage == 3 and sound._loops[8].volume_linear > 0.2, "the swapped engine plays all four selected layers under load")
+	t._check(sound._turbo == 2 and sound._loops[5].playing and sound._whistle > 0.06 and not sound._loops[3].playing, "the fitted turbo spools without wind noise")
+	game.profile.cars[0] = original
+	room.show_car(11)
+	room.rev_engine()
+	await _pull(room, sound)
+	t._check(sound._cylinders == 0 and sound._loops[2].playing and sound._loops[2].volume_linear > 0.1 and not sound._loops[5].playing, "the electric motor is audible on the stand without the previous turbo")
+	game.command("back")
+	t._check(room._rev < 0.0 and not sound._loops.any(func(layer): return layer.playing), "leaving the page stops all preview loops")
+
+
+func _pull(room, sound) -> void:
+	for i in 900:
+		if sound.engine_ready(): break
+		await t.process_frame
+	for i in 45: room._run_engine(0.05)
 
 
 func _customize_page() -> void:

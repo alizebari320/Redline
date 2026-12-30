@@ -88,8 +88,18 @@ const TOUCH_ABOUT := {
 ## Windows and graphics drivers, which a phone does not have.
 const DESKTOP_ONLY := ["fullscreen", "resolution", "renderer", "vsync"]
 const Pages = preload("res://ui/pages.gd")
+const Buses = preload("res://core/audio_buses.gd")
+const RESET := Rect2(690, 592, 512, 52)
+const TRACK_X := 891.0
+const TRACK_WIDTH := 231.0
+const SLIDER_STEP := 46.0
 
 var _page := 0
+var _volume_keys := ["sound"] + Buses.BUSES.values()
+var _pressed := ""
+var _choice := -1
+var _preview := -1
+var _start := Vector2.ZERO
 
 
 func _init() -> void:
@@ -118,11 +128,13 @@ func shown() -> Array:
 
 
 func tab(step: int) -> bool:
+	let_go()
 	_page = posmod(_page + step, shown().size())
 	return true
 
 
 func value(key: String) -> String:
+	if key == _pressed and _preview >= 0: return Settings.text(key, _preview)
 	return Settings.text(key, game.profile.settings[key]) if Settings.TABLE.has(key) else ""
 
 
@@ -139,6 +151,106 @@ func activate(key: String, direction: int) -> bool:
 	return false
 
 
+func _button(i: int) -> Rect2:
+	return Rect2(690 + (i % 2) * 261, 331 + (i / 2) * 51, 251, 45)
+
+
+func _slider(i: int) -> Rect2:
+	return Rect2(690, 263 + i * SLIDER_STEP, 512, SLIDER_STEP - 1)
+
+
+func _within_drag(at: Vector2) -> bool:
+	# Allow dragging past either end of a slider, but cancel a swipe down the mixer.
+	if _preview >= 0: return absf(at.y - _start.y) <= SLIDER_STEP
+	return at.distance_to(_start) <= ui.SLACK
+
+
+func _level(x: float) -> void:
+	var n := roundi(clampf((x - TRACK_X) / TRACK_WIDTH, 0.0, 1.0) * Settings.limit(_pressed))
+	if n == _preview: return
+	_preview = n
+	var mix: Dictionary = game.profile.settings.duplicate()
+	mix[_pressed] = n
+	Buses.apply(mix)
+	ui.queue_redraw()
+
+
+func let_go() -> void:
+	if _preview >= 0: Buses.apply(game.profile.settings)
+	_preview = -1
+	_pressed = ""
+	_choice = -1
+
+
+func closed() -> void: let_go()
+
+
+func input(event: InputEvent) -> bool:
+	if not event is InputEventMouse or ui.panel.is_empty(): return false
+	var at: Vector2 = (event.position - ui.inset) / ui.unit
+	var key: String = ui.panel[ui.focus].key
+	if event is InputEventMouseMotion:
+		if _pressed.is_empty(): return false
+		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT or key != _pressed or not _within_drag(at): let_go()
+		elif _preview >= 0: _level(at.x)
+		return true
+	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT: return false
+	if event.pressed:
+		if not _pressed.is_empty(): let_go()
+		if not Settings.TABLE.has(key): return false
+		_start = at
+		if RESET.has_point(at):
+			_pressed = key
+		elif key in _volume_keys:
+			for i in _volume_keys.size():
+				if not _slider(i).has_point(at): continue
+				_pressed = _volume_keys[i]
+				ui._fling = 0.0
+				ui._move(ui.panel.find_custom(func(row): return row.key == _pressed))
+				ui._reveal()
+				if at.x >= TRACK_X - 16: _level(at.x)
+				else: _pressed = ""
+				return true
+		else:
+			for i in Settings.limit(key) + 1:
+				if _button(i).has_point(at):
+					_pressed = key
+					_choice = i
+					break
+		return not _pressed.is_empty()
+	if _pressed.is_empty(): return false
+	var target := -1
+	if key == _pressed and not event.is_canceled() and _within_drag(at):
+		if _preview >= 0:
+			_level(at.x)
+			target = _preview
+		elif _choice >= 0 and _button(_choice).has_point(at): target = _choice
+		elif _choice < 0 and RESET.has_point(at): target = Settings.TABLE[key][2]
+	let_go()
+	if target >= 0 and target != ui.option(key):
+		game.change_setting(key, target - ui.option(key))
+		ui._refresh_page()
+		game.effects.cue("tick")
+	ui.queue_redraw()
+	return true
+
+
+func _mixer(key: String) -> void:
+	for i in _volume_keys.size():
+		var bus: String = _volume_keys[i]
+		var level: int = _preview if bus == _pressed and _preview >= 0 else ui.option(bus)
+		var area := _slider(i)
+		var y := area.get_center().y
+		var ink: Color = ui.tone("ice") if bus == key else ui.WHITE
+		ui.draw_rect(area, Color("203a4f") if bus == key else Color("0b182af5"))
+		ui._text(ui.bold, Settings.label(bus), 706, y + 6, 16, ink, HORIZONTAL_ALIGNMENT_LEFT, 166)
+		var width := TRACK_WIDTH * level / Settings.limit(bus)
+		ui.draw_rect(Rect2(TRACK_X, y - 3, TRACK_WIDTH, 6), Color("46566b"))
+		ui.draw_rect(Rect2(TRACK_X, y - 3, width, 6), ui.tone("ice"))
+		ui.draw_circle(Vector2(TRACK_X + width, y), 9, ink, true, -1, true)
+		ui._right(ui.bold, Settings.text(bus, level), 1188, y + 6, 17, ink, 52)
+
+
 func draw() -> void:
 	if ui.panel.is_empty():
 		return
@@ -148,6 +260,20 @@ func draw() -> void:
 	if ui.touch: text = TOUCH_ABOUT.get(key, text)
 	if text.is_empty():
 		return
-	ui._card(Rect2(690, 198, 512, 128))
-	ui._text(ui.bold, ui.panel[ui.focus].title.to_upper(), 712, 228, 16, ui.tone("ice"), HORIZONTAL_ALIGNMENT_LEFT, 460)
-	ui._para(ui.body, text, 712, 256, 18, ui.WHITE, 464, 3)
+	var mixer := key in _volume_keys
+	ui._card(Rect2(690, 198, 512, 63 if mixer else 124))
+	ui._text(ui.bold, ui.panel[ui.focus].title.to_upper(), 712, 222, 16, ui.tone("ice"), HORIZONTAL_ALIGNMENT_LEFT, 460)
+	ui._para(ui.body, text, 712, 248, 18, ui.WHITE, 464, 3)
+	if not Settings.TABLE.has(key): return
+	if mixer:
+		_mixer(key)
+	else:
+		for i in Settings.limit(key) + 1:
+			var rect := _button(i)
+			var active: bool = i == ui.option(key)
+			ui.draw_rect(rect, Color("204555") if active else Color("0b182af5"))
+			if active: ui.draw_rect(rect.grow(-1), ui.tone("ice"), false, 2.0)
+			ui._text(ui.bold, Settings.text(key, i), rect.position.x + 10, rect.get_center().y + 6, 18, ui.tone("ice") if active else ui.WHITE, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 20)
+	ui.draw_rect(RESET, Color("101c30f5"))
+	ui._text(ui.bold, "Reset " + Settings.label(key).to_lower(), 708, 625, 17, ui.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 275)
+	ui._right(ui.bold, Settings.text(key, Settings.TABLE[key][2]), 1184, 625, 17, ui.tone("gold"), 190)

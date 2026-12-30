@@ -21,16 +21,9 @@ const BONUSES := [
 ]
 
 
-static func owned(profile) -> Array[int]:
-	var out: Array[int] = []
-	for i in profile.cars.size():
-		if profile.cars[i].owned: out.append(i)
-	return out
-
-
 static func classes(profile) -> int:
 	var seen := {}
-	for i in owned(profile): seen[Catalog.class_of(i)] = true
+	for i in profile.collection(): seen[Catalog.class_of(i)] = true
 	return seen.size()
 
 
@@ -38,8 +31,7 @@ static func classes(profile) -> int:
 ## spaces is the room in the driver's garages; below zero there is no limit.
 static func full(profile, spaces: int) -> String:
 	if spaces < 0: return ""
-	var parked := 0
-	for car: Dictionary in profile.cars: parked += int(car.owned)
+	var parked: int = profile.collection().size()
 	return "Your garages are full: %d of %d spaces. Sell a car or buy a garage" % [parked, spaces] if parked >= spaces else ""
 
 
@@ -73,7 +65,8 @@ static func resale(profile, id: int) -> int:
 static func refusal(profile, id: int) -> String:
 	if id < 0 or id >= profile.cars.size() or not profile.cars[id].owned: return "You do not own this car"
 	if id == 0: return "Your first car is not for sale"
-	if owned(profile).size() < 2: return "You cannot sell your last car"
+	if Catalog.preview(id): return "Preview cars cannot be sold"
+	if profile.collection().size() < 2: return "You cannot sell your last car"
 	return ""
 
 
@@ -113,9 +106,9 @@ static func reached(profile, key: String) -> bool:
 		"three_classes": return classes(profile) >= 3
 		"six_classes": return classes(profile) >= 6
 		"every_class": return classes(profile) >= Catalog.CLASSES.size()
-		"five_cars": return owned(profile).size() >= 5
-		"ten_cars": return owned(profile).size() >= 10
-		"full_house": return owned(profile).size() == Catalog.size()
+		"five_cars": return profile.collection().size() >= 5
+		"ten_cars": return profile.collection().size() >= 10
+		"full_house": return profile.collection().size() == Catalog.collection_size()
 	return false
 
 
