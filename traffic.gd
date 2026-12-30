@@ -38,6 +38,7 @@ class Driver:
 	var offset := 0.0
 	var committed := false
 	var waited := 0.0 # seconds at a give-way line
+	var freeing := 0.0 # seconds left to drive out of a knot at a junction
 	var mood := 1.0 # 0.8 patient .. 1.2 hurried
 	var held := 0.0 # seconds behind something slower
 	var shift := 0.0 # metres still to go sideways into the lane
@@ -359,6 +360,7 @@ func _spawn(car: Driver, seed_index: int) -> void:
 	car.cooldown = 0.0
 	car.stagger = 0.0
 	car.stopped = 0.0
+	car.freeing = 0.0
 	car.offset = 0.0
 	car.slide = 0.0
 	car.slide_target = 0.0
@@ -442,8 +444,13 @@ func _drive(car: Driver, dt: float) -> void:
 		if absf(other.height - car.height) > 3.6:
 			continue # on the bridge above, or the road below
 		var alignment := car.heading.dot(other.heading)
-		if alignment < 0.5 and (along > 10.0 or car.stopped > 1.5):
-			continue
+		if alignment < 0.5:
+			if along > 10.0 or car.freeing > 0.0:
+				continue
+			# Two that block each other: one drives clear while the other stands still.
+			if car.stopped > 1.5 and (other.freeing <= 0.0 or car.stopped > 7.0):
+				car.freeing = 4.0
+				continue
 		var lead := maxf(0.0, alignment * other.speed)
 		var room := _headway(along, lead, car.extra + other.extra)
 		slowed = slowed or room < car.cruise * 0.86 and alignment > 0.7
@@ -491,6 +498,7 @@ func _drive(car: Driver, dt: float) -> void:
 	_consider_lanes(car, dt, slowed and duty == 0 and not car.siren, remaining)
 	if duty == 2:
 		car.indicator = int(Rescue.edge(car))
+	car.freeing = maxf(0.0, car.freeing - dt)
 	if car.stagger > 0.0:
 		desired = 0.0
 	car.braking = desired < car.speed - 0.35 or desired < 0.5

@@ -86,6 +86,11 @@ The new road network is not merged yet: its roads have no visible surface.
 - Inspected renders: Redrock Canyon, pedestrians, train, station, boats, crane, car park, roadworks, smoke and dust, workshop, six of the new cars. Hay bales floated above slopes: fixed.
 - Settings pages overflowed the screen with the new rows (found by `core`): rows moved to other pages.
 
+## Integration 9 (emergency vehicles)
+
+- `roadside` failed once at Southgate Road because no car chose that street within 70 seconds. The check now drives on until three cars have passed (before: one was enough), for at most five minutes. Nothing else about it changed.
+- Two cars turning against each other could block one another for over 20 seconds. Fixed; `world_traffic` was repeated with eight random seeds. The two that showed the tangle now pass. One of the eight counts a short overlap (18 of 1800 frames, limit 7) in Market Quarter, so a brief touch at a junction is still possible.
+
 ## Never verified here
 
 - Frame rate, frame time or VRAM on the RTX 4060 laptop, or on any real GPU.

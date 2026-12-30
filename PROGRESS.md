@@ -46,6 +46,7 @@
 - Body kits are cosmetic; only the wing changes the car's grip.
 - Police at heat 4 and 5 were balanced with scripted drivers and may be too hard for people.
 - The same three engine swaps fit every car, and the supercharger has no sound of its own.
+- Two cars turning at a junction can still touch briefly. Roads inside tunnels look wet after rain. A game saved on an upper floor of the car park loads on the ground floor.
 - Nobody has listened to the audio yet; it is checked by measurement only.
 
 See `DEVELOPMENT_PLAN.md` for the phases and `BUG_TRACKER.md` for known problems.

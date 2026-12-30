@@ -166,7 +166,9 @@ func _flow(t) -> void:
 		var fast := 0
 		var passed := {}
 		var touched := 0
-		for i in 60 * 70:
+		# At least 70 seconds, and longer on a quiet street until three cars came by.
+		for i in 60 * 300:
+			if i >= 60 * 70 and passed.size() >= 3: break
 			traffic.step(DT, 0.0)
 			for car in traffic._traffic:
 				if not car.pos.is_finite():
@@ -182,7 +184,8 @@ func _flow(t) -> void:
 						for plant in site.plant:
 							if absf((plant.pos - car.pos).cross(zone.way)) < 2.1 and absf((plant.pos - car.pos).dot(zone.way)) < 4.0: touched += 1
 		total += passed.size()
-		t._check(passed.size() >= 1 and stuck < 11.0 and inside == 0 and fast == 0 and touched == 0, "traffic slows down and merges past %s" % site.title)
+		print("NOTE %s: %d passed, longest wait %.1f s, %d inside, %d fast, %d touched" % [site.title, passed.size(), stuck, inside, fast, touched])
+		t._check(passed.size() >= 3 and stuck < 11.0 and inside == 0 and fast == 0 and touched == 0, "traffic slows down and merges past %s" % site.title)
 	t._check(total >= 15, "enough cars came by to tell")
 
 

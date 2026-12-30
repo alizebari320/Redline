@@ -19,6 +19,7 @@
 - People on pavements and crossings who step away from cars.
 - A train across the bay, ships, sailing boats, airliners that land and take off, a working crane and flags.
 - A multi-storey car park with four floors and ramps.
+- Ambulances and fire engines on call; drivers make way for every siren. Stop signs.
 - Speed cameras with personal records, roadworks with a closed lane, breakdowns and small crashes at the roadside.
 - Tunnel echo and other drivers' horns.
 - Garages, businesses, sights, districts and hidden tags to find.
