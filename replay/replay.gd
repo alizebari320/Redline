@@ -9,6 +9,7 @@ extends "res://core/module.gd"
 
 const Clip = preload("res://replay/clip.gd")
 const Cars = preload("res://cars.gd")
+const Dress = preload("res://vehicles/customization.gd")
 const Registry = preload("res://missions/registry.gd")
 const DIR := "user://replays"
 const MAX_SAVED := 60
@@ -79,7 +80,7 @@ func _player() -> void:
 	if clip.cast.is_empty():
 		var id: int = game.player.car_id
 		var custom: Dictionary = game.profile.cars[id]
-		clip.enter(0, id, game.profile.paint(id), custom.wheel, custom.wing, true)
+		clip.enter(0, Cars.model(id), game.profile.paint(id), custom.wheel, custom.wing, true, id, Dress.clean(id, custom.get("custom")))
 	_s.pos = game.player.position
 	_s.yaw = sim.yaw
 	_s.pitch = game.player.rotation.x
@@ -152,7 +153,7 @@ func _find() -> void:
 		_slots[slot] = best
 		_spots[slot] = Vector3.INF
 		var look := describe(best)
-		clip.enter(slot, look.id, look.paint, look.wheel, look.wing)
+		clip.enter(slot, look.id, look.paint, look.wheel, look.wing, false, look.car, look.custom)
 
 
 func _collect(source: Node) -> void:
@@ -164,7 +165,7 @@ func _collect(source: Node) -> void:
 
 ## Which model a car node is, read from its shared mesh.
 static func describe(car: Node3D) -> Dictionary:
-	var out := {"id": 0, "paint": Color.WHITE, "wheel": 0, "wing": false}
+	var out := {"id": 0, "paint": Color.WHITE, "wheel": 0, "wing": false, "car": -1, "custom": {}}
 	if car.has_meta("look"):
 		out.merge(car.get_meta("look"), true)
 		return out
