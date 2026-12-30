@@ -33,6 +33,7 @@ var lots := Lots.new()
 var net
 ## Off while a caller wants a still scene, for example in a benchmark.
 var active := true
+var late := 0 # times the car outran the loader
 var longest_upload := 0 # microseconds, for tests and the performance overlay
 
 var _squares: Dictionary[Vector2i, Square] = {}
@@ -73,6 +74,10 @@ func frame(dt: float) -> void:
 		_plan(p, game.player.velocity.limit_length(90.0) * 1.6)
 	_start()
 	_collect(BUDGET)
+	if not _solid(p):
+		# The workers fell behind. A short wait is better than no road.
+		late += 1
+		_finish(p, 140.0)
 
 
 ## Build the squares next to the player before the next frame is drawn.
@@ -80,9 +85,26 @@ func arrive() -> void:
 	var p: Vector2 = game.player.pos
 	_last = p
 	_plan(p, Vector2.ZERO)
+	_finish(p, 150.0)
+
+
+## Detail is in place where the car can touch or closely see it.
+func _solid(p: Vector2) -> bool:
+	var low := Vector2i(((p - Vector2(95, 95)) / SIZE).floor())
+	var high := Vector2i(((p + Vector2(95, 95)) / SIZE).floor())
+	for x in range(low.x, high.x + 1):
+		for y in range(low.y, high.y + 1):
+			var square: Square = _squares.get(Vector2i(x, y))
+			if square == null or square.shown != 2:
+				return false
+	return true
+
+
+## Build what is missing within a radius now, on all threads at once.
+func _finish(p: Vector2, radius: float) -> void:
 	var urgent: Array[Square] = []
 	for square: Square in _squares.values():
-		if _distance(square.key, p) < 150.0 and square.shown < square.wanted:
+		if _distance(square.key, p) < radius and square.shown < square.wanted:
 			urgent.append(square)
 	for square in urgent:
 		if square.task < 0 and square.builder == null:
