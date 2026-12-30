@@ -1,0 +1,33 @@
+extends RefCounted
+## Named courses. Stops are places on public streets, snapped and joined through
+## the road network at run time, so they survive new roads being added.
+## "bridge" is the summit bridge. The first stop is the start.
+
+const TABLE := {
+	# Loops
+	"downtown": {"title": "Downtown Loop", "loop": true, "stops": [Vector2(-160, 100), Vector2(-160, -160), Vector2(160, -160), Vector2(160, 160), Vector2(-160, 160)]},
+	"harbor": {"title": "Harbor Circuit", "loop": true, "stops": [Vector2(-480, 200), Vector2(-480, -160), Vector2(-160, -160), Vector2(-160, 160), Vector2(-320, 160), Vector2(-320, 320), Vector2(-480, 320)]},
+	"eastside": {"title": "Eastside Circuit", "loop": true, "stops": [Vector2(480, 200), Vector2(480, -320), Vector2(160, -320), Vector2(160, 0), Vector2(320, 0), Vector2(320, 320), Vector2(480, 320)]},
+	"heights": {"title": "Heights Circuit", "loop": true, "stops": [Vector2(-320, -260), Vector2(-320, -480), Vector2(0, -480), Vector2(0, -320), Vector2(160, -320), Vector2(160, -160), Vector2(-320, -160)]},
+	"quay": {"title": "Quay Kart Run", "loop": true, "stops": [Vector2(0, 400), Vector2(0, 160), Vector2(160, 160), Vector2(160, 320), Vector2(320, 320), Vector2(320, 480), Vector2(0, 480)]},
+	"ring": {"title": "Coastal Ring", "loop": true, "stops": [Vector2(-480, 200), Vector2(-480, -480), Vector2(480, -480), Vector2(480, 480), Vector2(-480, 480)]},
+	"grand": {"title": "Grand Tour", "loop": true, "stops": [Vector2(-480, 200), Vector2(-480, -480), "bridge", Vector2(480, -480), Vector2(480, 160), Vector2(0, 160), Vector2(0, 320), Vector2(-480, 320)]},
+	# Point to point. The last metres are the braking area after the finish.
+	"coast": {"title": "Coast Highway", "stops": [Vector2(-300, 480), Vector2(-480, 480), Vector2(-480, -480), Vector2(140, -480)]},
+	"crosstown": {"title": "Crosstown Dash", "stops": [Vector2(-460, 320), Vector2(-160, 320), Vector2(-160, 0), Vector2(160, 0), Vector2(160, -320), Vector2(460, -320)]},
+	"boardwalk": {"title": "Boardwalk Sprint", "stops": [Vector2(-480, 60), Vector2(-480, 480), Vector2(320, 480), Vector2(320, 100)]},
+	"backstreets": {"title": "Backstreet Zigzag", "stops": [Vector2(320, 460), Vector2(320, 160), Vector2(160, 160), Vector2(160, -160), Vector2(0, -160), Vector2(0, -320), Vector2(-160, -320), Vector2(-160, -470)]},
+	"market": {"title": "Market Street", "stops": [Vector2(460, 160), Vector2(0, 160), Vector2(0, -160), Vector2(-320, -160), Vector2(-320, 120)]},
+	"descent": {"title": "East Descent", "stops": ["bridge", Vector2(480, -480), Vector2(480, 215)]},
+	"west_descent": {"title": "West Descent", "stops": ["bridge", Vector2(-480, -480), Vector2(-480, 215)]},
+	"summit": {"title": "Summit Attack", "stops": [Vector2(-480, -200), Vector2(-480, -480), "bridge", Vector2(480, -480), Vector2(480, -330)]},
+}
+
+
+static func title(id: String) -> String:
+	return TABLE.get(id, {}).get("title", id.capitalize())
+
+
+static func build(roads, id: String):
+	var data: Dictionary = TABLE.get(id, TABLE.downtown)
+	return load("res://missions/course.gd").through(roads, data.stops, data.get("loop", false))

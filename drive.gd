@@ -84,10 +84,19 @@ func impact(normal: Vector2, strength: float) -> void:
 	sim.impact(normal, strength)
 
 
+func refresh() -> void:
+	_update_pose()
+
+
 func _update_pose() -> void:
-	var half := Vector2(-sin(yaw), -cos(yaw)) * (0.5 * sim.spec.wheelbase)
-	var front: float = _roads.altitude(pos + half)
-	var rear: float = _roads.altitude(pos - half)
-	var ground: float = _roads.altitude(pos)
-	position = Vector3(pos.x, maxf(ground, (front + rear) * 0.5), pos.y)
-	rotation = Vector3(atan2(front - rear, sim.spec.wheelbase), yaw, 0.0)
+	pose(self, sim, _roads)
+
+
+## Stand any car node on the road where its simulation says it is.
+static func pose(node: Node3D, car: Sim, roads) -> void:
+	var half := car.forward() * (0.5 * car.spec.wheelbase)
+	var front: float = roads.altitude(car.pos + half)
+	var rear: float = roads.altitude(car.pos - half)
+	var ground: float = roads.altitude(car.pos)
+	node.position = Vector3(car.pos.x, maxf(ground, (front + rear) * 0.5), car.pos.y)
+	node.rotation = Vector3(atan2(front - rear, car.spec.wheelbase), car.yaw, 0.0)

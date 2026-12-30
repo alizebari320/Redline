@@ -23,6 +23,7 @@ const BODY_ARM := 1.25
 const CONTACT_WIDTH := 2.02
 const REVERSE_LIMIT := 12.0
 const AMBIENT := 25.0
+const FAST_CONTACT := 25.0 # closing speed in m/s from which contacts are traced back
 
 enum Gearbox { AUTO, MANUAL, CLUTCH }
 enum Damage { OFF, ARCADE, FULL }
@@ -326,7 +327,9 @@ func _integrate(dt: float, controls: Dictionary) -> void:
 	if boosting:
 		push_rear += _boost_power
 
-	var stop := _brakes * pedal * minf(1.0, mu / (TIRE * 0.62)) * (1.0 - 0.12 * damage)
+	# ABS trims the pedal to the road; without it a full stamp can lock the wheels.
+	var trim := minf(1.0, mu / (TIRE * 0.92)) if abs_on else 1.3
+	var stop := _brakes * pedal * trim * (1.0 - 0.12 * damage)
 	var stop_front := stop * spec.brake_bias
 	var stop_rear := stop - stop_front
 	_brake_lock = 0.0
@@ -343,7 +346,7 @@ func _integrate(dt: float, controls: Dictionary) -> void:
 	# Friction ellipse: what is spent on driving or braking is lost sideways.
 	var used_front := clampf((absf(push_front) + stop_front) / maxf(0.1, limit_front), 0.0, 0.95)
 	var used_rear := clampf((absf(push_rear if not boosting else push_rear - _boost_power) + (stop_rear if not handbrake else 0.0)) / maxf(0.1, limit_rear), 0.0, 0.92)
-	var side_front := limit_front * sqrt(1.0 - used_front * used_front) * (0.35 if _brake_lock > 0.0 else 1.0)
+	var side_front := limit_front * sqrt(1.0 - used_front * used_front) * (0.12 if _brake_lock > 0.0 else 1.0)
 	var side_rear := limit_rear * sqrt(1.0 - used_rear * used_rear) * (1.0 - 0.25 * minf(1.0, wheelspin * (1.0 - spec.front_drive)))
 
 	# --- Lateral tyre forces from the slip angle at each axle.
@@ -388,7 +391,7 @@ func _integrate(dt: float, controls: Dictionary) -> void:
 
 	# --- Stability. Damp rotation the driver did not ask for; keep slides catchable.
 	var geometric := u * tan(delta) / spec.wheelbase
-	var ceiling := mu * press / maxf(pace, 4.0)
+	var ceiling := mu * press / maxf(pace, 4.0) * (0.25 if _brake_lock > 0.0 else 1.0)
 	var wanted := clampf(geometric, -ceiling, ceiling)
 	if stability_control and u > 5.0:
 		var calm := (3.0 + 5.0 * spec.stability) * (1.0 - 0.80 * slide)
@@ -653,6 +656,9 @@ func collide(other) -> float:
 	var correction: Vector2 = overlap(other.pos, other.forward())
 	if correction.is_zero_approx():
 		return 0.0
+	var relative: Vector2 = velocity - other.velocity
+	if relative.length_squared() > FAST_CONTACT * FAST_CONTACT:
+		correction = _rewind(other, relative, correction)
 	var n := correction.normalized()
 	var total: float = _mass + other._mass
 	var share: float = other._mass / total
@@ -679,6 +685,33 @@ func collide(other) -> float:
 				car.hit_normal = pair[1]
 		car.speed = car.velocity.length() * 3.6
 	return closing
+
+
+## At high closing speed one update carries the cars deep into each other, where
+## the shortest way out would be sideways or even through. Go back to first touch.
+func _rewind(other, relative: Vector2, deep: Vector2) -> Vector2:
+	var clear := minf(1.0 / 30.0, 5.0 / relative.length())
+	var here := pos
+	var there: Vector2 = other.pos
+	pos = here - velocity * clear
+	var heading: Vector2 = other.forward()
+	if not overlap(there - other.velocity * clear, heading).is_zero_approx():
+		pos = here # they were touching already
+		return deep
+	var touch := 0.0
+	var result := deep
+	for i in 7:
+		var middle := (touch + clear) * 0.5
+		pos = here - velocity * middle
+		var found := overlap(there - other.velocity * middle, heading)
+		if found.is_zero_approx():
+			clear = middle
+		else:
+			touch = middle
+			result = found
+	pos = here - velocity * touch
+	other.pos = there - other.velocity * touch
+	return result
 
 
 func _twist(arm: Vector2, n: Vector2, impulse: float) -> float:

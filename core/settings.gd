@@ -5,15 +5,15 @@ extends RefCounted
 
 const PAGES := ["graphics", "world", "driving", "controls", "audio", "camera", "accessibility"]
 const PAGE_TITLES := {"graphics": "Graphics", "world": "World", "driving": "Driving", "controls": "Input",
-	"audio": "Audio", "camera": "Camera", "accessibility": "Accessibility"}
+	"audio": "Audio", "camera": "Camera and HUD", "accessibility": "Accessibility"}
 const ONOFF := ["Off", "On"]
 const QUALITY := ["Low", "Medium", "High", "Ultra"]
 
 ## key: [page, label, default, values, or maximum with a percentage step]
 const TABLE := {
 	"graphics": ["graphics", "Quality preset", 1, QUALITY],
-	"time": ["world", "Time of day", 0, ["Sunset", "Day", "Midnight", "Dawn", "Day cycle"]],
-	"weather": ["world", "Weather", 0, ["Clear", "Rain", "Fog"]],
+	"time": ["world", "Time of day", 0, ["Sunset", "Day", "Midnight", "Dawn", "Day cycle", "Morning", "Afternoon", "Golden hour", "Blue hour"]],
+	"weather": ["world", "Weather", 0, ["Clear", "Rain", "Fog", "Partly cloudy", "Overcast", "Light rain", "Heavy rain", "Thunderstorm", "Changing"]],
 	"traffic": ["world", "Traffic", 2, ["Off", "Light", "Normal", "Busy"]],
 	"camera": ["camera", "Camera view", 0, ["Chase", "Cockpit", "Hood", "Bumper"]],
 	"steering": ["controls", "Steering response", 2, ["Gentle", "Soft", "Standard", "Quick", "Direct"]],
@@ -40,6 +40,15 @@ const TABLE := {
 	"units": ["accessibility", "Speed units", 0, ["km/h", "mph"]],
 	"police": ["world", "Police", 2, ["Off", "Relaxed", "Standard", "Strict"]],
 	"voice_volume": ["audio", "Radio and navigation", 7, 10],
+	"difficulty": ["driving", "Opponents", 1, ["Beginner", "Normal", "Hard", "Expert"]],
+	"radio": ["audio", "Car radio", 1, ["Off", "Neon Tide", "Harbor Dub", "Redline Radio", "Late Glass"]],
+	"hud_detail": ["camera", "Instruments", 1, ["Essential", "Standard", "Full"]],
+	"hints": ["camera", "Driving tips", 1, ONOFF],
+	"contrast": ["accessibility", "High contrast", 0, ONOFF],
+	"colors": ["accessibility", "Color palette", 0, ["Standard", "Red-green safe", "Blue-yellow safe"]],
+	"subtitles": ["accessibility", "Subtitles", 1, ONOFF],
+	"reduced_motion": ["accessibility", "Reduced motion", 0, ONOFF],
+	"flashes": ["accessibility", "Flashing effects", 1, ONOFF],
 }
 
 
