@@ -7,6 +7,7 @@ const Terrain = preload("res://world/terrain.gd")
 const Lots = preload("res://world/lots.gd")
 const Chunk = preload("res://world/chunk.gd")
 const Pavement = preload("res://world/pavement.gd")
+const Buildings = preload("res://world/buildings.gd")
 const Props = preload("res://world/props.gd")
 const SIZE := 256.0
 const NEAR := 520.0 # metres to the square in which it is detailed
@@ -50,6 +51,7 @@ func setup(owner) -> void:
 	super(owner)
 	net = game.roads.net
 	terrain.build(game.roads)
+	Buildings.prepare()
 	lots.build(net, terrain)
 	for link in net.links:
 		Pavement.bands(link.kind, link.half) # fill the shared cache before threads read it
