@@ -13,9 +13,9 @@ const PAGES := ["customize", "dealership", "tuning"]
 ## Lamps around the car: colour, energy, and position in car space.
 const MOODS := [
 	["Street", []],
-	["Studio", [[Color("ffffff"), 4.5, Vector3(-3.2, 3.6, -3.0)], [Color("e8f1ff"), 3.8, Vector3(3.6, 3.0, -1.0)], [Color("fff4e6"), 3.8, Vector3(0.0, 3.4, 4.2)]]],
-	["Neon", [[Color("ff2f9c"), 10.0, Vector3(-3.0, 1.4, -2.2)], [Color("18d8ff"), 10.0, Vector3(3.2, 1.6, -1.4)], [Color("7a3cff"), 8.8, Vector3(0.0, 2.6, 4.0)]]],
-	["Golden hour", [[Color("ffab57"), 10.0, Vector3(-4.0, 1.7, 0.5)], [Color("ff7d3c"), 7.5, Vector3(1.0, 2.0, 4.4)], [Color("7fa6ff"), 5.0, Vector3(3.8, 3.2, -2.0)]]],
+	["Studio", [[Color("ffffff"), 3.0, Vector3(-3.2, 3.6, -3.0)], [Color("e8f1ff"), 2.5, Vector3(3.6, 3.0, -1.0)], [Color("fff4e6"), 2.5, Vector3(0.0, 3.4, 4.2)]]],
+	["Neon", [[Color("ff2f9c"), 6.6, Vector3(-3.0, 1.4, -2.2)], [Color("18d8ff"), 6.6, Vector3(3.2, 1.6, -1.4)], [Color("7a3cff"), 5.8, Vector3(0.0, 2.6, 4.0)]]],
+	["Golden hour", [[Color("ffab57"), 6.6, Vector3(-4.0, 1.7, 0.5)], [Color("ff7d3c"), 5.0, Vector3(1.0, 2.0, 4.4)], [Color("7fa6ff"), 3.3, Vector3(3.8, 3.2, -2.0)]]],
 ]
 const REV_TIME := 3.6
 

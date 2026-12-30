@@ -128,8 +128,6 @@ func shot_replay() -> void:
 
 
 ## Joins between areas built by different systems.
-## Look along a road of the wider map from the driver's seat.
-## The same spot from high above.
 ## Damage stages on each car, from the outside.
 func shot_damage() -> void:
 	setting("damage", 2)
