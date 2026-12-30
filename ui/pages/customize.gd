@@ -53,16 +53,16 @@ func list() -> Array:
 func build() -> void:
 	if draft.is_empty() or _car_shown != game.garage_id: opened()
 	if not mixing.is_empty():
-		footer = "LEFT / RIGHT    Mix          /          CLICK A BAR    Set          /          ENTER    Keep          /          ESC    Cancel"
+		hints = [["LEFT / RIGHT", "D-PAD", "Mix", ""], ["CLICK", "", "Set on a bar", ""], ["ESC", "B", "Cancel", "back"]]
 		row("hue", "Hue", 230, true, 40)
 		row("sat", "Saturation", 290, true, 40)
 		row("val", "Brightness", 350, true, 40)
 		row("keep", "Use this colour", 430, false, 40)
 		row("cancel", "Cancel", 478, false, 40)
 		return
-	footer = "Type up to %d letters, digits, spaces or dashes          /          ENTER    Done          /          ESC    Cancel" % Dress.PLATE_LENGTH if typing \
-		else "Q / E  Section     /     DRAG  Turn     /     WHEEL  Zoom     /     B  Before / after     /     L  Lighting     /     V  Engine"
-	row("section", "Section", 146, true, 38)
+	hints = [["A - Z", "", "Up to %d letters, digits, spaces or dashes" % Dress.PLATE_LENGTH, ""], ["ENTER", "A", "Done", ""]] if typing \
+		else [["Q / E", "LB RB", "Section", ""], TURN, ["X", "X", "Before and after", ""], MOOD, REV, ["ESC", "B", "Back", "back"]]
+	ui.tabs(Dress.SECTIONS, Dress.SECTIONS.find(section), 146, WIDE)
 	var y := 192
 	for key in Dress.keys_in(section, game.garage_id):
 		row("look_" + key, Dress.OPTIONS[key][1], y, true)
@@ -72,7 +72,6 @@ func build() -> void:
 	var label: String = "Fit and pay     /     " + game.profile.money(cost)
 	if not car().owned: label = "Buy this car first"
 	elif changes.is_empty(): label = "Nothing changed yet"
-	elif sure == "pay": label = "Press again to pay " + game.profile.money(cost)
 	row("pay", label, 502, false, 38)
 	row("undo", "Undo all", 546, false, 32, 1)
 	row("stock", "Factory look", 546, false, 32, 2)
@@ -84,7 +83,6 @@ func build() -> void:
 
 func value(key: String) -> String:
 	match key:
-		"section": return section
 		"hue": return "%d°" % roundi(mix.x * 360)
 		"sat": return "%d%%" % roundi(mix.y * 100)
 		"val": return "%d%%" % roundi(mix.z * 100)
@@ -96,10 +94,8 @@ func value(key: String) -> String:
 
 
 func activate(key: String, direction: int) -> bool:
-	if key != "pay": sure = ""
 	if typing: _end_typing(true)
 	match key:
-		"section": _turn_section(direction)
 		"pay": _pay()
 		"undo":
 			draft = Dress.clean(game.garage_id, car().custom)
@@ -118,17 +114,31 @@ func activate(key: String, direction: int) -> bool:
 		"hue", "sat", "val": _mix(key, direction * (1.0 / 72.0 if key == "hue" else 0.05), false)
 		"keep": mixing = ""
 		"cancel": _cancel_mix()
-		"back":
-			if not mixing.is_empty(): _cancel_mix()
-			else: return false
 		_:
 			if not key.begins_with("look_"): return link(key)
 			_step(key.trim_prefix("look_"), direction)
 	return true
 
 
-func _turn_section(direction: int) -> void:
+func back() -> bool:
+	if mixing.is_empty(): return false
+	_cancel_mix()
+	ui._refresh_page()
+	return true
+
+
+func extra(button: String) -> void:
+	super(button)
+	if button != "X" or not mixing.is_empty(): return
+	compare = not compare
+	_show()
+	game.toast("As it is now" if compare else "With your changes", 1.6)
+
+
+func tab(direction: int) -> bool:
+	if not mixing.is_empty(): return false
 	section = Dress.SECTIONS[posmod(Dress.SECTIONS.find(section) + direction, Dress.SECTIONS.size())]
+	return true
 
 
 func _step(key: String, direction: int) -> void:
@@ -156,18 +166,8 @@ func input(event: InputEvent) -> bool:
 				ui.focus = i
 				return true
 	if event is InputEventKey and event.pressed and not event.echo or event is InputEventJoypadButton and event.pressed:
-		var code: int = event.keycode if event is InputEventKey else {JOY_BUTTON_A: KEY_ENTER, JOY_BUTTON_LEFT_SHOULDER: KEY_Q, JOY_BUTTON_RIGHT_SHOULDER: KEY_E, JOY_BUTTON_RIGHT_STICK: KEY_B}.get(event.button_index, 0)
+		var code: int = event.keycode if event is InputEventKey else {JOY_BUTTON_A: KEY_ENTER}.get(event.button_index, 0)
 		var key := _focus()
-		if code in [KEY_Q, KEY_E] and mixing.is_empty():
-			_turn_section(-1 if code == KEY_Q else 1)
-			ui.focus = 0
-			ui._refresh_page()
-			return true
-		if code == KEY_B and mixing.is_empty():
-			compare = not compare
-			_show()
-			game.toast("As it is now" if compare else "With your changes", 1.6)
-			return true
 		if code in [KEY_ENTER, KEY_KP_ENTER] and Dress.OPTIONS.has(key):
 			if Dress.OPTIONS[key][2] == "colour":
 				_begin_mix(key)
@@ -232,10 +232,12 @@ func _pay() -> void:
 	var changes := list()
 	if changes.is_empty(): return reject("Nothing changed yet")
 	if game.profile.credits < Dress.total(changes): return reject("Insufficient credits")
-	if Dress.total(changes) > 0 and not confirm("pay"): return
+	ask("Fit these changes?", Dress.total(changes), _fit)
+
+
+func _fit() -> void:
 	var problem := Dress.buy(game.profile, game.garage_id, draft)
 	if not problem.is_empty(): return reject(problem)
-	sure = ""
 	draft = Dress.clean(game.garage_id, car().custom)
 	compare = false
 	game.effects.cue("cash")

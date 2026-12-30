@@ -6,6 +6,8 @@ const Catalog = preload("res://vehicles/catalog.gd")
 const Dress = preload("res://vehicles/customization.gd")
 const Tuning = preload("res://vehicles/tuning.gd")
 const Rating = preload("res://vehicles/performance.gd")
+const DamageMesh = preload("res://vehicles/damage_mesh.gd")
+const TestDrive = preload("res://vehicles/test_drive.gd")
 const PAGES := ["customize", "dealership", "tuning"]
 ## Lamps around the car: colour, energy, and position in car space.
 const MOODS := [
@@ -20,8 +22,7 @@ var mood := 0
 var turn := 2.6 # angle of the camera around the car
 var lift := 0.16
 var reach := 8.0
-## Page state that survives a test drive.
-var demo := -1
+var test := TestDrive.new()
 
 var _open := false
 var _aim := Vector3(2.6, 0.16, 8.0)
@@ -32,6 +33,7 @@ var _bare := false
 
 func setup(owner) -> void:
 	super(owner)
+	process_priority = 10 # after the menu, which sweeps the camera on other pages
 	for i in 3:
 		var lamp := OmniLight3D.new()
 		lamp.omni_range = 9.0
@@ -140,8 +142,8 @@ func silence() -> void:
 	_rev = -1.0
 
 
-func frame(dt: float) -> void:
-	if not _open: return
+func _process(dt: float) -> void:
+	if not _open or not game.world_ready: return
 	if game.device >= 0:
 		var stick := Vector2(Input.get_joy_axis(game.device, JOY_AXIS_RIGHT_X), Input.get_joy_axis(game.device, JOY_AXIS_RIGHT_Y))
 		if stick.length() > 0.2: orbit(stick * Vector2(-1, 1) * dt * 2.2)
@@ -182,34 +184,51 @@ func _run_engine(dt: float) -> void:
 	if t >= REV_TIME: silence()
 
 
-# --- Test drives. missions/test_drive.gd runs them as a mode.
+# --- Test drives
 
 func testing() -> bool:
-	return demo >= 0 and game.mode == "testdrive"
+	return test.car >= 0
 
 
 func begin_test(id: int) -> void:
-	demo = id
-	game.start_mode("testdrive")
+	if testing(): test.finish()
+	test.begin(game, id)
+
+
+func drive_step(dt: float) -> void:
+	if testing() and not test.step(dt): end_test.call_deferred()
 
 
 ## Back to the dealership with the same car on show.
 func end_test() -> void:
-	var id := demo
-	if id < 0: return
-	game._end_activity()
-	demo = -1
-	game.mode = "free"
-	game.traffic.clear_pursuit()
-	game.traffic.visible = false
+	if not testing(): return
+	var id := test.car
+	# By way of the menu, so that every system closes its drive first.
+	game.back_to_menu()
+	test.finish()
 	game._opened_from.assign(["menu"])
 	show_car(id)
 	game._screen("dealership")
+	game._save()
 
 
 func hud(state: Dictionary) -> void:
-	if testing(): state.mode = "test drive"
+	if testing(): state.info = "Test drive    %d s left" % ceili(maxf(0.0, test.LIMIT - test.clock))
 
 
 func before_save() -> void:
-	if testing() and game.activity and game.activity.has_method("put_back"): game.activity.put_back()
+	if testing(): test.put_back()
+
+
+## The condition module bent the coachwork: bend the bolt-on parts with it.
+func body_changed() -> void:
+	var kit: MeshInstance3D = game.body.shell.get_node_or_null("Kit") if is_instance_valid(game.body) and game.body.get("shell") else null
+	if not kit: return
+	if not kit.has_meta("clean"): kit.set_meta("clean", kit.mesh)
+	var zones: PackedInt32Array = game.module("condition")._shown
+	kit.mesh = kit.get_meta("clean")
+	if zones == PackedInt32Array([0, 0, 0, 0]): return
+	var bend := DamageMesh.new()
+	var spec = game.player.sim.spec
+	bend.begin(kit.mesh, zones, spec.half_length, spec.half_width, game.player.car_id + 5)
+	kit.mesh = bend.finish()

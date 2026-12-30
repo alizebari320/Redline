@@ -11,7 +11,7 @@ var _said := false
 
 func _init() -> void:
 	title = "DEALERSHIP"
-	footer = "Q / E  Class     /     LEFT / RIGHT  Car     /     DRAG  Turn     /     WHEEL  Zoom     /     L  Lighting     /     V  Engine"
+	hints = [["Q / E", "LB RB", "Class", ""], ["LEFT / RIGHT", "D-PAD", "Car", ""], TURN, MOOD, REV, ["ESC", "B", "Back", "back"]]
 
 
 func opened() -> void:
@@ -19,6 +19,9 @@ func opened() -> void:
 	if rival >= Catalog.size(): rival = -1
 	if game.garage_id not in shown(): filter = "all"
 	room().refresh()
+	# Cars bought elsewhere count as well.
+	var bonuses := Trade.collect(game.profile)
+	if not bonuses.is_empty(): game.toast(bonuses[-1], 3.4)
 
 
 func shown() -> Array[int]:
@@ -44,13 +47,12 @@ func build() -> void:
 	row("car", "Vehicle", 190, true, 48)
 	var label: String = "Buy     /     " + p.money(Catalog.DATA[id].price)
 	if car().owned: label = "Your current car" if p.active == id else "Drive this car"
-	elif sure == "deal": label = "Press again to pay " + p.money(Catalog.DATA[id].price)
 	row("deal", label, 250, false, 46)
 	row("test", "Test drive     /     free", 304, false, 40)
 	if car().owned:
 		var refusal := Trade.refusal(p, id)
 		var offer := Trade.resale(p, id)
-		row("sell", refusal if not refusal.is_empty() else ("Press again to sell for " if sure == "sell" else "Sell     /     ") + p.money(offer), 350, false, 40)
+		row("sell", refusal if not refusal.is_empty() else "Sell     /     " + p.money(offer), 350, false, 40)
 	row("compare", "Compare with", 408, true, 40)
 	row("favourite", "Remove from favourites" if Catalog.DATA[id].id in Trade.favourites(p) else "Add to favourites", 454, false, 40)
 	row("page:customize", "Customize", 512, false, 40, 1)
@@ -67,7 +69,6 @@ func value(key: String) -> String:
 
 
 func activate(key: String, direction: int) -> bool:
-	if key != sure: sure = ""
 	var id: int = game.garage_id
 	match key:
 		"filter": _filter(direction)
@@ -97,17 +98,9 @@ func _browse(direction: int) -> void:
 	room().show_car(list[posmod(list.find(game.garage_id) + direction, list.size())])
 
 
-func input(event: InputEvent) -> bool:
-	var code := 0
-	if event is InputEventKey and event.pressed: code = event.keycode
-	elif event is InputEventJoypadButton and event.pressed:
-		code = {JOY_BUTTON_LEFT_SHOULDER: KEY_Q, JOY_BUTTON_RIGHT_SHOULDER: KEY_E}.get(event.button_index, 0)
-	if code in [KEY_Q, KEY_E]:
-		sure = ""
-		_filter(-1 if code == KEY_Q else 1)
-		ui._refresh_page()
-		return true
-	return super(event)
+func tab(step: int) -> bool:
+	_filter(step)
+	return true
 
 
 func _buy() -> void:
@@ -119,7 +112,11 @@ func _buy() -> void:
 			game.toast(Catalog.DATA[id].title + " is ready to drive")
 		return
 	if p.credits < Catalog.DATA[id].price: return reject(p.money(Catalog.DATA[id].price - p.credits) + " short")
-	if not confirm("deal"): return
+	ask("Buy the %s?" % Catalog.DATA[id].title, Catalog.DATA[id].price, _pay.bind(id))
+
+
+func _pay(id: int) -> void:
+	var p = game.profile
 	var problem := Trade.buy(p, id)
 	if not problem.is_empty(): return reject(problem)
 	game.effects.cue("cash")
@@ -132,11 +129,15 @@ func _sell() -> void:
 	var id: int = game.garage_id
 	var refusal := Trade.refusal(game.profile, id)
 	if not refusal.is_empty(): return reject(refusal)
-	if not confirm("sell"): return
+	ui.confirm("Sell the %s?" % Catalog.DATA[id].title, "The dealer pays %s, with every part and all the work on it." % game.profile.money(Trade.resale(game.profile, id)), "Sell", _hand_over.bind(id))
+
+
+func _hand_over(id: int) -> void:
 	var got := Trade.sell(game.profile, id)
 	game.effects.cue("cash")
 	game.toast("%s sold   /   +%s" % [Catalog.DATA[id].title, game.profile.money(got)], 3.0)
 	room().refresh()
+	ui._refresh_page()
 
 
 func draw() -> void:

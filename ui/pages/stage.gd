@@ -6,6 +6,9 @@ const Catalog = preload("res://vehicles/catalog.gd")
 const Dress = preload("res://vehicles/customization.gd")
 const Tuning = preload("res://vehicles/tuning.gd")
 const Trade = preload("res://vehicles/dealership.gd")
+const TURN := ["DRAG", "RS", "Turn", ""]
+const MOOD := ["Y", "Y", "Lighting", ""]
+const REV := ["V", "R3", "Engine", ""]
 const LEFT := 70
 const WIDE := 477
 ## key, label, unit, value of an empty bar, value of a full bar
@@ -19,7 +22,6 @@ const BARS := [
 	["mass", "WEIGHT", "KG", 2300.0, 600.0],
 ]
 
-var sure := "" # row waiting for its second press
 var _dragging := false
 
 
@@ -31,22 +33,28 @@ func car() -> Dictionary:
 
 
 func opened() -> void:
-	sure = ""
 	_dragging = false
 
 
 ## A row in the left column; column 0 is full width, 1 and 2 are its halves.
-func row(key: String, text: String, y: int, adjustable: bool = false, height: int = 34, column: int = 0) -> void:
-	ui._add(key, text, y, height, WIDE if column == 0 else 234, adjustable)
-	if column == 2: ui.panel[-1].rect.position.x = LEFT + 243
+func row(key: String, text: String, y: int, adjustable: bool = false, height: int = 34, column: int = 0) -> Dictionary:
+	var out: Dictionary = ui._add(key, text, y, height, WIDE if column == 0 else 234, adjustable)
+	if column == 2: out.rect.position.x = LEFT + 243
+	return out
 
 
-func confirm(key: String) -> bool:
-	if sure == key:
-		sure = ""
-		return true
-	sure = key
-	return false
+## Ask before spending. Free changes are made at once.
+func ask(title_text: String, price: int, action: Callable) -> void:
+	if price <= 0:
+		action.call()
+		return
+	ui.confirm(title_text, "%s of your %s." % [game.profile.money(price), game.profile.money(game.profile.credits)], "Pay", func():
+		action.call()
+		ui._refresh_page())
+
+
+func extra(button: String) -> void:
+	if button == "Y": game.toast("Lighting: " + room().next_mood(), 1.4)
 
 
 ## Links between these pages. Returning to one already visited unwinds the way back.
@@ -59,7 +67,6 @@ func link(key: String) -> bool:
 
 
 func reject(text: String) -> void:
-	sure = ""
 	game.toast(text, 2.6)
 	game.effects.cue("tick")
 
@@ -82,13 +89,12 @@ func input(event: InputEvent) -> bool:
 	var code := 0
 	if event is InputEventKey and event.pressed: code = event.keycode
 	elif event is InputEventJoypadButton and event.pressed:
-		code = {JOY_BUTTON_Y: KEY_L, JOY_BUTTON_X: KEY_V, JOY_BUTTON_RIGHT_STICK: KEY_B}.get(event.button_index, 0)
+		code = {JOY_BUTTON_RIGHT_STICK: KEY_V}.get(event.button_index, 0)
 	match code:
 		KEY_COMMA: room().orbit(Vector2(-0.16, 0))
 		KEY_PERIOD: room().orbit(Vector2(0.16, 0))
-		KEY_PAGEUP: room().zoom(-0.4)
-		KEY_PAGEDOWN: room().zoom(0.4)
-		KEY_L: game.toast("Lighting: " + room().next_mood(), 1.4)
+		KEY_EQUAL, KEY_PLUS, KEY_KP_ADD: room().zoom(-0.4)
+		KEY_MINUS, KEY_KP_SUBTRACT: room().zoom(0.4)
 		KEY_V: room().rev_engine()
 		_: return false
 	return true

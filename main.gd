@@ -104,7 +104,7 @@ func _ready() -> void:
 	headlights.rotation.x = -.12
 	headlights.spot_range = 41.0
 	headlights.spot_angle = 34
-	headlights.spot_attenuation = 1.4
+	headlights.spot_attenuation = .8
 	headlights.light_color = Color("ffefda")
 	headlights.shadow_enabled = false
 	player.add_child(headlights)
@@ -659,9 +659,9 @@ func _process(dt: float) -> void:
 	message_time = maxf(0.0,message_time-dt)
 	var lights = (climate.night>.05 or climate.wet>0 or game_state in ["menu","garage"]) if lights_override<0 else lights_override==1
 	headlights.visible = lights
-	headlights.light_energy = 3.8
+	headlights.light_energy = 70.0
 	brake_light.visible = player.braking or climate.night>.20
-	brake_light.light_energy = 1.45 if player.braking else .42
+	brake_light.light_energy = 5.0 if player.braking else 1.2
 	cars.suspend(body,player.sim.pitch,player.sim.roll,player.sim.heave)
 	cars.animate(body,player.spin,player.steer_angle,player.braking,lights,-1.0,player.boosting)
 	if game_state in ["menu","garage","events","career"] or (game_state in ["settings","controls"] and last_page == "menu"):

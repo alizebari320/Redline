@@ -274,10 +274,10 @@ static func _fit_wheels(body: Node3D, id: int, car: Dictionary, look: Dictionary
 			hub = Node3D.new()
 			hub.name = "Hub%d" % i
 			body.add_child(hub)
-			hub.position = wheel.position
-			hub.set_meta("home", wheel.position)
+			# It pivots where the tyre meets the road.
+			hub.set_meta("home", wheel.position * Vector3(1, 0, 1))
 			wheel.reparent(hub, false)
-			wheel.position = Vector3.ZERO
+			wheel.position = Vector3(0, wheel.position.y, 0)
 		hub.position = hub.get_meta("home") + Vector3(side * push, 0, 0)
 		hub.rotation.z = side * -lean
 

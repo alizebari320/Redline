@@ -152,6 +152,12 @@ void fragment() {
 	shadow.scale = Vector3(width*1.33, 1.0, length*1.10)
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+## Body of a catalog vehicle. Model 5 is the patrol car, so ids and models differ.
+static func model(id: int) -> int:
+	var list: Array = load("res://vehicles/catalog.gd").DATA
+	return list[clampi(id, 0, list.size() - 1)].model
+
+
 static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, detail: bool = true, bare: bool = false) -> Node3D:
 	if id > 5: return load("res://vehicles/bodies/factory.gd").build(id - 6, paint, wheel, wing, detail, bare)
 	id = clampi(id, 0, 5)
