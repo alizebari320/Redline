@@ -79,6 +79,16 @@ func _prism(center: Vector3, x: Vector3, y: Vector3, z: Vector3, tint: Color) ->
 func submit(mesh: ArrayMesh, material: Material, textured: bool = false) -> void:
 	if _vertices.is_empty():
 		return
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface(textured))
+	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+
+
+func is_empty() -> bool:
+	return _vertices.is_empty()
+
+
+## Arrays for ArrayMesh.add_surface_from_arrays. May run on a worker thread.
+func surface(textured: bool = false) -> Array:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _vertices
@@ -92,5 +102,4 @@ func submit(mesh: ArrayMesh, material: Material, textured: bool = false) -> void
 			var p := _vertices[k]
 			uv[k] = Vector2(p.x, p.z) / 6.4
 		arrays[Mesh.ARRAY_TEX_UV] = uv
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+	return arrays

@@ -38,6 +38,16 @@ float lamp_light(vec3 p) {
     return texture(lamp_map, uv).r * inside.x * inside.y * lamp_power * falloff(5.5, 8.6, p.y);
 }
 
+// What a reflected ray sees of the lamps overhead. This is why wet roads and car
+// roofs carry moving points of light on every quality level and both renderers.
+float lamp_mirror(vec3 p, vec3 ray, float tightness) {
+    float rise = max(ray.y, .015);
+    vec3 at = p + ray * min((8.4 - p.y) / rise, 140.0);
+    vec2 uv = (at.xz - lamp_rect.xy) * lamp_rect.zw;
+    vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+    return pow(texture(lamp_map, uv).r * 1.32, tightness) * inside.x * inside.y * lamp_power * step(.0, ray.y);
+}
+
 // Expanding rings from rain drops, as a slope to add to an upward normal.
 vec2 rain_rings(vec2 p, float time) {
     vec2 slope = vec2(0.0);

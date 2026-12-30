@@ -1,0 +1,70 @@
+extends RefCounted
+## Small shared models drawn many times through MultiMesh. Built once.
+
+const Kit = preload("res://world/kit.gd")
+const U := Vector3.UP
+
+
+static func models(city) -> Dictionary[String, Mesh]:
+	var out: Dictionary[String, Mesh] = {}
+	# The original street lamp, palm and tree, so both parts of the map match.
+	city._lamp_model()
+	out["lamp"] = city._mesh(city._city)
+	city._palm_model()
+	out["palm"] = city._mesh(city._city)
+	city._tree_model()
+	out["tree"] = city._mesh(city._city)
+	for name: String in ["pine", "birch", "bush", "rock", "far_pine", "far_tree"]:
+		var kit := Kit.new()
+		kit.rng.seed = 5
+		Callable(new(), "_" + name).call(kit)
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, kit.take())
+		mesh.surface_set_material(0, city._city)
+		out[name] = mesh
+	return out
+
+
+func _pine(kit: Kit) -> void:
+	kit.box(U * 1.0, Vector3(0.42, 2.6, 0.42), Color("54413a"))
+	for layer in 4:
+		var y := 1.7 + layer * 2.0
+		kit.drum(U * y, 2.7 - layer * 0.56, 2.9, Color("24534a").lightened(0.035 * layer), 0.0, 0.05, 7, false)
+
+
+func _birch(kit: Kit) -> void:
+	kit.beam(Vector3.ZERO, Vector3(0.3, 5.6, 0.1), 0.3, Color("d9d6cb"))
+	_crown(kit, Vector3(0.2, 5.4, 0), 1.9, 2.7, Color("7da05a"))
+	_crown(kit, Vector3(0.7, 3.9, 0.5), 1.25, 1.5, Color("6b9152"))
+
+
+func _bush(kit: Kit) -> void:
+	_crown(kit, U * 0.55, 1.1, 0.85, Color("4d7f52"))
+	_crown(kit, Vector3(0.9, 0.4, 0.3), 0.7, 0.6, Color("5e8f58"))
+
+
+func _rock(kit: Kit) -> void:
+	_crown(kit, U * 0.5, 1.5, 1.1, Color("717781"), 5)
+	_crown(kit, Vector3(1.4, 0.2, 0.6), 0.8, 0.6, Color("7d8087"), 5)
+
+
+func _far_pine(kit: Kit) -> void:
+	kit.drum(U * 0.6, 2.6, 8.6, Color("27564c"), 0.0, 0.05, 5, false)
+
+
+func _far_tree(kit: Kit) -> void:
+	_crown(kit, U * 4.6, 2.7, 2.9, Color("3e8060"), 5)
+
+
+## Faceted ball of leaves.
+static func _crown(kit: Kit, center: Vector3, radius: float, high: float, tint: Color, steps := 7) -> void:
+	for i in steps:
+		var a := TAU * i / steps
+		var b := TAU * (i + 1) / steps
+		var u := Vector3(cos(a), 0, -sin(a)) * radius
+		var v := Vector3(cos(b), 0, -sin(b)) * radius
+		var low := center - U * high * 0.35
+		var top := center + U * high * 0.45
+		kit.tri(center - U * high * 0.8, low + u, low + v, tint.darkened(0.25))
+		kit.quad(low + u, top + u * 0.78, top + v * 0.78, low + v, tint)
+		kit.tri(top + u * 0.78, center + U * high, top + v * 0.78, tint.lightened(0.12))

@@ -40,10 +40,10 @@ const LOOKS := [
 	[-1.00, "050a1d", "182a4e", "000000", "a9c6ff", 0.42, 1.00, 1.18],
 	[-0.42, "060c22", "1c3056", "000000", "a9c6ff", 0.40, 1.00, 1.18],
 	[-0.21, "11225c", "5b6ca8", "8a4a4c", "a9b8ff", 0.02, 1.10, 1.14],
-	[-0.03, "2c4a92", "e08c70", "f58a4a", "ff9c62", 1.75, 0.95, 1.02],
-	[0.16, "3a74b8", "eec39a", "dc9a5a", "ffc78e", 2.35, 0.85, 0.94],
-	[0.42, "1f62b8", "9cc6e6", "6c645a", "fff0de", 2.75, 0.80, 0.88],
-	[1.01, "1656ac", "9ccbea", "5c5c58", "fff6ec", 3.00, 0.80, 0.86],
+	[-0.03, "2c4a92", "e08c70", "f58a4a", "ffab7a", 1.70, 0.80, 1.02],
+	[0.16, "3a74b8", "eec39a", "dc9a5a", "ffc78e", 2.35, 0.62, 0.90],
+	[0.42, "1f62b8", "9cc6e6", "6c645a", "fff0de", 2.75, 0.52, 0.78],
+	[1.01, "1656ac", "9ccbea", "5c5c58", "fff6ec", 2.90, 0.48, 0.70],
 ]
 
 var night = 0.15
@@ -110,9 +110,6 @@ func setup(road_network, downtown) -> void:
 	atmosphere.fog_sun_scatter = 0.05
 	atmosphere.tonemap_mode = Environment.TONE_MAPPER_AGX
 	atmosphere.tonemap_agx_contrast = 1.45
-	atmosphere.adjustment_enabled = true
-	atmosphere.glow_enabled = true
-	atmosphere.glow_intensity = 0.25
 	atmosphere.adjustment_saturation = 1.25
 	atmosphere.adjustment_contrast = 1.04
 	var env := WorldEnvironment.new()
@@ -379,7 +376,8 @@ func _refresh(rebuild_sky: bool) -> void:
 	dome_material.set_shader_parameter("density", 0.35 + 0.65 * over)
 	var ground := horizon.lerp(Color(0.10, 0.10, 0.11) * maxf(0.06, energy * 0.8), 0.72) * 0.6
 	if rebuild_sky:
-		sky_material.set_shader_parameter("zenith", _v(zenith))
+		# Real shade is far less blue than the zenith: streets and haze add neutral light.
+		sky_material.set_shader_parameter("zenith", _v(zenith.lerp(Color(1, 1, 1) * zenith.get_luminance() * 1.3, 0.45 * (1.0 - night))))
 		sky_material.set_shader_parameter("horizon", _v(horizon))
 		sky_material.set_shader_parameter("glow", _v(glow))
 		sky_material.set_shader_parameter("sun_direction", sun)
@@ -388,7 +386,8 @@ func _refresh(rebuild_sky: bool) -> void:
 	# At night a little flat blue keeps unlit corners readable.
 	atmosphere.ambient_light_color = Color(0.34, 0.45, 0.80)
 	atmosphere.ambient_light_sky_contribution = 1.0 - 0.13 * night
-	atmosphere.ambient_light_energy = ambient * (1.0 + 0.12 * over)
+	# Low cloud over a lit city throws its light back down.
+	atmosphere.ambient_light_energy = ambient * (1.0 + 0.12 * over + 0.9 * over * night)
 	atmosphere.tonemap_exposure = lerpf(a[7], b[7], t) * brightness * (1.0 + 0.16 * over * (1.0 - night))
 	var air := horizon.lerp(zenith, 0.30 + 0.25 * over)
 	air = air.lerp(Color(1, 1, 1) * air.get_luminance(), 0.55 * over) * (1.0 - 0.18 * over)
@@ -403,6 +402,7 @@ func _refresh(rebuild_sky: bool) -> void:
 		atmosphere.volumetric_fog_ambient_inject = 0.7
 	key.light_color = light.linear_to_srgb()
 	key.light_energy = energy
+	key.light_specular = 1.0 - over
 	key.visible = energy > 0.012
 	key.shadow_opacity = 1.0 - 0.7 * over
 	var from := moon if moonlit else sun
