@@ -153,7 +153,7 @@ func activate(key: String, direction: int) -> bool:
 		"leave":
 			game.module("online").leave()
 			game.back_to_menu()
-			game.command("page:online")
+			game.command("page:multiplayer")
 		_: return false
 	return true
 

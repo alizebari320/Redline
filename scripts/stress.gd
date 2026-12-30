@@ -170,6 +170,7 @@ func workshop() -> void:
 		await seconds(0.1)
 	game.command("back")
 	for page: String in load("res://ui/pages.gd").TABLE:
+		if page == "result": continue # only exists after a race
 		game.command("page:" + page)
 		await seconds(0.1)
 		game.back_to_menu()
@@ -177,7 +178,7 @@ func workshop() -> void:
 	# Save, load, and compare.
 	game._save()
 	var again = load("res://profile.gd").new()
-	again.load_file()
+	again.restore()
 	if again.credits != game.profile.credits or again.active != game.profile.active: problem("the saved profile differs")
 	count("saves")
 
