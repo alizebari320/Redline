@@ -963,3 +963,24 @@ func shot_compare() -> void:
 		await still(Vector2(-476.5, 265), 0)
 		await snap("compare-%d" % level)
 
+
+## Works from the driver's seat, a crash on the shoulder, and a camera going off.
+func _roadside(time: int) -> void:
+	await roam(time, 0, int(OS.get_environment("SHOT_GRAPHICS")) if OS.has_environment("SHOT_GRAPHICS") else 2)
+	var label := "night" if time == 2 else "day"
+	var side = game.module("roadside")
+	var site = side.works.sites[2]
+	var spot: Array = side.works.at(site, -26.0, -7.0)
+	await road("works-" + label, spot[0], atan2(-spot[1].x, -spot[1].y), 40)
+	for near in game.traffic.network.sites_near(site.zone.pos, 400.0):
+		var place: Dictionary = side.incidents.shoulder(near.lane, near.distance)
+		if place.is_empty(): continue
+		side.incidents.place(place, "crash")
+		side._share()
+		await road("crash-" + label, place.pos + place.way * -31.0 + Vector2(place.way.y, -place.way.x) * 3.5, atan2(-place.way.x, -place.way.y), 40)
+		break
+	var view: Dictionary = side.cameras.spots.northgate
+	await road("camera-" + label, view.pos + view.way * 18.0 + Vector2(-view.way.y, view.way.x) * 7.0, atan2(view.way.x, view.way.y), 10)
+
+func shot_roadside() -> void: await _roadside(1)
+func shot_roadsiden() -> void: await _roadside(2)

@@ -139,6 +139,28 @@ func civilians() -> Array:
 	return _traffic
 
 
+## Works, breakdowns and the like (world/road_zone.gd), and the vehicles standing there.
+var zones: Array = []
+var parked: Array = []
+var network: Network:
+	get: return _network
+
+
+## Take over the zones. Anyone standing in a lane that has just been shut leaves.
+func set_zones(list: Array) -> void:
+	zones = list
+	for car in _traffic:
+		if car.pos.is_finite() and _shut(car.road, car.distance, 6.0):
+			_recycle(car)
+
+
+func _shut(lane: Network.Lane, s: float, room: float) -> bool:
+	for zone in zones:
+		if zone.shuts(lane, s, room):
+			return true
+	return false
+
+
 ## Direction with a green light: 0 north/south, 1 east/west, -1 none.
 func signal_axis() -> int:
 	return _signal_axis
@@ -289,14 +311,14 @@ func _spawn(car: Driver, seed_index: int) -> void:
 			var score := aim.distance_squared_to(site.pos)
 			if seed_index == 0 and site.lane.entry.dot(forward) > 0.0:
 				score += 500.0
-			if score < best and _room(site.pos):
+			if score < best and _room(site.pos) and not _shut(site.lane, site.distance, 60.0):
 				spot = site
 				best = score
 	if spot == null and not choices.is_empty():
 		var start := _random.randi_range(0, choices.size() - 1)
 		for i in choices.size():
 			var candidate := choices[(start + i) % choices.size()]
-			if _room(candidate.pos):
+			if _room(candidate.pos) and not _shut(candidate.lane, candidate.distance, 60.0):
 				spot = candidate
 				break
 	if spot == null and seed_index < 0 and not _ring.is_empty():
@@ -313,6 +335,8 @@ func _spawn(car: Driver, seed_index: int) -> void:
 	car.heading = _tangent(car.road.path, car.distance)
 	car.cruise = car.road.limit * car.mood
 	car.speed = car.cruise if car.road.control == Network.FREE else minf(car.cruise, sqrt(12.0 * maxf(0.0, car.road.length - car.distance - car.road.stop)))
+	for zone in zones:
+		car.speed = minf(car.speed, zone.pace(car.road, car.distance, car.extra))
 	car.waited = 0.0
 	car.held = 0.0
 	car.shift = 0.0
@@ -363,6 +387,8 @@ func _drive(car: Driver, dt: float) -> void:
 	var slowed := false
 	if car.road.link >= 0 and remaining > 0.0:
 		desired = minf(desired, Manners.along(car.road.pace, car.distance + car.speed * 0.35))
+	for zone in zones:
+		desired = minf(desired, zone.pace(car.road, car.distance, car.extra))
 	if remaining < 40.0 + car.speed:
 		if car.road.exit.dot(car.next.entry) < 0.86:
 			var corner := 7.5 if car.road.outer else 10.5
@@ -493,20 +519,27 @@ func _consider_lanes(car: Driver, dt: float, slowed: bool, remaining: float) -> 
 	if car.shift != 0.0:
 		car.indicator = -1 if car.shift > 0.0 else 1
 		return
+	var ending := false
+	for zone in zones:
+		ending = ending or zone.ends(car.road, car.distance)
 	if remaining < 45.0 + car.speed * 1.2:
 		if remaining < 55.0 and (car.road.control != Network.FREE or car.road.outer and car.next.kind == Plan.RAMP):
 			car.indicator = car.turning if car.next.kind != Plan.RAMP else 1
 		return
-	if car.road.left < 0 and car.road.right < 0 or car.speed < 5.0:
+	if car.road.left < 0 and car.road.right < 0 or car.speed < 5.0 and not ending:
 		return
 	var dir := 0
-	if car.held > 2.6 - car.mood:
+	if ending or car.held > 2.6 - car.mood:
 		dir = -1 if car.road.left >= 0 else 1
 	elif car.held <= 0.0 and car.road.right >= 0 and _random.randf() < dt * 0.05:
 		dir = 1
 	if dir == 0:
 		return
 	var lane := Manners.beside(car, _network, dir)
+	if ending:
+		car.indicator = dir
+	elif lane != null and _shut(lane, car.distance, 190.0):
+		return
 	if lane == null or not Manners.open_lane(car, lane, _traffic, _player):
 		return
 	var from := car.pos

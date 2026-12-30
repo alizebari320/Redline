@@ -5,7 +5,7 @@ const MapArt = preload("res://ui/map_art.gd")
 const AREA := Rect2(470, 105, 732, 535)
 const PLACES := [["Harborfront", Vector2(-480, 240)], ["City center", Vector2.ZERO], ["North pass", Vector2.INF], ["East end", Vector2(480, 0)], ["South coast", Vector2(0, 480)]]
 const Places = preload("res://world/places.gd")
-const KIND_TINT := {"dealer": "red", "poi": "white", "fuel": "gold", "repair": "ice", "garage": "ice", "business": "gold"}
+const KIND_TINT := {"dealer": "red", "poi": "white", "fuel": "gold", "repair": "ice", "garage": "ice", "business": "gold", "camera": "white", "works": "gold"}
 
 var _zoom := 1.0
 var _center := Vector2.ZERO
@@ -177,6 +177,8 @@ func draw() -> void:
 	if condition: condition.hud(state)
 	var estate = game.module("estate")
 	if estate and game.mode == "free": state.places = state.get("places", []) + estate.places()
+	var roadside = game.module("roadside")
+	if roadside and not activity: state.places = state.get("places", []) + roadside.places()
 	if activity and activity.has_method("hud"): activity.hud(state)
 	else: state.places = state.get("places", []) + Places.LIST
 	for place: Variant in state.get("places", []):

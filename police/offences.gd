@@ -93,6 +93,15 @@ func crash(closing: float, witnessed: bool, rate: float, public: bool) -> void:
 	notice += clampf(closing / 65.0, 0.28, 0.58) * rate * (1.35 if witnessed else 1.0)
 
 
+## A photograph from the roadside. Several in a short time add up, but it takes a
+## patrol or another offence to start a pursuit.
+func camera(kph: float, limit: float, rate: float) -> void:
+	if rate <= 0.0:
+		return
+	latest = "speed camera"
+	notice = maxf(notice, minf(0.9, notice + clampf((kph - limit) / limit * 0.5, 0.12, 0.45) * rate))
+
+
 ## Hitting a police car settles it.
 func ram(closing: float) -> void:
 	latest = "ramming"
