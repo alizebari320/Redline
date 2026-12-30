@@ -13,6 +13,8 @@ const LIST := [
 	"res://audio/radio.gd",
 	"res://audio/soundscape.gd",
 	"res://ui/coach.gd",
+	"res://ui/guide.gd",
+	"res://ui/screen.gd",
 	"res://missions/career.gd", # last: settles results after the car has stored its wear
 	"res://net/online.gd",
 ]
