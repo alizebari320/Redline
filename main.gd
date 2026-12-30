@@ -360,6 +360,10 @@ func garage_action(key: String, direction: int) -> void:
 		return
 	if key == "buy":
 		var owned = choice.owned
+		var crowded: String = "" if owned else module("showroom").crowded()
+		if not crowded.is_empty():
+			toast(crowded)
+			return
 		if not profile.buy_or_select(garage_id):
 			toast("Earn more credits in Events or Career")
 			return

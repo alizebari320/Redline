@@ -1,6 +1,7 @@
 extends "res://vehicles/bodies/coach.gd"
 ## Lamps, grilles, trim and accessories of each model in designs.gd.
 
+const MARKER := Color(1.0, 0.62, 0.42) # roof lamps: paler than AMBER, which lights.gd uses as indicators
 const Designs = preload("res://vehicles/bodies/designs.gd")
 
 ## Where each model carries its number plates: [y, x, width, end, lift]. Filled
@@ -343,7 +344,7 @@ func _harrow_packhorse(s: float) -> void:
 func _whole_harrow_packhorse(wing: bool) -> void:
 	box(Vector3(0, 1.0, 0.92), Vector3(1.62, 0.34, 0.34), Color("3a424e"), METAL)
 	if not detail: return
-	for x in [-0.46, -0.23, 0.0, 0.23, 0.46]: box(Vector3(x, _on_roof(x, -0.28) + 0.012, -0.28), Vector3(0.10, 0.030, 0.05), AMBER, LED)
+	for x in [-0.46, -0.23, 0.0, 0.23, 0.46]: box(Vector3(x, _on_roof(x, -0.28) + 0.012, -0.28), Vector3(0.10, 0.030, 0.05), MARKER, LED)
 	badge(0.832, -1, 0.036)
 	letters("HARROW", face(1, 0, 0.93, 0.012), X, Y, 1.02, 0.15, INK, MATTE, 0.20)
 	bar(1, 1, 0.0, 0.10, 1.06, 1.06, 0.035, 0.02, INK)
@@ -621,7 +622,7 @@ func _veldt_kestrel(s: float) -> void:
 	zone = 0.0
 	slab(-1, s, [0.52, 0.66, 0.86, 0.71, 0.84, 0.50, 0.58, 0.46], 0.006, LINER)
 	slab(1, s, [0, 0.955, 0.88, 0.955, 0.86, 0.845, 0, 0.845], 0.006, LINER, MATTE, 5)
-	slab(1, s, [0, 0.935, 0.865, 0.935, 0.86, 0.905, 0, 0.905], 0.014, LENS, TAIL, 5)
+	slab(1, s, [0, 0.935, 0.865, 0.935, 0.86, 0.905, 0, 0.905], 0.014 if detail else 0.055, LENS, TAIL, 5)
 	for axle in [front, rear]: arch_lip(s, axle, 0.075, 0.030, CARBON, MATTE)
 	flank(s, [front + 0.47, 0.46, rear - 0.47, 0.46, rear - 0.47, 0.285, front + 0.47, 0.285], 0.016, CARBON, MATTE, 4)
 	if not detail: return

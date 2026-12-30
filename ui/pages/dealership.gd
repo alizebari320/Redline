@@ -111,13 +111,15 @@ func _buy() -> void:
 			p.buy_or_select(id)
 			game.toast(Catalog.DATA[id].title + " is ready to drive")
 		return
+	var crowded: String = room().crowded()
+	if not crowded.is_empty(): return reject(crowded)
 	if p.credits < Catalog.DATA[id].price: return reject(p.money(Catalog.DATA[id].price - p.credits) + " short")
 	ask("Buy the %s?" % Catalog.DATA[id].title, Catalog.DATA[id].price, _pay.bind(id))
 
 
 func _pay(id: int) -> void:
 	var p = game.profile
-	var problem := Trade.buy(p, id)
+	var problem := Trade.buy(p, id, room().spaces())
 	if not problem.is_empty(): return reject(problem)
 	game.effects.cue("cash")
 	var bonuses := Trade.collect(p)

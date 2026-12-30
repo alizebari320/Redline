@@ -35,9 +35,19 @@ static func classes(profile) -> int:
 
 
 ## "" when the car was bought, otherwise the reason it was not.
-static func buy(profile, id: int) -> String:
+## spaces is the room in the driver's garages; below zero there is no limit.
+static func full(profile, spaces: int) -> String:
+	if spaces < 0: return ""
+	var parked := 0
+	for car: Dictionary in profile.cars: parked += int(car.owned)
+	return "Your garages are full: %d of %d spaces. Sell a car or buy a garage" % [parked, spaces] if parked >= spaces else ""
+
+
+static func buy(profile, id: int, spaces: int = -1) -> String:
 	if id < 0 or id >= Catalog.size(): return "Unknown car"
 	if profile.cars[id].owned: return "You already own this car"
+	var crowded := full(profile, spaces)
+	if not crowded.is_empty(): return crowded
 	var price: int = Catalog.DATA[id].price
 	if profile.credits < price: return "%s short" % profile.money(price - profile.credits)
 	profile.buy_or_select(id)
