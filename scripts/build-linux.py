@@ -225,6 +225,8 @@ def build(work):
         (portable / filename).chmod(0o755)
     if shutil.which("desktop-file-validate"):
         subprocess.run(["desktop-file-validate", portable / desktop], env=env, check=True)
+    if shutil.which("appstreamcli"):
+        subprocess.run(["appstreamcli", "validate", "--no-net", portable / metadata], env=env, check=True)
     print("Creating portable archive...", flush=True)
     pack(portable, output / f"{NAME}.tar.gz")
     pack(server, output / f"{SERVER}.tar.gz")
