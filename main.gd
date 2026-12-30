@@ -325,9 +325,9 @@ func start_mode(next: String, contract: bool = false) -> void:
 	hud_enabled = true
 	countdown = 0.0 if mode == "free" else 3.0
 	_screen("drive" if mode=="free" else "countdown")
-	if mode == "free":
+	if mode == "free" and not Actions.touch:
 		toast("RT / LT  •  Drive     A  •  Drift     X  •  Nitro" if using_pad else "WASD  •  Drive     SPACE  •  Drift     SHIFT  •  Nitro",4.2)
-	else: effects.cue("tick")
+	elif mode != "free": effects.cue("tick")
 	_update_hud()
 
 func pause_drive() -> void:

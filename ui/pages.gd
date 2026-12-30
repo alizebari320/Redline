@@ -24,6 +24,7 @@ const TABLE := {
 	"online_host": "res://ui/pages/online_host.gd",
 	"lobby": "res://ui/pages/lobby.gd",
 	"estate": "res://ui/pages/estate.gd",
+	"touch_layout": "res://ui/pages/touch_layout.gd",
 }
 ## Pages by other systems that the main menu offers once they exist: [name, title].
 const EXTRAS := [["dealership", "Dealership"], ["multiplayer", "Online"], ["replays", "Replays"]]

@@ -39,6 +39,12 @@ const TABLE := {
 ## Keys that menus and the window rely on, so they cannot be reassigned.
 const RESERVED := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F11, KEY_F12]
 const DEADZONES := [0.05, 0.09, 0.13, 0.18, 0.25]
+## What prompts call the buttons on the screen.
+const TOUCH_NAMES := {"throttle": "Gas", "steer_left": "the left arrow", "steer_right": "the right arrow", "handbrake": "Drift", "interact": "Use",
+	"radio": "Radio, behind the three dots,", "reset": "The round arrow", "map": "The map button", "shift_up": "the upper arrow", "shift_down": "the lower arrow"}
+
+## The touch buttons are in use, see mobile/touch.gd.
+static var touch := false
 
 
 static func install(bindings: Dictionary = {}, deadzone: int = 2) -> void:
@@ -133,6 +139,8 @@ static func _assign(action: String, slot: String, code: int, bindings: Dictionar
 
 
 static func key_name(action: String, bindings: Dictionary) -> String:
+	if touch:
+		return TOUCH_NAMES.get(action, TABLE[action][0].get_slice(" / ", 0))
 	var names: Array = keys(action, bindings).map(func(code): return OS.get_keycode_string(code) if code > 0 else "--")
 	return " / ".join(names)
 
