@@ -115,6 +115,8 @@ func hud(state: Dictionary) -> void:
 	if game.player.sim.gearbox == 2:
 		state.clutch = Input.get_action_strength("clutch")
 	# Key reminders fade once the car is moving.
-	state.keys = settings.hints == 1 and (_moving < 20.0 or _still > 4.0)
+	state.keys = settings.hints == 1 and (_moving < 20.0 or _still > 4.0) and not game.interface.touch
+	var buttons = game.module("touch")
+	if buttons and buttons.active(): state.occupied = buttons.occupied()
 	if not _tip.is_empty():
 		state.tip = text(_tip)
