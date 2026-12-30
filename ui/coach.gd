@@ -20,6 +20,13 @@ const TIPS := {
 	"gates": ["Drive through the lit gates. The arrow shows the next turn.", 7.0],
 	"radio": ["{radio} changes the radio station.", 5.0],
 }
+## Tips that do more than name a key while playing by touch.
+const TOUCH_TIPS := {
+	"drive": "Hold GAS to accelerate and BRAKE to stop. Steer with the arrows on the left.",
+	"tilt": "Hold GAS to accelerate and BRAKE to stop. Steer by turning the phone.",
+	"map": "PAUSE, then Map, sets a destination. Follow the blue line.",
+	"stuck": "RESET puts the car back on the road.",
+}
 const GAP := 5.0
 
 var _tip := ""
@@ -88,10 +95,10 @@ func drive_step(dt: float) -> void:
 
 func text(id: String) -> String:
 	var line: String = TIPS[id][0]
-	var bindings: Dictionary = game.profile.record("bindings")
+	if game.interface.touch: line = TOUCH_TIPS.get("tilt" if id == "drive" and game.profile.settings.touch_steering == 1 else id, line)
 	for name: String in Actions.TABLE:
 		if line.contains("{" + name + "}"):
-			var key: String = Actions.pad_name(name, bindings) if game.using_pad else Actions.key_name(name, bindings)
+			var key: String = game.interface.action_name(name)
 			line = line.replace("{" + name + "}", key.get_slice(" / ", 0).to_upper())
 	return line
 

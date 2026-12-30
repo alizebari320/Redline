@@ -5,7 +5,6 @@ extends "res://core/module.gd"
 
 const Panels = preload("res://car_mesh.gd")
 const Plan = preload("res://world/plan.gd")
-const Actions = preload("res://core/input_actions.gd")
 
 ## The first one is home and free. "at" is snapped to the closest road, and the
 ## building faces it from the side "side" points to.
@@ -315,8 +314,7 @@ func hud(state: Dictionary) -> void:
 	if _roaming(): state.places = state.get("places", []) + places()
 	if not _wants() or not String(state.get("prompt", "")).is_empty(): return
 	var place := of(here)
-	var bindings: Dictionary = game.profile.record("bindings")
-	var key: String = Actions.pad_name("interact", bindings) if game.using_pad else Actions.key_name("interact", bindings)
+	var key: String = game.interface.action_name("interact")
 	if not owns(here): state.prompt = "%s   Buy %s   /   %s" % [key, place.title, game.profile.money(place.price)]
 	elif GARAGES.has(here): state.prompt = "%s   Enter %s" % [key, place.title]
 

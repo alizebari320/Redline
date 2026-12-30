@@ -8,6 +8,8 @@ const Drivers = preload("res://missions/drivers.gd")
 
 func _init() -> void:
 	large = true
+	touch_columns = 300
+	touch_top = 258
 	hints = [["ENTER", "A", "Select", ""], ["ESC", "B", "Main menu", "back"]]
 
 

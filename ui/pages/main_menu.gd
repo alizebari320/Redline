@@ -7,6 +7,7 @@ const Data = preload("res://missions/career_data.gd")
 
 func _init() -> void:
 	large = true
+	touch_columns = 365
 
 
 func build() -> void:

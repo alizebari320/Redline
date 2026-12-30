@@ -7,8 +7,8 @@ const Dress = preload("res://vehicles/customization.gd")
 const Tuning = preload("res://vehicles/tuning.gd")
 const Trade = preload("res://vehicles/dealership.gd")
 const TURN := ["DRAG", "RS", "Turn", ""]
-const MOOD := ["Y", "Y", "Lighting", ""]
-const REV := ["V", "R3", "Engine", ""]
+const MOOD := ["Y", "Y", "Lighting", "extra_Y"]
+const REV := ["V", "R3", "Engine", "extra_V"]
 const LEFT := 70
 const WIDE := 477
 ## key, label, unit, value of an empty bar, value of a full bar
@@ -55,6 +55,14 @@ func ask(title_text: String, price: int, action: Callable) -> void:
 
 func extra(button: String) -> void:
 	if button == "Y": game.toast("Lighting: " + room().next_mood(), 1.4)
+	elif button == "V": room().rev_engine()
+
+
+func pinch(at: Vector2, factor: float, _slide: Vector2) -> void:
+	if at.x > 560: room().zoom((1.0 - factor) * room().reach)
+
+
+func let_go() -> void: _dragging = false
 
 
 ## Links between these pages. Returning to one already visited unwinds the way back.

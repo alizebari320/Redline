@@ -21,7 +21,7 @@ var _dirty := false
 
 func _init() -> void:
 	title = "WORKSHOP"
-	hints = [["Q / E", "LB RB", "Parts or set-up", ""], ["LEFT / RIGHT", "D-PAD", "Adjust", ""], ["ENTER", "A", "Buy or fit", ""], TURN, REV, ["ESC", "B", "Back", "back"]]
+	hints = [["Q / E", "LB RB", "Parts or set-up", ""], ["LEFT / RIGHT", "D-PAD", "Adjust", ""], ["ENTER", "A", "Buy or fit", "choose"], TURN, REV, ["ESC", "B", "Back", "back"]]
 
 
 func opened() -> void:
@@ -130,6 +130,20 @@ func activate(key: String, direction: int) -> bool:
 	return true
 
 
+func previews(key: String) -> bool: return PART_TITLES.has(key) or key.begins_with("kit_")
+
+
+func choose(key: String) -> bool:
+	if not VARIANTS.has(key): return false
+	_purchase(key, pick[key])
+	return true
+
+
+func touch_buttons() -> Array:
+	var key: String = ui.panel[ui.focus].key if ui.focus < ui.panel.size() else ""
+	return super().filter(func(item): return item[1] != "choose" or previews(key) or VARIANTS.has(key))
+
+
 func tab(_step: int) -> bool:
 	sheet_open = not sheet_open
 	_now = {} # figures of the other tab
@@ -220,6 +234,6 @@ func _help(key: String) -> String:
 	if key.begins_with("set_"): return Tuning.SLIDERS[key.trim_prefix("set_")][7]
 	if VARIANTS.has(key):
 		var option: Dictionary = VARIANTS[key][1][pick[key]]
-		var price: String = "fitted" if sheet()[key] == pick[key] else "owned, ENTER to fit" if Tuning.has_part(car(), key, pick[key]) else game.profile.money(option.price) + ", ENTER to buy"
+		var price: String = "fitted" if sheet()[key] == pick[key] else "owned" + (", ENTER to fit" if not ui.touch else "") if Tuning.has_part(car(), key, pick[key]) else game.profile.money(option.price) + (", ENTER to buy" if not ui.touch else "")
 		return option.get("about", option.title) + "    /    " + price
 	return ""

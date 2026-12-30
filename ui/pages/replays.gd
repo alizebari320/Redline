@@ -51,7 +51,18 @@ static func _clock(seconds: float) -> String:
 
 func draw() -> void:
 	if list.is_empty():
-		ui._text(ui.body, "Press Enter while watching to save a replay here.", 72, 236, 19, ui.MUTE)
+		ui._text(ui.body, "Tap Save while watching to keep a replay here." if ui.touch else "Press Enter while watching to save a replay here.", 72, 236, 19, ui.MUTE)
+
+
+func _file() -> String:
+	return ui.panel[ui.focus].key if ui.focus < ui.panel.size() and ui.panel[ui.focus].key.begins_with("file") else ""
+
+
+func previews(key: String) -> bool: return key.begins_with("file")
+
+
+func touch_buttons() -> Array:
+	return super() + ([["Watch", "choose"], ["Delete", "delete"]] if _file() else [])
 
 
 func activate(key: String, direction: int) -> bool:
@@ -59,6 +70,14 @@ func activate(key: String, direction: int) -> bool:
 	if key == "last":
 		if not replay.can_watch() or not replay.watch():
 			game.toast("Drive first, then watch it here")
+		return true
+	if key == "delete":
+		if _file():
+			var entry := list[int(_file().substr(4))]
+			ui.confirm("Delete this replay?", "%s. This cannot be undone." % (replay.title(entry.meta) if entry.error.is_empty() else entry.error), "Delete", func():
+				replay.remove(entry.file)
+				opened()
+				ui._refresh_page())
 		return true
 	if key == "more":
 		first = posmod(first / PER_PAGE + direction, ceili(list.size() / float(PER_PAGE))) * PER_PAGE

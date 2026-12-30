@@ -13,7 +13,7 @@ var _chapter := 0
 
 func _init() -> void:
 	title = "CAREER"
-	hints = [["ENTER", "A", "Start", ""], ["Q / E", "LB RB", "Chapter", ""], ["X", "X", "Hear the story", "story"], ["ESC", "B", "Back", "back"]]
+	hints = [["ENTER", "A", "Start", "choose"], ["Q / E", "LB RB", "Chapter", ""], ["X", "X", "Hear the story", "story"], ["ESC", "B", "Back", "back"]]
 
 
 func _career():
@@ -64,6 +64,9 @@ func _tell(done: Callable) -> void:
 	ui.story(Data.CHAPTERS[_chapter].intro, done)
 
 
+func previews(key: String) -> bool: return key != "story"
+
+
 func activate(key: String, _direction: int) -> bool:
 	if key == "story":
 		_tell(func(): pass)
@@ -91,7 +94,7 @@ func input(event: InputEvent) -> bool:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var at: Vector2 = (event.position - ui.inset) / ui.unit
 		for i in Data.CHAPTERS.size():
-			if at.distance_to(_lamp(i)) < 34.0 and i != _chapter:
+			if Rect2(_lamp(i).x - 66, 142, 132, 84).has_point(at) and i != _chapter:
 				ui._tab(i - _chapter)
 				return true
 	return false

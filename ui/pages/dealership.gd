@@ -11,6 +11,7 @@ var _said := false
 
 func _init() -> void:
 	title = "DEALERSHIP"
+	touch_bottom = 612
 	hints = [["Q / E", "LB RB", "Class", ""], ["LEFT / RIGHT", "D-PAD", "Car", ""], TURN, MOOD, REV, ["ESC", "B", "Back", "back"]]
 
 

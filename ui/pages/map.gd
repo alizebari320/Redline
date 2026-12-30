@@ -19,6 +19,7 @@ func _init() -> void:
 	title = "PORT AZURE"
 	scenic = false
 	wallet = false
+	touch_bottom = 566
 
 
 func opened() -> void:
@@ -82,6 +83,15 @@ func _clamp() -> void:
 	_center = _center.clamp(_box.position, _box.end) if _zoom > 1.0 else _box.get_center()
 
 
+func pinch(at: Vector2, factor: float, slide: Vector2) -> void:
+	if not AREA.has_point(at): return
+	_center -= slide / _scale()
+	_zoom_at(at, factor)
+
+
+func let_go() -> void: _drag = Vector2.INF
+
+
 func input(event: InputEvent) -> bool:
 	if event is InputEventKey and event.pressed and event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:
 		_zoom_at(AREA.get_center(), 0.8 if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT] else 1.25)
@@ -92,7 +102,7 @@ func input(event: InputEvent) -> bool:
 	if event is InputEventMouseMotion:
 		if _drag.is_finite():
 			_moved += at.distance_to(_drag)
-			_center -= (at - _drag) / _scale()
+			if not ui.touch or _moved >= ui.SLACK: _center -= (at - _drag) / _scale()
 			_drag = at
 			_clamp()
 			return true
@@ -100,7 +110,7 @@ func input(event: InputEvent) -> bool:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and _drag.is_finite():
 			_drag = Vector2.INF
-			if _moved < 6.0 and game.mode == "free":
+			if _moved < (ui.SLACK if ui.touch else 6.0) and game.mode == "free":
 				game.set_destination(to_world(at))
 			return true
 		if not AREA.has_point(at) or not event.pressed:

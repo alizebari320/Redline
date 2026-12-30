@@ -19,6 +19,8 @@ const Actions = preload("res://core/input_actions.gd")
 const Pages = preload("res://ui/pages.gd")
 const Drivers = preload("res://missions/drivers.gd")
 const Portrait = preload("res://ui/portrait.gd")
+const Platform = preload("res://mobile/platform.gd")
+const Fingers = preload("res://ui/fingers.gd")
 ## The same roles in other colors, for the palettes in the accessibility settings.
 const PALETTES = {
 	"ice": [Color("7ff4ee"), Color("63b3ff"), Color("8ff0a4")],
@@ -31,6 +33,9 @@ const PALETTES = {
 }
 const REPEAT_FIRST = 0.38
 const REPEAT_NEXT = 0.11
+## Rows on a phone, and a finger's tremble before a touch becomes a drag.
+const ROW_TOUCH = 52.0
+const SLACK = 14.0
 
 var app
 var page = "loading"
@@ -50,6 +55,10 @@ var stick_neutral = [true, true]
 var root_page = "menu"
 ## While set, every drawn text is recorded as [text, rect] for the layout tests.
 var audit = null
+## A phone or tablet: larger rows, inside the safe area of the screen.
+var phone = false
+## The player's last input was a finger: buttons instead of key names.
+var touch = false
 
 var _pages = {}
 var _list = Vector2.ZERO # top and bottom of the scrolling part
@@ -62,6 +71,12 @@ var _age = 1.0
 var _held = 0 # key code repeated while a pad button stays down
 var _held_time = 0.0
 var _tabs: Array = []
+var _press = {} # the finger on the screen: at, last, moved, step (held arrow), scroll
+var _fling = 0.0 # list speed after a flick, units per second
+var _typing = {} # label, shown, alive: the field being typed into
+var _typed_at = -10.0
+var _fingers = Fingers.new()
+var _look_in = 0.0
 
 func _face(path: String, heavy: bool, italic: bool) -> Font:
 	if ResourceLoader.exists(path):
@@ -87,12 +102,40 @@ func setup(game) -> void:
 	vignette = GradientTexture1D.new()
 	vignette.gradient = colors
 	_layout()
+	touch = phone
 	resized.connect(_layout)
 
 func _layout() -> void:
-	unit = minf(size.x/1280,size.y/720)
-	inset = (size-Vector2(1280,720)*unit)*.5
+	phone = Platform.mobile()
+	var safe = Platform.safe_rect(size) if phone else Rect2(Vector2.ZERO,size)
+	unit = minf(safe.size.x/1280,safe.size.y/720)
+	inset = safe.position+(safe.size-Vector2(1280,720)*unit)*.5
 	if unit <= 0: unit = 1.0
+
+## Remember what the player is using. Called with every event before anything else.
+func note(event: InputEvent) -> void:
+	var now = touch
+	if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION: now = true
+	elif event is InputEventMouseButton or event is InputEventJoypadButton: now = false
+	elif event is InputEventJoypadMotion: now = touch and absf(event.axis_value) < .5
+	elif event is InputEventKey and event.pressed:
+		# The keyboard on the screen sends keys as well, and so does the back button.
+		if _typing.is_empty() and Time.get_ticks_msec()*.001-_typed_at > 1.0 and event.keycode not in [KEY_NONE,KEY_BACK,KEY_VOLUMEUP,KEY_VOLUMEDOWN,KEY_VOLUMEMUTE]: now = false
+	if now == touch: return
+	touch = now
+	_press = {}
+	if touch: app.using_pad = false
+	if visible and world_page(): _refresh_page()
+
+func world_page() -> bool:
+	return app.world_ready and custom() != null
+
+## What to press for an action: a key, a pad button or a button on the screen.
+func action_name(action: String) -> String:
+	if touch: return {"throttle":"GAS","brake":"BRAKE","steer_left":"LEFT","steer_right":"RIGHT","handbrake":"DRIFT","nitro":"NITRO","shift_up":"+",
+		"shift_down":"-","reset":"RESET","map":"MAP","interact":"USE","radio":"RADIO","pause":"PAUSE","camera":"CAMERA"}.get(action,Actions.TABLE[action][0].to_upper())
+	var bindings: Dictionary = app.profile.record("bindings")
+	return Actions.pad_name(action,bindings) if app.using_pad else Actions.key_name(action,bindings)
 
 func has_page(key: String) -> bool:
 	return Pages.TABLE.has(key)
@@ -107,6 +150,13 @@ func custom():
 	return _pages[page]
 
 func page_input(event: InputEvent) -> bool:
+	note(event)
+	if not visible: return false
+	if _type_input(event): return true
+	if _gesture(event): return true
+	if not _dialog.is_empty() or not _story.is_empty(): return false
+	# Buttons of the menu come before anything a page does with the same place.
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _on_button((event.position-inset)/unit): return false
 	if not visible or not _dialog.is_empty() or not _story.is_empty(): return false
 	var screen = custom()
 	return screen != null and screen.input(event)
@@ -118,6 +168,9 @@ func show_screen(next: String, slot: int=0) -> void:
 	_dialog = {}
 	_story = {}
 	_held = 0
+	_press = {}
+	_fling = 0.0
+	end_typing()
 	if next in ["menu","pause"]: root_page = next
 	if fresh:
 		_age = 0.0
@@ -162,8 +215,53 @@ func _build() -> void:
 	var screen = custom()
 	if screen: screen.build()
 	_listing = false
+	if phone and screen: _enlarge(screen)
 	if not panel.is_empty(): focus = clampi(focus,0,panel.size()-1)
 	_reveal()
+
+## Rows for fingers: at least 52 high, in the same order, scrolling when they do
+## not fit. Rows marked "pin" stay below the list. The footer has the way back.
+func _enlarge(screen) -> void:
+	if not screen.reflow: return
+	if panel.size() > 1: panel = panel.filter(func(row): return row.key != "back")
+	if panel.is_empty(): return
+	var top: float = screen.touch_top
+	if top <= 0.0: top = panel.reduce(func(best,row): return minf(best,row.rect.position.y),720.0)
+	var bottom: float = screen.touch_bottom
+	var pinned = _lines(panel.filter(func(row): return row.has("pin")))
+	bottom -= pinned.size()*(ROW_TOUCH+6)
+	for i in pinned.size(): _put(pinned[i],bottom+6+i*(ROW_TOUCH+6),ROW_TOUCH)
+	var rows = panel.filter(func(row): return not row.has("pin"))
+	var lines = _lines(rows)
+	_list = Vector2.ZERO
+	for row in rows: row.list = false
+	if screen.touch_columns and lines.size()*(ROW_TOUCH+6) > bottom-top+6:
+		var half = ceili(rows.size()*.5)
+		var each = minf(68,(bottom-top+6)/half)
+		for i in rows.size(): rows[i].rect = Rect2(70+(i/half)*(screen.touch_columns+10),top+(i%half)*each,screen.touch_columns,each-6)
+		return
+	var room = clampf((bottom-top+6)/maxi(1,lines.size())-6,ROW_TOUCH,58.0)
+	var y = top
+	for line in lines:
+		var h = maxf(room,58.0 if line[0].subtitle else 0.0)
+		_put(line,y,h)
+		y += h+6
+	if y-6 > bottom+1:
+		_list = Vector2(top,bottom)
+		for row in rows: row.list = true
+
+func _put(line: Array, y: float, height: float) -> void:
+	for row in line: row.rect = Rect2(row.rect.position.x,y,row.rect.size.x,height)
+
+## Rows side by side belong to one line.
+func _lines(rows: Array) -> Array:
+	var by = {}
+	for row in rows:
+		if not by.has(row.rect.position.y): by[row.rect.position.y] = []
+		by[row.rect.position.y].append(row)
+	var at = by.keys()
+	at.sort()
+	return at.map(func(y): return by[y])
 
 func _content_end() -> float:
 	var out = 0.0
@@ -187,6 +285,17 @@ func row_shown(row: Dictionary) -> bool:
 	if not row.list: return true
 	var area = row_rect(row)
 	return area.position.y >= _list.x-1.0 and area.end.y <= _list.y+1.0
+
+## A list moved by a finger can stop between two rows.
+func row_partly(row: Dictionary) -> bool:
+	var area = row_rect(row)
+	return row.list and area.end.y > _list.x+4.0 and area.position.y < _list.y-4.0
+
+## Left and right end of the arrows of an adjustable row on a phone, and their width.
+func _stepper(row: Dictionary) -> Vector3:
+	var w: float = row.rect.size.x
+	var arrow = 56.0 if w >= 400 else 42.0
+	return Vector3(row.rect.end.x-arrow*2-minf(190.0,w*.36),row.rect.end.x,arrow)
 
 # --- Text -------------------------------------------------------------------
 
@@ -282,7 +391,7 @@ func _tab_rects() -> Array:
 	var pad = minf(38.0,(_tabs[3]-total)/_tabs[0].size())
 	for title in _tabs[0]:
 		var w = bold.get_string_size(title.to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+pad
-		out.append(Rect2(x,_tabs[2],w,34))
+		out.append(Rect2(x,_tabs[2]-8,w,46) if phone else Rect2(x,_tabs[2],w,34))
 		x += w
 	return out
 
@@ -290,7 +399,7 @@ func _draw_tabs() -> void:
 	if _tabs.is_empty(): return
 	var rects = _tab_rects()
 	# The sky behind can be as bright as the letters.
-	draw_rect(Rect2(70,_tabs[2],rects[-1].end.x-70,34),Color("0b182a9c"))
+	draw_rect(Rect2(70,rects[0].position.y,rects[-1].end.x-70,rects[0].size.y),Color("0b182a9c"))
 	draw_line(Vector2(70,_tabs[2]+34),Vector2(70+_tabs[3],_tabs[2]+34),Color("718ea64a"),1)
 	for i in rects.size():
 		var area: Rect2 = rects[i]
@@ -298,13 +407,18 @@ func _draw_tabs() -> void:
 		if active:
 			draw_rect(area,Color("0b182af0"))
 			draw_rect(Rect2(area.position.x,area.end.y-3,area.size.x,3),tone("red"))
-		_text(bold,_tabs[0][i].to_upper(),area.position.x+2,area.position.y+23,17,WHITE if active else MUTE,HORIZONTAL_ALIGNMENT_CENTER,area.size.x-4)
+		_text(bold,_tabs[0][i].to_upper(),area.position.x+2,area.get_center().y+6,17,WHITE if active else MUTE,HORIZONTAL_ALIGNMENT_CENTER,area.size.x-4)
 
 # --- Drawing ----------------------------------------------------------------
 
 func _process(dt: float) -> void:
 	if app == null or not visible: return
 	_age += dt
+	_look_in -= dt
+	if phone and _look_in <= 0.0: # turning the phone around moves the camera cutout
+		_look_in = 1.0
+		_layout()
+	_finger_frame(dt)
 	if _held:
 		_held_time -= dt
 		if _held_time <= 0.0:
@@ -332,6 +446,7 @@ func _draw() -> void:
 		return
 	if page == "photo":
 		if not app.photo_info or app.saving_photo: return
+		if touch: return # replay/photo_panel.gd draws buttons
 		_footer([["DRAG","LS","Orbit",""],["SCROLL","LT RT","Zoom",""],["H","Y","Hide interface",""],["ENTER","A","Save photo",""],["P","B","Exit","back"]],"")
 		_notice()
 		return
@@ -351,13 +466,15 @@ func _draw() -> void:
 	_draw_tabs()
 	screen.draw()
 	for i in panel.size():
-		if row_shown(panel[i]): _row(i,panel[i])
+		if row_shown(panel[i]) or (phone or touch) and row_partly(panel[i]): _row(i,panel[i])
 	_scrollbar()
 	draw_set_transform(inset,0,Vector2(unit,unit))
-	_footer(screen.hints if not screen.hints.is_empty() else ([] if not screen.footer.is_empty() else _default_hints()),screen.footer)
+	if touch: _buttons(screen.touch_buttons(),screen.touch_note)
+	else: _footer(screen.hints if not screen.hints.is_empty() else ([] if not screen.footer.is_empty() else _default_hints()),screen.footer)
 	_notice()
 	if not _story.is_empty(): _draw_story(extent)
 	if not _dialog.is_empty(): _draw_dialog(extent)
+	if touch and not _typing.is_empty(): _draw_typing()
 
 func _default_hints() -> Array:
 	var out = [["ENTER","A","Select",""],["ESC","B","Back","back"]]
@@ -394,7 +511,7 @@ func _notice() -> void:
 
 ## Hints are [keyboard, gamepad, label, action when clicked]. A plain string still works.
 func _footer(list: Array, text: String) -> void:
-	draw_rect(Rect2(-inset.x/unit,660,size.x/unit,64+inset.y/unit),Color("060e1cef"))
+	draw_rect(Rect2(-inset.x/unit,660,size.x/unit,(size.y-inset.y)/unit-656),Color("060e1cef"))
 	draw_line(Vector2(70,660),Vector2(1210,660),Color("718ea64a"),1)
 	if not text.is_empty():
 		_text(bold,text,70,696,16,MUTE,HORIZONTAL_ALIGNMENT_LEFT,975)
@@ -409,6 +526,26 @@ func _footer(list: Array, text: String) -> void:
 		if hint.size() > 3 and not hint[3].is_empty(): _hints.append([Rect2(start-6,672,x-start+12,34),hint[3]])
 		x += 30
 	_right(bold,"PORT AZURE",1210,696,15,MUTE,161)
+
+## The footer for fingers: [label, row key] as buttons, the way back first.
+func _buttons(list: Array, note_text: String="") -> void:
+	draw_rect(Rect2(-inset.x/unit,656,size.x/unit,(size.y-inset.y)/unit-652),Color("060e1cef"))
+	draw_line(Vector2(70,656),Vector2(1210,656),Color("718ea64a"),1)
+	var pad = 48.0
+	var total = 0.0
+	for item in list: total += bold.get_string_size(item[0],HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+10
+	pad = clampf((1140.0-total)/maxi(1,list.size()),16.0,pad)
+	var x = 70.0
+	for item in list:
+		var w = maxf(76.0,bold.get_string_size(item[0],HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+pad)
+		var area = Rect2(x,663,w,48)
+		var back: bool = item[1] in ["back","story_skip"]
+		draw_rect(area,Color("1c2b44"))
+		draw_rect(Rect2(x,663,3,48),tone("red") if back else tone("ice"))
+		_text(bold,item[0],x+8,693,18,WHITE,HORIZONTAL_ALIGNMENT_CENTER,w-14)
+		_hints.append([area,item[1]])
+		x += w+10
+	if not note_text.is_empty() and x < 1100: _right(bold,note_text,1210,693,16,MUTE,1190-x)
 
 ## A key or pad button. Returns its width.
 func _keycap(key: String, x: float, y: float) -> float:
@@ -437,13 +574,20 @@ func _row(i: int, row: Dictionary) -> void:
 	var value = _value(row.key)
 	var title: String = row.title
 	var locked: bool = row.get("locked",false)
-	_stripe(x,y,w,h,tone("selected") if active else (Color("040a14f8") if option("contrast") else Color("0b182ae6")))
-	if active:
+	var tint_back = tone("selected") if active else (Color("040a14f8") if option("contrast") else Color("0b182ae6"))
+	if not row_shown(row): # cut at the edge of the list
+		var from = maxf(y,_list.x)
+		_stripe(x,from,w,minf(y+h,_list.y)-from,tint_back)
+		var half = 28.0 if row.subtitle else 16.0
+		if y+h*.5-half < _list.x or y+h*.5+half > _list.y: return
+	else: _stripe(x,y,w,h,tint_back)
+	if active and row_shown(row):
 		_stripe(x-7,y,4,h,WHITE)
 		_stripe(x+w+3,y,3,h,tone("red"))
 	var large = custom() != null and custom().large and not row.get("small",false)
 	var left = x+23
 	var right = x+w-20
+	if phone and row.adjustable: _arrows(row,area)
 	if row.has("medal"):
 		_medal(Vector2(x+31,y+h*.5),11,row.medal)
 		left += 30
@@ -458,21 +602,38 @@ func _row(i: int, row: Dictionary) -> void:
 	var tint = WHITE if active else (MUTE if locked else Color("dfebf6"))
 	var room = right-left-24
 	if value: room = minf(room,w*.53)
-	_text(condensed if large else bold,title.to_upper() if large else title,left,py,mini(28,int(h*.62)) if large else (20 if h >= 38 else 18),tint,HORIZONTAL_ALIGNMENT_LEFT,room)
+	if phone and row.adjustable: room = _stepper(row).x-left-8
+	_text(condensed if large else bold,title.to_upper() if large else title,left,py,mini(28,int(h*.62)) if large else (22 if h >= 50 and not row.subtitle and room > 150 else (20 if h >= 38 else 18)),tint,HORIZONTAL_ALIGNMENT_LEFT,room)
 	if row.subtitle: _text(body,row.subtitle,left,y+h*.5+18,16,WHITE if active else MUTE,HORIZONTAL_ALIGNMENT_LEFT,right-left-24)
 	if row.has("level"):
 		for k in 3:
 			var empty = INK if active else Color("7790a8")
 			_stripe(x+165+k*17,y+h*.5-4,12,8,tone("ice") if row.level>k else empty,2)
-	if value:
+	if value and phone and row.adjustable:
+		var step = _stepper(row)
+		var middle = step.y-step.x-step.z*2
+		if row.has("swatch"): draw_circle(Vector2(step.x+step.z+14,y+h*.5),10,row.swatch,true,-1.0,true)
+		_text(bold,value,step.x+step.z+(26 if row.has("swatch") else 3),y+h*.5+7,19,WHITE if active else tone("ice"),HORIZONTAL_ALIGNMENT_CENTER,middle-(28 if row.has("swatch") else 6))
+	elif value:
 		if row.has("swatch"): draw_circle(Vector2(x+w-192,y+h*.5),8.5,row.swatch,true,-1.0,true)
 		_right(bold,value,x+w-(36 if row.adjustable else 20),y+h*.5+6,19 if h >= 38 else 17,WHITE if active else tone("ice"),156 if row.has("swatch") else 176)
+	if phone and row.adjustable: return
 	if row.adjustable or (active and not value and not locked and not row.has("badge")):
 		var at = Vector2(x+w-19,y+h*.5)
 		draw_polyline(PackedVector2Array([at+Vector2(-4,-5),at+Vector2(1,0),at+Vector2(-5,5)]),WHITE,2.4,true)
 		if row.adjustable:
 			at.x = x+w-215
 			draw_polyline(PackedVector2Array([at+Vector2(4,-5),at+Vector2(-1,0),at+Vector2(4,5)]),WHITE,2.4,true)
+
+func _arrows(row: Dictionary, area: Rect2) -> void:
+	var step = _stepper(row)
+	var mid = area.get_center().y
+	for i in 2:
+		var x = step.x if i == 0 else step.y-step.z
+		draw_rect(Rect2(x,area.position.y+4,step.z-4,area.size.y-8),Color("ffffff30") if _press.get("step",0) == i*2-1 and _press.get("key","") == row.key else Color("ffffff16"))
+		var c = Vector2(x+step.z*.5-2,mid)
+		var d = 5.0*(i*2-1)
+		draw_polyline(PackedVector2Array([c+Vector2(-d,-9),c+Vector2(d,0),c+Vector2(-d,9)]),WHITE,3.0,true)
 
 func vehicle_caption() -> void:
 	var id: int = app.profile.active
@@ -500,7 +661,7 @@ func dialog_open() -> bool:
 	return not _dialog.is_empty()
 
 func _dialog_rects() -> Array:
-	return [Rect2(400,404,230,48),Rect2(650,404,230,48)]
+	return [Rect2(400,404,230,60),Rect2(650,404,230,60)] if phone else [Rect2(400,404,230,48),Rect2(650,404,230,48)]
 
 func _draw_dialog(extent: Rect2) -> void:
 	draw_rect(extent,Color("02060dc8"))
@@ -511,8 +672,8 @@ func _draw_dialog(extent: Rect2) -> void:
 	var rects = _dialog_rects()
 	for i in 2:
 		var active = _dialog.choice == i
-		_stripe(rects[i].position.x,rects[i].position.y,rects[i].size.x-9,48,tone("selected") if active else Color("16263d"))
-		_text(bold,["Cancel",_dialog.yes][i],rects[i].position.x+8,rects[i].position.y+31,20,WHITE,HORIZONTAL_ALIGNMENT_CENTER,rects[i].size.x-16)
+		_stripe(rects[i].position.x,rects[i].position.y,rects[i].size.x-9,rects[i].size.y,tone("selected") if active else Color("16263d"))
+		_text(bold,["Cancel",_dialog.yes][i],rects[i].position.x+8,rects[i].get_center().y+7,20,WHITE,HORIZONTAL_ALIGNMENT_CENTER,rects[i].size.x-16)
 
 func _close_dialog(accept: bool) -> void:
 	var action: Callable = _dialog.action
@@ -547,7 +708,8 @@ func _draw_story(extent: Rect2) -> void:
 	_para(body,text,402,520,24,WHITE,760,4)
 	_right(bold,"%d / %d" % [_story.index+1,_story.lines.size()],1170,452,16,MUTE,100)
 	_hints.clear()
-	_footer([["ENTER","A","Continue","story_next"],["ESC","B","Skip","story_skip"]],"")
+	if touch: _buttons([["Continue","story_next"],["Skip","story_skip"]])
+	else: _footer([["ENTER","A","Continue","story_next"],["ESC","B","Skip","story_skip"]],"")
 
 func _advance_story(skip: bool) -> void:
 	var line: Array = _story.lines[_story.index]
@@ -565,6 +727,13 @@ func _advance_story(skip: bool) -> void:
 # --- Input ------------------------------------------------------------------
 
 func _activate(key: String, delta: int = 1) -> void:
+	if key == "choose": # a button for what is selected
+		if panel.is_empty(): return
+		key = panel[focus].key
+		if _choose(key): return
+	if key.begins_with("extra_"):
+		if custom(): custom().extra(key.trim_prefix("extra_"))
+		return
 	if key == "back" and custom() and custom().back(): return
 	if custom() and custom().activate(key,delta):
 		app.effects.cue("select")
@@ -575,6 +744,13 @@ func _activate(key: String, delta: int = 1) -> void:
 		var before = page
 		app.command(key,delta)
 		if page == before: _refresh_page()
+
+## What Enter does on a row that the arrows only step through.
+func _choose(key: String) -> bool:
+	if not custom() or not custom().choose(key): return false
+	app.effects.cue("select")
+	_refresh_page()
+	return true
 
 ## Rebuild rows after a page changed its data, keeping the selection.
 func _refresh_page() -> void:
@@ -595,6 +771,12 @@ func _pointer(event: InputEventMouse) -> void:
 	var at: Vector2 = (event.position-inset)/unit
 	var clicked = event is InputEventMouseButton and event.pressed
 	var left = clicked and event.button_index == MOUSE_BUTTON_LEFT
+	if touch:
+		_finger(event,at)
+		return
+	_click(event,at,clicked,left)
+
+func _click(event: InputEventMouse, at: Vector2, clicked: bool, left: bool) -> void:
 	if left:
 		for hint in _hints:
 			if hint[0].has_point(at):
@@ -627,12 +809,171 @@ func _pointer(event: InputEventMouse) -> void:
 				if i != _tabs[1]: _tab(i-_tabs[1])
 				return
 	if not left and not event is InputEventMouseMotion: return
+	if touch:
+		_tap_row(at)
+		return
 	for i in panel.size():
 		var row = panel[i]
 		if row_shown(row) and row_rect(row).has_point(at):
 			_move(i)
 			if left: _activate(row.key,-1 if row.adjustable and at.x < row.rect.end.x-154 else 1)
 			return
+
+func _on_button(at: Vector2) -> bool:
+	return _hints.any(func(hint): return hint[0].has_point(at)) or not _tabs.is_empty() and _tab_rects().any(func(area): return area.has_point(at))
+
+func _row_at(at: Vector2) -> int:
+	for i in panel.size():
+		if row_shown(panel[i]) or row_partly(panel[i]):
+			if row_rect(panel[i]).has_point(at) and (not panel[i].list or at.y > _list.x and at.y < _list.y): return i
+	return -1
+
+## A finger acts when it is lifted, so that dragging a list presses nothing.
+func _finger(event: InputEventMouse, at: Vector2) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index != MOUSE_BUTTON_LEFT: return
+		if event.pressed:
+			_press = {"at":at,"last":at,"moved":_fling != 0.0,"stopped":_fling != 0.0,"time":_age,"step":0,"key":"","fired":false}
+			_fling = 0.0
+			var i = _row_at(at) if _dialog.is_empty() and _story.is_empty() else -1
+			if i >= 0 and panel[i].adjustable and not _press.moved:
+				_press.step = _side_of(panel[i],at)
+				_press.key = panel[i].key
+			return
+		var press = _press
+		_press = {}
+		if press.is_empty() or press.fired: return
+		if press.moved:
+			if absf(press.get("speed",0.0)) > 120.0 and _age-press.time < .08: _fling = clampf(press.speed,-3200.0,3200.0)
+			return
+		_click(event,press.at,true,true)
+	elif not _press.is_empty():
+		if not _press.moved and at.distance_to(_press.at) > SLACK:
+			_press.moved = true
+			_press.step = 0
+			_press.last = at
+		if not _press.moved or not _dialog.is_empty() or not _story.is_empty(): return
+		if _list == Vector2.ZERO or _press.at.y < _list.x or _press.at.y > _list.y or _press.at.x > _list_end(): return
+		var dy = at.y-_press.last.y
+		_scroll_by(-dy)
+		var dt = maxf(.004,_age-_press.time)
+		_press.speed = lerpf(_press.get("speed",0.0),-dy/dt,.5)
+		_press.time = _age
+		_press.last = at
+
+func _list_end() -> float:
+	var out = 0.0
+	for row in panel:
+		if row.list: out = maxf(out,row.rect.end.x+20)
+	return out
+
+func _scroll_by(amount: float) -> void:
+	_scroll = clampf(_scroll+amount,0.0,maxf(0.0,_content_end()-_list.y))
+
+## Held arrows repeat, and a flicked list runs out.
+func _finger_frame(dt: float) -> void:
+	if _press.get("step",0) and _dialog.is_empty() and not _press.moved:
+		if not _press.has("next"): _press.next = REPEAT_FIRST
+		_press.next -= dt
+		if _press.next <= 0.0:
+			_press.next = REPEAT_NEXT
+			_press.fired = true
+			var press = _press
+			for i in panel.size():
+				if panel[i].key == press.key: _move(i)
+			_activate(press.key,press.step)
+			_press = press if page != "loading" and _dialog.is_empty() else {}
+	if _fling != 0.0:
+		var before = _scroll
+		_scroll_by(_fling*dt)
+		_fling *= exp(-dt*3.2)
+		if absf(_fling) < 40.0 or _scroll == before: _fling = 0.0
+	if not _typing.is_empty() and not _typing.alive.call(): end_typing()
+
+## -1 or 1 on the arrows of an adjustable row, 0 on its name.
+func _side_of(row: Dictionary, at: Vector2) -> int:
+	var step = _stepper(row) if phone else Vector3(row.rect.end.x-230,row.rect.end.x,0)
+	return 0 if at.x < step.x else (-1 if at.x < (step.x+step.y)*.5 else 1)
+
+func _tap_row(at: Vector2) -> void:
+	var i = _row_at(at)
+	if i < 0: return
+	var row = panel[i]
+	var chosen = i == focus
+	_move(i)
+	_reveal()
+	if row.adjustable:
+		var step = _side_of(row,at)
+		if step: _activate(row.key,step)
+		elif chosen: _choose(row.key)
+	elif chosen or not custom().previews(row.key):
+		if not _choose(row.key): _activate(row.key)
+
+## Pinching zooms what the page shows. While two fingers are down the first one
+## is no mouse.
+func _gesture(event: InputEvent) -> bool:
+	if event is InputEventMouseButton and event.pressed: _fingers.pressed()
+	var was = _fingers.busy
+	var moved = _fingers.feed(event)
+	if _fingers.busy and not was:
+		_press = {}
+		if custom(): custom().let_go()
+	if moved and _fingers.busy and custom() and _dialog.is_empty() and _story.is_empty():
+		custom().pinch((_fingers.center-inset)/unit,_fingers.pinch,_fingers.slide/unit)
+	return event is InputEventScreenTouch or event is InputEventScreenDrag or _fingers.busy and event is InputEventMouse
+
+# --- Typing -----------------------------------------------------------------
+
+## A page starts reading keys. On a phone the keyboard slides up and covers the lower
+## half, so the text is shown at the top with buttons to finish. "shown" returns the
+## text to draw and "alive" is false once the page has stopped reading.
+func type_into(label: String, text: String, limit: int, shown: Callable, alive: Callable, kind: int=DisplayServer.KEYBOARD_TYPE_DEFAULT) -> void:
+	_typing = {"label":label,"shown":shown,"alive":alive,"open":func(): _keyboard(shown.call().trim_suffix("_") if kind != DisplayServer.KEYBOARD_TYPE_PASSWORD else "",limit,kind)}
+	_keyboard(text,limit,kind)
+
+func _keyboard(text: String, limit: int, kind: int) -> void:
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD): DisplayServer.virtual_keyboard_show(text,Rect2(),kind,limit,text.length(),text.length())
+
+func end_typing() -> void:
+	if _typing.is_empty(): return
+	_typing = {}
+	_typed_at = Time.get_ticks_msec()*.001
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD): DisplayServer.virtual_keyboard_hide()
+
+func typing_rects() -> Array:
+	return [Rect2(906,34,140,60),Rect2(1056,34,140,60)]
+
+func _draw_typing() -> void:
+	draw_rect(Rect2(-inset/unit,Vector2(size.x/unit,112+inset.y/unit)),Color("060e1cfa"))
+	draw_rect(Rect2(-inset.x/unit,112,size.x/unit,3),tone("ice"))
+	_text(bold,_typing.label.to_upper(),84,40,15,tone("ice"),HORIZONTAL_ALIGNMENT_LEFT,780)
+	draw_rect(Rect2(76,50,810,50),Color("16263d"))
+	# The end of a long line is what is being typed.
+	var line: String = _typing.shown.call()
+	while line.length() > 1 and body.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,26).x > 780: line = line.right(-1)
+	_text(body,line,88,84,26,WHITE,HORIZONTAL_ALIGNMENT_LEFT,790)
+	var rects = typing_rects()
+	for i in 2:
+		draw_rect(rects[i],tone("selected") if i else Color("16263d"))
+		_text(bold,["Cancel","Done"][i],rects[i].position.x,rects[i].get_center().y+7,20,WHITE,HORIZONTAL_ALIGNMENT_CENTER,rects[i].size.x)
+
+## Taps while typing by touch. The page hears Enter or Escape, as from a keyboard.
+func _type_input(event: InputEvent) -> bool:
+	if _typing.is_empty() or not touch or not event is InputEventMouse: return false
+	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT: return true
+	var at: Vector2 = (event.position-inset)/unit
+	var rects = typing_rects()
+	for i in 2:
+		if rects[i].has_point(at):
+			var press = InputEventKey.new()
+			press.keycode = KEY_ENTER if i else KEY_ESCAPE
+			press.physical_keycode = press.keycode
+			press.pressed = true
+			if custom(): custom().input(press)
+			end_typing()
+			return true
+	if at.y < 112: _typing.open.call() # after the keyboard was closed by hand
+	return true
 
 func _tab(step: int) -> void:
 	if not custom().tab(step): return
