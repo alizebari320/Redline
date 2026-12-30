@@ -261,6 +261,8 @@ func speak(who: String, text: String, seconds := 0.0) -> void:
 
 
 func notify(title: String, text: String, tint := "ice") -> void:
+	if _notices.is_empty() and game.game_state == "drive":
+		game.effects.cue("notice")
 	if _notices.size() < 8:
 		_notices.append({"title": title, "text": text, "tint": tint})
 
