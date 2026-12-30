@@ -3,9 +3,9 @@ extends RefCounted
 ## index into "values", or a number of "step" units. Append entries freely;
 ## never change the meaning of an existing index, because saves store it.
 
-const PAGES := ["graphics", "display", "world", "driving", "controls", "audio", "camera", "accessibility"]
+const PAGES := ["graphics", "display", "world", "driving", "controls", "audio", "camera", "accessibility", "touch"]
 const PAGE_TITLES := {"graphics": "Graphics", "display": "Display", "world": "World", "driving": "Driving", "controls": "Input",
-	"audio": "Audio", "camera": "Camera and HUD", "accessibility": "Accessibility"}
+	"audio": "Audio", "camera": "Camera and HUD", "accessibility": "Accessibility", "touch": "Touch"}
 const ONOFF := ["Off", "On"]
 const QUALITY := ["Low", "Medium", "High", "Ultra"]
 
@@ -75,6 +75,15 @@ const TABLE := {
 	"brightness": ["accessibility", "Brightness", 2, ["80%", "90%", "100%", "112%", "125%"]],
 	"renderer": ["display", "Renderer (restart)", 0, ["Forward+", "Compatibility"]],
 	"day_length": ["world", "Day cycle length", 1, ["12 min", "24 min", "48 min", "96 min"]],
+	# Phones and tablets
+	"touch_controls": ["touch", "Touch controls", 0, ["Automatic", "Always", "Off"]],
+	"touch_steering": ["touch", "Steering", 0, ["Buttons", "Tilt"]],
+	"tilt_range": ["touch", "Tilt sensitivity", 2, ["Gentle", "Soft", "Standard", "Quick", "Direct"]],
+	"touch_gas": ["touch", "Accelerator", 0, ["Pedal", "Automatic"]],
+	"touch_size": ["touch", "Button size", 2, ["80%", "90%", "100%", "115%", "130%"]],
+	"touch_opacity": ["touch", "Button opacity", 2, ["25%", "40%", "60%", "80%", "100%"]],
+	"haptics": ["touch", "Vibration", 1, ONOFF],
+	"battery": ["touch", "Battery saver", 0, ["Off", "On", "Automatic"]],
 	"flashes": ["accessibility", "Flashing effects", 1, ["Reduced", "Full"]],
 }
 
