@@ -47,6 +47,8 @@ const TABLE := {
 		"category": "City work", "unit": "score", "win": "Earn the bronze total", "lose": "Passengers give up on you", "fares": 3, "medals": [1900.0, 1450.0, 900.0]},
 	"delivery": {"title": "Parcel delivery", "about": "Four fragile drops in any order before closing time.", "payout": 2100, "script": "res://missions/jobs.gd", "traffic": true, "police": false,
 		"category": "City work", "unit": "time", "win": "Deliver everything in time", "lose": "Late, or broken cargo", "drops": 4},
+	"online": {"title": "Online", "about": "Drive and race with others. Opens from the online menu.", "payout": 0, "script": "res://net/online_mode.gd", "traffic": false, "police": false,
+		"category": "", "unit": "time", "win": "", "lose": "", "hidden": true},
 }
 
 

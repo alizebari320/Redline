@@ -20,6 +20,8 @@ func run(harness) -> void:
 	game.set_physics_process(false) # the suite owns the clock
 	for id: String in Registry.TABLE:
 		var entry: Dictionary = Registry.TABLE[id]
+		if entry.get("hidden", false):
+			continue # online pays nothing and needs a server; tests/suites/online.gd covers it
 		t._check(entry.category in Registry.CATEGORIES and entry.payout > 0 and not entry.win.is_empty() and not entry.lose.is_empty(), id + " explains itself")
 		if not entry.script.is_empty():
 			_lifecycle(id)

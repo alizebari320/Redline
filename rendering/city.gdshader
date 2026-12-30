@@ -175,7 +175,7 @@ void fragment() {
             vec2 slab = pos.xz / 2.0;
             vec2 rim = min(fract(slab), 1.0 - fract(slab));
             float joint = (1.0 - smoothstep(.008, .008 + metre * .6, min(rim.x, rim.y))) * min(1.0, .05 / metre);
-            base = mix(vec3(luma(base)) * vec3(1.05, 1.0, .93), base, .35) * .62;
+            base = mix(vec3(luma(base)) * vec3(1.05, 1.0, .93), base, .35) * .46;
             base *= (.86 + .24 * hash21(floor(slab))) * (1.0 - .45 * joint);
         } else {
             base *= .82;

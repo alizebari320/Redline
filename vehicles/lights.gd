@@ -3,9 +3,9 @@ extends "res://core/module.gd"
 ## horn, wipers and the cabin light. Lamps are cut from the car's own lens panels,
 ## so every body made with car_mesh.gd works without extra data.
 
-## Asphalt reflects only a tenth of the light, so beams are strong.
-const LOW_BEAM := 70.0
-const HIGH_BEAM := 110.0
+## At night. By day the lamps only have to be seen, not to light the road.
+const LOW_BEAM := 60.0
+const HIGH_BEAM := 100.0
 const Panels = preload("res://car_mesh.gd")
 const BLINK := 0.36 # seconds on, and seconds off
 const RATE := 24000
@@ -167,10 +167,11 @@ func frame(_dt: float) -> void:
 	var bright := (high and lit) or _flash > 0.0
 	if _flash > 0.0:
 		beam.visible = true
-	beam.position.z = -sim.spec.half_length + 0.1
-	beam.spot_range = (105.0 if bright else 62.0) * lerpf(0.45, 1.0, lamps_left)
-	beam.light_energy = (HIGH_BEAM if bright else LOW_BEAM) * lerpf(0.25, 1.0, lamps_left)
-	beam.rotation.x = -0.05 if bright else -0.085
+	# Ahead of the bumper: with shadows on, the nose would swallow the beam.
+	beam.position.z = -sim.spec.half_length - 0.35
+	beam.spot_range = (125.0 if bright else 72.0) * lerpf(0.45, 1.0, lamps_left)
+	beam.light_energy = (HIGH_BEAM if bright else LOW_BEAM) * lerpf(0.12, 1.0, game.climate.night) * lerpf(0.25, 1.0, lamps_left)
+	beam.rotation.x = -0.045 if bright else -0.075
 	_reverse_light.position = Vector3(0, 0.7, sim.spec.half_length + 0.25)
 	_reverse_light.visible = sim.gear < 0 and game.game_state in ["drive", "pause", "photo"]
 	if _lamps.is_empty():
