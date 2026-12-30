@@ -11,7 +11,7 @@ const TIMED := "res://missions/timed.gd"
 const TABLE := {
 	"race": {"title": "Street race", "about": "Beat three rivals through eight coastal gates.", "payout": 2400, "script": "", "traffic": false, "police": false,
 		"category": "Racing", "unit": "time", "win": "Finish first", "lose": "Any other place, or 150 s"},
-	"circuit": {"title": "Circuit race", "about": "Three laps downtown against four rivals. Places two and three pay a share.", "payout": 2800, "script": RACES, "traffic": false, "police": false,
+	"circuit": {"title": "Circuit race", "about": "Three laps downtown against four rivals. A podium pays a share.", "payout": 2800, "script": RACES, "traffic": false, "police": false,
 		"category": "Racing", "unit": "time", "win": "Finish first", "lose": "Any other place", "route": "downtown", "laps": 3, "field": 4},
 	"elimination": {"title": "Elimination", "about": "The last car is taken out at every bell. Be the one still running.", "payout": 3400, "script": RACES, "traffic": false, "police": false,
 		"category": "Racing", "unit": "place", "win": "Outlast five rivals", "lose": "Being last at the bell", "route": "harbor", "field": 5, "interval": 20.0},
@@ -47,6 +47,8 @@ const TABLE := {
 		"category": "City work", "unit": "score", "win": "Earn the bronze total", "lose": "Passengers give up on you", "fares": 3, "medals": [1900.0, 1450.0, 900.0]},
 	"delivery": {"title": "Parcel delivery", "about": "Four fragile drops in any order before closing time.", "payout": 2100, "script": "res://missions/jobs.gd", "traffic": true, "police": false,
 		"category": "City work", "unit": "time", "win": "Deliver everything in time", "lose": "Late, or broken cargo", "drops": 4},
+	"online": {"title": "Online", "about": "Drive and race with others. Opens from the online menu.", "payout": 0, "script": "res://net/online_mode.gd", "traffic": false, "police": false,
+		"category": "", "unit": "time", "win": "", "lose": "", "hidden": true},
 }
 
 

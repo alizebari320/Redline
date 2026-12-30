@@ -49,6 +49,7 @@ func run(t) -> void:
 	game.lights_override = 1
 	game._process(DT)
 	var low: float = game.headlights.spot_range
+	t._check(game.headlights.position.z < -game.player.sim.spec.half_length, "the beam starts ahead of the bodywork that casts its shadow")
 	press(game, "high_beam")
 	game._process(DT)
 	t._check(lights.high and game.headlights.spot_range > low * 1.5, "high beams reach further")

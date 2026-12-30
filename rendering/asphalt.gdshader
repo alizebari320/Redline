@@ -57,9 +57,15 @@ void fragment() {
     }
     vec3 up = normalize(cross(dFdy(pos), dFdx(pos)));
     up *= sign(up.y + .0001);
-    NORMAL = normalize((VIEW_MATRIX * vec4(normalize(up + vec3(slope.x, 0.0, slope.y)), 0.0)).xyz);
+    vec3 facing = normalize(up + vec3(slope.x, 0.0, slope.y));
+    NORMAL = normalize((VIEW_MATRIX * vec4(facing, 0.0)).xyz);
+    vec3 view = normalize(pos - CAMERA_POSITION_WORLD);
+    float fresnel = .02 + .98 * pow(1.0 - clamp(-view.y, 0.0, 1.0), 5.0);
+    // A film of water smears each lamp towards the viewer; a puddle shows it whole.
+    vec3 ray = reflect(view, normalize(up + vec3(slope.x, 0.0, slope.y) * .35));
+    float lamps = lamp_mirror(pos, ray, mix(5.0, 11.0, pool)) * fresnel * mix(.9 * damp * damp, 3.2, pool);
     ALBEDO = to_output(albedo);
     ROUGHNESS = clamp(shine, .05, 1.0);
     SPECULAR = mix(.32, .5, damp);
-    EMISSION = to_output(albedo * LAMP_TINT * lamp_light(pos));
+    EMISSION = to_output(LAMP_TINT * (albedo * lamp_light(pos) + lamps));
 }

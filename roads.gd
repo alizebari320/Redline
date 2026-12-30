@@ -9,10 +9,9 @@ extends Node3D
 const Batch = preload("res://road_mesh.gd")
 const Grid = preload("res://road_grid.gd")
 const Ridge = preload("res://road_ridge.gd")
+const Surface = preload("res://rendering/surface.gd")
 const Network = preload("res://world/network.gd")
 const Plan = preload("res://world/plan.gd")
-
-const Surface = preload("res://rendering/surface.gd")
 const LIMIT := 480.0
 const STEP := 160.0
 const HALF_WIDTH := 14.0
@@ -658,6 +657,11 @@ func set_wet(factor: float) -> void:
 	var wet := clampf(factor, 0.0, 1.0)
 	RenderingServer.global_shader_parameter_set("world_wet", wet)
 	_asphalt.roughness = lerpf(0.88, 0.62, wet)
+
+
+## A second pass over wet asphalt, or null; see rendering/sheen.gdshader.
+func set_sheen(pass_material: Material) -> void:
+	_asphalt.next_pass = pass_material
 
 
 func submit_signals(lenses: Array[Batch]) -> void:

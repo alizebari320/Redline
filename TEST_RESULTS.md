@@ -28,7 +28,7 @@ Grip is deliberately above real tyres so that the cars stay catchable on a keybo
 
 - The isolation check accepts the per-suite folders used by the parallel runner.
 - Setting defaults are read from `core/settings.gd`, because the list moved out of `profile.gd`.
-- "Award paid exactly once" adds the career bonuses of that result (`summary.extra`), because a first win now also pays an achievement. A new check requires every extra to be itemised.
+- "Award paid exactly once" adds the career bonuses of that result (`summary.extras`), because a first win now also pays an achievement. A new check requires every extra to be itemised.
 - No check was removed or loosened.
 
 ## Integration 1 (rivals on real physics, 15 further modes, career, replays)
@@ -49,6 +49,19 @@ The new road network is not merged yet: its roads have no visible surface.
 
 - "A smashed front has weak light" compares with the normal beam instead of a fixed number, because headlights are stronger on the new, darker asphalt.
 - The computer driver checks are split into two suites; the full set of car and route combinations is kept.
+
+## Integration 3 (new menus, weather and quality settings, police, outer roads, network core)
+
+| Check | Result |
+|---|---|
+| `./tests/run.sh` | 1,910 of 1,910 passed, 22 suites |
+| City exit, outer road and downtown at night rendered with Compatibility on Xvfb and inspected | Correct |
+
+- Career results no longer charge for damage. The repair shop does, once. The test now checks that nothing is billed twice.
+
+## Integration 4 (cockpits, HUD, online pages and server, police suite)
+
+2,018 checks across 27 suites: 2,016 passed on the full run. The two failures were fixed (a missing repair offer after a damaged race, and a node count that included the streamed map) and their suites, `career` and `online`, then passed completely.
 
 ## Never verified here
 

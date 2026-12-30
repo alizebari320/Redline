@@ -16,6 +16,8 @@ var _jets: CPUParticles3D
 var _sparks: CPUParticles3D
 var _streaks: CPUParticles3D
 var _particles_on := true
+var _budget := 1.0
+var _amounts: Dictionary[CPUParticles3D, int] = {}
 var _paused := false
 
 var _previous_position := Vector3.ZERO
@@ -77,6 +79,16 @@ func set_particles(on: bool) -> void:
 		_clear_tracks()
 
 
+## Particle budget from the graphics preset, 0..1.
+func set_quality(amount: float) -> void:
+	set_particles(amount > 0.0)
+	if is_equal_approx(amount, _budget) or amount <= 0.0:
+		return
+	_budget = amount
+	for emitter: CPUParticles3D in _amounts:
+		emitter.amount = maxi(4, roundi(_amounts[emitter] * amount))
+
+
 func set_volume(volume: float) -> void:
 	_sound.set_volume(volume)
 
@@ -117,7 +129,7 @@ func step(dt: float, wet: float, volume: float, patrol: float = 0.0) -> void:
 		load_hint = 0.0
 	elif boost:
 		load_hint = 1.0
-	_sound.drive(dt, _driver.rpm, speed, load_hint, slip, boost, wet, shifted, patrol)
+	_sound.drive(dt, _driver.rpm * _driver.sim.spec.voice_pitch, speed, load_hint, slip, boost, wet, shifted, patrol)
 	if _particles_on:
 		_update_particles(body, speed, slip, wet, boost)
 		_update_tracks(dt, body.origin, travel, slip * (1.0 - 0.47 * wet))
@@ -180,6 +192,7 @@ func _emitter(count: int, life: float, shape: PrimitiveMesh, additive: bool = fa
 	emitter.color_ramp = Gradient.new()
 	emitter.color_ramp.colors = PackedColorArray([Color.WHITE, Color(1.0, 1.0, 1.0, 0.0)])
 	add_child(emitter)
+	_amounts[emitter] = count
 	return emitter
 
 
