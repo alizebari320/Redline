@@ -1254,3 +1254,38 @@ func shot_touch() -> void:
 	Input.set_gravity(Vector3.ZERO)
 	Platform.forced = -1
 	Platform.forced_insets = Vector4(-1, -1, -1, -1)
+
+## The phone version, with a camera cutout on the left: check-render.py --size 1280x590.
+func shot_touchui() -> void:
+	const Platform = preload("res://mobile/platform.gd")
+	Platform.forced = 1
+	Platform.forced_insets = Vector4(60, 0, 30, 20)
+	var ui = game.interface
+	ui.touch = true
+	ui._layout()
+	setting("graphics", 0)
+	game.back_to_menu()
+	await frames(6)
+	await snap("touch-menu")
+	for page: String in ["events", "settings", "garage", "map"]:
+		game.command(page)
+		await frames(12)
+		await snap("touch-" + page)
+		game.back_to_menu()
+	game.command("garage")
+	game.command("page:customize")
+	await frames(20)
+	await snap("touch-customize")
+	game.back_to_menu()
+	game.module("coach").reset_drive()
+	game.start_mode("free")
+	game.nav.navigate(game.player.pos + Vector2(260, -330))
+	game.module("coach")._rest = 0.0
+	await frames(40)
+	await snap("touch-drive")
+	game.command("photo")
+	game.module("photo").open = true
+	await frames(6)
+	await snap("touch-photo")
+	Platform.forced = -1
+	Platform.forced_insets = Vector4(-1, -1, -1, -1)

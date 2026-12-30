@@ -123,6 +123,7 @@ func state_changed(state: String) -> void:
 	if active:
 		defaults()
 		open = false
+		_orbit = Vector3(game.camera.orbit, game.camera.elevation, game.camera.zoom)
 		_layer = CanvasLayer.new()
 		add_child(_layer)
 		_panel = load("res://replay/photo_panel.gd").new()

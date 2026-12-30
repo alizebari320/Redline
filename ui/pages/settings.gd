@@ -134,6 +134,7 @@ func activate(key: String, direction: int) -> bool:
 		return true
 	if key == "calibrate":
 		game.command("page:touch_layout")
+		ui._activate("tilt")
 		return true
 	return false
 

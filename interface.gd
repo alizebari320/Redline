@@ -469,7 +469,7 @@ func _draw() -> void:
 		if row_shown(panel[i]) or (phone or touch) and row_partly(panel[i]): _row(i,panel[i])
 	_scrollbar()
 	draw_set_transform(inset,0,Vector2(unit,unit))
-	if touch: _buttons(screen.touch_buttons(),screen.touch_note)
+	if touch and screen.footer != " ": _buttons(screen.touch_buttons(),screen.touch_note) # " " keeps the bottom free
 	else: _footer(screen.hints if not screen.hints.is_empty() else ([] if not screen.footer.is_empty() else _default_hints()),screen.footer)
 	_notice()
 	if not _story.is_empty(): _draw_story(extent)
@@ -833,7 +833,8 @@ func _finger(event: InputEventMouse, at: Vector2) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index != MOUSE_BUTTON_LEFT: return
 		if event.pressed:
-			_press = {"at":at,"last":at,"moved":_fling != 0.0,"stopped":_fling != 0.0,"time":_age,"step":0,"key":"","fired":false}
+			_press = {"at":at,"last":at,"moved":_fling != 0.0 and _row_at(at) >= 0, # a touch stops the list
+				"time":_age,"step":0,"key":"","fired":false}
 			_fling = 0.0
 			var i = _row_at(at) if _dialog.is_empty() and _story.is_empty() else -1
 			if i >= 0 and panel[i].adjustable and not _press.moved:
