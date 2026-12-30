@@ -670,3 +670,59 @@ func shot_hud() -> void:
 	game.start_mode("parking")
 	await frames(220)
 	await snap("hud-parking")
+
+## Two extra drivers join a game hosted by this process on 127.0.0.1.
+func shot_online() -> void:
+	const P = preload("res://net/protocol.gd")
+	var guests := []
+	var step := func(count: int) -> void:
+		for i in count:
+			await frames(1)
+			for guest in guests:
+				guest.poll(1.0 / 60.0)
+				guest.drive({"gas": 0.6 if guest.sim and guest.sim.speed < 60.0 else 0.0})
+	game.command("page:online")
+	await frames(2)
+	await snap("online-menu")
+	game.command("page:online_host")
+	await frames(2)
+	await snap("online-host")
+	var online = game.module("online")
+	online.host("Harbor night", "", 8, false, 0)
+	await step.call(40)
+	for i in 2:
+		var guest = load("res://net/client.gd").new(game.roads, load("res://net/enet_client.gd").new())
+		var look: Dictionary = P.default_look()
+		look.car = i + 1
+		look.paint = [Color("e8b13a"), Color("2f7fd8")][i]
+		guest.open("127.0.0.1", online.server.port, ["Mika", "Noor"][i], look)
+		guests.append(guest)
+	await step.call(60)
+	key(KEY_W, true)
+	await step.call(60)
+	key(KEY_W, false)
+	var ahead = online.room.find(online.client.id).sim
+	for i in 2:
+		var sim = online.room.find(guests[i].id).sim
+		sim.place(ahead.pos + ahead.forward() * (14.0 + i * 12.0), ahead.yaw)
+	await step.call(40)
+	await snap("online-roam")
+	guests[0].say("Race to the ridge?")
+	game.command("page:lobby")
+	await step.call(20)
+	await snap("online-lobby-roam")
+	game.interface._activate("mode")
+	await step.call(30)
+	guests[0].set_ready(true)
+	await step.call(20)
+	await snap("online-lobby")
+	game.interface._activate("start")
+	await step.call(70)
+	await snap("online-countdown")
+	key(KEY_W, true)
+	await step.call(300)
+	key(KEY_W, false)
+	await snap("online-race")
+	for guest in guests: guest.close()
+	online.leave()
+	await frames(3)
