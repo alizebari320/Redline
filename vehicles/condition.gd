@@ -50,12 +50,14 @@ func reset_drive() -> void:
 	_car = game.player.car_id
 	var sim = game.player.sim
 	var car: Dictionary = game.profile.cars[_car]
-	sim.fuel = float(car.fuel)
+	if not _borrowed():
+		sim.fuel = float(car.fuel)
 	if sim.damage_mode == Sim.Damage.FULL:
 		_load_wear(sim, car.wear)
 	if game.activity:
 		# Organisers do not start a car that cannot finish.
-		sim.fuel = maxf(sim.fuel, 0.35)
+		if not _borrowed():
+			sim.fuel = maxf(sim.fuel, 0.35)
 		sim.tires.fill(1.0)
 		sim.engine_temp = 70.0
 	_exact = sim.tires.duplicate()
@@ -67,6 +69,11 @@ func reset_drive() -> void:
 	_smoke.emitting = false
 	_smoke.restart()
 	_smoke.emitting = false
+
+
+## An endurance race fills the tank itself; that fuel is not the driver's.
+func _borrowed() -> bool:
+	return game.activity != null and "supplies_fuel" in game.activity and game.activity.supplies_fuel
 
 
 static func _load_wear(sim, wear: Dictionary) -> void:
@@ -90,7 +97,7 @@ func remember() -> void:
 		return
 	var sim = game.player.sim
 	var car: Dictionary = game.profile.cars[_car]
-	if sim.fuel_on:
+	if sim.fuel_on and not _borrowed():
 		car.fuel = snappedf(sim.fuel, 0.0001)
 	if sim.damage_mode == Sim.Damage.FULL:
 		car.wear = {"engine": snappedf(sim.engine_wear, 0.0001), "damage": snappedf(sim.damage, 0.0001),

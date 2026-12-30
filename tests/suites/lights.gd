@@ -79,7 +79,7 @@ func run(t) -> void:
 	for i in 60:
 		game.module("condition").frame(DT)
 		lights.frame(DT)
-	t._check(lights.lamps_left < 0.1 and game.headlights.light_energy < 2.0, "a smashed front has weak light")
+	t._check(lights.lamps_left < 0.1 and game.headlights.light_energy < lights.LOW_BEAM * 0.5, "a smashed front has weak light")
 	press(game, "horn")
 	steps(game, 1)
 	game.pause_drive()

@@ -93,7 +93,7 @@ func drive(dt: float, view: int, rear: bool, vibrate: bool) -> void:
 	var aim_angle = player.yaw+PI if rear else (yaw_follow if outside else player.yaw)
 	if outside: aim_angle -= gaze.x
 	var flat = Vector2(-sin(aim_angle),-cos(aim_angle))
-	var slope = (roads.altitude(player.pos+flat*4.0)-roads.altitude(player.pos-flat*2.0))/6.0
+	var slope = (player.sim.ground_at(player.pos+flat*4.0)-player.sim.ground_at(player.pos-flat*2.0))/6.0
 	var grade = clampf(slope,-0.53,0.53)
 	current_pitch = grade if cut else lerpf(current_pitch,grade,1.0-exp(-10.0*dt))
 	var speed_ratio = clampf(player.speed/240.0,0.0,1.0) * speed_effect
@@ -122,7 +122,7 @@ func _chase(dt: float, fwd: Vector3, far_back: bool, speed_ratio: float, jolt: V
 	var free = Vector2(clear.x-origin.x, clear.z-origin.z).length() / distance
 	_boom = free if free < _boom else lerpf(_boom, free, 1.0-exp(-4.0*dt))
 	var eye = origin - fwd * distance * _boom + Vector3.UP * (height - current_pitch*distance*_boom)
-	eye.y = maxf(eye.y,roads.altitude(Vector2(eye.x,eye.z))+(1.1 if gaze.y < 0.05 else 0.5))
+	eye.y = maxf(eye.y,player.sim.ground_at(Vector2(eye.x,eye.z))+(1.1 if gaze.y < 0.05 else 0.5))
 	var focus = origin + fwd*5.8 + Vector3.UP*(1.08+current_pitch*5.8+maxf(0.0,gaze.y)*4.0)
 	fov = 57.0 + speed_ratio*8.0 + fov_extra + fov_offset
 	look_at_from_position(eye+jolt,focus)
@@ -173,7 +173,7 @@ func _cinematic(dt: float, jolt: Vector3) -> void:
 		var reach = 5.4 if kind == 1 else 9.0
 		eye = origin + Vector3(sin(angle),0,cos(angle))*reach + Vector3.UP*(-.15 if kind == 1 else lerpf(1.2,4.6,t))
 		eye = _clear_eye(origin, eye)
-		eye.y = maxf(eye.y, roads.altitude(Vector2(eye.x,eye.z))+.38)
+		eye.y = maxf(eye.y, player.sim.ground_at(Vector2(eye.x,eye.z))+.38)
 		fov = 48.0
 	look_at_from_position(eye+jolt*.3, origin)
 
@@ -183,7 +183,7 @@ func _trackside(origin: Vector3) -> bool:
 		for side in ([1.0,-1.0] if _shot % 2 == 0 else [-1.0,1.0]):
 			var center: Vector2 = roads.closest(player.pos + way*ahead)
 			var spot = center + Vector2(-way.y,way.x)*side*SIDEWALK
-			_spot = Vector3(spot.x, roads.altitude(spot)+[1.0,2.6,4.2][(_shot/3)%3], spot.y)
+			_spot = Vector3(spot.x, player.sim.ground_at(spot)+[1.0,2.6,4.2][(_shot/3)%3], spot.y)
 			if spot.distance_to(roads.closest(spot)) > 12.0 and not _hidden(_spot, origin): return true
 	return false
 
@@ -200,14 +200,14 @@ func _clear_eye(origin: Vector3, eye: Vector3) -> Vector3:
 	var steps = maxi(1, ceili(length / 1.5))
 	for i in range(1, steps + 1):
 		var point = start.lerp(end, float(i) / steps)
-		if point.distance_to(roads.closest(point)) > 17.5:
+		if roads.clearance(point, player.sim.segment) > 3.5:
 			# Refine the edge so a slow orbit doesn't jump by a whole step.
 			var lo = float(i - 1) / steps
 			var hi = float(i) / steps
 			for j in 7:
 				var mid = (lo + hi) * 0.5
 				point = start.lerp(end, mid)
-				if point.distance_to(roads.closest(point)) > 17.5:
+				if roads.clearance(point, player.sim.segment) > 3.5:
 					hi = mid
 				else:
 					lo = mid
@@ -222,6 +222,6 @@ func photo() -> void:
 	var angle = player.yaw + orbit
 	var ray = Vector3(sin(angle)*cos(elevation),sin(elevation),cos(angle)*cos(elevation))
 	var eye = _clear_eye(center, center + zoom*ray)
-	eye.y = maxf(eye.y,roads.altitude(Vector2(eye.x,eye.z))+.28)
+	eye.y = maxf(eye.y,player.sim.ground_at(Vector2(eye.x,eye.z))+.28)
 	fov = 42
 	look_at_from_position(eye,center)

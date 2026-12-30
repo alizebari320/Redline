@@ -10,7 +10,7 @@ var roads
 
 func run(t) -> void:
 	roads = t.roads
-	_courses(t)
+	_courses(t, ["race", "drag"]) # the long ones run beside this in ai_routes.gd
 	_field(t)
 	_chase(t)
 	_recovery(t)
@@ -53,19 +53,18 @@ func lap(path: PackedVector2Array, id: int, skill: float, wet: float = 0.0, loop
 	return out
 
 
-func _courses(t) -> void:
-	for name in ["race", "time", "drag", "drift"]:
+func _courses(t, names: Array) -> void:
+	for name: String in names:
 		var path := course(name)
 		var loop: bool = name == "drift"
-		for id in ({"race": [2, 4], "time": [0], "drag": [1], "drift": [3]}[name]):
+		for id in ([0, 2, 4] if name != "drag" else [1]):
 			var slow := lap(path, id, 0.0, 0.0, loop)
 			var quick := lap(path, id, 1.0, 0.0, loop)
 			var label := "%s car %d" % [name, id]
 			t._check((slow.ai.finished and quick.ai.finished) or loop and quick.ai.progress > quick.ai.length * 2.0, label + " completes the course")
 			t._check(slow.touches + quick.touches == 0 and slow.scrape + quick.scrape == 0, label + " keeps off the walls")
 			t._check(quick.time < slow.time and slow.time < quick.time * 1.35, "%s skill sets the pace: %.1f s, %.1f s" % [label, quick.time, slow.time])
-	var wet := lap(course("time"), 0, 0.8, 1.0)
-	t._check(wet.ai.finished and wet.touches == 0, "crosses the ridge in the rain")
+
 
 
 ## Four cars start together, with a stopped car in the way.

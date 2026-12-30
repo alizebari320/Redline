@@ -3,24 +3,24 @@ extends RefCounted
 ## index into "values", or a number of "step" units. Append entries freely;
 ## never change the meaning of an existing index, because saves store it.
 
-const PAGES := ["graphics", "world", "driving", "controls", "audio", "camera", "accessibility"]
-const PAGE_TITLES := {"graphics": "Graphics", "world": "World", "driving": "Driving", "controls": "Input",
-	"audio": "Audio", "camera": "Camera", "accessibility": "Accessibility"}
+const PAGES := ["graphics", "display", "world", "driving", "controls", "audio", "camera", "accessibility"]
+const PAGE_TITLES := {"graphics": "Graphics", "display": "Display", "world": "World", "driving": "Driving", "controls": "Input",
+	"audio": "Audio", "camera": "Camera and HUD", "accessibility": "Accessibility"}
 const ONOFF := ["Off", "On"]
 const QUALITY := ["Low", "Medium", "High", "Ultra"]
 
 ## key: [page, label, default, values, or maximum with a percentage step]
 const TABLE := {
 	"graphics": ["graphics", "Quality preset", 1, QUALITY],
-	"time": ["world", "Time of day", 0, ["Sunset", "Day", "Midnight", "Dawn", "Day cycle"]],
-	"weather": ["world", "Weather", 0, ["Clear", "Rain", "Fog"]],
+	"time": ["world", "Time of day", 0, ["Sunset", "Day", "Midnight", "Dawn", "Day cycle", "Morning", "Afternoon", "Golden hour", "Blue hour"]],
+	"weather": ["world", "Weather", 0, ["Clear", "Rain", "Fog", "Partly cloudy", "Overcast", "Light rain", "Heavy rain", "Thunderstorm", "Changing"]],
 	"traffic": ["world", "Traffic", 2, ["Off", "Light", "Normal", "Busy"]],
 	"camera": ["camera", "Camera view", 0, ["Chase", "Cockpit", "Hood", "Bumper", "Far chase", "Roof", "Cinematic"]],
 	"steering": ["controls", "Steering response", 2, ["Gentle", "Soft", "Standard", "Quick", "Direct"]],
 	"sound": ["audio", "Master volume", 7, 10],
 	"shake": ["camera", "Impact shake", 1, ONOFF],
-	"fps": ["graphics", "FPS counter", 0, ONOFF],
-	"fullscreen": ["graphics", "Fullscreen", 0, ["Windowed", "Fullscreen"]],
+	"fps": ["display", "FPS counter", 0, ONOFF],
+	"fullscreen": ["display", "Window mode", 0, ["Windowed", "Fullscreen", "Exclusive fullscreen"]],
 	# Version 2
 	"gearbox": ["driving", "Transmission", 0, ["Automatic", "Manual", "Manual + clutch"]],
 	"damage": ["driving", "Damage", 1, ["Off", "Arcade", "Full"]],
@@ -42,7 +42,33 @@ const TABLE := {
 	"fov": ["camera", "Field of view", 1, ["Narrow", "Normal", "Wide", "Very wide"]],
 	"speed_effect": ["camera", "Speed effect", 1, ONOFF],
 	"mirrors": ["camera", "Cockpit mirrors", 1, ["Off", "Normal", "Smooth"]],
+	"police": ["world", "Police", 2, ["Off", "Relaxed", "Standard", "Strict"]],
 	"voice_volume": ["audio", "Radio and navigation", 7, 10],
+	"difficulty": ["driving", "Opponents", 1, ["Beginner", "Normal", "Hard", "Expert"]],
+	"radio": ["audio", "Car radio", 1, ["Off", "Neon Tide", "Harbor Dub", "Redline Radio", "Late Glass"]],
+	"hud_detail": ["camera", "Instruments", 1, ["Essential", "Standard", "Full"]],
+	"hints": ["camera", "Driving tips", 1, ONOFF],
+	"contrast": ["accessibility", "High contrast", 0, ONOFF],
+	"colors": ["accessibility", "Color palette", 0, ["Standard", "Red-green safe", "Blue-yellow safe"]],
+	"subtitles": ["accessibility", "Subtitles", 1, ONOFF],
+	"reduced_motion": ["accessibility", "Reduced motion", 0, ONOFF],
+	# Graphics overrides. 0 follows the preset; see rendering/quality.gd for the levels.
+	"shadows": ["graphics", "Shadows", 0, ["Preset", "Off", "Cars only", "Medium", "High", "Ultra"]],
+	"reflections": ["graphics", "Reflections", 0, ["Preset", "Sky only", "Wet roads", "Screen space", "Screen space + probe"]],
+	"occlusion": ["graphics", "Ambient occlusion", 0, ["Preset", "Off", "Low", "High", "High + bounce light"]],
+	"antialias": ["graphics", "Anti-aliasing", 0, ["Preset", "Off", "FXAA", "SMAA", "MSAA 2x", "MSAA 4x", "MSAA 4x + SMAA", "Temporal"]],
+	"scale": ["graphics", "Render scale", 0, ["Preset", "50%", "67%", "80%", "90%", "100%", "125%"]],
+	"distance": ["graphics", "Draw distance", 0, ["Preset", "Near", "Medium", "Far", "Full"]],
+	"volumetric": ["graphics", "Volumetric fog", 0, ["Preset", "Off", "On", "High"]],
+	"bloom": ["graphics", "Bloom", 0, ["Preset", "Off", "Subtle", "Strong"]],
+	"resolution": ["display", "Window size", 0, ["Keep", "1280 x 720", "1600 x 900", "1920 x 1080", "2560 x 1440", "3840 x 2160"]],
+	"vsync": ["display", "V-Sync", 1, ["Off", "On", "Adaptive", "Mailbox"]],
+	"frame_limit": ["display", "Frame limit", 0, ["None", "30", "60", "75", "90", "120", "144", "165", "240"]],
+	"motion_blur": ["display", "Speed blur", 0, ["Preset", "Off", "Subtle", "Strong"]],
+	"brightness": ["display", "Brightness", 2, ["80%", "90%", "100%", "112%", "125%"]],
+	"renderer": ["display", "Renderer (restart)", 0, ["Forward+", "Compatibility"]],
+	"day_length": ["world", "Day cycle length", 1, ["12 min", "24 min", "48 min", "96 min"]],
+	"flashes": ["accessibility", "Flashing effects", 1, ["Reduced", "Full"]],
 }
 
 

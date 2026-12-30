@@ -1,0 +1,187 @@
+extends "res://ui/page.gd"
+## City map: zoom, pan, set a GPS destination and see the running course.
+
+const MapArt = preload("res://ui/map_art.gd")
+const AREA := Rect2(470, 105, 732, 535)
+const PLACES := [["Harborfront", Vector2(-480, 240)], ["City center", Vector2.ZERO], ["North pass", Vector2.INF], ["East end", Vector2(480, 0)], ["South coast", Vector2(0, 480)]]
+const KIND_TINT := {"fuel": "gold", "repair": "ice", "garage": "ice"}
+
+var _zoom := 1.0
+var _center := Vector2.ZERO
+var _fit := 1.0
+var _box := Rect2()
+var _drag := Vector2.INF
+var _moved := 0.0
+
+
+func _init() -> void:
+	title = "PORT AZURE"
+	scenic = false
+	wallet = false
+
+
+func opened() -> void:
+	_box = game.roads.map_bounds() if game.roads.has_method("map_bounds") else MapArt.bounds(MapArt.streets(game.roads)).grow(50.0)
+	_fit = minf(AREA.size.x / _box.size.x, AREA.size.y / _box.size.y)
+	_zoom = 1.0
+	_center = _box.get_center()
+	_drag = Vector2.INF
+
+
+func build() -> void:
+	hints = [["WHEEL", "LT RT", "Zoom", ""], ["DRAG", "RS", "Move", ""], ["M", "B", "Close", "back"]]
+	if game.mode == "free":
+		hints.push_front(["CLICK", "A", "Set destination", ""])
+		for i in PLACES.size():
+			ui._add("place%d" % i, PLACES[i][0], 200 + i * 45, 39, 350)
+		ui._add("clear", "Clear destination", 437, 39, 350)
+	ui._add("center", "Show my car", 482, 39, 350)
+	ui._add("back", "Close map", 601, 39, 350)
+
+
+func activate(key: String, _direction: int) -> bool:
+	if key.begins_with("place"):
+		var place: Array = PLACES[key.trim_prefix("place").to_int()]
+		game.set_destination(place[1] if place[1].is_finite() else Vector2(0, game.roads.bridge_z))
+		return true
+	match key:
+		"clear": game.set_destination(Vector2.INF)
+		"center":
+			_center = game.player.pos
+			_zoom = maxf(_zoom, 2.5)
+			_clamp()
+		_: return false
+	return true
+
+
+func _scale() -> float:
+	return _fit * _zoom
+
+
+func to_map(p: Vector2) -> Vector2:
+	return AREA.get_center() + (p - _center) * _scale()
+
+
+func to_world(p: Vector2) -> Vector2:
+	return _center + (p - AREA.get_center()) / _scale()
+
+
+func _zoom_at(at: Vector2, factor: float) -> void:
+	var under := to_world(at)
+	_zoom = clampf(_zoom * factor, 1.0, 14.0)
+	_center += under - to_world(at)
+	_clamp()
+
+
+func _clamp() -> void:
+	_center = _center.clamp(_box.position, _box.end) if _zoom > 1.0 else _box.get_center()
+
+
+func input(event: InputEvent) -> bool:
+	if event is InputEventKey and event.pressed and event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:
+		_zoom_at(AREA.get_center(), 0.8 if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT] else 1.25)
+		return true
+	if not event is InputEventMouse:
+		return false
+	var at: Vector2 = (event.position - ui.inset) / ui.unit
+	if event is InputEventMouseMotion:
+		if _drag.is_finite():
+			_moved += at.distance_to(_drag)
+			_center -= (at - _drag) / _scale()
+			_drag = at
+			_clamp()
+			return true
+		return AREA.has_point(at)
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and _drag.is_finite():
+			_drag = Vector2.INF
+			if _moved < 6.0 and game.mode == "free":
+				game.set_destination(to_world(at))
+			return true
+		if not AREA.has_point(at) or not event.pressed:
+			return false
+		match event.button_index:
+			MOUSE_BUTTON_WHEEL_UP: _zoom_at(at, 1.2)
+			MOUSE_BUTTON_WHEEL_DOWN: _zoom_at(at, 1.0 / 1.2)
+			MOUSE_BUTTON_LEFT:
+				_drag = at
+				_moved = 0.0
+			_: return false
+		return true
+	return false
+
+
+## Right stick and triggers, read every frame.
+func _pad() -> void:
+	if not game.using_pad:
+		return
+	var dt: float = ui.get_process_delta_time()
+	var move := Vector2(Input.get_joy_axis(game.device, JOY_AXIS_RIGHT_X), Input.get_joy_axis(game.device, JOY_AXIS_RIGHT_Y))
+	if move.length() > 0.2:
+		_center += move * 420.0 * dt / _scale()
+		_clamp()
+	var pull := Input.get_joy_axis(game.device, JOY_AXIS_TRIGGER_RIGHT) - Input.get_joy_axis(game.device, JOY_AXIS_TRIGGER_LEFT)
+	if absf(pull) > 0.2:
+		_zoom_at(AREA.get_center(), exp(pull * 1.8 * dt))
+
+
+func _line(points: PackedVector2Array, color: Color, width: float) -> void:
+	for i in range(1, points.size()):
+		var part := MapArt.clip(to_map(points[i - 1]), to_map(points[i]), AREA)
+		if part.size() == 2:
+			ui.draw_line(part[0], part[1], color, width, true)
+
+
+func draw() -> void:
+	_pad()
+	ui.draw_rect(AREA, Color("0b2541"))
+	var streets := MapArt.streets(game.roads)
+	var visible := PackedVector2Array()
+	for i in range(1, streets.size(), 2):
+		var part := MapArt.clip(to_map(streets[i - 1]), to_map(streets[i]), AREA)
+		if part.size() == 2:
+			visible.append_array(part)
+	var width := clampf(_scale() * 16.0, 1.5, 14.0)
+	if not visible.is_empty():
+		ui.draw_multiline(visible, Color("07172b"), width + 2.5)
+		ui.draw_multiline(visible, Color("8394a7"), width)
+	var activity = game.activity
+	var route: Variant = activity.route if activity else game.nav.route
+	var target: Vector2 = activity.target if activity else game.nav.target
+	if route != null:
+		_line(PackedVector2Array(route), ui.tone("ice"), maxf(4.0, width * 0.55))
+	var state := {}
+	var condition = game.module("condition")
+	if condition: condition.hud(state)
+	if activity and activity.get("info") is Dictionary: state.merge(activity.info, true)
+	for place: Variant in state.get("places", []):
+		var at := to_map(MapArt.spot(place))
+		if AREA.grow(-8).has_point(at):
+			var tint: String = KIND_TINT.get(place.get("kind", "") if place is Dictionary else "", "red")
+			ui.draw_circle(at, 7, Color("07172b"), true, -1.0, true)
+			ui.draw_circle(at, 5, ui.tone(tint), true, -1.0, true)
+			if place is Dictionary and _zoom > 2.2 and at.x < AREA.end.x - 160:
+				ui._text(ui.bold, place.get("title", ""), at.x + 11, at.y + 5, 13, ui.WHITE)
+	if target.is_finite():
+		var at := to_map(target)
+		if AREA.has_point(at):
+			ui.draw_circle(at, 10, ui.tone("ice"), true, -1.0, true)
+			ui.draw_circle(at, 4.5, ui.INK, true, -1.0, true)
+	var car := to_map(game.player.pos)
+	if AREA.has_point(car):
+		var dir := Vector2(-sin(game.player.yaw), -cos(game.player.yaw))
+		var right := Vector2(-dir.y, dir.x)
+		ui.draw_circle(car, 13, ui.tone("red"), true, -1.0, true)
+		ui.draw_colored_polygon(PackedVector2Array([car + dir * 10, car - dir * 7 + right * 7, car - dir * 4, car - dir * 7 - right * 7]), ui.WHITE)
+	# Frame, north and scale
+	ui.draw_rect(AREA, Color("50688a"), false, 1.0)
+	ui._text(ui.display, "N", AREA.end.x - 34, AREA.position.y + 32, 20)
+	var meters := 100.0
+	while meters * _scale() < 70.0: meters *= 2.0 if fmod(meters / 100.0, 5.0) != 2.0 else 2.5
+	ui.draw_line(Vector2(488, 620), Vector2(488 + meters * _scale(), 620), ui.WHITE, 3)
+	ui._text(ui.bold, "%d m" % meters if meters < 1000 else "%.1f km" % (meters / 1000.0), 488, 611, 14)
+	ui._text(ui.bold, game.roads.district(game.player.pos).to_upper(), 70, 166, 18, ui.tone("ice"), HORIZONTAL_ALIGNMENT_LEFT, 370)
+	if game.mode != "free":
+		ui._para(ui.body, "Destinations are available in Free drive. During an event the map shows its course.", 70, 210, 18, ui.MUTE, 350, 4)
+	else:
+		ui._text(ui.body, "%.1f km to go" % (game.nav.distance / 1000.0) if target.is_finite() else "No destination set", 72, 562, 18, ui.tone("ice") if target.is_finite() else ui.MUTE, HORIZONTAL_ALIGNMENT_LEFT, 340)
