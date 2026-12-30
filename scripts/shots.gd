@@ -290,8 +290,11 @@ func shot_cockpit_detail() -> void:
 	await snap("cockpit-turn")
 	key(KEY_D, false)
 	key(KEY_W, false)
-	setting("weather", 0)
-	setting("time", 1)
+
+func shot_cockpit_look() -> void:
+	await roam(1)
+	setting("camera", 1)
+	place(Vector2(3.5, 200), 0)
 	for look in [["left", KEY_KP_4], ["right", KEY_KP_6], ["down", KEY_KP_2], ["up", KEY_KP_8]]:
 		key(look[1], true)
 		await frames(50)
@@ -417,72 +420,6 @@ func shot_photo() -> void:
 	game.command("back")
 	await frames(3)
 	await snap("photo-after")
-func shot_pages() -> void:
-	setting("graphics", 0)
-	game.profile.credits = 184500
-	game.profile.xp = 9400
-	for page in ["menu", "events", "career", "garage", "map", "controls", "page:driver"]:
-		if page != "menu": game.command(page)
-		await frames(14)
-		await snap("page-" + page.replace("page:", ""))
-		if page in ["events", "career", "page:driver"]:
-			for i in 5 if page == "page:driver" else 3:
-				game.interface._tab(1)
-				await frames(2)
-				await snap("page-%s-%d" % [page.replace("page:", ""), i + 1])
-		if page != "menu": game.command("back")
-
-func shot_flow() -> void:
-	setting("graphics", 0)
-	game.command("career")
-	await frames(4)
-	key(KEY_X, true)
-	await frames(200)
-	await snap("flow-story")
-	key(KEY_ESCAPE, true)
-	await frames(2)
-	game.command("back")
-	key(KEY_UP, true)
-	key(KEY_ENTER, true)
-	await frames(2)
-	await snap("flow-confirm")
-	key(KEY_ESCAPE, true)
-	game.start_mode("circuit")
-	await frames(6)
-	await snap("flow-countdown")
-	game.pause_drive()
-	await frames(14)
-	await snap("flow-pause")
-	game.command("map")
-	await frames(14)
-	await snap("flow-map")
-	game.command("back")
-	game.command("resume")
-	var career = game.module("career")
-	career.launch("coast1")
-	game.events.clock = 18.4
-	game.events._end(true, "Won by 1.2 seconds")
-	game._finish(true, 1400, "Won by 1.2 seconds", 18.4)
-	await frames(14)
-	await snap("flow-result")
-
-func shot_portraits() -> void:
-	setting("graphics", 0)
-	game.command("career")
-	await frames(14)
-	var art = load("res://ui/portrait.gd")
-	var sheet := Control.new()
-	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
-	game.interface.add_child(sheet)
-	sheet.draw.connect(func():
-		var i := 0
-		for id: String in art.LOOKS:
-			art.draw(sheet, id, Rect2(20 + (i % 5) * 250, 60 + i / 5 * 290, 236, 270))
-			i += 1)
-	sheet.queue_redraw()
-	await frames(2)
-	await snap("portraits")
-	sheet.queue_free()
 func shot_presets() -> void:
 	for level in 4:
 		await roam(0, 1, level)

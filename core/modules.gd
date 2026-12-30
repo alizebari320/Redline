@@ -2,7 +2,6 @@ extends RefCounted
 ## Game systems created by main.gd, in update order. One line each.
 
 const LIST := [
-	"res://missions/career.gd",
 	"res://world/streamer.gd",
 	"res://replay/replay.gd",
 	"res://vehicles/condition.gd",
