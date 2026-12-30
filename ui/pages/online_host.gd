@@ -12,6 +12,7 @@ var open := true
 
 func _init() -> void:
 	title = "HOST A GAME"
+	touch_bottom = 548
 
 
 func opened() -> void:
@@ -33,12 +34,14 @@ func build() -> void:
 func value(key: String) -> String:
 	if fields.has(key):
 		return fields[key].shown()
-	return {"players": str(players), "open": "Local network" if open else "This computer"}.get(key, "")
+	return {"players": str(players), "open": "Local network" if open else "This phone" if ui.phone else "This computer"}.get(key, "")
 
 
 func draw() -> void:
-	ui._text(ui.body, "Players outside your network are refused. See MULTIPLAYER.md for a dedicated server.", 72, 566, 17, ui.MUTE)
-	if open:
+	ui._text(ui.body, "Players outside your network are refused." if ui.phone else "Players outside your network are refused. See MULTIPLAYER.md for a dedicated server.", 72, 566, 17, ui.MUTE)
+	if open and ui.phone:
+		ui._text(ui.body, "Others on the same Wi-Fi find the game with a search. Keep the game open while you host.", 72, 592, 17, ui.MUTE)
+	elif open:
 		ui._text(ui.body, "Others need UDP port %s open in this computer's firewall." % fields.port.text, 72, 592, 17, ui.MUTE)
 
 
@@ -46,6 +49,8 @@ func activate(key: String, direction: int) -> bool:
 	if fields.has(key):
 		editing = key
 		fields[key].begin()
+		ui.type_into({"room": "Name of the game", "password": "Password", "port": "Port"}[key], fields[key].text, fields[key].limit, fields[key].shown,
+			func(): return fields[key].active, DisplayServer.KEYBOARD_TYPE_PASSWORD if key == "password" else DisplayServer.KEYBOARD_TYPE_NUMBER if key == "port" else DisplayServer.KEYBOARD_TYPE_DEFAULT)
 		return true
 	match key:
 		"players": players = wrapi(players + direction, 2, P.MAX_PLAYERS + 1)

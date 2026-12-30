@@ -7,7 +7,6 @@ extends "res://core/module.gd"
 
 const DamageMesh = preload("res://vehicles/damage_mesh.gd")
 const Stops = preload("res://vehicles/service_stops.gd")
-const Actions = preload("res://core/input_actions.gd")
 const Sim = preload("res://vehicles/vehicle_sim.gd")
 const FUEL_PRICE := 6 # credits per litre
 const PUMP_RATE := 0.14 # share of the tank per second
@@ -321,8 +320,7 @@ func prompt() -> String:
 	var wish := _wants()
 	if wish.is_empty():
 		return ""
-	var bindings: Dictionary = game.profile.record("bindings")
-	var button: String = Actions.pad_name("interact", bindings) if game.using_pad else Actions.key_name("interact", bindings)
+	var button: String = game.interface.action_name("interact")
 	var sim = game.player.sim
 	match wish:
 		"fuel":

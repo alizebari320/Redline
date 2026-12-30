@@ -5,6 +5,7 @@ extends Control
 const Registry = preload("res://missions/registry.gd")
 const Drivers = preload("res://missions/drivers.gd")
 const MapArt = preload("res://ui/map_art.gd")
+const Platform = preload("res://mobile/platform.gd")
 const WHITE = Color("f4f9ff")
 const MUTED = Color("c5d3e3")
 ## Accents for each color setting: standard, red-green safe, blue-yellow safe.
@@ -46,6 +47,14 @@ var _map_center = Vector2.ZERO
 var _map_zoom = 0.35
 var _heading = 0.0
 var _empty = PackedVector2Array()
+var _base = Vector2.ZERO # corner of the safe area in pixels
+var _shift = Vector2.ZERO # how far the current block moved from its usual place
+var _grow = 1.0
+# Driving by touch: every block looks for room beside the buttons.
+var _touch = false
+var _taken: Array[Rect2] = []
+var _spots = {} # block: [wanted, taken, found]
+var _heights = {} # block: height when it was last drawn
 
 
 func setup(roads) -> void:
@@ -112,12 +121,23 @@ func _draw() -> void:
 	if audit != null:
 		audit.clear()
 	_time = Time.get_ticks_msec() * 0.001
-	_scale = minf(size.x / 1280.0, size.y / 720.0) * _state.get("scale", 1.0)
-	_view = size / _scale
-	_corner(Vector2.ZERO, Vector2(490, 182), Vector2.ONE)
-	_corner(Vector2(_view.x, 0), Vector2(330, 185), Vector2(-1, 1))
-	_corner(Vector2(0, _view.y), Vector2(340, 324), Vector2(1, -1))
-	_corner(_view, Vector2(435, 302), Vector2(-1, -1))
+	var safe = Platform.safe_rect(size) if Platform.mobile() else Rect2(Vector2.ZERO, size)
+	_base = safe.position
+	_shift = Vector2.ZERO
+	_touch = _state.has("occupied")
+	_scale = minf(safe.size.x / 1280.0, safe.size.y / 720.0) * _state.get("scale", 1.0)
+	if _touch: # a phone is small, and has no room for the largest size
+		_scale = minf(safe.size.x / 1280.0, safe.size.y / 720.0) * minf(1.3, 1.15 * _state.get("scale", 1.0))
+	_view = safe.size / _scale
+	var cut = safe.position / _scale
+	var far = (size - safe.end) / _scale
+	_corner(Vector2.ZERO, Vector2(490, 182) + cut, Vector2.ONE)
+	_corner(Vector2(size.x, 0) / _scale, Vector2(330 + far.x, 185 + cut.y), Vector2(-1, 1))
+	if _touch:
+		_draw_touch()
+		return
+	_corner(Vector2(0, size.y) / _scale, Vector2(340 + cut.x, 324 + far.y), Vector2(1, -1))
+	_corner(size / _scale, Vector2(435, 302) + far, Vector2(-1, -1))
 	_origin(Vector2.ZERO)
 	if _state.get("contrast", false):
 		_bar(MARGIN - 14, 20, 356, 90, 0, shade)
@@ -145,9 +165,206 @@ func _draw() -> void:
 	_announcement()
 
 
+# --- Driving by touch -------------------------------------------------------
+
+## Map at the top left, speed at the bottom centre, and everything else as close to
+## its usual place as the buttons allow.
+func _draw_touch() -> void:
+	_taken.clear()
+	for area: Rect2 in _state.occupied:
+		_taken.append(Rect2((area.position - _base) / _scale, area.size / _scale).grow(5.0))
+	var target: Vector2 = _state.get("target", Vector2.INF)
+	var route: PackedVector2Array = _state.get("route", _empty)
+	var pos: Vector2 = _state.get("pos", Vector2.ZERO)
+	var mid = _view.x * 0.5
+	_heading = _state.get("yaw", 0.0)
+	var limited: bool = _state.has("limit") and _detail > 0
+	var map = _place("radar", Rect2(8, 8, 232 if limited else 184, 206))
+	var gauge = _place("gauge", Rect2(mid - 178, _view.y - 134, 356, 128))
+	var column = 146.0
+	if _state.get("timer", {}).size(): column = 178.0
+	if _state.get("wrong_way", false): column = 210.0
+	if _state.get("big", {}).size(): column = 380.0
+	if target.is_finite() and _state.get("guide", ""): column = clampf(_bold.get_string_size(_state.guide, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 36.0, 190.0, 470.0)
+	var top = _place("center", Rect2(mid - column * 0.5, 8, column, _heights.get("center", 60.0)))
+	var room = clampf(top.position.x - map.end.x - 16.0, 250.0, 420.0) if top.position.y < 100.0 else 380.0
+	var status = _place("status", Rect2(map.end.x + 8, 8, room, _heights.get("status", 60.0)))
+	var purse = _place("account", Rect2(_view.x - 242, 8, 234, _heights.get("account", 60.0)))
+	_shift = map.position
+	_radar(pos, target, route)
+	if limited: _limit_sign()
+	_shift = status.position - Vector2(MARGIN, 26)
+	_origin(Vector2.ZERO)
+	_heights.status = _status(room) - 26.0
+	_shift = Vector2(purse.end.x - (_view.x - MARGIN + 10), purse.position.y - 26)
+	_origin(Vector2.ZERO)
+	_account()
+	_heights.account = _center_y - 22.0
+	var rows: Array = _state.get("standings", [])
+	if _detail > 0 and rows.size() > 1:
+		var count = mini(rows.size(), 5 if _detail == 2 else 3)
+		var list = _place("standings", Rect2(_view.x - 228, purse.end.y + 6, 220, count * 27))
+		_shift = list.position - Vector2(_view.x - MARGIN - 214, _center_y + 18.0)
+		_origin(Vector2.ZERO)
+		_standings()
+	_shift = Vector2(top.get_center().x - mid, top.position.y - 26.0)
+	_origin(Vector2.ZERO)
+	_center_y = 26.0
+	if target.is_finite():
+		_navigation(pos, target, route)
+		_center_y += 48.0
+		if _state.get("guide", ""): _pill_line(_state.guide)
+	_center()
+	_heights.center = maxf(44.0, _center_y - 26.0)
+	var bars: Array = _state.get("meters", [])
+	if not bars.is_empty():
+		var area = _place("meters", Rect2(16, map.end.y + 6, 210, bars.size() * 26))
+		_shift = area.position - Vector2(MARGIN, _view.y - 270 - bars.size() * 26)
+		_meters()
+	_touch_gauge(gauge)
+	if _state.get("countdown", 0.0) <= 0.0:
+		var message: String = _state.get("message", "")
+		if not message.is_empty(): _touch_pill("message", message, top.end.y + 10.0, true, 20, red)
+		if not _state.get("notice", {}).is_empty():
+			var area = _place("notice", Rect2(map.end.x + 8, maxf(status.end.y, 90.0) + 8.0, 324, 52))
+			_shift = area.position - Vector2(MARGIN, 140)
+			_origin(Vector2.ZERO)
+			_notice(134)
+		_touch_words(gauge.position.y - 8.0)
+	_shift = Vector2.ZERO
+	_announcement()
+
+
+# Offers, spoken lines and tips, from the speedometer upwards.
+func _touch_words(bottom: float) -> void:
+	var prompt: String = _state.get("prompt", "")
+	var hold = float(_state.get("hold", 0.0))
+	if not prompt.is_empty():
+		bottom = _touch_pill("prompt", prompt, bottom, false, 19, gold).position.y - 6.0
+	elif hold > 0.0:
+		var area = _place("hold", Rect2(_view.x * 0.5 - 110, bottom - 34, 220, 34))
+		_shift = area.position
+		_origin(Vector2.ZERO)
+		_text("HOLD STILL", 0, 14, 16, WHITE, true, 220, HORIZONTAL_ALIGNMENT_CENTER)
+		_bar(0, 22, 216, 10, 3, shade)
+		_bar(0, 22, 216 * clampf(hold, 0.0, 1.0), 10, 3, ice)
+		bottom = area.position.y - 6.0
+	var line: Dictionary = _state.get("subtitle", {})
+	if not line.is_empty():
+		var who: String = Drivers.TABLE.get(line.who, {}).get("name", str(line.who)).get_slice(" ", 0).to_upper()
+		bottom = _touch_pill("subtitle", line.text, bottom, false, 19, gold, who).position.y - 6.0
+	var tip: String = _state.get("tip", "")
+	if not tip.is_empty(): _touch_pill("tip", tip, bottom, false, 18, ice)
+
+
+# Text on a dark ground, wrapped rather than shrunk. "edge" is its top or its bottom.
+func _touch_pill(block: String, text: String, edge: float, below: bool, px: int, tint: Color, who: String = "") -> Rect2:
+	var rows = _wrap(text, px, minf(500.0, _view.x * 0.44))
+	var wide = 0.0
+	for row: String in rows: wide = maxf(wide, _bold.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+	if not who.is_empty(): rows.push_front(who)
+	var step = px + 6.0
+	var extent = Vector2(maxf(wide, 90.0) + 34.0, rows.size() * step + 12.0)
+	var area = _place(block, Rect2(Vector2(_view.x * 0.5 - extent.x * 0.5, edge if below else edge - extent.y), extent))
+	_shift = area.position
+	_origin(Vector2.ZERO)
+	_bar(0, 0, extent.x, extent.y, 0, shade)
+	_bar(0, 0, 4, extent.y, 0, tint)
+	for i in rows.size():
+		var named = i == 0 and not who.is_empty()
+		_text(rows[i], 18, (i + 1) * step, 15 if named else px, tint if named else WHITE, false, extent.x - 32, HORIZONTAL_ALIGNMENT_LEFT if named else HORIZONTAL_ALIGNMENT_CENTER)
+	return area
+
+
+# Speed, gear and what runs out, in the space between the thumbs.
+func _touch_gauge(area: Rect2) -> void:
+	_shift = area.position + Vector2(44, 6)
+	_origin(Vector2.ZERO)
+	_bar(-10, -5, 288, 126, 0, shade if _state.get("contrast", false) else Color(shade, 0.5))
+	var redline = maxf(1000.0, float(_state.get("redline", 7600.0)))
+	var top = ceilf(redline * 1.08 / 1000.0) * 1000.0
+	var rpm = clampf(float(_state.get("rpm", 0.0)), 0.0, top)
+	var boosting = bool(_state.get("boosting", false))
+	for i in 36:
+		var from = top * i / 36.0
+		var hot = from >= redline * 0.93 - 1.0
+		var color = red if hot else (ice if boosting else WHITE)
+		if rpm < from + top / 72.0: color.a = 0.42 if hot else 0.23
+		_bar(1.0 + 7.3 * i, 0, 5.4, 11, 3.6, color)
+	var gear = int(_state.get("gear", 0))
+	_bar(152, 20, 46, 46, 8, ice if boosting else red)
+	_text("R" if gear < 0 else ("N" if gear == 0 else str(gear)), 154, 55, 36, INK if boosting else WHITE, true, 50, HORIZONTAL_ALIGNMENT_CENTER)
+	_text("MPH" if _state.get("mph", false) else "KM/H", 212, 38, 18, WHITE, true)
+	var manual = int(_state.get("gearbox", 0)) > 0
+	var drift = clampf(float(_state.get("drift", 0.0)), 0.0, 1.0)
+	if gear > 0 and not _state.get("electric", false) and (_state.get("limiter", false) or manual and rpm > redline * 0.94):
+		_text("SHIFT UP" if manual else "LIMIT", 212, 60, 15, red if _blink(5.0) else WHITE, true, 58)
+	elif drift > 0.08:
+		_text("DRIFT", 212, 56, 15, gold, true)
+		_bar(212, 60, 52, 6, 2, Color(WHITE, 0.28))
+		_bar(212, 60, 52 * drift, 6, 2, gold)
+	var nitro = clampf(float(_state.get("nitro", 0.0)), 0.0, 1.0)
+	_text("NITRO", 0, 90, 15, ice, true)
+	_bar(58, 78, 204, 12, 4, Color(WHITE, 0.23))
+	_bar(58, 78, 204 * nitro, 12, 4, ice)
+	var damage = clampf(float(_state.get("damage", 0.0)), 0.0, 1.0)
+	var fuel = float(_state.get("fuel", -1.0))
+	var heat = float(_state.get("engine_temp", -1.0))
+	var small: Array = []
+	if _detail > 0 or damage > 0.0: small.append(["DMG %d%%" % roundi(damage * 100.0), red if damage >= 0.5 else (gold if damage > 0.0 else MUTED)])
+	if fuel >= 0.0: small.append(["FUEL %d%%" % roundi(fuel * 100.0), red if _state.get("low_fuel", fuel < 0.15) else WHITE])
+	if heat >= 0.0 and (_detail == 2 or heat > 0.72): small.append(["TEMP " + ("HOT" if heat > 0.76 else "OK"), red if heat > 0.76 else WHITE])
+	for i in small.size(): _text(small[i][0], i * 92, 114, 15, small[i][1], true, 86)
+	_origin(Vector2(0, -56))
+	_signals()
+	_origin(Vector2(46, -24))
+	_tires()
+	var kmh = clampi(roundi(float(_state.get("speed", 0.0)) * (0.621371 if _state.get("mph", false) else 1.0)), 0, 999)
+	for i in 3:
+		var divisor = [100, 10, 1][i]
+		_origin(Vector2(4 + 46 * i, 20), 0.6)
+		_digit(int(kmh / divisor) % 10 if i == 2 or kmh >= divisor else -1, WHITE)
+
+
+## The free place nearest to the wanted one, clear of the buttons and of the blocks
+## placed before. Kept until something changes.
+func _place(block: String, want: Rect2) -> Rect2:
+	want.position = want.position.clamp(Vector2(8, 8), (_view - want.size - Vector2(8, 8)).max(Vector2(8, 8)))
+	var known: Array = _spots.get(block, [])
+	if known.is_empty() or known[0] != want or known[1] != _taken:
+		known = [want, _taken.duplicate(), _nearest(want)]
+		_spots[block] = known
+	_taken.append(known[2])
+	return known[2]
+
+
+func _nearest(want: Rect2) -> Rect2:
+	var xs: Array[float] = [want.position.x]
+	var ys: Array[float] = [want.position.y]
+	for area in _taken:
+		xs.append(area.position.x - want.size.x - 1.0)
+		xs.append(area.end.x + 1.0)
+		ys.append(area.position.y - want.size.y - 1.0)
+		ys.append(area.end.y + 1.0)
+	var best = want
+	var cost = INF
+	for x in xs:
+		if x < 7.0 or x + want.size.x > _view.x - 7.0: continue
+		for y in ys:
+			if y < 7.0 or y + want.size.y > _view.y - 7.0: continue
+			var there = Rect2(Vector2(x, y), want.size)
+			var far = there.position.distance_squared_to(want.position)
+			if far < cost and not _taken.any(func(area): return area.intersects(there)):
+				best = there
+				cost = far
+	return best
+
+
 func _origin(p: Vector2, factor: float = 1.0) -> void:
+	p += _shift
 	_at = p
-	draw_set_transform(p * _scale, 0.0, Vector2.ONE * _scale * factor)
+	_grow = factor
+	draw_set_transform(_base + p * _scale, 0.0, Vector2.ONE * _scale * factor)
 
 
 func _corner(p: Vector2, extent: Vector2, flip: Vector2) -> void:
@@ -168,7 +385,7 @@ func _text(s: String, x: float, y: float, px: int, tint: Color = WHITE,
 		var left = x
 		if width > 0.0 and align == HORIZONTAL_ALIGNMENT_RIGHT: left += width - length
 		elif width > 0.0 and align == HORIZONTAL_ALIGNMENT_CENTER: left += (width - length) * 0.5
-		audit.append([s, Rect2(_at + Vector2(left, y - px * 0.72), Vector2(length, px * 0.74))])
+		audit.append([s, Rect2(_at + Vector2(left, y - px * 0.72) * _grow, Vector2(length, px * 0.74) * _grow)])
 	var p = Vector2(x, y)
 	draw_string(font, p + Vector2(0, 1.6), s, align, width, px, shade)
 	draw_string(font, p, s, align, width, px, tint)
@@ -181,7 +398,8 @@ func _bar(x: float, y: float, w: float, h: float, slant: float, tint: Color) -> 
 		Vector2(x + w, y + h), Vector2(x, y + h)]), tint)
 
 
-func _status() -> void:
+## Returns the height it reached. "room" limits its width.
+func _status(room: float = 0.0) -> float:
 	var mode: String = _state.get("mode", "free")
 	var heat = clampi(int(_state.get("heat", 0)), 0, 5)
 	var label: String = _state.get("event_title", "")
@@ -190,7 +408,7 @@ func _status() -> void:
 		label = "Pursuit"
 	_bar(MARGIN, 29, 7, 25, 9, red)
 	_bar(MARGIN + 11, 29, 4, 25, 9, red)
-	_text(label.to_upper(), MARGIN + 31, 52, 27, WHITE, true, minf(370, _view.x * 0.5 - 145 - MARGIN))
+	_text(label.to_upper(), MARGIN + 31, 52, 27, WHITE, true, room - 32 if room > 0.0 else minf(370, _view.x * 0.5 - 145 - MARGIN))
 	var baseline = 80.0
 	if mode != "free":
 		var total = int(_state.get("total", 0))
@@ -205,12 +423,15 @@ func _status() -> void:
 			left += 101
 		# Elapsed time steps aside where only the remaining time matters.
 		if not _state.has("timer") or total > 1:
+			if room > 0.0 and left + 128 > MARGIN + room:
+				left = MARGIN
+				baseline += 24
 			var cs = maxi(0, int(float(_state.get("clock", 0.0)) * 100.0))
 			_text("TIME", left, baseline, 13, MUTED)
 			_text("%02d:%02d.%02d" % [cs / 6000, cs / 100 % 60, cs % 100], left + 42, baseline, 20, WHITE, true)
 			left += 1
 		if left > MARGIN: baseline += 24
-	var room = minf(420.0, _view.x * 0.5 - 140 - MARGIN)
+	if room <= 0.0: room = minf(420.0, _view.x * 0.5 - 140 - MARGIN)
 	var info: String = _state.get("info", "")
 	if not info.is_empty():
 		_text(info, MARGIN, baseline, 17, WHITE, false, room)
@@ -223,7 +444,8 @@ func _status() -> void:
 	if _state.get("medals", []).size() == 3 and _detail > 0:
 		_medal_line(baseline)
 		baseline += 26
-	_notice(baseline)
+	if not _touch: _notice(baseline)
+	return baseline - 14.0
 
 
 # The medal in hand and what the next one takes.
@@ -252,7 +474,7 @@ func _medal_line(y: float) -> void:
 		draw_circle(at, 7.5, _medal_tint(shown), true, -1.0, true)
 		for i in shown:
 			_bar(at.x - shown * 1.75 + i * 3.5, at.y - 4, 2, 8, 1, INK)
-	_text(text.to_upper(), MARGIN + 27, y, 14, MUTED, false, minf(390.0, _view.x * 0.5 - 170 - MARGIN))
+	_text(text.to_upper(), MARGIN + 27, y, 14, MUTED, false, 222.0 if _touch else minf(390.0, _view.x * 0.5 - 170 - MARGIN))
 
 
 # Achievements and rewards slide in under the event details, one at a time.
@@ -328,6 +550,7 @@ func _standings() -> void:
 	var x = _view.x - MARGIN - 214
 	var y = _center_y + 18.0
 	var count = mini(rows.size() if _detail == 2 else 3, maxi(3, int((_view.y - 310.0 - y) / 27.0)))
+	if _touch: count = mini(rows.size(), 5 if _detail == 2 else 3)
 	var first = clampi(mine - count / 2, 0, maxi(0, rows.size() - count))
 	var last = mini(rows.size(), first + count)
 	for i in range(first, last):
@@ -564,7 +787,7 @@ func _pill_line(line: String) -> void:
 # The limit of this road. Too fast adds a bar under the sign, not only a color.
 func _limit_sign() -> void:
 	var fast: bool = _state.get("speeding", false)
-	_origin(Vector2(MARGIN + RADIUS * 2.0 + 40.0, _view.y - 74.0))
+	_origin(Vector2(208, 160) if _touch else Vector2(MARGIN + RADIUS * 2.0 + 40.0, _view.y - 74.0))
 	draw_circle(Vector2.ZERO, 21.0, Color("f4f9ff"), true, -1.0, true)
 	draw_arc(Vector2.ZERO, 18.5, 0.0, TAU, 40, red, 5.0, true)
 	_text(str(int(_state.limit)), -17, 7, 19, Color("101c35"), true, 34, HORIZONTAL_ALIGNMENT_CENTER)
@@ -574,7 +797,8 @@ func _limit_sign() -> void:
 
 func _radar(pos: Vector2, target: Vector2, route: PackedVector2Array) -> void:
 	var center = Vector2(MARGIN + RADIUS + 7.0, _view.y - RADIUS - 52.0)
-	_origin(center)
+	if _touch: _origin(Vector2(92, 90), 0.82)
+	else: _origin(center)
 	# The player sits just below center to give the road ahead more space.
 	_map_zoom = lerpf(0.37, 0.275, clampf(float(_state.get("speed", 0.0)) / 250.0, 0.0, 1.0))
 	_map_center = pos + Vector2.UP.rotated(-_heading) * (16.0 / _map_zoom)
@@ -659,7 +883,8 @@ func _radar(pos: Vector2, target: Vector2, route: PackedVector2Array) -> void:
 	_pointer(player, 0.76, red)
 	var district = str(_state.get("district", "Port Azure")).to_upper()
 	var px = 17 if _italic.get_string_size(district, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x <= 240 else 14
-	_text(district, -127, RADIUS + 31, px, WHITE, true, 254, HORIZONTAL_ALIGNMENT_CENTER)
+	if _touch: _text(district, -104, RADIUS + 31, 19, WHITE, true, 208, HORIZONTAL_ALIGNMENT_CENTER)
+	else: _text(district, -127, RADIUS + 31, px, WHITE, true, 254, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 # Where the patrols are looking, clipped to the round map.
@@ -946,7 +1171,7 @@ func _announcement() -> void:
 		_digit(number, WHITE, false)
 		return
 	var message: String = _state.get("message", "")
-	if not message.is_empty():
+	if not message.is_empty() and not _touch:
 		var px = 23 if _italic.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x < 445 else 17
 		var w = minf(460, _italic.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 44)
 		var y = maxf(_view.y * 0.19, _center_y + 34.0)

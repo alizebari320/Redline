@@ -17,6 +17,7 @@ func opened() -> void:
 
 
 func build() -> void:
+	touch_note = "Press a key or gamepad button for %s" % Actions.TABLE[waiting][0].to_upper() if waiting else "For a keyboard or gamepad connected to this device"
 	footer = "Press a new key or button for %s          /          ESC    Cancel" % Actions.TABLE[waiting][0].to_upper() if waiting else ""
 	var names: Array = Actions.TABLE.keys()
 	names.append("reset_bindings")
@@ -33,7 +34,14 @@ func value(key: String) -> String:
 	if key == waiting:
 		return "..."
 	var bindings: Dictionary = game.profile.record("bindings")
-	return Actions.pad_name(key, bindings) if game.using_pad else Actions.key_name(key, bindings)
+	return Actions.pad_name(key, bindings) if game.using_pad or ui.touch else Actions.key_name(key, bindings)
+
+
+func back() -> bool:
+	if waiting.is_empty(): return false
+	waiting = ""
+	ui._refresh_page()
+	return true
 
 
 func activate(key: String, _direction: int) -> bool:

@@ -74,6 +74,16 @@ func tab(step: int) -> bool:
 	return true
 
 
+func previews(key: String) -> bool: return ui.P.PARTS.has(key)
+
+
+func touch_buttons() -> Array:
+	var out := super()
+	var key: String = ui.panel[ui.focus].key if ui.focus < ui.panel.size() else ""
+	if previews(key) and _car().owned and _car()[key] < 3: out.append(["Fit " + PART_NAMES.get(key, key).to_lower(), "choose"])
+	return out
+
+
 func activate(key: String, _direction: int) -> bool:
 	if key == "repair":
 		if game.module("condition").repair_owned(game.garage_id):

@@ -7,6 +7,7 @@ const Registry = preload("res://missions/registry.gd")
 func _init() -> void:
 	title = "PAUSED"
 	large = true
+	touch_columns = 365
 
 
 func build() -> void:

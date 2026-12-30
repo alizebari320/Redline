@@ -26,6 +26,7 @@ var _focused := ""
 
 func _init() -> void:
 	title = "CUSTOMIZE"
+	touch_top = 192
 
 
 func opened() -> void:
@@ -52,16 +53,16 @@ func list() -> Array:
 
 func build() -> void:
 	if draft.is_empty() or _car_shown != game.garage_id: opened()
+	reflow = mixing.is_empty()
 	if not mixing.is_empty():
 		hints = [["LEFT / RIGHT", "D-PAD", "Mix", ""], ["CLICK", "", "Set on a bar", ""], ["ESC", "B", "Cancel", "back"]]
-		row("hue", "Hue", 230, true, 40)
-		row("sat", "Saturation", 290, true, 40)
-		row("val", "Brightness", 350, true, 40)
-		row("keep", "Use this colour", 430, false, 40)
-		row("cancel", "Cancel", 478, false, 40)
+		var tall := 48 if ui.phone else 40
+		for i in 3: row(["hue", "sat", "val"][i], ["Hue", "Saturation", "Brightness"][i], int(_mix_bar(i).position.y) - (54 if ui.phone else 38), true, tall)
+		row("keep", "Use this colour", 536 if ui.phone else 430, false, tall)
+		row("cancel", "Cancel", 592 if ui.phone else 478, false, tall)
 		return
 	hints = [["A - Z", "", "Up to %d letters, digits, spaces or dashes" % Dress.PLATE_LENGTH, ""], ["ENTER", "A", "Done", ""]] if typing \
-		else [["Q / E", "LB RB", "Section", ""], TURN, ["X", "X", "Before and after", ""], MOOD, REV, ["ESC", "B", "Back", "back"]]
+		else [["Q / E", "LB RB", "Section", ""], TURN, ["X", "X", "Before and after", "extra_X"], MOOD, REV, ["ESC", "B", "Back", "back"]]
 	ui.tabs(Dress.SECTIONS, Dress.SECTIONS.find(section), 146, WIDE)
 	var y := 192
 	for key in Dress.keys_in(section, game.garage_id):
@@ -79,6 +80,10 @@ func build() -> void:
 	row("store", "Save look", 582, false, 32, 2)
 	row("page:tuning", "Workshop", 618, false, 32, 1)
 	row("back", "Back", 618, false, 32, 2)
+	if ui.phone:
+		for item: Dictionary in ui.panel:
+			if item.key in ["pay", "undo", "stock", "slot", "store"]: item.pin = true
+		if not _stored(slot).is_empty(): row("forget", "Delete look %d" % (slot + 1), 618, false, 32, 2)
 
 
 func value(key: String) -> String:
@@ -111,6 +116,10 @@ func activate(key: String, direction: int) -> bool:
 				_show()
 		"store":
 			_store()
+		"forget": ui.confirm("Delete look %d?" % (slot + 1), "The car keeps what is fitted.", "Delete", func():
+			game.profile.record("collection").looks.erase(str(slot))
+			game.profile.save()
+			ui._refresh_page())
 		"hue", "sat", "val": _mix(key, direction * (1.0 / 72.0 if key == "hue" else 0.05), false)
 		"keep": mixing = ""
 		"cancel": _cancel_mix()
@@ -161,7 +170,7 @@ func input(event: InputEvent) -> bool:
 		var pressed: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
 			or event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT
 		for i in 3:
-			if pressed and Rect2(LEFT, 268 + i * 60, WIDE, 16).has_point(at):
+			if pressed and _mix_bar(i).has_point(at):
 				_mix(["hue", "sat", "val"][i], clampf((at.x - LEFT - 6) / (WIDE - 12), 0, 1), true)
 				ui.focus = i
 				return true
@@ -169,15 +178,38 @@ func input(event: InputEvent) -> bool:
 		var code: int = event.keycode if event is InputEventKey else {JOY_BUTTON_A: KEY_ENTER}.get(event.button_index, 0)
 		var key := _focus()
 		if code in [KEY_ENTER, KEY_KP_ENTER] and Dress.OPTIONS.has(key):
-			if Dress.OPTIONS[key][2] == "colour":
-				_begin_mix(key)
-				return true
-			if key == "plate" and event is InputEventKey:
-				typing = true
-				typed = draft.plate
-				ui._refresh_page()
-				return true
+			if key != "plate" or event is InputEventKey: return choose("look_" + key)
 	return super(event)
+
+
+## Enter, or a tap on the name: mix a colour or type the number plate.
+func choose(row_key: String) -> bool:
+	var key := row_key.trim_prefix("look_")
+	if key == row_key or not Dress.OPTIONS.has(key) or not mixing.is_empty(): return false
+	if Dress.OPTIONS[key][2] == "colour":
+		_begin_mix(key)
+		return true
+	if key != "plate": return false
+	typing = true
+	typed = draft.plate
+	ui.type_into("Number plate, up to %d letters and digits" % Dress.PLATE_LENGTH, typed, Dress.PLATE_LENGTH, func(): return typed + "_", func(): return typing)
+	ui._refresh_page()
+	return true
+
+
+func touch_buttons() -> Array:
+	var out := super()
+	var key := _focus()
+	if not mixing.is_empty(): return [["Cancel", "back"], ["Use this colour", "keep"]]
+	if Dress.OPTIONS.has(key):
+		if Dress.OPTIONS[key][2] == "colour": out.insert(1, ["Mix a colour", "choose"])
+		elif key == "plate": out.insert(1, ["Type the plate", "choose"])
+	return out
+
+
+## The bar of one channel in the colour mixer.
+func _mix_bar(i: int) -> Rect2:
+	return Rect2(LEFT, 260 + i * 108, WIDE, 40) if ui.phone else Rect2(LEFT, 274 + i * 60, WIDE, 9).grow_individual(0, 6, 0, 1)
 
 
 func _begin_mix(key: String) -> void:
@@ -276,17 +308,18 @@ func draw() -> void:
 		ui._stripe(LEFT + 250, 160, 220, 34, Color(draft[mixing]))
 		for i in 3:
 			var steps := 36
+			var bar := _mix_bar(i) if ui.phone else Rect2(LEFT, 274 + i * 60, WIDE, 9)
 			for k in steps:
 				var t := (k + 0.5) / steps
 				var tint: Color = [Color.from_hsv(t, 0.9, 0.95), Color.from_hsv(mix.x, t, mix.z), Color.from_hsv(mix.x, mix.y, t)][i]
-				ui.draw_rect(Rect2(LEFT + WIDE * float(k) / steps, 274 + i * 60, WIDE / float(steps) + 0.6, 9), tint)
-			ui.draw_rect(Rect2(LEFT + mix[i] * WIDE - 3, 271 + i * 60, 6, 15), ui.WHITE)
+				ui.draw_rect(Rect2(LEFT + WIDE * float(k) / steps, bar.position.y, WIDE / float(steps) + 0.6, bar.size.y), tint)
+			ui.draw_rect(Rect2(LEFT + mix[i] * WIDE - 3, bar.position.y - 3, 6, bar.size.y + 6), ui.WHITE)
 		return
 	for item in ui.panel:
 		var option: String = item.key.trim_prefix("look_")
-		if Dress.OPTIONS.has(option) and Dress.OPTIONS[option][2] == "colour":
+		if ui.row_shown(item) and Dress.OPTIONS.has(option) and Dress.OPTIONS[option][2] == "colour":
 			var stock: Color = Color(game.profile.SWATCHES[car().paint]) if option == "paint" else Color("55606c")
-			swatch(Vector2(LEFT + WIDE + 24, item.rect.position.y + 17), draft[option], stock)
+			swatch(Vector2(LEFT + WIDE + 24, ui.row_rect(item).get_center().y), draft[option], stock)
 	_bill()
 
 

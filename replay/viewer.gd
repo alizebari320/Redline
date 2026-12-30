@@ -7,6 +7,7 @@ const Clip = preload("res://replay/clip.gd")
 const Cars = preload("res://cars.gd")
 const Dress = preload("res://vehicles/customization.gd")
 const Preview = preload("res://replay/preview.gd")
+const Fingers = preload("res://ui/fingers.gd")
 const VIEWS := ["Chase", "Trackside", "Cinematic", "Orbit", "Onboard", "Free"]
 const SPEEDS := [0.1, 0.25, 0.5, 1.0, 2.0, 4.0]
 const SHOT := 4.0 # seconds between automatic cuts
@@ -43,6 +44,8 @@ var _free_fov := 55.0
 var _spot_shot := -1
 var _spot := Vector3.ZERO
 var _held := 0.0
+var _fingers := Fingers.new()
+var _dragged := 0.0 # how far the finger on the screen has moved, -1 on a button
 
 
 func open(module, recording: Clip) -> void:
@@ -291,6 +294,7 @@ func _scrub(dt: float) -> void:
 # --- Input: seen before the menu ---------------------------------------------
 
 func _input(event: InputEvent) -> void:
+	game.interface.note(event)
 	if event is InputEventJoypadButton and event.pressed:
 		game.device = event.device
 		game.using_pad = true
@@ -301,6 +305,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _handle(event: InputEvent) -> bool:
+	if event is InputEventMouseButton and event.pressed: _fingers.pressed()
+	if _fingers.feed(event) and _fingers.busy: _pinch()
+	if event is InputEventScreenTouch or event is InputEventScreenDrag or _fingers.busy and event is InputEventMouse: return true
 	if event is InputEventMouse:
 		return _mouse(event)
 	var code := 0
@@ -310,6 +317,10 @@ func _handle(event: InputEvent) -> bool:
 		code = {JOY_BUTTON_A: KEY_SPACE, JOY_BUTTON_B: KEY_ESCAPE, JOY_BUTTON_X: KEY_TAB, JOY_BUTTON_Y: KEY_C, JOY_BUTTON_BACK: KEY_H,
 			JOY_BUTTON_START: KEY_ENTER, JOY_BUTTON_LEFT_SHOULDER: KEY_DOWN, JOY_BUTTON_RIGHT_SHOULDER: KEY_UP,
 			JOY_BUTTON_DPAD_LEFT: KEY_LEFT, JOY_BUTTON_DPAD_RIGHT: KEY_RIGHT, JOY_BUTTON_DPAD_UP: KEY_UP, JOY_BUTTON_DPAD_DOWN: KEY_DOWN}.get(event.button_index, 0)
+	return _press(code)
+
+
+func _press(code: int) -> bool:
 	match code:
 		KEY_SPACE, KEY_K: toggle()
 		KEY_LEFT: seek(time - 2.0)
@@ -331,7 +342,30 @@ func _handle(event: InputEvent) -> bool:
 	return true
 
 
+## Two fingers zoom; with the free camera they fly: apart is forwards, together is
+## backwards, and sliding moves sideways and up.
+func _pinch() -> void:
+	_zoom = clampf(_zoom / _fingers.pinch, 3.4, 16.0)
+	if VIEWS[view] == "Free":
+		var slide: Vector2 = _fingers.slide / game.interface.unit
+		_free += Basis.from_euler(Vector3(_look.y, _look.x, 0.0)) * Vector3(-slide.x * 0.04, slide.y * 0.04, (1.0 - _fingers.pinch) * 24.0)
+
+
+## A tap presses a button, or brings hidden controls back.
+func _tap(event: InputEventMouse) -> bool:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var code: int = _overlay.button_at(event.position) if show_ui else 0
+		if event.pressed:
+			_dragged = -1.0 if code else 0.0
+			if code: _press(code)
+			return code != 0
+		if not show_ui and _dragged >= 0.0 and _dragged < 14.0: show_ui = true
+	elif event is InputEventMouseMotion and _dragged >= 0.0: _dragged += event.relative.length() / game.interface.unit
+	return event is InputEventMouseMotion and _dragged < 0.0
+
+
 func _mouse(event: InputEventMouse) -> bool:
+	if game.interface.touch and _tap(event): return true
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			var step := -1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0

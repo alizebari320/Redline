@@ -10,7 +10,7 @@ var _category := 0
 
 func _init() -> void:
 	title = "EVENTS"
-	hints = [["ENTER", "A", "Start", ""], ["Q / E", "LB RB", "Category", ""], ["ESC", "B", "Back", "back"]]
+	hints = [["ENTER", "A", "Start", "choose"], ["Q / E", "LB RB", "Category", ""], ["ESC", "B", "Back", "back"]]
 
 
 func build() -> void:
@@ -35,6 +35,9 @@ func _record(id: String) -> Dictionary:
 func tab(step: int) -> bool:
 	_category = posmod(_category + step, Registry.CATEGORIES.size())
 	return true
+
+
+func previews(_key: String) -> bool: return true
 
 
 func activate(key: String, _direction: int) -> bool:

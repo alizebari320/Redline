@@ -5,6 +5,7 @@ extends "res://core/module.gd"
 
 const Preview = preload("res://replay/preview.gd")
 const Settings = preload("res://core/settings.gd")
+const Fingers = preload("res://ui/fingers.gd")
 const FREE_RANGE := 70.0
 const FREE_HEIGHT := 45.0
 const MAX_WIDTH := 7680
@@ -101,6 +102,8 @@ var saving := false
 var _preview: Preview
 var _layer: CanvasLayer
 var _panel: Control
+var _fingers := Fingers.new()
+var _dragged := 0.0 # movement of the finger on the screen, -1 when it pressed a button
 var _depth: SubViewport
 var _blur: ColorRect
 var _pos := Vector3.ZERO
@@ -376,13 +379,61 @@ func _down(code: Key) -> float:
 # --- Input: seen before main.gd ----------------------------------------------
 
 func _input(event: InputEvent) -> void:
-	if active and handle(event):
+	if not active: return
+	game.interface.note(event)
+	if handle(event):
 		get_viewport().set_input_as_handled()
+
+
+## Two fingers zoom the orbit; the free camera flies with them.
+func _pinch() -> void:
+	if free:
+		var slide: Vector2 = _fingers.slide / game.interface.unit
+		_pos = bound(_pos + Basis.from_euler(Vector3(_look.y, _look.x, 0.0)) * Vector3(-slide.x * 0.012, slide.y * 0.012, (1.0 - _fingers.pinch) * 9.0))
+	else:
+		game.camera.zoom = clampf(game.camera.zoom / _fingers.pinch, 3.4, 13.5)
+		_orbit.z = game.camera.zoom
+
+
+## Buttons and rows for fingers. Hidden controls come back with a tap.
+func _tap(event: InputEventMouse) -> bool:
+	if event is InputEventMouseMotion:
+		if _dragged >= 0.0: _dragged += event.relative.length() / game.interface.unit
+		return _dragged < 0.0
+	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT: return false
+	if not event.pressed:
+		if not game.photo_info and _dragged >= 0.0 and _dragged < 14.0: game.photo_info = true
+		return true
+	_dragged = 0.0
+	if not game.photo_info: return true
+	var button: String = _panel.button_at(event.position)
+	var hit: int = _panel.row_at(event.position) if open else -1
+	if button.is_empty() and hit < 0: return true
+	_dragged = -1.0
+	match button:
+		"exit": game.command.call_deferred("back")
+		"studio": open = not open
+		"hide":
+			game.photo_info = false
+			game.toast("Tap to show the buttons again", 1.6)
+		"save":
+			if size > 0: _save_large()
+			else: game.photograph()
+		_:
+			row = hit
+			var step: int = _panel.direction_at(event.position)
+			if ROWS[row][0] == "reset": step = 1
+			if step: adjust(ROWS[row][0], step)
+	return true
 
 
 func handle(event: InputEvent) -> bool:
 	if saving:
 		return not event is InputEventMouseMotion
+	if event is InputEventMouseButton and event.pressed: _fingers.pressed()
+	if _fingers.feed(event) and _fingers.busy: _pinch()
+	if event is InputEventScreenTouch or event is InputEventScreenDrag or _fingers.busy and event is InputEventMouse: return true
+	if game.interface.touch and event is InputEventMouse and _tap(event): return true
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT and (free or open):
 		if free:
 			_look -= event.relative * 0.0035

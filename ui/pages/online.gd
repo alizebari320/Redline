@@ -11,6 +11,7 @@ var editing := ""
 
 func _init() -> void:
 	title = "ONLINE"
+	touch_bottom = 584
 
 
 func opened() -> void:
@@ -77,6 +78,8 @@ func activate(key: String, _direction: int) -> bool:
 	if fields.has(key):
 		editing = key
 		fields[key].begin()
+		ui.type_into({"name": "Driver name", "address": "Server address", "password": "Password"}[key], fields[key].text, fields[key].limit, fields[key].shown,
+			func(): return fields[key].active, DisplayServer.KEYBOARD_TYPE_PASSWORD if key == "password" else DisplayServer.KEYBOARD_TYPE_URL if key == "address" else DisplayServer.KEYBOARD_TYPE_DEFAULT)
 		return true
 	match key:
 		"scan": online.scan()

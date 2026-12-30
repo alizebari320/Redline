@@ -132,7 +132,9 @@ func activate(key: String, direction: int) -> bool:
 		"start": client.start()
 		"stop": client.stop()
 		"watch": client.watch(not client.spectator)
-		"chat": chat.begin()
+		"chat":
+			chat.begin()
+			ui.type_into("Chat", "", chat.limit, chat.shown, func(): return chat.active)
 		"drive":
 			if game.activity != null and game.mode == "online": game._screen("drive")
 			else: game.module("online").enter()
@@ -149,7 +151,7 @@ func activate(key: String, direction: int) -> bool:
 				_doomed = -1
 			else:
 				_doomed = target.id
-				game.toast("Press again to %s %s" % ["remove" if key == "kick" else "ban", target.name])
+				game.toast("%s again to %s %s" % ["Tap" if ui.touch else "Press", "remove" if key == "kick" else "ban", target.name])
 		"leave":
 			game.module("online").leave()
 			game.back_to_menu()

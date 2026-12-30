@@ -76,6 +76,19 @@ const ABOUT := {
 	"flashes": "Turn off to replace blinking warnings with steady ones.",
 }
 
+## Said differently while playing by touch.
+const TOUCH_ABOUT := {
+	"gearbox": "Manual adds buttons to shift with. The clutch version stalls nothing, but rewards timing.",
+	"steering": "How fast the wheels follow the buttons or stick.",
+	"radio": "Station to start with. The radio button changes it while driving.",
+	"camera": "The camera button changes it while driving.",
+	"scale": "Draws the 3D picture smaller than the screen. The strongest setting for speed and battery.",
+	"volumetric": "Light beams in fog and rain. Too heavy for most phones.",
+}
+## Windows and graphics drivers, which a phone does not have.
+const DESKTOP_ONLY := ["fullscreen", "resolution", "renderer", "vsync"]
+const Pages = preload("res://ui/pages.gd")
+
 var _page := 0
 
 
@@ -85,16 +98,27 @@ func _init() -> void:
 
 
 func build() -> void:
-	ui.tabs(Settings.PAGES.map(func(key): return Settings.PAGE_TITLES[key]), _page)
-	var keys := Settings.on_page(Settings.PAGES[_page])
+	var pages := shown()
+	_page = mini(_page, pages.size() - 1)
+	ui.tabs(pages.map(func(key): return Settings.PAGE_TITLES[key]), _page)
+	var keys := Settings.on_page(pages[_page])
+	if ui.phone: keys = keys.filter(func(key): return key not in DESKTOP_ONLY)
 	for i in keys.size():
 		ui._add(keys[i], Settings.label(keys[i]), 198 + i * 45, 40, 540, true)
-	if Settings.PAGES[_page] == "controls":
+	if pages[_page] == "controls":
 		ui._add("page:bindings", "Change controls", 198 + keys.size() * 45, 40, 540)
+	if pages[_page] == "touch" and Pages.TABLE.has("touch_layout"):
+		ui._add("page:touch_layout", "Edit touch buttons", 198 + keys.size() * 45, 40, 540)
+		ui._add("calibrate", "Calibrate tilt", 243 + keys.size() * 45, 40, 540)
+
+
+## The touch page exists on phones, and on a computer that is used by touch.
+func shown() -> Array:
+	return Settings.PAGES.filter(func(key): return key != "touch" or ui.phone or ui.touch or game.profile.settings.touch_controls == 1)
 
 
 func tab(step: int) -> bool:
-	_page = posmod(_page + step, Settings.PAGES.size())
+	_page = posmod(_page + step, shown().size())
 	return true
 
 
@@ -108,6 +132,9 @@ func activate(key: String, direction: int) -> bool:
 		ui.focus = 0
 		ui._build()
 		return true
+	if key == "calibrate":
+		game.command("page:touch_layout")
+		return true
 	return false
 
 
@@ -115,7 +142,9 @@ func draw() -> void:
 	if ui.panel.is_empty():
 		return
 	var key: String = ui.panel[ui.focus].key
-	var text: String = ABOUT.get(key, "Choose a key and a gamepad button for every action." if key == "page:bindings" else "")
+	var text: String = ABOUT.get(key, {"page:bindings": "Choose a key and a gamepad button for every action.", "page:touch_layout": "Move and resize every driving button.",
+		"calibrate": "Hold the phone the way you like to drive and make that the middle."}.get(key, ""))
+	if ui.touch: text = TOUCH_ABOUT.get(key, text)
 	if text.is_empty():
 		return
 	ui._card(Rect2(690, 198, 512, 128))
