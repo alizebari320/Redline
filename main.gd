@@ -14,6 +14,7 @@ const Renderer = preload("res://rendering/renderer.gd")
 const Warmup = preload("res://rendering/warmup.gd")
 const Platform = preload("res://mobile/platform.gd")
 const Budget = preload("res://mobile/budget.gd")
+const Blackbox = preload("res://mobile/blackbox.gd")
 const SPAWN = Vector2(-476.5,265)
 const ROUTE_EVENTS = ["race", "drift", "drag", "time"]
 var profile = Profile.new()
@@ -68,6 +69,7 @@ var _opened_from: Array[String] = []
 func _stage(amount: float, description: String) -> void:
 	interface.progress = amount
 	interface.stage = description
+	Blackbox.mark("loading %d%% %s" % [roundi(amount*100),description])
 	interface.queue_redraw()
 	if DisplayServer.get_name() != "headless": await get_tree().process_frame
 
@@ -76,11 +78,13 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if Renderer.guard(get_tree()): return
 	get_tree().auto_accept_quit = false
+	if Platform.mobile(): Blackbox.open()
 	get_viewport().disable_3d = true # nothing to see until _reveal()
 	profile.select_slot(profile.last_slot())
 	if Platform.mobile() and not FileAccess.file_exists(profile.file) and not FileAccess.file_exists(profile.file+".bak"):
 		profile.settings.merge(Budget.first_settings(Budget.device_class()),true)
 	profile.restore()
+	if Blackbox.failed_driving(): profile.settings.merge(Budget.gentle_settings(),true)
 	Buses.install()
 	_bind_controls()
 	if not Platform.mobile():
@@ -157,6 +161,8 @@ func _ready() -> void:
 	world_ready = true
 	back_to_menu()
 	if not profile.warning.is_empty(): toast(profile.warning,5.0)
+	if Blackbox.failed_driving():
+		interface.confirm("The game closed itself","It stopped while driving. Graphics are now on Low to be safe. Report: "+Blackbox.report(),"OK",func(): pass)
 
 ## Draw the city step by step behind the loading screen, with its final settings and lights.
 func _reveal() -> void:
@@ -254,6 +260,7 @@ func _screen(state: String, focus: int = 0) -> void:
 	interface.visible = not driving
 	interface.show_screen(state,focus)
 	effects.pause_effects(not driving)
+	Blackbox.mark("drive: started" if driving else state)
 	if not Platform.mobile(): Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if driving else Input.MOUSE_MODE_VISIBLE
 	for module in modules.values(): module.state_changed(state)
 	if OS.is_stdout_verbose(): print("REDLINE state: ",state)
@@ -271,6 +278,7 @@ func _quit_game() -> void:
 	if quitting: return
 	quitting = true
 	_save()
+	Blackbox.close()
 	if world_ready:
 		world_ready = false
 		effects.pause_effects(true)
@@ -330,6 +338,7 @@ func start_mode(next: String, contract: bool = false) -> void:
 	nav.navigate(Vector2.INF)
 	mode = next
 	career_mode = contract
+	Blackbox.mark("drive: car, "+next)
 	message_time = 0
 	elapsed = 0
 	last_warning = 0
@@ -346,6 +355,7 @@ func start_mode(next: String, contract: bool = false) -> void:
 		free_restore = true
 	else:
 		player.teleport(Vector2(3.5,400),0.0)
+	Blackbox.mark("drive: traffic")
 	_density()
 	traffic.reset()
 	traffic.visible = not activity or Registry.TABLE[mode].traffic
@@ -353,8 +363,11 @@ func start_mode(next: String, contract: bool = false) -> void:
 	if mode == "pursuit": traffic.start_pursuit(2)
 	camera.snap()
 	camera.drive(0.0,profile.settings.camera,false,false)
+	Blackbox.mark("drive: effects")
 	effects.reset_drive()
-	for module in modules.values(): module.reset_drive()
+	for key in modules:
+		Blackbox.mark("drive: ready "+key)
+		modules[key].reset_drive()
 	hud_enabled = true
 	countdown = 0.0 if mode == "free" else 3.0
 	_screen("drive" if mode=="free" else "countdown")

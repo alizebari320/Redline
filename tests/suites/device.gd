@@ -4,6 +4,7 @@ extends RefCounted
 
 const Platform = preload("res://mobile/platform.gd")
 const Budget = preload("res://mobile/budget.gd")
+const Blackbox = preload("res://mobile/blackbox.gd")
 const Quality = preload("res://rendering/quality.gd")
 const Core = preload("res://core/settings.gd")
 
@@ -31,6 +32,8 @@ func run(harness) -> void:
 		await _back()
 		await _online()
 		await _restart()
+		await _loops()
+		await _crash()
 		await t.close(game)
 	game = null
 	Platform.forced = -1
@@ -38,6 +41,56 @@ func run(harness) -> void:
 	Quality.saver = false
 	Engine.max_fps = 0
 	AudioServer.set_bus_mute(0, false)
+
+
+## Godot plays the sample at loop_end too. Behind the data, that ends the app on Android.
+func _loops() -> void:
+	game.start_mode("free")
+	await t.create_timer(1.5).timeout
+	var count := 0
+	var good := true
+	for kind in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+		for player in game.get_tree().root.find_children("*", kind, true, false):
+			var sound: Variant = player.stream
+			if sound is AudioStreamWAV and sound.loop_mode != AudioStreamWAV.LOOP_DISABLED:
+				count += 1
+				var width := 4 if sound.stereo else 2
+				if sound.loop_end >= sound.data.size() / width or sound.data.slice(-width) != sound.data.slice(0, width):
+					good = false
+					print("loop past its end: ", player.get_path())
+	t._check(good and count > 5, "%d repeating sounds stay inside their data" % count)
+	var own := []
+	_find_loops("res://", own)
+	t._check(own == ["res://audio/synth.gd"], "loops are made in one place: %s" % [own])
+
+
+func _find_loops(folder: String, found: Array) -> void:
+	for file in DirAccess.get_files_at(folder):
+		if file.ends_with(".gd") and FileAccess.get_file_as_string(folder.path_join(file)).contains("loop_mode = "): found.append(folder.path_join(file))
+	for inner in DirAccess.get_directories_at(folder):
+		if not inner.begins_with(".") and inner != "tests": _find_loops(folder.path_join(inner), found)
+
+
+## A game that vanished while driving tells where, once, and comes back with light graphics.
+func _crash() -> void:
+	game.start_mode("free")
+	await t.create_timer(0.3).timeout
+	t._check(FileAccess.get_file_as_string(Blackbox.FILE).contains("drive: "), "the crash record follows the drive")
+	_tell(Node.NOTIFICATION_APPLICATION_PAUSED)
+	t._check(not FileAccess.file_exists(Blackbox.FILE), "an app that Android ends in the background has not crashed")
+	_tell(Node.NOTIFICATION_APPLICATION_RESUMED)
+	t._check(FileAccess.file_exists(Blackbox.FILE), "recording goes on after coming back")
+	Blackbox.mark("drive: picture 3")
+	var left := FileAccess.get_file_as_string(Blackbox.FILE)
+	game.profile.settings.graphics = 2
+	game.profile.settings.shadows = 3
+	await t.close(game)
+	t._check(not FileAccess.file_exists(Blackbox.FILE), "leaving properly removes the record")
+	FileAccess.open(Blackbox.FILE, FileAccess.WRITE).store_string(left)
+	game = await t.launch()
+	t._check(Blackbox.last == "drive: picture 3" and game.interface.dialog_open(), "the next start says where the game stopped")
+	t._check(game.profile.settings.graphics == 0 and game.profile.settings.shadows == 0, "and uses light graphics")
+	game.interface.close_dialog()
 
 
 func _choose(key: String, value: int) -> void:

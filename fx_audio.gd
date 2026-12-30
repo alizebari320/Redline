@@ -212,10 +212,7 @@ func _wav(data: PackedByteArray, loop: bool = false) -> AudioStreamWAV:
 	sound.format = AudioStreamWAV.FORMAT_16_BITS
 	sound.mix_rate = RATE
 	sound.data = data
-	if loop:
-		sound.loop_end = data.size() >> 1
-		sound.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	return sound
+	return Synth.endless(sound) if loop else sound
 
 
 func _texture(kind: String) -> AudioStreamWAV:

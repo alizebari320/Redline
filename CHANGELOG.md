@@ -10,6 +10,10 @@
 - Instruments and menus that keep clear of camera cutouts and the driving buttons.
 - Graphics presets for phones, 30 or 60 frames per second, battery saver.
 - The game pauses, saves and goes quiet when it leaves the screen, and continues where it was even if Android has removed it from memory.
+- After a crash, the next start says where the game stopped and drives on with light graphics.
+
+### Fixed
+- Android closed the game when a drive began: repeating sounds were played one sample past the end of their data.
 
 ## 1.9.0, test build (not released)
 

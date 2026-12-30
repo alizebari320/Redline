@@ -7,6 +7,7 @@ extends "res://core/module.gd"
 
 const Platform = preload("res://mobile/platform.gd")
 const Budget = preload("res://mobile/budget.gd")
+const Blackbox = preload("res://mobile/blackbox.gd")
 const Quality = preload("res://rendering/quality.gd")
 const FULL := 60
 const REDUCED := 30
@@ -20,6 +21,7 @@ var _silent := false
 var _touched := 0.0
 var _look := 0.0
 var _limit := FULL
+var _pictures := 0 # drawn since the drive began, for the crash record
 
 
 func settings_changed(settings: Dictionary) -> void:
@@ -34,11 +36,15 @@ func state_changed(state: String) -> void:
 	if not Platform.mobile(): return
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.screen_set_keep_on(state in ["drive", "countdown", "replay"])
+	if state in ["drive", "countdown"]: _pictures = 0
 	_pace()
 
 
 func frame(dt: float) -> void:
 	if not Platform.mobile(): return
+	if game.game_state in ["drive", "countdown"] and _pictures < 600:
+		_pictures += 1
+		if _pictures < 20 or _pictures % 20 == 0: Blackbox.mark("drive: picture %d" % _pictures)
 	_touched = maxf(0.0, _touched - dt)
 	_look -= dt
 	if _look <= 0.0:
@@ -87,6 +93,9 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED:
 			leave()
 		NOTIFICATION_APPLICATION_RESUMED:
+			if away:
+				Blackbox.resume()
+				Blackbox.mark(game.game_state)
 			away = false
 			_look = 0.0
 			_hush(false)
@@ -100,6 +109,7 @@ func leave() -> void:
 	away = true
 	game.pause_drive()
 	game._save()
+	Blackbox.close()
 	_hush(true)
 	# Nobody answers the server from the background, so say goodbye while we still can.
 	var online = game.module("online")
@@ -131,4 +141,5 @@ func back() -> void:
 
 
 func _exit_tree() -> void:
+	Blackbox.close()
 	Quality.saver = false

@@ -3,6 +3,7 @@ extends Node3D
 ## synthesised siren per unit type that fades with distance. Only the nearest
 ## few units are audible, so the mix stays clear at any heat.
 
+const Synth = preload("res://audio/synth.gd")
 const RATE := 16000
 const VOICES := 3
 const QUIET := 5.5 # seconds between two radio lines
@@ -164,7 +165,4 @@ func _synth(kind: String, seconds: float) -> AudioStreamWAV:
 	sound.format = AudioStreamWAV.FORMAT_16_BITS
 	sound.mix_rate = RATE
 	sound.data = data
-	if kind != "squelch":
-		sound.loop_end = count
-		sound.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	return sound
+	return Synth.endless(sound) if kind != "squelch" else sound

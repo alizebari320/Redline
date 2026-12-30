@@ -54,6 +54,15 @@ static func first_settings(level: int) -> Dictionary:
 	}
 
 
+## After a crash while driving: everything at its lightest. The player can turn it up again.
+static func gentle_settings() -> Dictionary:
+	var out := first_settings(LOW)
+	for key in ["shadows", "reflections", "occlusion", "antialias", "scale", "distance", "volumetric", "bloom", "particles", "detail", "motion_blur"]:
+		out[key] = 0 # as the preset says
+	out.pedestrians = 0
+	return out
+
+
 ## Percent left, or -1 when unknown. Charging counts as full.
 static func charge() -> int:
 	if forced_charge > -2:

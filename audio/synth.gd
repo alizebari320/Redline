@@ -24,9 +24,20 @@ static func pack(samples: PackedFloat32Array, rate := RATE, loop := true, loudne
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = rate
 	wav.data = data
-	if loop:
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		wav.loop_end = samples.size()
+	return endless(wav) if loop else wav
+
+
+## Make a 16-bit sound repeat. The only place that may set a loop: Godot plays the sample
+## at loop_end as well, which would lie behind the data and ends the app on Android, where
+## memory is guarded. So the first sample is stored once more at the end; the loop then
+## continues with the second one, without a click.
+static func endless(wav: AudioStreamWAV) -> AudioStreamWAV:
+	var data := wav.data
+	var width := 4 if wav.stereo else 2
+	wav.loop_end = data.size() / width
+	data.append_array(data.slice(0, width))
+	wav.data = data
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	return wav
 
 

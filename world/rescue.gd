@@ -3,6 +3,7 @@ extends Node3D
 ## their lights on. Ordinary drivers ask here whether to move aside. traffic.gd
 ## refreshes the list once per tick and owns the vehicles.
 
+const Synth = preload("res://audio/synth.gd")
 const Bodies = preload("res://world/bodies.gd")
 const Plan = preload("res://world/plan.gd")
 const HEARD := 65.0 # metres at which drivers react to a siren
@@ -148,6 +149,4 @@ static func _synth() -> AudioStreamWAV:
 	sound_data.format = AudioStreamWAV.FORMAT_16_BITS
 	sound_data.mix_rate = RATE
 	sound_data.data = data
-	sound_data.loop_end = count
-	sound_data.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	return sound_data
+	return Synth.endless(sound_data)

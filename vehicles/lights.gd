@@ -4,6 +4,7 @@ extends "res://core/module.gd"
 ## so every body made with car_mesh.gd works without extra data.
 
 ## At night. By day the lamps only have to be seen, not to light the road.
+const Synth = preload("res://audio/synth.gd")
 const LOW_BEAM := 60.0
 const HIGH_BEAM := 100.0
 const Panels = preload("res://car_mesh.gd")
@@ -271,10 +272,7 @@ static func _wav(samples: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
 	sound.format = AudioStreamWAV.FORMAT_16_BITS
 	sound.mix_rate = RATE
 	sound.data = data
-	if loop:
-		sound.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		sound.loop_end = samples.size()
-	return sound
+	return Synth.endless(sound) if loop else sound
 
 
 ## Two trumpets a third apart. Whole periods in the loop, so it repeats cleanly.
