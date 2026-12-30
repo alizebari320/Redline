@@ -32,6 +32,7 @@ func run(harness) -> void:
 	_customize_page()
 	_workshop_page()
 	_dealer_page()
+	_signals()
 	await _test_drive()
 	await t.close(game)
 	_clear()
@@ -421,6 +422,24 @@ func _dealer_page() -> void:
 	_key(KEY_ENTER)
 	t._check(not game.profile.cars[id].owned and game.profile.active == 0 and game.profile.credits < credits, "and the car sold again")
 	game.command("back")
+
+
+## The lights module cuts signals, main beam and reversing lamps out of the lenses.
+func _signals() -> void:
+	var lights = game.module("lights")
+	for id in Catalog.size():
+		game._model(id)
+		lights._body = game.body
+		lights._rebuild()
+		for lamp in ["left", "right", "reverse", "high"]:
+			var part: MeshInstance3D = lights._lamps.get(lamp)
+			var box: AABB = part.mesh.get_aabb() if part and part.mesh else AABB()
+			var fits := box.has_surface()
+			if lamp == "left": fits = fits and box.end.x < 0.05
+			if lamp == "right": fits = fits and box.position.x > -0.05
+			if lamp == "reverse": fits = fits and box.position.z > 0.5
+			t._check(fits, "%s has its %s lamp %s" % [Catalog.DATA[id].id, lamp, box])
+	game._model(game.profile.active)
 
 
 func _test_drive() -> void:

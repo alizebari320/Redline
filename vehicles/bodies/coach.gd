@@ -230,7 +230,7 @@ func _section(z: float) -> PackedVector3Array:
 		row.append(_placed(x, y, z))
 	corner = row.size() - 1
 	var bottom := maxf(floor_at(z), minf(arch(z), sh - rounding - 0.012))
-	for t in (DOWN if detail else [0.5, 1.0]):
+	for t in (DOWN if detail else [DOWN[-2] if design.has("split") else 0.5, 1.0]):
 		var y := lerpf(sh - rounding, bottom, t)
 		row.append(_placed(w - _dish(z, y), y, z))
 	return row
@@ -289,7 +289,7 @@ func _cap(end: float, s: float, edge: PackedVector3Array) -> void:
 	var steps := [corner] if not detail else []
 	if detail:
 		for j in range(corner, low + 1): steps.append(j)
-	else: steps.append(low)
+	else: steps.append_array([low - 1, low] if design.has("split") else [low]) # keeps the cladding line
 	for j: int in steps:
 		var row := PackedVector3Array()
 		var t := (edge[corner].y - edge[j].y) / (edge[corner].y - edge[low].y)
