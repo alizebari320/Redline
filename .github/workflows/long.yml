@@ -10,7 +10,7 @@ on:
       minutes:
         description: Minutes of accelerated play
         type: number
-        default: 32
+        default: 64
 
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
       - uses: ./.github/actions/godot
       - name: Accelerated play
         env:
-          MINUTES: ${{ inputs.minutes || 32 }}
+          MINUTES: ${{ inputs.minutes || 64 }}
         run: |
           set -o pipefail
           python3 scripts/stress.py --minutes "$MINUTES" | tee stress.txt

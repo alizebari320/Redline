@@ -25,6 +25,7 @@ var last_rear = false
 var distance_scale := 1.0
 var fov_offset := 0.0
 var speed_effect := 1.0
+var look := 1.0 # look sensitivity
 var gaze := Vector2.ZERO # free look: x right, y up, radians
 var _far := 0.0 # 0 chase .. 1 far chase
 var _boom := 1.0 # share of the chase distance that is free of walls
@@ -120,7 +121,8 @@ func _look(dt: float, mode: int) -> void:
 	var side = Input.get_action_strength("look_right") - Input.get_action_strength("look_left")
 	var up = Input.get_action_strength("look_up") - Input.get_action_strength("look_down")
 	var reach = Vector2(1.6, 0.55) if mode == COCKPIT else (Vector2(2.6, 0.45) if mode in [CHASE, FAR] else Vector2(1.6, 0.5))
-	gaze = gaze.lerp(Vector2(side, up)*reach, 1.0-exp(-7.5*dt))
+	reach *= minf(look, 1.15)
+	gaze = gaze.lerp(Vector2(side, up)*reach, 1.0-exp(-7.5*look*dt))
 
 func _chase(dt: float, fwd: Vector3, back: float, speed_ratio: float, jolt: Vector3) -> void:
 	var origin = player.drawn().origin

@@ -46,7 +46,9 @@ static func guard(tree: SceneTree) -> bool:
 	if failures >= 2:
 		DirAccess.remove_absolute(TRIAL)
 		choose(1)
-		OS.set_restart_on_exit(true, PackedStringArray(["--rendering-method", METHODS[1]]))
+		var args := PackedStringArray(["--rendering-method", METHODS[1]])
+		if OS.has_feature("editor"): args.append_array(["--path", ProjectSettings.globalize_path("res://")])
+		OS.set_restart_on_exit(true, args)
 		tree.quit()
 		return true
 	var file := FileAccess.open(TRIAL, FileAccess.WRITE)

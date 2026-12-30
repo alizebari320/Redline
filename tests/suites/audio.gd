@@ -21,6 +21,8 @@ func run(harness) -> void:
 	_routing()
 	await _car_voice()
 	_drive_mix()
+	_horns()
+	_echo()
 	await _radio()
 	await _master()
 	await t.close(game)
@@ -208,3 +210,42 @@ func _master() -> void:
 	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
 	t._check(heard > 1000 and peak > 0.05 and peak <= 0.92, "the limiter holds the loudest mix at %.2f (%d frames)" % [peak, heard])
 	sound.stop_drive()
+
+
+func _horns() -> void:
+	game.start_mode("free")
+	var horns = game.module("horns")
+	var car = game.traffic.civilians()[0]
+	car.heading = Vector2(0, -1)
+	game.player.teleport(Vector2(0, 200), 0.0)
+	car.pos = Vector2(0, 209)
+	car.speed = 0.0
+	car.braking = true
+	horns.reset_drive()
+	for i in 60: horns.drive_step(1.0 / 60.0)
+	t._check(horns.honks == 0, "a driver waits a moment behind you")
+	for i in 60 * 4: horns.drive_step(1.0 / 60.0)
+	t._check(horns.honks == 1, "then uses the horn once")
+	for i in 60 * 12: horns.drive_step(1.0 / 60.0)
+	t._check(horns.honks in [2, 3], "and does not keep it pressed (%d)" % horns.honks)
+	car.pos = Vector2(5, 209)
+	for i in 60 * 10: horns.drive_step(1.0 / 60.0)
+	var before: int = horns.honks
+	for i in 60 * 10: horns.drive_step(1.0 / 60.0)
+	t._check(horns.honks == before, "nobody honks from the next lane")
+
+
+func _echo() -> void:
+	var roads = game.roads
+	var inside := -1
+	for id in roads._legacy + roads.net.decks.size():
+		if roads.in_tunnel(id): inside = id
+	var scape = game.module("soundscape")
+	var bus := AudioServer.get_bus_index("Engine")
+	game.player.sim.segment = inside
+	game.game_state = "drive"
+	for i in 30: scape.frame(0.05)
+	t._check(inside >= 0 and AudioServer.is_bus_effect_enabled(bus, 0), "the engine echoes in a tunnel")
+	game.start_mode("free")
+	for i in 30: scape.frame(0.05)
+	t._check(not AudioServer.is_bus_effect_enabled(bus, 0), "and not outside")

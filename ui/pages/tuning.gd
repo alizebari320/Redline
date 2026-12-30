@@ -132,6 +132,7 @@ func activate(key: String, direction: int) -> bool:
 
 func tab(_step: int) -> bool:
 	sheet_open = not sheet_open
+	_now = {} # figures of the other tab
 	return true
 
 

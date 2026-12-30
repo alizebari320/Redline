@@ -407,6 +407,7 @@ func _dealer_page() -> void:
 	_key(KEY_RIGHT)
 	_key(KEY_ENTER)
 	t._check(game.profile.cars[id].owned and game.profile.credits == credits - Catalog.DATA[id].price, "or confirmed")
+	t._check(not ui.panel.any(func(r): return r.key == "deal" and r.title.begins_with("Buy")), "and the page no longer offers it")
 	var held: Array = game.profile.cars.map(func(c): return c.owned)
 	for other in Catalog.size(): game.profile.cars[other].owned = other < game.module("estate").capacity()
 	game.garage_id = 14
