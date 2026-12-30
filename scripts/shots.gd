@@ -726,12 +726,13 @@ func shot_hud() -> void:
 func shot_online() -> void:
 	const P = preload("res://net/protocol.gd")
 	var guests := []
-	var step := func(count: int) -> void:
-		for i in count:
-			await frames(1)
-			for guest in guests:
-				guest.poll(1.0 / 60.0)
-				guest.drive({"gas": 0.6 if guest.sim and guest.sim.speed < 60.0 else 0.0})
+	# Also while a picture is taken: a guest that falls silent loses its place.
+	var drive := func() -> void:
+		for guest in guests:
+			guest.poll(1.0 / 60.0)
+			guest.drive({"gas": 0.6 if guest.sim and guest.sim.speed < 60.0 else 0.0})
+	var step := func(count: int) -> void: await frames(count)
+	process_frame.connect(drive)
 	game.command("page:multiplayer")
 	await frames(2)
 	await snap("online-menu")
@@ -756,7 +757,7 @@ func shot_online() -> void:
 	var ahead = online.room.find(online.client.id).sim
 	for i in 2:
 		var sim = online.room.find(guests[i].id).sim
-		sim.place(ahead.pos + ahead.forward() * (14.0 + i * 12.0), ahead.yaw)
+		sim.place(ahead.pos + ahead.forward() * (9.0 + i) + ahead.forward().orthogonal() * (i * 6.0 - 3.0), ahead.yaw)
 	await step.call(40)
 	await snap("online-roam")
 	guests[0].say("Race to the ridge?")
@@ -775,6 +776,7 @@ func shot_online() -> void:
 	await step.call(300)
 	key(KEY_W, false)
 	await snap("online-race")
+	process_frame.disconnect(drive)
 	for guest in guests: guest.close()
 	online.leave()
 	await frames(3)

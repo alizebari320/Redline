@@ -4,7 +4,7 @@ Drive with 2 to 16 players on a local network or over a direct connection. There
 
 ## Host a game
 
-1. Select **Multiplayer** in the main menu and set your driver name.
+1. Select **Online** in the main menu and set your driver name.
 2. Select **Host a game**, choose a name, an optional password, the number of players and who can join:
    - **Local network**: other computers with a private address (192.168.x.x, 10.x.x.x and so on).
    - **This computer**: only programs on the same machine.
@@ -42,6 +42,8 @@ If your connection drops, the game tries to return for up to 50 seconds and give
 | Remove, Ban | For the host. Press twice |
 
 Press **Enter** while driving to open the lobby and chat; **Back to the road** returns. Pausing does not stop the others. **R** puts you back on the road. **Save and exit to menu** leaves the game.
+
+Others see your car as you built it: paint, vinyls, wheels, body parts, underglow, race number and plate.
 
 ## Modes
 
