@@ -36,7 +36,7 @@ func setup() -> void:
 ## Choose which lanes to close on a road "half" metres wide each way. Pure, so
 ## fairness can be tested for every seed. Two neighbouring lanes stay open if possible.
 static func plan(count: int, spikes: bool, random: RandomNumberGenerator, half: float = 14.0) -> Dictionary:
-	var total := maxi(2, floori(2.0 * half / 6.0 + 0.01) if half < 13.0 else 4)
+	var total := maxi(2, floori(2.0 * half / 5.6) if half < 13.0 else 4)
 	var size := 2.0 * half / total
 	var lanes: Array[float] = []
 	for i in total:

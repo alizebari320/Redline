@@ -1,7 +1,7 @@
 extends "res://core/module.gd"
 ## Multiplayer inside the game: hosting, joining, the other cars and when to show which
 ## screen. Nothing here runs, and no socket is opened, until the player asks for it.
-## Menu entry point: game.command("page:online").
+## Menu entry point: game.command("page:multiplayer").
 
 const P = preload("res://net/protocol.gd")
 const Room = preload("res://net/room.gd")
@@ -138,7 +138,7 @@ func _closed(text: String) -> void:
 	var driving: bool = game.activity != null and game.mode == ID
 	leave.call_deferred()
 	if driving or game.game_state == "lobby":
-		_show.call_deferred("online")
+		_show.call_deferred("multiplayer")
 
 
 func _raced(results: Array) -> void:
@@ -218,6 +218,9 @@ func state_changed(state: String) -> void:
 		_on_road = false
 		leave()
 		game.toast("You left the online game")
+	# "Restart" from the pause menu: there is no private countdown online.
+	if state == "countdown" and game.mode == ID and not _moving and connected():
+		enter.call_deferred()
 	if state != "drive" and state != "pause":
 		for other: Other in _others.values():
 			other.node.visible = state in ["photo", "lobby"] and game.mode == ID

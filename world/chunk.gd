@@ -9,7 +9,6 @@ const Plan = preload("res://world/plan.gd")
 const Kit = preload("res://world/kit.gd")
 const Lots = preload("res://world/lots.gd")
 const Buildings = preload("res://world/buildings.gd")
-const Landmarks = preload("res://world/landmarks.gd")
 const Batch = preload("res://road_mesh.gd")
 const SIZE := 256.0
 const FINE := 20 # terrain cells across a near chunk
@@ -27,6 +26,7 @@ var surfaces: Array = []
 var lenses: Array = []
 ## Instance kind -> MultiMesh buffer of 12 floats each.
 var instances: Dictionary[String, PackedFloat32Array] = {}
+var _bored := false # a tunnel runs through
 var cost := 0 # microseconds spent
 
 
@@ -65,12 +65,8 @@ func run() -> void:
 	for lot: Lots.Lot in lots.in_chunk(key):
 		kit.rng.seed = lot.mark
 		kit.place(Vector3(lot.pos.x, lot.height, lot.pos.y), lot.yaw)
-		if detailed:
-			Buildings.build(kit, lot, self)
-		else:
-			Buildings.far(kit, lot)
+		Buildings.build(kit, lot, self)
 	kit.at = Transform3D.IDENTITY
-	Landmarks.build(kit, area, detailed, self)
 	_plants(corner, kit.rng)
 	for post: Array in road.posts:
 		add("lamp", post[0], post[1])
@@ -110,6 +106,9 @@ static func _downtown(a: Vector3, b: Vector3) -> bool:
 
 
 func _land(batch: Batch, corner: Vector2) -> void:
+	for i: int in lots.segments_in(key):
+		_bored = _bored or net.decks[i] == Network.TUNNEL
+	_bored = _bored and detailed
 	var cells := FINE if detailed else COARSE
 	var step := SIZE / cells
 	var n := cells + 1
@@ -155,7 +154,7 @@ func _face(batch: Batch, a: Vector3, b: Vector3, c: Vector3) -> void:
 	var mid := (a + b + c) / 3.0
 	var flat := Vector2(mid.x, mid.z)
 	var up := absf((b - a).cross(c - a).normalized().y)
-	if detailed and up < 0.93 and _in_portal(flat, mid.y):
+	if _bored and (_in_portal(flat, mid.y) or _in_portal(Vector2(a.x, a.z), a.y) or _in_portal(Vector2(b.x, b.z), b.y) or _in_portal(Vector2(c.x, c.z), c.y)):
 		return
 	# Blend the borders between districts.
 	var shift := Vector2(terrain._fine.get_noise_2dv(flat), terrain._fine.get_noise_2dv(flat + Vector2(900, 0))) * 34.0
@@ -165,18 +164,16 @@ func _face(batch: Batch, a: Vector3, b: Vector3, c: Vector3) -> void:
 ## The hillside must not close the mouth of a tunnel.
 func _in_portal(p: Vector2, h: float) -> bool:
 	for i in net.near(p):
-		if net.decks[i] == Network.BRIDGE:
+		if net.decks[i] != Network.TUNNEL:
 			continue
 		var s := (p - net.points[i]).dot(net.dirs[i])
 		if s < -1.0 or s > net.lens[i] + 1.0:
 			continue
-		if absf((p - net.points[i]).cross(net.dirs[i])) > net.halves[i] + 6.0:
+		if absf((p - net.points[i]).cross(net.dirs[i])) > net.halves[i] + 1.5:
 			continue
 		var road := net.height_at(i, p)
-		if h > road - 0.25 and h < road + 10.5:
-			for j in range(maxi(i - 2, 0), mini(i + 3, net.points.size())):
-				if net.decks[j] == Network.TUNNEL and net.owner[j] == net.owner[i]:
-					return true
+		if h > road - 0.2 and h < road + 6.4:
+			return true
 	return false
 
 

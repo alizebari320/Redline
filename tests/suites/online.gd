@@ -34,13 +34,23 @@ func until(ready: Callable, frames: int = 400) -> bool:
 	return not ready.is_valid()
 
 
+## Everything but the streamed scenery, which depends on where the car has been.
+func nodes() -> int:
+	return game.find_children("*", "", true, false).size() - game.module("streamer").find_children("*", "", true, false).size()
+
+
 func run(harness) -> void:
 	t = harness
 	_text()
 	game = await t.launch()
 	if game == null: return
 	online = game.module("online")
-	var children: int = game.get_tree().get_node_count()
+	# Streets and patrols appear with the first drive; count after that.
+	game.command("free")
+	await until(Callable(), 10)
+	game.back_to_menu()
+	await until(Callable(), 3)
+	var children: int = nodes()
 	await _pages()
 	await _roam()
 	await _race()
@@ -69,14 +79,14 @@ func _text() -> void:
 
 func _pages() -> void:
 	t._check(not online.connected() and online.server == null and online.scanner == null, "nothing is opened before the player asks")
-	game.command("page:online")
+	game.command("page:multiplayer")
 	await until(Callable(), 2)
-	t._check(game.game_state == "online", "the online page opens")
+	t._check(game.game_state == "multiplayer", "the online page opens")
 	game.interface._activate("name")
 	for i in 20: key(KEY_BACKSPACE)
 	for letter in "Zoé": key(KEY_NONE, letter.unicode_at(0))
 	key(KEY_ENTER)
-	t._check(online.memory().name == "Zoé" and game.game_state == "online", "typing a name does not trigger the menu")
+	t._check(online.memory().name == "Zoé" and game.game_state == "multiplayer", "typing a name does not trigger the menu")
 	game.interface._activate("page:online_host")
 	await until(Callable(), 2)
 	game.interface._activate("open") # this computer only
@@ -123,7 +133,9 @@ func _roam() -> void:
 	game.pause_drive()
 	await until(Callable(), 60)
 	t._check(online.client.online() and game.game_state == "pause", "pausing keeps the connection")
-	game.command("resume")
+	game.command("restart")
+	await until(Callable(), 3)
+	t._check(game.game_state == "drive" and game.countdown == 0.0 and online.client.online(), "restart returns to the road at once")
 
 
 func _race() -> void:
@@ -164,14 +176,14 @@ func _leaving(children: int) -> void:
 	guest = null
 	game.interface._activate("leave")
 	await until(Callable(), 5)
-	t._check(not online.connected() and not online.hosting() and game.game_state == "online", "the host closes the game")
+	t._check(not online.connected() and not online.hosting() and game.game_state == "multiplayer", "the host closes the game")
 	game.back_to_menu()
 	# Join something that is not there.
 	online.join("127.0.0.1", 9, "")
 	game.command("page:lobby")
 	t._check(await until(func(): return not online.connected(), 600), "a missing server is reported")
 	await until(Callable(), 3)
-	t._check(game.game_state == "online" and online.client == null, "and the lobby closes")
+	t._check(game.game_state == "multiplayer" and online.client == null, "and the lobby closes")
 	# Offline play is untouched, and hosting twice leaves nothing behind.
 	for i in 2:
 		online.host("Again", "", 4, false, 0)
@@ -185,4 +197,4 @@ func _leaving(children: int) -> void:
 	t._check(game.mode == "free" and game.game_state == "drive" and game.activity == null and not online._preview.active, "free drive works afterwards")
 	game.back_to_menu()
 	await until(Callable(), 3)
-	t._check(game.get_tree().get_node_count() < children + 60, "no nodes are left behind (%d, %d before)" % [game.get_tree().get_node_count(), children])
+	t._check(nodes() < children + 60, "no nodes are left behind (%d, %d before)" % [nodes(), children])

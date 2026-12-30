@@ -48,7 +48,7 @@ const TABLE := {
 	"delivery": {"title": "Parcel delivery", "about": "Four fragile drops in any order before closing time.", "payout": 2100, "script": "res://missions/jobs.gd", "traffic": true, "police": false,
 		"category": "City work", "unit": "time", "win": "Deliver everything in time", "lose": "Late, or broken cargo", "drops": 4},
 	"online": {"title": "Online", "about": "Drive and race with others. Opens from the online menu.", "payout": 0, "script": "res://net/online_mode.gd", "traffic": false, "police": false,
-		"category": "", "unit": "time", "win": "", "lose": "", "hidden": true},
+		"category": "", "unit": "time", "win": "Finish first, or simply drive", "lose": "Nothing. Online pays no credits", "hidden": true},
 }
 
 

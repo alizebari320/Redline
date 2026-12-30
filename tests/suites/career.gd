@@ -107,7 +107,7 @@ func _first_chapter() -> void:
 	var extras := 0
 	for note: String in career.summary.notes:
 		if note.contains("+"): extras += note.get_slice("+", 1).replace(",", "").to_int()
-	t._check(career.summary.bonuses == extras and game.profile.credits == credits + 1400 + 3500 + extras, "every extra credit is itemised (%d)" % extras)
+	t._check(career.summary.extras == extras and game.profile.credits == credits + 1400 + 3500 + extras, "every extra credit is itemised (%d)" % extras)
 	t._check(career.medal_of("coast1") == 2 and game.profile.reputation > 0 and career.next_event() == "coast2", "progress, medal and reputation")
 	var reputation: int = game.profile.reputation
 	career.launch("coast1")
