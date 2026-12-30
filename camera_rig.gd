@@ -1,6 +1,10 @@
 extends Camera3D
 
-const VIEWS = ["Chase", "Cockpit", "Hood", "Bumper"]
+# Saves store the index: append only.
+const VIEWS = ["Chase", "Cockpit", "Hood", "Bumper", "Far chase", "Roof", "Cinematic"]
+enum { CHASE, COCKPIT, HOOD, BUMPER, FAR, ROOF, CINEMATIC }
+const SHOT_TIME := 7.0
+const SIDEWALK := 15.6 # where a trackside camera stands, metres from the centre line
 var dashboard: Node3D
 var car_body: Node3D
 var player
@@ -16,6 +20,15 @@ var fov_extra = 0.0
 var current_pitch = 0.0
 var last_view = -1
 var last_rear = false
+# Set by vehicles/cabin.gd from the player's settings.
+var distance_scale := 1.0
+var fov_offset := 0.0
+var speed_effect := 1.0
+var gaze := Vector2.ZERO # free look: x right, y up, radians
+var _boom := 1.0 # share of the chase distance that is free of walls
+var _shot := 0
+var _shot_left := 0.0
+var _spot := Vector3.ZERO
 
 func setup(car, network) -> void:
 	player = car
@@ -31,7 +44,7 @@ func set_model(body: Node3D, dash: Node3D) -> void:
 		dashboard.queue_free()
 	dashboard = dash
 	if dashboard:
-		add_child(dashboard)
+		player.add_child(dashboard)
 		dashboard.visible = false
 	last_view = -1
 
@@ -55,49 +68,128 @@ func snap() -> void:
 	current_pitch = 0.0
 	fov_extra = 0.0
 	shake = 0
+	gaze = Vector2.ZERO
 	last_view = -1
 
 func drive(dt: float, view: int, rear: bool, vibrate: bool) -> void:
+	var mode: int = CHASE if rear else view
 	var cut = view != last_view or rear != last_rear
 	if cut:
 		last_view = view
 		last_rear = rear
 		yaw_follow = player.yaw
-	var mode = 0 if rear else view
-	if dashboard: dashboard.visible = mode == 1
-	car_body.visible = mode == 0 or mode == 2
+		gaze = Vector2.ZERO
+		_boom = 1.0
+		_shot_left = 0.0
+	if dashboard: dashboard.visible = mode == COCKPIT
+	car_body.visible = mode not in [COCKPIT, BUMPER]
+	_look(dt, mode)
 	var target_yaw = player.yaw
 	if player.speed > 22 and player.gear > 0:
 		var vel: Vector2 = player.velocity
 		target_yaw = lerp_angle(player.yaw, atan2(-vel.x,-vel.y), 0.28)
 	yaw_follow = lerp_angle(yaw_follow, target_yaw, 1.0-exp(-8.5*dt))
-	var aim_angle = player.yaw+PI if rear else (yaw_follow if mode==0 else player.yaw)
+	var outside: bool = mode in [CHASE, FAR]
+	var aim_angle = player.yaw+PI if rear else (yaw_follow if outside else player.yaw)
+	if outside: aim_angle -= gaze.x
 	var flat = Vector2(-sin(aim_angle),-cos(aim_angle))
-	var fwd = Vector3(flat.x,0,flat.y)
 	var slope = (roads.altitude(player.pos+flat*4.0)-roads.altitude(player.pos-flat*2.0))/6.0
 	var grade = clampf(slope,-0.53,0.53)
 	current_pitch = grade if cut else lerpf(current_pitch,grade,1.0-exp(-10.0*dt))
-	var origin = player.global_position
-	var speed_ratio = clampf(player.speed/240.0,0.0,1.0)
-	fov_extra = lerpf(fov_extra,8.5 if player.boosting else 0.0,1-exp(-5*dt))
-	var eye: Vector3
-	var focus: Vector3
-	if mode == 0:
-		var distance = 6.35+speed_ratio*.85
-		eye = origin - fwd * distance + Vector3.UP * (2.84 - current_pitch*distance)
-		eye = _clear_eye(origin, eye)
-		eye.y = maxf(eye.y,roads.altitude(Vector2(eye.x,eye.z))+1.1)
-		focus = origin + fwd*5.8 + Vector3.UP*(1.08+current_pitch*5.8)
-		fov = 57.0 + speed_ratio*8.0 + fov_extra
-	else:
-		var offset = [0.0,0.19,1.23,2.36][mode]
-		eye = origin + fwd*offset + Vector3.UP*([0.0,1.04,1.13,0.55][mode]+current_pitch*offset)
-		if mode == 1: eye -= Vector3(-fwd.z,0,fwd.x)*.30
-		focus = eye+fwd*20.0+Vector3.UP*(current_pitch*20.0-1.35)
-		fov = (75.0 if mode==1 else 69.0) + speed_ratio*5.0 + fov_extra
+	var speed_ratio = clampf(player.speed/240.0,0.0,1.0) * speed_effect
+	fov_extra = lerpf(fov_extra,8.5*speed_effect if player.boosting else 0.0,1-exp(-5*dt))
 	shake = move_toward(shake,0.0,dt*1.1)
-	if vibrate and shake > 0: eye += Vector3(randf()-.5,randf()-.5,0)*shake
-	look_at_from_position(eye,focus)
+	var jolt = Vector3(randf()-.5,randf()-.5,0)*shake if vibrate and shake > 0 else Vector3.ZERO
+	match mode:
+		CHASE, FAR: _chase(dt, Vector3(flat.x,0,flat.y), mode == FAR, speed_ratio, jolt)
+		CINEMATIC: _cinematic(dt, jolt)
+		_: _mounted(mode, speed_ratio, jolt)
+
+# Held keys turn the head, a stick points it. Letting go looks ahead again.
+func _look(dt: float, mode: int) -> void:
+	var side = Input.get_action_strength("look_right") - Input.get_action_strength("look_left")
+	var up = Input.get_action_strength("look_up") - Input.get_action_strength("look_down")
+	var reach = Vector2(1.6, 0.55) if mode == COCKPIT else (Vector2(2.6, 0.45) if mode in [CHASE, FAR] else Vector2(1.6, 0.5))
+	gaze = gaze.lerp(Vector2(side, up)*reach, 1.0-exp(-7.5*dt))
+
+func _chase(dt: float, fwd: Vector3, far_back: bool, speed_ratio: float, jolt: Vector3) -> void:
+	var origin = player.global_position
+	var distance = ((9.4 if far_back else 6.35)+speed_ratio*.85) * distance_scale
+	var height = (3.75 if far_back else 2.84) * lerpf(1.0, distance_scale, 0.6) - gaze.y*3.4
+	var wish = origin - fwd * distance + Vector3.UP * (height - current_pitch*distance)
+	# Come in at once when a wall is behind the car, drift back out gently.
+	var clear = _clear_eye(origin, wish)
+	var free = Vector2(clear.x-origin.x, clear.z-origin.z).length() / distance
+	_boom = free if free < _boom else lerpf(_boom, free, 1.0-exp(-4.0*dt))
+	var eye = origin - fwd * distance * _boom + Vector3.UP * (height - current_pitch*distance*_boom)
+	eye.y = maxf(eye.y,roads.altitude(Vector2(eye.x,eye.z))+(1.1 if gaze.y < 0.05 else 0.5))
+	var focus = origin + fwd*5.8 + Vector3.UP*(1.08+current_pitch*5.8+maxf(0.0,gaze.y)*4.0)
+	fov = 57.0 + speed_ratio*8.0 + fov_extra + fov_offset
+	look_at_from_position(eye+jolt,focus)
+
+# Views bolted to the car. They pitch with it, so the bonnet stays put on hills.
+func _mounted(mode: int, speed_ratio: float, jolt: Vector3) -> void:
+	var length = 2.2
+	var roof = 1.28
+	if player.sim: length = player.sim.spec.half_length
+	if dashboard: roof = dashboard.roof_height()
+	var seat = Vector3(-.30,1.04,-.19)
+	match mode:
+		COCKPIT: if dashboard: seat = dashboard.eye
+		HOOD: seat = Vector3(0,1.13,-1.23)
+		BUMPER: seat = Vector3(0,.55,-length-.14)
+		ROOF: seat = Vector3(0,roof+.24,-.10)
+	var car: Transform3D = player.global_transform
+	var tilt = Basis.from_euler(Vector3((-.10 if mode == COCKPIT else -.067)+gaze.y, -gaze.x, 0))
+	if mode == COCKPIT:
+		# The neck: looking over a shoulder also moves the head sideways and forward.
+		var turn = clampf(gaze.x/1.6,-1,1)
+		seat += Vector3(turn*.07, 0, -absf(turn)*.05)
+		jolt *= .25
+	fov = (68.0 if mode==COCKPIT else 69.0) + speed_ratio*5.0 + fov_extra + fov_offset
+	global_transform = Transform3D(car.basis.orthonormalized() * tilt, car * seat + jolt)
+
+# Cuts between a trackside camera ahead of the car, a low tracking shot and a crane.
+func _cinematic(dt: float, jolt: Vector3) -> void:
+	var origin = player.global_position + Vector3.UP*.75
+	_shot_left -= dt
+	var kind = _shot % 3
+	var gone = kind == 0 and (_spot.distance_to(origin) > 78.0 or _hidden(_spot, origin))
+	if _shot_left <= 0.0 or gone:
+		if last_view == CINEMATIC and _shot_left != 0.0: _shot += 1
+		_shot_left = SHOT_TIME
+		kind = _shot % 3
+		if kind == 0 and not _trackside(origin):
+			_shot += 1
+			kind = 1
+	var t = 1.0 - _shot_left / SHOT_TIME
+	var side = -1.0 if (_shot / 3) % 2 == 0 else 1.0
+	var eye = _spot
+	fov = 40.0
+	if kind == 0:
+		fov = clampf(rad_to_deg(2.0*atan(5.2/maxf(4.0,_spot.distance_to(origin)))), 11.0, 62.0)
+	else:
+		var angle = player.yaw + (side*lerpf(1.95,2.65,t) if kind == 1 else side*lerpf(2.4,-.5,smoothstep(0,1,t))) - gaze.x
+		var reach = 5.4 if kind == 1 else 9.0
+		eye = origin + Vector3(sin(angle),0,cos(angle))*reach + Vector3.UP*(-.15 if kind == 1 else lerpf(1.2,4.6,t))
+		eye = _clear_eye(origin, eye)
+		eye.y = maxf(eye.y, roads.altitude(Vector2(eye.x,eye.z))+.38)
+		fov = 48.0
+	look_at_from_position(eye+jolt*.3, origin)
+
+func _trackside(origin: Vector3) -> bool:
+	var way: Vector2 = player.velocity.normalized() if player.speed > 18 else Vector2(-sin(player.yaw),-cos(player.yaw))
+	for ahead in [46.0, 30.0, 17.0]:
+		for side in ([1.0,-1.0] if _shot % 2 == 0 else [-1.0,1.0]):
+			var center: Vector2 = roads.closest(player.pos + way*ahead)
+			var spot = center + Vector2(-way.y,way.x)*side*SIDEWALK
+			_spot = Vector3(spot.x, roads.altitude(spot)+[1.0,2.6,4.2][(_shot/3)%3], spot.y)
+			if spot.distance_to(roads.closest(spot)) > 12.0 and not _hidden(_spot, origin): return true
+	return false
+
+func _hidden(eye: Vector3, target: Vector3) -> bool:
+	var clear = _clear_eye(target, eye)
+	return Vector2(clear.x-eye.x, clear.z-eye.z).length() > .5
 
 # The scenery has no physics colliders. Shorten the boom before it goes
 # through roadside buildings, using the same road boundary as the cars.

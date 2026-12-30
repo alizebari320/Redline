@@ -167,3 +167,74 @@ func shot_lamps() -> void:
 			await snap("lamps-%d-%s" % [id, "front" if side > 1 else "rear"])
 		key(KEY_S, false)
 		game.command("back")
+
+func shot_cockpits() -> void:
+	await roam(1)
+	setting("camera", 1)
+	for id in game.Profile.NAMES.size():
+		game.profile.active = id
+		game.start_mode("free")
+		place(Vector2(3.5, 200), 0)
+		key(KEY_W, true)
+		await frames(70)
+		await snap("cockpit-%d-day" % id)
+		key(KEY_W, false)
+
+func shot_cockpit_detail() -> void:
+	await roam(2, 1)
+	setting("camera", 1)
+	game.profile.active = 0
+	game.start_mode("free")
+	place(Vector2(3.5, 200), 0)
+	key(KEY_W, true)
+	await frames(80)
+	await snap("cockpit-night-rain")
+	key(KEY_D, true)
+	await frames(25)
+	await snap("cockpit-turn")
+	key(KEY_D, false)
+	key(KEY_W, false)
+	setting("weather", 0)
+	setting("time", 1)
+	for look in [["left", KEY_KP_4], ["right", KEY_KP_6], ["down", KEY_KP_2], ["up", KEY_KP_8]]:
+		key(look[1], true)
+		await frames(50)
+		await snap("cockpit-look-" + look[0])
+		key(look[1], false)
+		await frames(20)
+
+func shot_cameras() -> void:
+	await roam(1)
+	for view in [2, 3, 4, 5, 6]:
+		setting("camera", view)
+		place(Vector2(3.5, 200), 0)
+		key(KEY_W, true)
+		await frames(60)
+		await snap("camera-%d" % view)
+		if view == 6:
+			for shot in [1, 2]:
+				game.camera._shot_left = 0.0001
+				await frames(40)
+				await snap("camera-6-%d" % shot)
+		key(KEY_W, false)
+
+func shot_cockpit_damage() -> void:
+	await roam(2)
+	setting("camera", 1)
+	setting("damage", 2)
+	game.profile.active = 2
+	game.start_mode("free")
+	place(Vector2(3.5, 200), 0)
+	game.player.sim.zones[0] = 0.9
+	game.player.sim.tires[0] = 0.0
+	game.player.sim.engine_wear = 0.7
+	await frames(170)
+	await snap("cockpit-damage-dome")
+	key(KEY_KP_4, true)
+	await frames(40)
+	await snap("cockpit-look-left")
+	key(KEY_KP_4, false)
+	key(KEY_KP_6, true)
+	await frames(50)
+	await snap("cockpit-look-right")
+	key(KEY_KP_6, false)

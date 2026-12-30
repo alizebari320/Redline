@@ -15,7 +15,7 @@ const TABLE := {
 	"time": ["world", "Time of day", 0, ["Sunset", "Day", "Midnight", "Dawn", "Day cycle"]],
 	"weather": ["world", "Weather", 0, ["Clear", "Rain", "Fog"]],
 	"traffic": ["world", "Traffic", 2, ["Off", "Light", "Normal", "Busy"]],
-	"camera": ["camera", "Camera view", 0, ["Chase", "Cockpit", "Hood", "Bumper"]],
+	"camera": ["camera", "Camera view", 0, ["Chase", "Cockpit", "Hood", "Bumper", "Far chase", "Roof", "Cinematic"]],
 	"steering": ["controls", "Steering response", 2, ["Gentle", "Soft", "Standard", "Quick", "Direct"]],
 	"sound": ["audio", "Master volume", 7, 10],
 	"shake": ["camera", "Impact shake", 1, ONOFF],
@@ -38,6 +38,10 @@ const TABLE := {
 	"ui_volume": ["audio", "Interface", 7, 10],
 	"hud_scale": ["accessibility", "Instrument size", 1, ["90%", "100%", "115%", "130%"]],
 	"units": ["accessibility", "Speed units", 0, ["km/h", "mph"]],
+	"camera_distance": ["camera", "Chase distance", 1, ["Close", "Normal", "Far"]],
+	"fov": ["camera", "Field of view", 1, ["Narrow", "Normal", "Wide", "Very wide"]],
+	"speed_effect": ["camera", "Speed effect", 1, ONOFF],
+	"mirrors": ["camera", "Cockpit mirrors", 1, ["Off", "Normal", "Smooth"]],
 	"voice_volume": ["audio", "Radio and navigation", 7, 10],
 }
 
