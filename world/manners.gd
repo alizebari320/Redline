@@ -82,7 +82,7 @@ static func demand(style: int, kind: int, night: float) -> float:
 		Plan.PORT, Plan.BEACH, Plan.AIRPORT: busy = 0.7
 		Plan.SUBURB: busy = 0.6
 		Plan.FARM: busy = 0.36
-		Plan.ALPINE, Plan.FOREST: busy = 0.28
+		Plan.ALPINE, Plan.FOREST, Plan.DESERT: busy = 0.28
 	if kind == Plan.HIGHWAY:
 		busy = maxf(busy, 0.8)
 	return busy * (1.0 - 0.45 * night * (0.6 if style in [Plan.CITY, Plan.MARKET] else 1.0))

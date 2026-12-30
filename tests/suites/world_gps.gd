@@ -19,7 +19,7 @@ func run(harness) -> void:
 func _planning() -> void:
 	var roads = t.roads
 	var gps := Gps.new(roads)
-	var stops := [Vector2(3.5, 200), Vector2(1180, -157), Vector2(-655, 990), Vector2(-545, 2190), Vector2(2390, -50), Vector2(1860, -1900), Vector2(1110, 1720), Vector2(0, -760)]
+	var stops := [Vector2(3.5, 200), Vector2(1180, -157), Vector2(-655, 990), Vector2(-545, 2190), Vector2(2390, -50), Vector2(1860, -1900), Vector2(1110, 1720), Vector2(0, -760), Vector2(4040, -480)]
 	var broken := ""
 	var slower := 0
 	var longer := 0
