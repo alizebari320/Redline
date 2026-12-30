@@ -9,6 +9,7 @@ const Bodies = preload("res://world/bodies.gd")
 const Manners = preload("res://world/manners.gd")
 const Survey = preload("res://world/lanes.gd")
 const Plan = preload("res://world/plan.gd")
+const Rescue = preload("res://world/rescue.gd")
 const START := Vector2(-476.5, 265.0)
 const MAX_TRAFFIC := 32
 const MODELS := [1, 1, 1, 2, 2, 3, 3, 0, 4]
@@ -45,6 +46,7 @@ class Driver:
 	var height := 0.0
 	var pitch := 0.0
 	# Vehicle
+	var siren := false # on a call
 	var kind := 0
 	var arm := 1.3
 	var extra := 0.0 # longer than a car by this much on each side
@@ -71,6 +73,8 @@ var _police: Array:
 	get: return police.units
 var traffic_positions := PackedVector2Array()
 
+var rescue := Rescue.new()
+var steady := false # no flashing, an accessibility setting
 var people # world/people.gd, when it runs
 var _roads
 var _player
@@ -100,6 +104,7 @@ func setup(roads, player) -> void:
 	_network = Network.new(roads)
 	if not police.is_inside_tree():
 		add_child(police)
+		add_child(rescue)
 		police.setup(self, roads, player)
 	reset()
 
@@ -161,6 +166,7 @@ func step(dt: float, night: float) -> void:
 	for _tick in ticks:
 		_clock += delta
 		_signals()
+		rescue.refresh(_traffic, police.bodies)
 		for car in _traffic:
 			if car.pos.distance_squared_to(_player.pos) > _drop * _drop:
 				_recycle(car)
@@ -169,6 +175,7 @@ func step(dt: float, night: float) -> void:
 				if car.pos.is_finite():
 					_contact(car, delta)
 		police.step(delta, night)
+	rescue.sound(_player.pos)
 	_publish()
 
 
@@ -198,16 +205,24 @@ func _dress(car: Driver) -> void:
 	car.kind = Bodies.choose(_random, _style, car.road.kind == Plan.HIGHWAY and car.road.link >= 0, _night)
 	if car.kind == Bodies.TRUCK and car.road.kind == Plan.MOUNTAIN and car.road.link >= 0:
 		car.kind = Bodies.PICKUP
+	car.siren = false
+	if car.kind >= Bodies.AMBULANCE:
+		for other in _traffic:
+			if other != car and other.kind >= Bodies.AMBULANCE and other.pos.is_finite():
+				car.kind = Bodies.VAN # one at a time, or it is no longer an event
+		car.siren = car.kind >= Bodies.AMBULANCE and _random.randf() < 0.7
 	var size: Array = Bodies.SIZE[car.kind]
 	car.arm = size[2]
 	car.extra = size[0] - 2.25
 	car.mood = _random.randf_range(0.83, 1.17) * size[4]
+	if car.siren:
+		car.mood = 1.35
 	if car.shell == null:
 		car.shell = MeshInstance3D.new()
 		car.shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		Glide.start(car.shell)
 		add_child(car.shell)
-		for i in 3:
+		for i in 5:
 			var lamp := MeshInstance3D.new()
 			lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			lamp.visible = false
@@ -217,7 +232,7 @@ func _dress(car: Driver) -> void:
 	car.shell.visible = false
 	if car.kind != Bodies.CAR:
 		car.shell.mesh = Bodies.shell(car.kind, _random.randi())
-	for i in 3:
+	for i in (5 if car.kind >= Bodies.AMBULANCE else 3):
 		car.lamps[i].mesh = Bodies.lamp(car.kind, i)
 
 
@@ -372,13 +387,16 @@ func _drive(car: Driver, dt: float) -> void:
 			var to_line := remaining - car.road.stop - car.extra
 			if to_line < car.speed * car.speed / 16.0 - 0.45:
 				car.committed = true
-			elif to_line < 3.0 + car.speed * car.speed / 7.0 and Manners.must_wait(car, _traffic, _player, _signal_axis, car.road.destination):
+			elif to_line < 3.0 + car.speed * car.speed / 7.0 and _must_wait(car):
 				stopping = true
 				if car.speed < 0.6:
 					car.waited += dt
 				desired = minf(desired, sqrt(maxf(0.0, to_line) * 11.0))
+		if car.siren and remaining < 34.0 and Manners.must_wait(car, _traffic, _player, _signal_axis, car.road.destination):
+			desired = minf(desired, 8.0) # against the lights only at a careful pace
 	# Follow the next bumper, including cars already turning into this lane.
 	var to_next := remaining + car.crossing.get_baked_length()
+	var overtaking := false
 	for other in _traffic:
 		if other == car or car.pos.distance_squared_to(other.pos) > 36.0 * 36.0:
 			continue
@@ -391,6 +409,8 @@ func _drive(car: Driver, dt: float) -> void:
 				desired = minf(desired, _headway(ahead, other.speed, car.extra + other.extra))
 		var gap := other.pos - car.pos
 		var along := car.heading.dot(gap)
+		if car.siren and along > -9.0 and absf(car.heading.cross(gap)) < 5.0 and car.heading.dot(other.heading) > 0.7 and absf(other.height - car.height) < 3.6:
+			overtaking = true # also while alongside
 		if along <= 0.0 or absf(car.heading.cross(gap)) > 2.45:
 			continue
 		if absf(other.height - car.height) > 3.6:
@@ -406,12 +426,14 @@ func _drive(car: Driver, dt: float) -> void:
 	var gap: Vector2 = _player.pos - car.pos
 	var along := car.heading.dot(gap)
 	var side := car.heading.cross(gap)
-	if along > -3.0 and along < 33.0 and absf(side) < 3.2 and absf(_player.position.y - car.height) < 3.6:
+	if along > -3.0 - car.extra * 1.9 and along < 33.0 and absf(side) < 3.4 and absf(_player.position.y - car.height) < 3.6:
 		var lead := car.heading.dot(_player.velocity)
 		if lead < 5.0:
 			# Ease past a parked car, using the spare width of this lane.
 			var lateral := side + car.offset
-			evade = clampf(lateral + (-2.9 if lateral > 0.0 else 2.9), -2.8, 2.8)
+			# A siren keeps to the side it has already chosen.
+			var middle := -0.6 * Rescue.edge(car) if car.siren else 0.0
+			evade = clampf(lateral + (-2.9 if lateral > middle else 2.9), -2.8, 2.8)
 		if along > 0.0 and absf(side) < 2.2 and lead >= -1.0:
 			var room := sqrt(lead * lead + 13.0 * maxf(0.0, along - 5.8 - car.extra))
 			slowed = slowed or room < car.cruise * 0.86 and lead > 1.0
@@ -421,16 +443,28 @@ func _drive(car: Driver, dt: float) -> void:
 		if to_unit.length_squared() < 28.0 * 28.0 and absf(car.heading.cross(to_unit)) < 3.0:
 			if car.heading.dot(to_unit) > 0.0:
 				desired = minf(desired, sqrt(15.0 * maxf(to_unit.length() - 6.0, 0.0)))
-			elif unit.lights:
-				evade = 1.6
 	if people:
 		for p: Vector2 in people.crossing:
 			var to_them := p - car.pos
 			var ahead := car.heading.dot(to_them)
 			if ahead > 0.0 and ahead < 34.0 and absf(car.heading.cross(to_them)) < 3.4:
 				desired = minf(desired, sqrt(11.0 * maxf(0.0, ahead - 4.6 - car.extra)))
-	car.offset = move_toward(car.offset, evade, dt * 3.8)
-	_consider_lanes(car, dt, slowed, remaining)
+	var duty := 0
+	var ease := 3.8
+	if car.siren:
+		if evade == 0.0 and (overtaking or along > 0.0 and along < 40.0 and absf(side) < 4.0):
+			evade = -1.8 * Rescue.edge(car)
+	elif not rescue.sirens.is_empty():
+		duty = rescue.duty(car)
+		if duty > 0:
+			evade = (1.9 if car.extra < 1.0 else 1.5) * Rescue.edge(car)
+			ease = clampf(car.speed * 0.6, 0.7, 3.8) # hardly any sideways without rolling
+			if duty == 2 and remaining > 0.0 and not car.committed:
+				desired = minf(desired, 5.0) # never slow down inside a junction
+	car.offset = move_toward(car.offset, evade, dt * ease)
+	_consider_lanes(car, dt, slowed and duty == 0 and not car.siren, remaining)
+	if duty == 2:
+		car.indicator = int(Rescue.edge(car))
 	if car.stagger > 0.0:
 		desired = 0.0
 	car.braking = desired < car.speed - 0.35 or desired < 0.5
@@ -464,6 +498,15 @@ func _drive(car: Driver, dt: float) -> void:
 	var here := _level(car, car.distance)
 	car.pitch = lerpf(car.pitch, atan2(_level(car, car.distance + 2.5) - _level(car, car.distance - 2.5), 5.0), minf(1.0, dt * 9.0))
 	car.height = here
+
+
+func _must_wait(car: Driver) -> bool:
+	var joint := car.road.destination
+	if car.siren:
+		return Rescue.blocked(car, _traffic, police.bodies, _player, joint) and car.waited < 6.0
+	if not rescue.sirens.is_empty() and car.waited < 15.0 and rescue.crossing(car, joint):
+		return true
+	return Manners.must_wait(car, _traffic, _player, _signal_axis, joint)
 
 
 ## Speed that keeps a safe distance; below the leader's when already too close.
@@ -570,6 +613,15 @@ func _show_car(car: Driver) -> void:
 	car.lamps[0].visible = car.shell.visible and car.braking
 	car.lamps[1].visible = blink and car.indicator < 0
 	car.lamps[2].visible = blink and car.indicator > 0
+	if car.kind >= Bodies.AMBULANCE:
+		# Two flashes on each side in turn, or both sides lit all the time.
+		var beat := fmod(_clock, 0.9)
+		var on := fmod(beat, 0.15) < 0.09
+		car.lamps[3].visible = seen and car.siren and (steady or on and beat < 0.3)
+		car.lamps[4].visible = seen and car.siren and (steady or on and beat >= 0.45 and beat < 0.75)
+	elif car.lamps[3].visible or car.lamps[4].visible:
+		car.lamps[3].visible = false
+		car.lamps[4].visible = false
 	if not seen:
 		return
 	var body: Node3D = car.model if car.kind == Bodies.CAR else car.shell

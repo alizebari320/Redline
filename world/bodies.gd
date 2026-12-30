@@ -3,16 +3,18 @@ extends RefCounted
 ## paint, so any driver can swap vehicles out of sight without building anything.
 
 const Kit = preload("res://world/kit.gd")
-enum { CAR, TAXI, VAN, PICKUP, TRUCK, BUS }
+enum { CAR, TAXI, VAN, PICKUP, TRUCK, BUS, AMBULANCE, FIRE }
 ## Half length, half width, contact arm (half the core of the body), pulling away, top speed factor
 const SIZE := {
 	CAR: [2.25, 0.95, 1.3, 1.0, 1.0], TAXI: [2.3, 0.95, 1.35, 1.05, 1.0], VAN: [2.75, 1.0, 1.8, 0.8, 0.95],
 	PICKUP: [2.7, 1.0, 1.7, 0.95, 1.0], TRUCK: [5.0, 1.25, 3.9, 0.5, 0.85], BUS: [5.9, 1.27, 4.8, 0.55, 0.85],
+	AMBULANCE: [2.95, 1.05, 1.95, 1.1, 1.0], FIRE: [4.3, 1.25, 3.25, 0.8, 0.95],
 }
 const PAINTS := {
 	TAXI: [Color("f2b632")], VAN: [Color("e6e8e8"), Color("3b6ea0"), Color("a33c35"), Color("4f5a63")],
 	PICKUP: [Color("7c2f2b"), Color("35506b"), Color("d8d9d4"), Color("51604a")],
 	TRUCK: [Color("c9d2d6"), Color("c8703a"), Color("2f6f73"), Color("8a3f4a")], BUS: [Color("d2483d"), Color("2f7d8c")],
+	AMBULANCE: [Color("f0f1ec")], FIRE: [Color("b8231c")],
 }
 const GLASS := Color("22303d")
 const TYRE := Color("1c2025")
@@ -39,6 +41,7 @@ static func choose(random: RandomNumberGenerator, style: int, highway: bool, nig
 		Plan.SUBURB: odds = [72.0, 3.0, 10.0, 9.0, 2.0, 4.0]
 	if highway:
 		odds[4] += 10.0
+	odds.append_array([1.3, 0.8]) # ambulance, fire engine: anywhere, but rarely
 	odds[4] *= 1.0 - 0.4 * night
 	odds[5] *= 1.0 - 0.6 * night
 	var total := 0.0
@@ -60,9 +63,9 @@ static func shell(kind: int, paint: int) -> ArrayMesh:
 	return _shells[key]
 
 
-## Lamp clusters: 0 brakes, 1 left and 2 right indicators.
+## Lamp clusters: 0 brakes, 1 left and 2 right indicators, 3 and 4 the two halves of a beacon.
 static func lamp(kind: int, which: int) -> ArrayMesh:
-	var key := kind * 4 + which
+	var key := kind * 8 + which
 	if not _lamps.has(key):
 		var kit := Kit.new()
 		var half: float = SIZE[kind][0]
@@ -71,6 +74,13 @@ static func lamp(kind: int, which: int) -> ArrayMesh:
 		if which == 0:
 			for s: float in [-1.0, 1.0]:
 				kit.box(Vector3(s * wide * 0.78, y, half + 0.03), Vector3(0.36, 0.16, 0.06), Color("ff2a1c"))
+		elif which > 2:
+			var s := -1.0 if which == 3 else 1.0
+			var top := 2.62 if kind == AMBULANCE else 2.72
+			var tint := Color("ff2418") if which == 3 else Color("4f86ff")
+			for z: float in [-half + (1.1 if kind == AMBULANCE else 0.8), half - 0.25]:
+				kit.box(Vector3(s * wide * 0.45, top, z), Vector3(wide * 0.62, 0.2, 0.26), tint)
+			kit.box(Vector3(s * wide * 0.5, 0.78, -half - 0.05), Vector3(0.22, 0.12, 0.06), tint)
 		else:
 			var s := -1.0 if which == 1 else 1.0
 			for z: float in [-half + 0.12, half - 0.05]:
@@ -168,7 +178,39 @@ static func _build(kind: int, paint: Color) -> ArrayMesh:
 				for s: float in [-1.0, 1.0]:
 					kit.box(Vector3(s * w * 0.985, 1.8, -half + 1.3 + k * 1.55), Vector3(0.05, 1.12, 0.14), paint)
 			glow.box(Vector3(0, 2.56, -half + 0.2), Vector3(1.5, 0.28, 0.06), Color("ffcf6b"))
-	var r := 0.36 if kind in [TAXI, VAN, PICKUP] else 0.5
+		AMBULANCE:
+			_hull(kit, -half, half, 0.38, 1.1, w * 0.97, w * 0.97, 0.1, 0.02, paint)
+			_hull(kit, -half + 0.5, -half + 2.2, 1.1, 2.1, w * 0.95, w * 0.86, 0.75, 0.0, paint)
+			kit.quad(Vector3(w * 0.84, 1.16, -half + 0.51), Vector3(w * 0.78, 1.95, -half + 1.1), Vector3(-w * 0.78, 1.95, -half + 1.1), Vector3(-w * 0.84, 1.16, -half + 0.51), GLASS)
+			_hull(kit, -half + 1.9, half, 0.6, 2.5, w, w * 0.97, 0.12, 0.03, paint)
+			for s: float in [-1.0, 1.0]:
+				kit.box(Vector3(s * w * 0.93, 1.52, -half + 1.5), Vector3(0.05, 0.55, 0.7), GLASS)
+				kit.box(Vector3(s * w * 0.985, 1.12, 0.95), Vector3(0.07, 0.24, 3.95), Color("e2592b"))
+				kit.text(Vector3(s * (w + 0.035), 1.72, 0.95), Vector3(s, 0, 0), 2.6, "AMBULANCE", Color("1f5fae"))
+				kit.box(Vector3(s * w * 0.45, 1.75, half - 0.02), Vector3(0.6, 0.5, 0.05), GLASS)
+			kit.box(Vector3(0, 1.12, half + 0.0), Vector3(w * 1.9, 0.24, 0.05), Color("e2592b"))
+			kit.box(Vector3(0, 2.52, -half + 1.1), Vector3(w * 1.6, 0.1, 0.34), dark)
+			kit.box(Vector3(0, 2.3, -half + 1.35), Vector3(w * 1.2, 0.4, 0.5), paint)
+			kit.box(Vector3(0, 2.52, half - 0.25), Vector3(w * 1.6, 0.1, 0.3), dark)
+		FIRE:
+			_hull(kit, -half, -half + 2.3, 0.45, 2.55, w, w * 0.95, 0.18, 0.0, paint)
+			kit.quad(Vector3(w * 0.9, 1.45, -half + 0.07), Vector3(w * 0.86, 2.3, -half + 0.15), Vector3(-w * 0.86, 2.3, -half + 0.15), Vector3(-w * 0.9, 1.45, -half + 0.07), GLASS)
+			kit.box(Vector3(0, 1.5, 1.1), Vector3(w * 1.98, 1.9, half * 2 - 2.35), paint, 0.0, true)
+			kit.box(Vector3(0, 0.98, 1.1), Vector3(w * 2.02, 0.2, half * 2 - 2.4), Color("f3f1e6"))
+			for s: float in [-1.0, 1.0]:
+				kit.box(Vector3(s * w * 0.985, 1.85, -half + 1.2), Vector3(0.05, 0.75, 1.3), GLASS)
+				for k in 3:
+					# Roller shutters over the lockers.
+					kit.box(Vector3(s * w * 0.99, 1.62, -0.75 + k * 1.75), Vector3(0.06, 0.95, 1.5), Color("aeb6bb"))
+				kit.box(Vector3(s * 0.42, 2.72, 0.9), Vector3(0.1, 0.12, half * 2 - 2.6), Color("cfd4d6"))
+				kit.text(Vector3(s * (w + 0.03), 2.3, 1.1), Vector3(s, 0, 0), 1.5, "FIRE", Color("ffffff"))
+			for k in 9:
+				kit.box(Vector3(0, 2.72, -1.8 + k * 0.7), Vector3(0.8, 0.08, 0.08), Color("cfd4d6"))
+			kit.box(Vector3(0, 2.6, -half + 0.8), Vector3(w * 1.6, 0.1, 0.36), dark)
+			kit.box(Vector3(0, 1.6, half + 0.0), Vector3(w * 1.4, 0.9, 0.06), Color("aeb6bb"))
+			for k in 6:
+				kit.box(Vector3((k - 2.5) * 0.38, 0.98, half + 0.03), Vector3(0.19, 0.22, 0.04), Color("f2c230"))
+	var r := 0.36 if kind in [TAXI, VAN, PICKUP] else (0.4 if kind == AMBULANCE else 0.5)
 	for s: float in [-1.0, 1.0]:
 		_wheel(kit, s * (w - 0.12), -half * 0.62, r)
 		_wheel(kit, s * (w - 0.12), half * 0.62, r)

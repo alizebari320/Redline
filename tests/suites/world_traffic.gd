@@ -155,6 +155,7 @@ func _stop_signs() -> void:
 		var car = traffic.civilians()[0]
 		traffic._plan(car, lane)
 		traffic._dress(car)
+		car.siren = false # an ambulance on a call may pass
 		car.distance = maxf(0.0, lane.length - 60.0)
 		car.pos = lane.path.sample_baked(car.distance)
 		car.speed = 9.0

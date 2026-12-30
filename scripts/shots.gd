@@ -914,6 +914,34 @@ func shot_stop() -> void:
 			shown += 1
 			break
 
+## An ambulance and a fire engine on a call, passing cars that have moved aside.
+func shot_rescue() -> void:
+	await roam(1)
+	const Bodies = preload("res://world/bodies.gd")
+	var traffic = game.traffic
+	traffic.set_density(0.0)
+	place(Vector2(1300, 3.4), -PI * 0.5)
+	traffic.set_density(4.0 / 32.0)
+	var lane = traffic._network.sites_near(Vector2(1300, 3.4), 12.0).filter(func(site): return site.lane.entry.x > 0.9)[0].lane
+	for shot in 2:
+		var k := 0
+		for car in traffic.civilians():
+			traffic._plan(car, lane)
+			traffic._dress(car)
+			car.kind = [Bodies.AMBULANCE + shot, Bodies.CAR, Bodies.TAXI, Bodies.VAN][k]
+			car.siren = k == 0
+			for i in 5: car.lamps[i].mesh = Bodies.lamp(car.kind, i) if i < 3 or k == 0 else null
+			if car.kind != Bodies.CAR: car.shell.mesh = Bodies.shell(car.kind, 1)
+			car.distance = lane.path.get_closest_offset(Vector2(1300, 3.4)) + [13.0 - shot * 2.0, 15.0, 32.0, 48.0][k]
+			car.pos = lane.path.sample_baked(car.distance)
+			car.heading = lane.entry
+			car.offset = -1.8 if k == 0 else 1.8
+			car.speed = 6.0
+			k += 1
+		traffic.steady = true
+		await frames(4)
+		await snap(["rescue-ambulance", "rescue-fire"][shot])
+
 func shot_canyon() -> void:
 	await roam(1)
 	game.traffic.set_density(0.0)
