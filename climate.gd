@@ -159,9 +159,10 @@ func apply(settings: Dictionary) -> void:
 	if clock_mode != settings.time:
 		clock_mode = settings.time
 		hour = HOURS[clock_mode]
-	_hours_per_second = 24.0 / (60.0 * DAY_MINUTES[settings.get("day_length", 1)])
-	brightness = [0.8, 0.9, 1.0, 1.12, 1.25][settings.get("brightness", 2)]
-	flashes = settings.get("flashes", 1) == 1
+	# Missions pass only a time and a kind of weather; display choices then stay.
+	if settings.has("day_length"): _hours_per_second = 24.0 / (60.0 * DAY_MINUTES[settings.day_length])
+	if settings.has("brightness"): brightness = [0.8, 0.9, 1.0, 1.12, 1.25][settings.brightness]
+	if settings.has("flashes"): flashes = settings.flashes == 1
 	if weather_mode != settings.weather:
 		weather_mode = settings.weather
 		_spell = 45.0
@@ -189,7 +190,7 @@ func change_weather(index: int, seconds: float = 30.0) -> void:
 	weather_changed.emit(index)
 
 
-## Sheltered from rain and spray, for tunnels: effects and wipers can ask.
+## How wet the current rain leaves the road in the end.
 func _soaked() -> float:
 	return clampf(_now[RAIN] * 1.9, 0.0, 1.0)
 
