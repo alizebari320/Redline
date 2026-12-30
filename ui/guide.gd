@@ -69,8 +69,6 @@ func look(pos: Vector2, yaw: float, route: PackedVector2Array) -> void:
 		elif absf(heading.angle_to(leg)) > 0.70:
 			turn = 1 if heading.angle_to(leg) > 0.0 else -1
 			street = game.roads.road_name(game.roads.segment_at(from + leg.limit_length(30.0)))
-			if street == "Port Azure": # the old grid has no street names
-				street = ""
 			return
 		heading = leg
 		distance += leg.length()
@@ -89,7 +87,7 @@ func instruction() -> String:
 
 func hud(state: Dictionary) -> void:
 	var segment: int = game.player.sim.segment
-	if segment >= 0 and game.activity == null:
+	if segment >= 0 and game.activity == null and game.roads.road_class(segment) != "circuit":
 		var limit: float = game.roads.speed_limit(segment)
 		state.limit = roundi(limit / 1.609 / 5.0) * 5 if state.mph else roundi(limit)
 		state.speeding = game.player.speed > limit * 1.08
