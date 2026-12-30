@@ -87,11 +87,6 @@ func frame(dt: float) -> void:
 	if state in ["menu", "garage", "events", "career"]: game.climate.drift(dt)
 	_reflect()
 	var climate = game.climate
-	# The lamp has to win against street lighting, and less so against the sun.
-	game.headlights.light_energy = lerpf(6.0, 15.0, climate.night)
-	game.headlights.spot_range = 72.0
-	game.headlights.spot_attenuation = 0.75
-	game.headlights.rotation.x = -0.075
 	game.brake_light.light_energy *= 0.8
 	if _probe.visible: _move_probe()
 	var driving: bool = state == "drive"

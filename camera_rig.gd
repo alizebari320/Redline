@@ -131,16 +131,13 @@ func _chase(dt: float, fwd: Vector3, far_back: bool, speed_ratio: float, jolt: V
 
 # Views bolted to the car. They pitch with it, so the bonnet stays put on hills.
 func _mounted(mode: int, speed_ratio: float, jolt: Vector3) -> void:
-	var length = 2.2
-	var roof = 1.28
-	if player.sim: length = player.sim.spec.half_length
-	if dashboard: roof = dashboard.roof_height()
-	var seat = Vector3(-.30,1.04,-.19)
-	match mode:
-		COCKPIT: if dashboard: seat = dashboard.eye
-		HOOD: seat = Vector3(0,1.13,-1.23)
-		BUMPER: seat = Vector3(0,.55,-length-.14)
-		ROOF: seat = Vector3(0,roof+.24,-.10)
+	var seat = Vector3(0,1.13,-1.23)
+	if dashboard:
+		match mode:
+			COCKPIT: seat = dashboard.eye
+			HOOD: seat = dashboard.bonnet
+			BUMPER: seat = dashboard.bumper
+			ROOF: seat = Vector3(0,dashboard.roof_height()+.24,-.10)
 	var car: Transform3D = player.global_transform
 	var tilt = Basis.from_euler(Vector3((-.10 if mode == COCKPIT else -.067)+gaze.y, -gaze.x, 0))
 	if mode == COCKPIT:

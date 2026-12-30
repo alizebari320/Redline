@@ -107,8 +107,9 @@ static func animate(car: Node3D, spin: float, steer: float, braking: bool, headl
 		var turn = steer if i < 2 else 0.0
 		rig.wheels[i].rotation = Vector3(spin if left else -spin, turn + (PI if left else 0.0), 0.0)
 
-## The cabin around the driver's eyes. Add it to the car, not to the camera.
-static func cockpit(id: int) -> Node3D:
+## The cabin around the driver's eyes, for a catalog entry's "model". Add it to the
+## car, not to the camera.
+static func cockpit(model: int) -> Node3D:
 	var cabin := Cockpit.new()
-	cabin.build(id, _material(Color.WHITE))
+	cabin.build(model, _material(Color.WHITE))
 	return cabin

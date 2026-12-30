@@ -17,6 +17,7 @@ const COAT = Panels.COAT
 const METAL = Panels.METAL
 const LED = Panels.LED
 const INK = Panels.INK
+const DESIGNS = "res://vehicles/bodies/designs.gd"
 const CABIN_LAYER := 1 << 18 # cabin lights and the mirror camera use this to tell cabin from world
 const GAUGE_SIZE := Vector2i(768, 224)
 const HALF_ROOF := [0.651, 0.711, 0.675, 0.651, 0.628, 0.702] # share of the half width, per body
@@ -33,6 +34,20 @@ const LOOKS := {
 		"metal": Color("7d7a92"), "face": Color("0d0a14"), "ink": Color("f6efff"), "aux": true},
 	"solstice_r": {"gauges": "wide", "wheel": "yoke", "accent": Color("2df2ce"), "trim": Color("1c242b"), "hide": Color("d9d6cd"),
 		"metal": Color("a9b7bd"), "face": Color("07100f"), "ink": Color("e8fffa"), "spine": true},
+	"minnow_pico": {"gauges": "twin", "wheel": "round", "accent": Color("22cfbd"), "trim": Color("59687a"), "hide": Color("39424f"), "metal": Color("dfe5ea")},
+	"aldine_vela": {"gauges": "twin", "wheel": "deep", "accent": Color("ffb45a"), "trim": Color("5b3a22"), "hide": Color("6d2f22"), "metal": Color("c9ced4"),
+		"face": Color("14120f"), "ink": Color("f3e8cf"), "aux": true},
+	"brannock_maul": {"gauges": "twin", "wheel": "deep", "accent": Color("ff8b24"), "trim": Color("22252c"), "hide": Color("1c1d22"), "metal": Color("84919e"), "aux": true},
+	"nordvik_skar": {"gauges": "tach", "wheel": "flat", "accent": Color("ffd23c"), "trim": Color("2c313a"), "hide": Color("1b202a"), "cage": true},
+	"terrax_bastion": {"gauges": "twin", "wheel": "round", "accent": Color("a8e070"), "trim": Color("4c4a40"), "hide": Color("2b2f36")},
+	"harrow_packhorse": {"gauges": "twin", "wheel": "round", "accent": Color("ffb45c"), "trim": Color("50463c"), "hide": Color("5b3a22")},
+	"lumen_arc": {"gauges": "wide", "wheel": "yoke", "accent": Color("46e0ff"), "trim": Color("868e97"), "hide": Color("d5d9dd"), "spine": true},
+	"castellan_meridian": {"gauges": "twin", "wheel": "round", "accent": Color("ffe2ad"), "trim": Color("5b3a22"), "hide": Color("a98a63"), "metal": Color("d8c08c")},
+	"dobbin_haul": {"gauges": "twin", "wheel": "round", "accent": Color("8fd0ff"), "trim": Color("49525e"), "hide": Color("353c48")},
+	"fennick_splinter": {"gauges": "tach", "wheel": "flat", "accent": Color("ff4335"), "trim": Color("171b23"), "hide": Color("20242c"), "metal": Color("d1dce5")},
+	"auriga_nocturne": {"gauges": "wide", "wheel": "yoke", "accent": Color("d9a8ff"), "trim": Color("2e1c2a"), "hide": Color("5a2743"), "metal": Color("d9b36a"), "spine": true},
+	"veldt_kestrel": {"gauges": "bar", "wheel": "round", "accent": Color("ff9a5c"), "trim": Color("3c2326"), "hide": Color("7a4a3a")},
+	"cinder_vesper": {"gauges": "bar", "wheel": "deep", "accent": Color("ff6a2c"), "trim": Color("22262f"), "hide": Color("b7ae9c"), "aux": true},
 }
 
 const RAIN := """
@@ -87,7 +102,9 @@ void fragment() {
 }
 """
 
-var eye := Vector3(-0.33, 1.05, 0.1)
+var eye := Vector3(-0.33, 1.05, 0.1) # in the space of the car
+var bonnet := Vector3(0, 1.13, -1.23) # where the outside cameras sit
+var bumper := Vector3(0, 0.55, -2.36)
 var look: Dictionary
 
 var _w := 0.98
@@ -103,6 +120,10 @@ var _belt := 0.84
 var _dash_y := 0.8
 var _brow := -0.5
 var _model := 0
+var _eye := Vector3(-0.33, 1.05, 0.1)
+var _lift := 0.0 # tall cars carry the whole cabin higher; heights below are without it
+var _open := false # no roof
+var _glass_top := Vector2(1.22, -0.27) # y, z of the upper edge of the windscreen
 
 var _finish: ShaderMaterial
 var _wheel: Node3D
@@ -127,14 +148,17 @@ var _source: Mesh # coachwork the nose was cut from
 static var _shader: Shader
 
 
-## id is a catalog index. Everything heavy is shared or built once per cabin.
-func build(id: int, material: ShaderMaterial) -> void:
+## model is the "model" of a catalog entry. Everything heavy is built once per cabin.
+func build(model: int, material: ShaderMaterial) -> void:
 	name = "Cockpit"
 	_finish = material
+	_model = model
+	var id := 0
+	for i in Catalog.size():
+		if Catalog.DATA[i].model == model: id = i
 	var spec = Catalog.spec(id)
-	var data: Dictionary = Catalog.DATA[clampi(id, 0, Catalog.DATA.size() - 1)]
-	look = _default_look(spec).merged(LOOKS.get(spec.id, {}), true).merged(data.get("cockpit", {}), true)
-	_measure(spec, data)
+	look = _default_look(spec).merged(LOOKS.get(spec.id, {}), true).merged(Catalog.DATA[id].get("cockpit", {}), true)
+	_measure(spec, Catalog.DATA[id])
 	var p := Panels.new()
 	_dashboard(p)
 	_console(p)
@@ -156,10 +180,11 @@ func build(id: int, material: ShaderMaterial) -> void:
 	_dome.position = Vector3(0, _roof - 0.12, _rail_f + 0.18)
 	_dome.omni_range = 1.9
 	_dome.light_color = Color("ffe3b8")
-	_glow.position = Vector3(eye.x, _dash_y - 0.02, _brow + 0.30)
+	_glow.position = Vector3(_eye.x, _dash_y - 0.02, _brow + 0.30)
 	_glow.omni_range = 0.95
 	_glow.light_color = look.accent.lerp(Color.WHITE, 0.45)
 	_nose = MeshInstance3D.new()
+	_nose.position.y = -_lift
 	add_child(_nose)
 
 
@@ -173,10 +198,11 @@ static func _default_look(spec) -> Dictionary:
 
 
 func _measure(spec, data: Dictionary) -> void:
-	_model = spec.model
 	_length = spec.half_length
 	_w = spec.half_width
 	var share := 0.66
+	var sight := INF
+	var design := _design()
 	if _model < Body.MODELS.size():
 		var d: Array = Body.MODELS[_model]
 		_hood = d[6]
@@ -186,6 +212,27 @@ func _measure(spec, data: Dictionary) -> void:
 		_rail_r = d[11]
 		_deck = d[12]
 		share = HALF_ROOF[_model]
+	elif not design.is_empty():
+		_open = not design.has("roof")
+		sight = design.get("eye", INF)
+		var line: Array = design.get("roof", [])
+		if _open:
+			_cowl = design.hood[0] - 0.05
+			_hood = _along(design.top, _cowl)
+			_rail_f = _cowl + 0.62
+			_roof = sight + 0.24
+			_rail_r = _rail_f + 0.55
+			_deck = _rail_r + 0.4
+		else:
+			_cowl = line[0][0]
+			_hood = line[0][1]
+			_rail_f = design.glass[0]
+			_rail_r = maxf(design.glass[1], _rail_f + 0.6)
+			_deck = minf(line[-1][0], _length - 0.1)
+			_roof = minf(_along(line, _rail_f), _along(line, _rail_f + 0.36))
+			share = _along(design.cant, _rail_f) / _w
+		bonnet = Vector3(0, design.hood[1], design.hood[0])
+		bumper = Vector3(0, design.bumper[1], design.bumper[0])
 	else:
 		_roof = data.get("roof", 1.36)
 		_hood = _roof * 0.62
@@ -193,17 +240,43 @@ func _measure(spec, data: Dictionary) -> void:
 		_rail_f = _cowl + 0.68
 		_rail_r = _length * 0.22
 		_deck = _length * 0.62
+	if _model < Body.MODELS.size() or design.is_empty():
+		bumper.z = -_length - 0.14
 	for key: String in ["hood", "roof", "cowl", "rail_f", "rail_r", "deck"]:
 		if look.has(key): set("_" + key, look[key]) # measured by hand for this body
 	_half_roof = _w * share
+	_eye = Vector3(-0.335 * _w / 0.98, minf(minf(sight, _roof - 0.20) if sight < INF else _roof - 0.225, _hood + (0.31 if sight < INF else 0.265)), _rail_f + 0.36)
+	eye = _eye
+	if sight < INF:
+		_lift = maxf(-0.08, _eye.y - 1.04)
+		_hood -= _lift
+		_roof -= _lift
+		_eye.y -= _lift
+	position.y = _lift
 	_belt = _hood + 0.07
-	eye = Vector3(-0.335 * _w / 0.98, minf(_roof - 0.225, _hood + 0.265), _rail_f + 0.36)
-	_dash_y = minf(_hood + 0.015, eye.y - 0.235)
-	_brow = minf(_cowl + 0.62, eye.z - 0.62)
+	_dash_y = clampf(_eye.y - 0.25, _hood - 0.1, _hood + 0.055)
+	_brow = minf(_cowl + 0.62, _eye.z - 0.62)
+	_glass_top = Vector2(_hood + 0.16, _cowl + 0.16) if _open else Vector2(_roof - 0.058, lerpf(_cowl, _rail_f, 0.93))
+
+
+## Shape of a body from vehicles/bodies/, or nothing.
+func _design() -> Dictionary:
+	if _model < Body.MODELS.size() or not ResourceLoader.exists(DESIGNS): return {}
+	var designs = load(DESIGNS)
+	var index: int = _model - designs.FIRST
+	return designs.DATA[index] if index >= 0 and index < designs.DATA.size() else {}
+
+
+## Height of a [[z, value], ...] profile at z.
+static func _along(line: Array, z: float) -> float:
+	for i in range(1, line.size()):
+		if z <= line[i][0]:
+			return lerpf(line[i - 1][1], line[i][1], clampf(inverse_lerp(line[i - 1][0], line[i][0], z), 0.0, 1.0))
+	return line[-1][1]
 
 
 func roof_height() -> float:
-	return _roof
+	return _roof + _lift
 
 
 func _add(parent: Node3D, mesh: Mesh, material: Material) -> MeshInstance3D:
@@ -244,11 +317,11 @@ func _dashboard(p: Panels) -> void:
 	var trim: Color = look.trim
 	var soft := trim.darkened(0.35)
 	var edge := _w * 0.86
-	var xs := [-edge, eye.x - 0.27, eye.x - 0.21, eye.x - 0.10, eye.x + 0.10, eye.x + 0.21, eye.x + 0.27, 0.28, edge]
+	var xs := [-edge, _eye.x - 0.27, _eye.x - 0.21, _eye.x - 0.10, _eye.x + 0.10, _eye.x + 0.21, _eye.x + 0.27, 0.28, edge]
 	var top := []
 	var face := []
 	for x: float in xs:
-		var over := 1.0 - smoothstep(0.19, 0.27, absf(x - eye.x))
+		var over := 1.0 - smoothstep(0.19, 0.27, absf(x - _eye.x))
 		var y := _dash_y + 0.052 * over - 0.018 * smoothstep(0.35, edge, absf(x))
 		var bow := 0.035 * (absf(x) / edge) * (absf(x) / edge) # curves around the driver
 		var lip := _brow + 0.035 * over + bow
@@ -261,7 +334,7 @@ func _dashboard(p: Panels) -> void:
 	_loft(p, face, trim, Z)
 	# A band of trim across the passenger side, with the accent line above it.
 	var z := _brow + 0.004
-	var from := eye.x + 0.29
+	var from := _eye.x + 0.29
 	p.quad(Vector3(from, _dash_y - 0.075, z), Vector3(edge, _dash_y - 0.085, z + 0.036), Vector3(edge, _dash_y - 0.165, z + 0.036), Vector3(from, _dash_y - 0.16, z), Z, look.metal, METAL)
 	p.strip(Vector3(from, _dash_y - 0.070, z + 0.003), Vector3(edge, _dash_y - 0.080, z + 0.039), 0.006, Z, look.accent, LED)
 	for x: float in [-edge + 0.10, edge - 0.10]:
@@ -294,7 +367,7 @@ func _vent(p: Panels, c: Vector3, width: float) -> void:
 func _console(p: Panels) -> void:
 	var trim: Color = look.trim
 	var z0 := _brow + 0.01
-	var z1 := eye.z - 0.24
+	var z1 := _eye.z - 0.24
 	for s: float in [-1.0, 1.0]:
 		var rows := []
 		for t: float in [0.0, 0.35, 0.7, 1.0]:
@@ -313,9 +386,9 @@ func _console(p: Panels) -> void:
 		p.ring(c, X, slope.cross(X).normalized() * -1.0, 0.0, 0.021, slope, look.metal, METAL, 16)
 		p.ring(c + slope * 0.003, X, slope.cross(X).normalized() * -1.0, 0.0, 0.013, slope, INK, MATTE, 12)
 		p.strip(c + slope * 0.005, c + slope * 0.005 + Y * 0.012, 0.003, slope, look.accent, LED)
-	p.box(Vector3(0, 0.545, eye.z - 0.02), Vector3(0.17, 0.055, 0.32), look.hide) # armrest
+	p.box(Vector3(0, 0.545, _eye.z - 0.02), Vector3(0.17, 0.055, 0.32), look.hide) # armrest
 	for s: float in [-1.0, 1.0]:
-		p.strip(Vector3(s * 0.066, 0.5735, eye.z - 0.16), Vector3(s * 0.066, 0.5735, eye.z + 0.12), 0.004, Y, look.accent)
+		p.strip(Vector3(s * 0.066, 0.5735, _eye.z - 0.16), Vector3(s * 0.066, 0.5735, _eye.z + 0.12), 0.004, Y, look.accent)
 
 
 func _doors(p: Panels) -> void:
@@ -335,11 +408,11 @@ func _doors(p: Panels) -> void:
 		# Upholstered insert, armrest with pull, handle, speaker and accent line.
 		p.quad(Vector3(s * face, _belt - 0.075, z0 + 0.2), Vector3(s * face, _belt - 0.075, z1 - 0.08), Vector3(s * (face - 0.006), 0.615, z1 - 0.08), Vector3(s * (face - 0.006), 0.615, z0 + 0.32), -side, hide)
 		p.strip(Vector3(s * (face - 0.004), _belt - 0.066, z0 + 0.18), Vector3(s * (face - 0.004), _belt - 0.066, z1 - 0.06), 0.006, -side, look.accent, LED)
-		p.box(Vector3(s * (face - 0.035), 0.585, eye.z - 0.22), Vector3(0.09, 0.045, 0.56), trim.darkened(0.3))
-		p.box(Vector3(s * (face - 0.035), 0.612, eye.z - 0.14), Vector3(0.075, 0.012, 0.36), hide)
-		p.box(Vector3(s * (face - 0.016), _belt - 0.13, eye.z - 0.50), Vector3(0.02, 0.022, 0.13), look.metal, METAL)
+		p.box(Vector3(s * (face - 0.035), 0.585, _eye.z - 0.22), Vector3(0.09, 0.045, 0.56), trim.darkened(0.3))
+		p.box(Vector3(s * (face - 0.035), 0.612, _eye.z - 0.14), Vector3(0.075, 0.012, 0.36), hide)
+		p.box(Vector3(s * (face - 0.016), _belt - 0.13, _eye.z - 0.50), Vector3(0.02, 0.022, 0.13), look.metal, METAL)
 		for i in 3:
-			p.box(Vector3(s * (face - 0.05), 0.614, eye.z - 0.40 + i * 0.035), Vector3(0.03, 0.008, 0.022), look.metal.darkened(0.2), METAL)
+			p.box(Vector3(s * (face - 0.05), 0.614, _eye.z - 0.40 + i * 0.035), Vector3(0.03, 0.008, 0.022), look.metal.darkened(0.2), METAL)
 		var speaker := Vector3(s * (face - 0.012), 0.42, z0 + 0.34)
 		p.ring(speaker, Z, Y, 0.0, 0.085, -side, INK, MATTE, 20)
 		p.ring(speaker - side * 0.003, Z, Y, 0.075, 0.088, -side, look.metal, METAL, 20)
@@ -347,7 +420,15 @@ func _doors(p: Panels) -> void:
 
 ## Pillars, roof lining, header and visors: the outline that makes it a cabin.
 func _frame(p: Panels) -> void:
-	var lining: Color = Color("2b2e36") if look.hide.v < 0.5 else Color("8e8d88")
+	# Cowl strip under the glass, rear bench, shelf and floor.
+	p.quad(Vector3(-_w * 0.8, _hood + 0.012, _cowl - 0.02), Vector3(_w * 0.8, _hood + 0.012, _cowl - 0.02), Vector3(_w * 0.8, _hood - 0.05, _cowl + 0.01), Vector3(-_w * 0.8, _hood - 0.05, _cowl + 0.01), Z, INK)
+	p.quad(Vector3(-_w * 0.78, 0.78, _rail_r + 0.30), Vector3(_w * 0.78, 0.78, _rail_r + 0.30), Vector3(_w * 0.78, 0.34, _rail_r + 0.12), Vector3(-_w * 0.78, 0.34, _rail_r + 0.12), -Z, look.hide.darkened(0.2))
+	p.quad(Vector3(-_w * 0.80, _belt, _rail_r + 0.30), Vector3(_w * 0.80, _belt, _rail_r + 0.30), Vector3(_w * 0.80, _belt + 0.02, _deck), Vector3(-_w * 0.80, _belt + 0.02, _deck), Y, INK)
+	p.quad(Vector3(-_w * 0.86, 0.19, _cowl), Vector3(_w * 0.86, 0.19, _cowl), Vector3(_w * 0.86, 0.19, _rail_r + 0.2), Vector3(-_w * 0.86, 0.19, _rail_r + 0.2), Y, INK)
+	if _open:
+		_hoop(p)
+		return
+	var lining: Color = Color("5a606c") if look.hide.v < 0.5 else Color("b9b7b0")
 	var roof_y := _roof - 0.050
 	var head := Vector3(0, roof_y - 0.012, _rail_f + 0.02)
 	for s: float in [-1.0, 1.0]:
@@ -368,8 +449,8 @@ func _frame(p: Panels) -> void:
 		var grip := (top + back) * 0.5 - side * 0.03 - Y * 0.04
 		p.box(grip, Vector3(0.018, 0.018, 0.19), look.trim)
 		# Centre and rear pillars.
-		var sill := Vector3(s * _w * 0.86, _belt, eye.z + 0.20)
-		var high := Vector3(s * (_half_roof + 0.01), roof_y - 0.03, eye.z + 0.13)
+		var sill := Vector3(s * _w * 0.86, _belt, _eye.z + 0.20)
+		var high := Vector3(s * (_half_roof + 0.01), roof_y - 0.03, _eye.z + 0.13)
 		p.quad(sill - Z * 0.055, sill + Z * 0.085, high + Z * 0.05, high - Z * 0.045, -side, lining)
 		p.quad(sill - Z * 0.055, high - Z * 0.045, high - Z * 0.045 + side * 0.05, sill - Z * 0.055 + side * 0.05, -Z, lining.darkened(0.25))
 		var tail := Vector3(s * _w * 0.80, _belt + 0.02, _deck - 0.25)
@@ -378,24 +459,32 @@ func _frame(p: Panels) -> void:
 		# Sun visors.
 		p.box(Vector3(s * _half_roof * 0.5, roof_y - 0.026, _rail_f + 0.10), Vector3(_half_roof * 0.72, 0.016, 0.13), lining.lightened(0.06))
 		if look.has("cage"):
-			p.box(Vector3(s * (_half_roof - 0.03), (roof_y + 0.35) * 0.5, eye.z + 0.24), Vector3(0.042, roof_y - 0.35, 0.042), Color("c8ced6"), METAL)
-			p.strip(Vector3(s * (_half_roof - 0.05), roof_y - 0.03, eye.z + 0.24), Vector3(-s * _half_roof * 0.8, 0.45, eye.z + 0.42), 0.042, -Z, Color("c8ced6"), METAL)
+			p.box(Vector3(s * (_half_roof - 0.03), (roof_y + 0.35) * 0.5, _eye.z + 0.24), Vector3(0.042, roof_y - 0.35, 0.042), Color("c8ced6"), METAL)
+			p.strip(Vector3(s * (_half_roof - 0.05), roof_y - 0.03, _eye.z + 0.24), Vector3(-s * _half_roof * 0.8, 0.45, _eye.z + 0.42), 0.042, -Z, Color("c8ced6"), METAL)
 	# Header above the glass and the lining itself.
 	p.box(head + Z * 0.005, Vector3(_half_roof * 2.0, 0.024, 0.06), lining.darkened(0.12))
 	p.quad(Vector3(-_half_roof, roof_y, _rail_f + 0.02), Vector3(_half_roof, roof_y, _rail_f + 0.02), Vector3(_half_roof, roof_y - 0.006, _rail_r + 0.05), Vector3(-_half_roof, roof_y - 0.006, _rail_r + 0.05), -Y, lining)
 	p.box(Vector3(0, roof_y - 0.012, _rail_f + 0.16), Vector3(0.16, 0.020, 0.09), look.trim)
-	# Cowl strip under the glass, rear bench, shelf and floor.
-	p.quad(Vector3(-_w * 0.8, _hood + 0.012, _cowl - 0.02), Vector3(_w * 0.8, _hood + 0.012, _cowl - 0.02), Vector3(_w * 0.8, _hood - 0.05, _cowl + 0.01), Vector3(-_w * 0.8, _hood - 0.05, _cowl + 0.01), Z, INK)
-	p.quad(Vector3(-_w * 0.78, 0.78, _rail_r + 0.30), Vector3(_w * 0.78, 0.78, _rail_r + 0.30), Vector3(_w * 0.78, 0.34, _rail_r + 0.12), Vector3(-_w * 0.78, 0.34, _rail_r + 0.12), -Z, look.hide.darkened(0.2))
-	p.quad(Vector3(-_w * 0.80, _belt, _rail_r + 0.30), Vector3(_w * 0.80, _belt, _rail_r + 0.30), Vector3(_w * 0.80, _belt + 0.02, _deck), Vector3(-_w * 0.80, _belt + 0.02, _deck), Y, INK)
-	p.quad(Vector3(-_w * 0.86, 0.19, _cowl), Vector3(_w * 0.86, 0.19, _cowl), Vector3(_w * 0.86, 0.19, _rail_r + 0.2), Vector3(-_w * 0.86, 0.19, _rail_r + 0.2), Y, INK)
+
+
+## Roll hoop and the edge of the wind deflector of a car without a roof.
+func _hoop(p: Panels) -> void:
+	var steel := Color("aeb6c0")
+	var z := _eye.z + 0.36
+	var high := _eye.y + 0.17
+	for s: float in [-1.0, 1.0]:
+		p.strip(Vector3(s * 0.52, 0.35, z), Vector3(s * 0.46, high, z), 0.045, -Z, steel, METAL)
+		p.strip(Vector3(s * 0.52, 0.35, z), Vector3(s * 0.46, high, z), 0.045, -X * s, steel, METAL)
+		p.strip(Vector3(s * 0.46, high, z), Vector3(s * 0.52, 0.5, z + 0.55), 0.04, -X * s + Y, steel, METAL)
+	p.strip(Vector3(-0.47, high, z), Vector3(0.47, high, z), 0.045, -Z, steel, METAL)
+	p.strip(Vector3(-_half_roof, _glass_top.x, _glass_top.y), Vector3(_half_roof, _glass_top.x, _glass_top.y), 0.012, Z + Y, INK)
 
 
 func _seats(p: Panels) -> void:
 	var hide: Color = look.hide
 	for s: float in [-1.0, 1.0]:
-		var x := absf(eye.x) * s
-		var z := eye.z + 0.16
+		var x := absf(_eye.x) * s
+		var z := _eye.z + 0.16
 		var lean := Basis(X, -0.22)
 		# Cushion and back as lofted buckets, bolsters raised at the sides. The
 		# driver's own backrest would only fill the view over a shoulder.
@@ -418,7 +507,7 @@ func _seats(p: Panels) -> void:
 		var rest := Vector3(x, 0.44, z) + lean * Vector3(0, 0.62, -0.005)
 		p.box(rest, Vector3(0.24, 0.17, 0.075), hide.darkened(0.1), MATTE, lean)
 		p.quad(Vector3(x, 0.44, z) + lean * Vector3(-0.24, 0, 0.05), Vector3(x, 0.44, z) + lean * Vector3(0.24, 0, 0.05), Vector3(x, 0.44, z) + lean * Vector3(0.2, 0.54, 0.05), Vector3(x, 0.44, z) + lean * Vector3(-0.2, 0.54, 0.05), Z, look.trim)
-		p.strip(Vector3(s * _w * 0.83, _belt + 0.17, eye.z + 0.19), Vector3(x + s * 0.17, 0.42, z - 0.02), 0.045, -X * s - Z, Color("15171c"))
+		p.strip(Vector3(s * _w * 0.83, _belt + 0.17, _eye.z + 0.19), Vector3(x + s * 0.17, 0.42, z - 0.02), 0.045, -X * s - Z, Color("15171c"))
 
 
 # --- Moving parts -------------------------------------------------------------
@@ -427,7 +516,7 @@ func _steering_wheel() -> void:
 	_wheel = Node3D.new()
 	_wheel.name = "SteeringWheel"
 	# Local XY is the plane of the rim, +Z points at the driver.
-	_wheel.position = Vector3(eye.x, _dash_y - 0.140, eye.z - 0.455)
+	_wheel.position = Vector3(_eye.x, _dash_y - 0.140, _eye.z - 0.455)
 	_wheel.rotation.x = -0.38
 	add_child(_wheel)
 	var spin := Node3D.new()
@@ -519,7 +608,7 @@ static func _tube(p: Panels, rows: Array, tint_at: Callable) -> void:
 func _shift_lever() -> void:
 	_lever = Node3D.new()
 	_lever.name = "ShiftLever"
-	_lever.position = Vector3(0, 0.50, eye.z - 0.27)
+	_lever.position = Vector3(0, 0.50, _eye.z - 0.27)
 	add_child(_lever)
 	var p := Panels.new()
 	p.ring(Vector3(0, 0.02, 0), X, Z, 0.018, 0.048, Y, look.hide, MATTE, 16, -Y * 0.02)
@@ -534,7 +623,7 @@ func _shift_lever() -> void:
 func _glass_basis() -> Transform3D:
 	# Origin at the middle of the lower edge; X across, Y up along the glass, Z inwards.
 	var low := Vector3(0, _hood + 0.018, _cowl + 0.005)
-	var high := Vector3(0, _roof - 0.058, lerpf(_cowl, _rail_f, 0.93))
+	var high := Vector3(0, _glass_top.x, _glass_top.y)
 	var up := (high - low).normalized()
 	return Transform3D(Basis(X, up, X.cross(up)), low)
 
@@ -546,7 +635,7 @@ func _windscreen() -> void:
 	_rain = ShaderMaterial.new()
 	_rain.shader = _shader
 	var plane := _glass_basis()
-	var tall := Vector2(0, _roof - 0.058 - _hood - 0.018).distance_to(Vector2(lerpf(_cowl, _rail_f, 0.93) - _cowl - 0.005, 0))
+	var tall := Vector2(_hood + 0.018, _cowl + 0.005).distance_to(_glass_top)
 	var low := _w * 0.80
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -562,7 +651,8 @@ func _windscreen() -> void:
 	var pivots := [Vector2(-_w * 0.10, 0.012), Vector2(_w * 0.62, 0.012)]
 	_rain.set_shader_parameter("pivots", Vector4(pivots[0].x, pivots[0].y, pivots[1].x, pivots[1].y))
 	_rain.set_shader_parameter("blade", blade)
-	for pivot: Vector2 in pivots:
+	if _open: _rain.set_shader_parameter("blade", 0.0) # too low to need a wiper
+	for pivot: Vector2 in (pivots if not _open else []):
 		var arm := Node3D.new()
 		arm.transform = plane * Transform3D(Basis.IDENTITY, Vector3(pivot.x, pivot.y, -0.012))
 		add_child(arm)
@@ -626,7 +716,7 @@ func _instruments() -> void:
 	var wide := 0.345
 	var cluster := _add(self, _panel_mesh(Vector2(wide, wide * 224.0 / 512.0), Rect2(0, 0, 2.0 / 3.0, 1)), lit)
 	cluster.name = "Cluster"
-	cluster.position = Vector3(eye.x, _dash_y - 0.066, _brow - 0.022)
+	cluster.position = Vector3(_eye.x, _dash_y - 0.066, _brow - 0.022)
 	cluster.rotation.x = -0.20
 	# Centre screen, turned towards the driver.
 	var holder := Node3D.new()
@@ -658,12 +748,16 @@ func _mirrors() -> void:
 	# Interior mirror: the middle of the rear view, left and right exchanged.
 	var inner := Node3D.new()
 	inner.name = "Mirror"
-	inner.position = Vector3(-0.02, _roof - 0.178, _rail_f - 0.115)
+	# Behind the glass, and never lower than the driver's line of sight.
+	var hang := minf(_rail_f - 0.115, _eye.z - 0.42)
+	inner.position = Vector3(-0.02, maxf(lerpf(_glass_top.x, _hood, inverse_lerp(_glass_top.y, _cowl, hang)) - 0.075, _eye.y + 0.03), hang)
+	if _open: inner.position = Vector3(-0.02, _dash_y + 0.13, _brow - 0.05)
 	add_child(inner)
-	inner.look_at_from_position(inner.position, inner.position - (eye - inner.position).normalized() - Vector3(0, 0, 0.55))
+	inner.look_at_from_position(inner.position, inner.position - (_eye - inner.position).normalized() - Vector3(0, 0, 0.55))
 	var p := Panels.new()
 	p.box(-Z * 0.012, Vector3(0.216, 0.066, 0.022), INK)
-	p.strip(Vector3(0, 0.03, -0.02), Vector3(0, 0.12, 0.05), 0.02, Z, INK)
+	if _open: p.strip(Vector3(0, -0.03, -0.02), Vector3(0, -0.12, -0.02), 0.02, Z, INK)
+	else: p.strip(Vector3(0, 0.03, -0.02), Vector3(0, 0.12, 0.05), 0.02, Z, INK)
 	_add(inner, p.mesh(), _finish)
 	_add(inner, _panel_mesh(Vector2(0.206, 0.056), Rect2(0.76, 0.06, -0.52, 0.88)), _mirror_glass)
 	# Door mirrors show the outer thirds.
@@ -685,7 +779,8 @@ func _set_mirrors(mode: int) -> void:
 	_mirror_mode = mode
 	_mirror_view.size = Vector2i(768, 216) if mode == 2 else Vector2i(384, 108)
 	_mirror_glass.albedo_texture = _mirror_view.get_texture() if mode > 0 else null
-	_mirror_glass.albedo_color = Color.WHITE if mode > 0 else Color("73828f")
+	# The picture is graded twice, once in the mirror and once on screen.
+	_mirror_glass.albedo_color = Color(1.7, 1.7, 1.7) if mode > 0 else Color("73828f")
 
 
 ## Bonnet and wings as the driver sees them, cut from the present coachwork.
@@ -749,7 +844,7 @@ func refresh(dt: float, game) -> void:
 	_rain.set_shader_parameter("glow", Color(0.62, 0.74, 0.86).lerp(Color(0.20, 0.26, 0.40), night))
 	_crack(condition.stages[0] if condition else 0)
 	var lamps: bool = game.headlights.visible
-	_dome.light_energy = 1.1 * (lights.dome if lights else 0.0)
+	_dome.light_energy = 0.0 if _open else 1.1 * (lights.dome if lights else 0.0)
 	_glow.light_energy = lerpf(0.05, 0.30, night) if lamps or night > 0.1 else 0.0
 	_tick += 1
 	# Instruments at 30 Hz, mirrors at the rate the player chose.
@@ -761,7 +856,7 @@ func refresh(dt: float, game) -> void:
 		_set_mirrors(mode)
 	if mode > 0 and _tick % (3 if mode == 1 else 1) == 0:
 		var pose: Transform3D = player.get_global_transform_interpolated() if player.is_inside_tree() else player.transform
-		_mirror_camera.global_transform = pose * Transform3D(Basis(Y, PI), Vector3(0, _roof - 0.05, 0.4))
+		_mirror_camera.global_transform = pose * Transform3D(Basis(Y, PI), Vector3(0, _roof + _lift - 0.05, 0.4))
 		_mirror_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 

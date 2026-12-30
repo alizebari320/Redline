@@ -18,14 +18,15 @@ func _cabins(t) -> void:
 	for id in Catalog.size():
 		var spec = Catalog.spec(id)
 		var before := Time.get_ticks_msec()
-		var cabin = Cars.cockpit(id)
+		var cabin = Cars.cockpit(Catalog.DATA[id].model)
 		spent = maxi(spent, Time.get_ticks_msec() - before)
 		var box: AABB = cabin.get_node("Cabin").mesh.get_aabb()
+		box.position.y += cabin.position.y
 		var fits: bool = box.end.x <= spec.half_width + 0.06 and box.end.y < cabin.roof_height() and -box.position.z < spec.half_length and box.end.z < spec.half_length
 		t._check(fits, "%s: the cabin fits inside the car %s" % [spec.title, box])
 		var wheel: Vector3 = cabin.get_node("SteeringWheel").position
 		var cluster: Vector3 = cabin.get_node("Cluster").position
-		var eye: Vector3 = cabin.eye
+		var eye: Vector3 = cabin.eye - cabin.position
 		t._check(eye.x < 0.0 and eye.y < cabin.roof_height() - 0.1 and wheel.z < eye.z - 0.3 and cluster.z < wheel.z, "%s: seat, wheel and instruments are in order" % spec.title)
 		var down := atan2(eye.y - cluster.y, eye.z - cluster.z)
 		t._check(down > 0.15 and down < 0.60, "%s: the instruments are in view (%.0f degrees down)" % [spec.title, rad_to_deg(down)])
