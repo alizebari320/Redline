@@ -4,6 +4,7 @@ extends RefCounted
 
 ## Tests set these. -1 asks the device; 0 and 1 answer for it.
 static var forced := -1
+static var _device := -1 # asked once; this is read every frame
 ## Tests set margins here (left, top, right, bottom in screen pixels).
 static var forced_insets := Vector4(-1, -1, -1, -1)
 
@@ -12,7 +13,9 @@ static var forced_insets := Vector4(-1, -1, -1, -1)
 static func mobile() -> bool:
 	if forced >= 0:
 		return forced == 1
-	return OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
+	if _device < 0:
+		_device = int(OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args())
+	return _device == 1
 
 
 ## Screen pixels hidden by camera cutouts and rounded corners: left, top, right, bottom.

@@ -4,6 +4,7 @@ extends RefCounted
 ## that touches the viewport, the environment and the renderer's own quality switches.
 
 const Renderer = preload("res://rendering/renderer.gd")
+const Platform = preload("res://mobile/platform.gd")
 
 ## Values per preset: Low, Medium, High, Ultra. An override stores 0 for "Preset" and
 ## level + 1 otherwise, so a new save follows the preset.
@@ -29,6 +30,9 @@ const RESOLUTIONS := [Vector2i.ZERO, Vector2i(1280, 720), Vector2i(1600, 900), V
 const DISTANCES := [320.0, 560.0, 950.0, 0.0]
 const SHADOW_RANGE := [0.0, 45.0, 120.0, 190.0, 300.0]
 const SHADOW_SIZE := [1024, 2048, 2048, 4096, 8192]
+
+## The battery saver of a phone is on; set by mobile/device.gd.
+static var saver := false
 
 
 static func resolve(settings: Dictionary) -> Dictionary:
@@ -115,7 +119,7 @@ static func _antialias(level: int, viewport: Viewport, advanced: bool) -> void:
 
 static func _window(settings: Dictionary) -> void:
 	Engine.max_fps = FRAME_LIMITS[settings.get("frame_limit", 0)]
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or Platform.mobile():
 		return
 	var modes := [DisplayServer.VSYNC_DISABLED, DisplayServer.VSYNC_ENABLED, DisplayServer.VSYNC_ADAPTIVE, DisplayServer.VSYNC_MAILBOX]
 	var vsync: DisplayServer.VSyncMode = modes[settings.get("vsync", 1)]
@@ -125,7 +129,7 @@ static func _window(settings: Dictionary) -> void:
 
 ## Only called when the player changes the entry: a resized window must stay as it is.
 static func set_resolution(index: int) -> void:
-	if DisplayServer.get_name() == "headless" or index <= 0 or DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
+	if DisplayServer.get_name() == "headless" or Platform.mobile() or index <= 0 or DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
 		return
 	var screen := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
 	var size: Vector2i = RESOLUTIONS[index].min(screen.size)

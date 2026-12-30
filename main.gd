@@ -11,6 +11,8 @@ const Modules = preload("res://core/modules.gd")
 const Dress = preload("res://vehicles/customization.gd")
 const Registry = preload("res://missions/registry.gd")
 const Renderer = preload("res://rendering/renderer.gd")
+const Platform = preload("res://mobile/platform.gd")
+const Budget = preload("res://mobile/budget.gd")
 const SPAWN = Vector2(-476.5,265)
 const ROUTE_EVENTS = ["race", "drift", "drag", "time"]
 var profile = Profile.new()
@@ -74,11 +76,14 @@ func _ready() -> void:
 	if Renderer.guard(get_tree()): return
 	get_tree().auto_accept_quit = false
 	profile.select_slot(profile.last_slot())
+	if Platform.mobile() and not FileAccess.file_exists(profile.file) and not FileAccess.file_exists(profile.file+".bak"):
+		profile.settings.merge(Budget.first_settings(Budget.device_class()),true)
 	profile.restore()
 	Buses.install()
 	_bind_controls()
-	DisplayServer.window_set_title("REDLINE: Midnight Rush")
-	DisplayServer.window_set_min_size(Vector2i(800,450))
+	if not Platform.mobile():
+		DisplayServer.window_set_title("REDLINE: Midnight Rush")
+		DisplayServer.window_set_min_size(Vector2i(800,450))
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	interface = load("res://interface.gd").new()
@@ -191,7 +196,7 @@ func _model(id: int) -> void:
 	headlights.light_color = Dress.lamp_light(id,custom)
 
 func _fullscreen(mode_index: int) -> void:
-	if DisplayServer.get_name() == "headless": return
+	if DisplayServer.get_name() == "headless" or Platform.mobile(): return
 	DisplayServer.window_set_mode([DisplayServer.WINDOW_MODE_WINDOWED,DisplayServer.WINDOW_MODE_FULLSCREEN,DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][mode_index])
 
 func _apply_settings() -> void:
@@ -216,7 +221,7 @@ func _screen(state: String, focus: int = 0) -> void:
 	interface.visible = not driving
 	interface.show_screen(state,focus)
 	effects.pause_effects(not driving)
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if driving else Input.MOUSE_MODE_VISIBLE
+	if not Platform.mobile(): Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if driving else Input.MOUSE_MODE_VISIBLE
 	for module in modules.values(): module.state_changed(state)
 	if OS.is_stdout_verbose(): print("REDLINE state: ",state)
 
@@ -668,6 +673,7 @@ func _update_hud() -> void:
 
 func _process(dt: float) -> void:
 	if not world_ready: return
+	if Platform.mobile(): dt = minf(dt,.25) # the clock ran on while a phone app was in the background
 	message_time = maxf(0.0,message_time-dt)
 	var lights = (climate.night>.05 or climate.wet>0 or climate.covered>.3 or game_state in ["menu","garage"]) if lights_override<0 else lights_override==1
 	headlights.visible = lights

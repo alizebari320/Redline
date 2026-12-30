@@ -4,6 +4,7 @@ extends "res://core/module.gd"
 
 const Quality = preload("res://rendering/quality.gd")
 const Renderer = preload("res://rendering/renderer.gd")
+const Platform = preload("res://mobile/platform.gd")
 const Lamps = preload("res://rendering/street_lamps.gd")
 const CHUNK := 320.0
 
@@ -51,7 +52,7 @@ func setup(owner) -> void:
 	add_child(_lamps)
 	_lamps.follow(0.0, game.player.pos)
 	_resolution = game.profile.settings.resolution
-	if game.profile.settings.renderer != Renderer.chosen():
+	if not Platform.mobile() and game.profile.settings.renderer != Renderer.chosen():
 		# The start-up guard may have switched renderers since this was saved.
 		game.profile.settings.renderer = Renderer.chosen()
 
