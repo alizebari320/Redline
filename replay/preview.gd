@@ -20,7 +20,7 @@ func show(next_time: int, next_weather: int, hour: float = -1.0) -> void:
 		active = true
 		_kept.clear()
 		for property in climate.get_property_list():
-			if property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and property.type in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]:
+			if property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and typeof(climate.get(property.name)) in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]:
 				_kept[property.name] = climate.get(property.name)
 	time = next_time
 	weather = next_weather
@@ -53,4 +53,4 @@ func restore() -> void:
 
 func _refresh() -> void:
 	if game.climate.has_method("_refresh"):
-		game.climate._refresh()
+		game.climate._refresh(true)

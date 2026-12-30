@@ -122,7 +122,7 @@ func _drive(dt: float) -> void:
 			if clock > _limit:
 				finish(false, "TOO SLOW   /   THE ZONE CLOSED")
 		"ghost":
-			info = "BEAT YOUR GHOST   %.2f s" % _ghost_time if _ghost_time > 0.0 else "BEAT THE HOUSE GHOST"
+			info = "BEAT YOUR GHOST   %.2f s" % _ghost_time if _ghost_time > 0.0 else "BEAT %s" % (racers[0].name.to_upper() if not racers.is_empty() else "THE GHOST")
 			_run_ghost()
 			if int(clock / SAMPLE) * 3 >= _tape.size() and _tape.size() < 30000:
 				_tape.append_array(PackedFloat32Array([_player.pos.x, _player.pos.y, _player.yaw]))
@@ -142,7 +142,7 @@ func _completed() -> void:
 		"sprint":
 			judge(clock, "%.2f s   /   %.1f s LEFT" % [clock, _bank])
 			medal = maxi(1, medal)
-			keep_splits(clock < game.profile.best.get(mode, INF))
+			_keep_splits()
 		"speedtrap":
 			judge(_sum(), "%d KM/H OVER %d TRAPS" % [roundi(_sum()), _speeds.size()])
 		"average":
@@ -150,11 +150,6 @@ func _completed() -> void:
 			judge(_average, "%.1f KM/H AVERAGE" % _average)
 		"ghost":
 			_judge_ghost()
-
-
-func recover() -> bool:
-	# Moving back along the zone would shorten the measured distance, so the clock simply runs on.
-	return super()
 
 
 # --- Ghosts -----------------------------------------------------------------
@@ -165,7 +160,8 @@ func _saved_ghosts() -> Dictionary:
 
 func _load_ghost() -> void:
 	var saved: Variant = _saved_ghosts().get(record_key())
-	if saved is Dictionary and saved.get("data") is String:
+	# Career events bring their own opponent; free runs chase the saved one.
+	if saved is Dictionary and saved.get("data") is String and not options.get("house", false):
 		var bytes := Marshalls.base64_to_raw(saved.data)
 		if bytes.size() >= 24 and bytes.size() % 12 == 0:
 			_ghost = bytes.to_float32_array()
@@ -176,7 +172,7 @@ func _load_ghost() -> void:
 			_ghost_look(_ghost_car)
 			options.rivals = []
 			options.field = 0
-	if _ghost_time <= 0.0:
+	if _ghost_time <= 0.0 and options.get("rivals", []).is_empty():
 		options.rivals = ["ghost"]
 
 
@@ -232,10 +228,11 @@ func _judge_ghost() -> void:
 		reward = share
 	total = 2
 	rank = 1 if won else 2
-	if _ghost_time <= 0.0 or clock < _ghost_time:
+	var kept: Variant = _saved_ghosts().get(record_key())
+	if not kept is Dictionary or clock < float(kept.get("time", INF)):
 		_saved_ghosts()[record_key()] = {"time": snappedf(clock, 0.001), "car": Catalog.DATA[_player.car_id].id,
 			"data": Marshalls.raw_to_base64(_tape.to_byte_array())}
-	keep_splits(clock < game.profile.best.get(mode, INF))
+	_keep_splits()
 
 
 func hud(state: Dictionary) -> void:
