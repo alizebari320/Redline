@@ -20,3 +20,8 @@ __pycache__/
 *.translation
 *.save
 *.local
+*.keystore
+*.jks
+*.p12
+*.apk
+*.idsig
