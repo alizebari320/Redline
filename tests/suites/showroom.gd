@@ -24,6 +24,7 @@ func run(harness) -> void:
 	_effects()
 	_trade()
 	_bodies()
+	_on_the_car()
 	game = await t.launch()
 	if not game: return
 	ui = game.interface
@@ -152,6 +153,18 @@ func _effects() -> void:
 		t._check(differs, key + " changes the car")
 	t._check(Ratings.rating(0, {"tuning": {"final_drive": 1.25}}).top < Ratings.rating(0, {"tuning": {"final_drive": 0.95}}).top, "short gearing costs top speed")
 	t._check(Ratings.rating(0, {"tuning": {"compound": 2}}).braking < stock.braking and Ratings.rating(0, {"tuning": {"swap": 3}}).quarter < stock.quarter, "soft tyres stop and engines pull")
+	t._check(Ratings.rating(0, {"turbo": 3, "tuning": {"induction": 1}}).to_60 <= Ratings.rating(0, {"turbo": 3}).to_60, "a supercharger is no slower off the line than a turbo")
+	var low_revs := []
+	for induction in [0, 1]: low_revs.append(Tuning.apply(spec, {"turbo": 3, "tuning": {"induction": induction}}).torque_at(1800.0))
+	t._check(low_revs[1] > low_revs[0] * 1.05, "and pulls harder at low revs: %.0f to %.0f Nm" % low_revs)
+	t._check(Ratings.rating(0, {"tuning": {"gearbox": 3}}).to_200 < stock.to_200 and Tuning.apply(spec, {"tuning": {"diff_kit": 1}}).traction > spec.traction, "transmission and differential put power down")
+	t._check(Tuning.apply(spec, {"tuning": {"compound": 3}}).tire_grip < spec.tire_grip and Tuning.apply(spec, {"tuning": {"downforce": 2.0}}).downforce > spec.downforce, "compounds and wing change grip")
+	var bottles := []
+	for stage in [0, 3]:
+		var car = sim.new()
+		car.setup(Ratings.FlatRoad.new(), spec, {"nitro": stage})
+		bottles.append(Vector2(car._tank_seconds, car._boost_power))
+	t._check(bottles[1].x > bottles[0].x and bottles[1].y > bottles[0].y, "nitrous stages hold more and push harder")
 	# The wildest legal set-ups still drive.
 	for side in [1, 2]:
 		var tuning := {"gearbox": 3, "diff_kit": 1, "swap": 3, "compound": 3 if side == 2 else 2, "induction": side - 1}
@@ -171,6 +184,11 @@ func _trade() -> void:
 	t._check(not Trade.refusal(p, 6).is_empty() and Trade.sell(p, 6) == 0, "nobody sells what they do not own")
 	p.credits = 100
 	t._check(not Trade.buy(p, 6).is_empty() and not p.cars[6].owned and p.credits == 100, "no car on credit")
+	p = _rich()
+	Trade.buy(p, 1)
+	t._check(Trade.buy(p, 2, 2).contains("full") and p.credits == 500000 - Catalog.DATA[1].price and not p.cars[2].owned and p.cars[1].owned, "full garages refuse a car and charge nothing")
+	t._check(Trade.buy(p, 2, 1).contains("full") and p.cars[0].owned and p.cars[1].owned, "cars beyond the limit stay with their owner")
+	t._check(Trade.buy(p, 2, 3).is_empty() and Trade.buy(p, 3).is_empty(), "a free space, or no limit, sells it")
 	# Buy, improve and sell every car, over and over: money only ever goes down.
 	p = _rich()
 	var honest := true
@@ -235,6 +253,26 @@ func _bodies() -> void:
 	t._check(int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)) == before and Dress._kits.size() <= 32, "no nodes left over, caches bounded")
 
 
+## Every kind of choice has to arrive at the car that is drawn.
+func _on_the_car() -> void:
+	var body: Node3D = Dress.build(0, Profile._new_car(0), Color.RED)
+	var finish: ShaderMaterial = body.finish
+	var car := Profile._new_car(0)
+	var look := Dress.clean(0, {"paint": "102030", "finish": 2, "pearl": "00ff80", "paint2": "f0e010", "wheel_paint": "aa5500", "caliper_paint": "00aa00", "vinyl": 3, "vinyl_paint": "ffffff", "tint": 3, "glow": "a040ff", "lamp": 2, "trim": 2, "plate": "R-1"})
+	var stock_height: float = body.shell.position.y
+	car.tuning = {"ride": 0.12, "camber": -5.0}
+	Dress.restyle(body, 0, car, look, Color.RED)
+	var zones: Array = finish.get_shader_parameter("zone_tint")
+	var pearl: Color = finish.get_shader_parameter("pearl")
+	t._check(finish.get_shader_parameter("finish") == Dress.Paint.PEARL and pearl.a > 0.0 and pearl.g > 0.5, "pearl paint shifts to its own colour")
+	t._check(Color(zones[1]).is_equal_approx(Color("f0e010")) and Color(zones[3]).is_equal_approx(Color("aa5500")) and Color(zones[4]).is_equal_approx(Color("00aa00")), "two-tone, wheel and caliper colours")
+	t._check(finish.get_shader_parameter("vinyl") == 3 and Color(zones[2]).a > 0.0 and Color(zones[5]).a > 0.0, "wraps, interior trim and headlamp colour")
+	var film: Color = body.shell.get_surface_override_material(1).get_shader_parameter("film")
+	t._check(film.a > 0.5 and Dress.Cars._glazing().get_shader_parameter("film") == null, "window tint darkens this car's glass only")
+	t._check(body.shell.position.y > stock_height + 0.1 and body.find_child("Underglow", true, false) != null, "suspension height lifts the body and underglow shines")
+	body.free()
+
+
 # --- Pages
 
 func _pages() -> void:
@@ -291,6 +329,21 @@ func _customize_page() -> void:
 	_focus("look_finish")
 	_key(KEY_RIGHT)
 	t._check(page.draft.finish == 1 and game.body.finish.get_shader_parameter("finish") == 0 and game.profile.credits == credits, "a finish is previewed at once and free")
+	page.extra("X")
+	t._check(page.compare and game.body.finish.get_shader_parameter("finish") == Dress.Paint.METALLIC, "before")
+	page.extra("X")
+	t._check(not page.compare and game.body.finish.get_shader_parameter("finish") == Dress.Paint.GLOSS, "and after")
+	var room = game.module("showroom")
+	var lit := []
+	for i in room.MOODS.size():
+		room.next_mood()
+		lit.append(room._lamps.filter(func(l): return l.visible).size())
+	t._check(room.mood == 0 and lit.count(0) == 1, "every lighting mood but the street has lamps")
+	room.rev_engine()
+	for i in 30: room._process(1.0 / 60.0)
+	var revving: bool = room._rev > 0.0
+	for i in 400: room._process(1.0 / 60.0)
+	t._check(revving and room._rev < 0.0, "the engine preview plays and stops")
 	ui._activate("undo")
 	t._check(page.list().is_empty(), "undo clears the draft")
 	_focus("look_paint")
@@ -353,6 +406,16 @@ func _dealer_page() -> void:
 	_key(KEY_RIGHT)
 	_key(KEY_ENTER)
 	t._check(game.profile.cars[id].owned and game.profile.credits == credits - Catalog.DATA[id].price, "or confirmed")
+	var held: Array = game.profile.cars.map(func(c): return c.owned)
+	for other in Catalog.size(): game.profile.cars[other].owned = other < game.module("estate").capacity()
+	game.garage_id = 14
+	var purse: int = game.profile.credits
+	ui._activate("deal")
+	t._check(not ui.dialog_open(), "full garages stop a purchase at the dealer")
+	game.garage_action("buy", 1)
+	t._check(not game.profile.cars[14].owned and game.profile.credits == purse, "and in the garage")
+	for other in Catalog.size(): game.profile.cars[other].owned = held[other]
+	game.garage_id = id
 	ui._activate("sell")
 	_key(KEY_RIGHT)
 	_key(KEY_ENTER)

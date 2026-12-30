@@ -22,6 +22,10 @@ func show(next_time: int, next_weather: int, hour: float = -1.0) -> void:
 		for property in climate.get_property_list():
 			if property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and typeof(climate.get(property.name)) in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]:
 				_kept[property.name] = climate.get(property.name)
+		# A half-finished change of weather.
+		for key: String in ["_now", "_rate"]:
+			if key in climate:
+				_kept[key] = climate.get(key).duplicate()
 	time = next_time
 	weather = next_weather
 	var wanted: Dictionary = game.profile.settings.duplicate()

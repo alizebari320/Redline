@@ -18,9 +18,20 @@
 - 20 modes run on the current map, with career chapters, cups, levels, reputation, achievements and daily challenges in code. The new menus for them are not built yet.
 - Replay recorder, viewer, saved replays and ghost laps.
 
-## In progress on local agent branches, not merged
+**Merged since, each with its own test suite**
+- Visible damage in stages, wear per car, fuel, stations, repair shops, roadside help; signals, high beams, horn, wipers.
+- New lighting model, weather states, quality presets with overrides, wet roads, lens effects.
+- Rebuilt menus: event browser, career, slots, statistics, achievements, dialogs.
+- Police: five heat levels with real physics, roadblocks, spikes, air unit, offences.
+- 60 km of new roads with bridges and a tunnel, streamed around the player. Districts have basic scenery only.
+- Network core: authoritative room, prediction, LAN discovery.
 
-Graphics, world expansion, visible damage and stations, interface and audio, photo studio, multiplayer, police, new cars.
+- Cockpits for every car, race HUD, online pages, dedicated server, police suite, synthesised audio and four radio stations.
+- Property: five garages with parking spaces, three businesses with working perks, 14 sights, 16 districts and 36 hidden tags.
+
+## In progress on agent branches, not merged
+
+Cockpits and cameras, new cars and customisation, district scenery, traffic and pedestrians on the new roads, HUD, audio, online menus, server, packaging.
 
 ## Partial
 

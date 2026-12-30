@@ -4,6 +4,7 @@ extends RefCounted
 
 const Body = preload("res://car_body.gd")
 const Trim = preload("res://car_trim.gd")
+const Cockpit = preload("res://vehicles/cockpit.gd")
 const NAMES = ["Kairo S1", "Tempest RS", "Vanta GT", "Mistral X", "Solstice R", "Patrol"]
 
 class Vehicle extends Node3D:
@@ -16,7 +17,6 @@ class Vehicle extends Node3D:
 
 static var _bodies := {}
 static var _wheels := {}
-static var _cabins := {}
 static var _glass: ShaderMaterial
 static var _shadow: PlaneMesh
 
@@ -116,15 +116,9 @@ static func animate(car: Node3D, spin: float, steer: float, braking: bool, headl
 		var turn = steer if i < 2 else 0.0
 		rig.wheels[i].rotation = Vector3(spin if left else -spin, turn + (PI if left else 0.0), 0.0)
 
-## Add as a direct Camera3D child at identity. At 75 degrees vertical FOV,
-## the top of the steering wheel sits about 76% down the image.
-static func cockpit(id: int) -> Node3D:
-	if id > 5: return load("res://vehicles/bodies/factory.gd").cockpit(id - 6)
-	id = maxi(0, id)
-	var root = Node3D.new()
-	root.name = "Cockpit"
-	if not _cabins.has(id):
-		_cabins[id] = Trim.new().cockpit(id)
-	var dash = _part(root, "Instruments", _cabins[id], _material(Color.WHITE))
-	dash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return root
+## The cabin around the driver's eyes, for a catalog entry's "model". Add it to the
+## car, not to the camera.
+static func cockpit(model: int) -> Node3D:
+	var cabin := Cockpit.new()
+	cabin.build(model, _material(Color.WHITE))
+	return cabin

@@ -104,9 +104,9 @@ func _ready() -> void:
 	camera.setup(player,roads)
 	headlights.position = Vector3(0,.7,-2.1)
 	headlights.rotation.x = -.12
-	headlights.spot_range = 41.0
+	headlights.spot_range = 72.0
 	headlights.spot_angle = 34
-	headlights.spot_attenuation = .8
+	headlights.spot_attenuation = .75
 	headlights.light_color = Color("ffefda")
 	headlights.shadow_enabled = false
 	player.add_child(headlights)
@@ -357,6 +357,10 @@ func garage_action(key: String, direction: int) -> void:
 		return
 	if key == "buy":
 		var owned = choice.owned
+		var crowded: String = "" if owned else module("showroom").crowded()
+		if not crowded.is_empty():
+			toast(crowded)
+			return
 		if not profile.buy_or_select(garage_id):
 			toast("Earn more credits in Events or Career")
 			return
@@ -659,7 +663,6 @@ func _process(dt: float) -> void:
 	message_time = maxf(0.0,message_time-dt)
 	var lights = (climate.night>.05 or climate.wet>0 or game_state in ["menu","garage"]) if lights_override<0 else lights_override==1
 	headlights.visible = lights
-	headlights.light_energy = 70.0
 	brake_light.visible = player.braking or climate.night>.20
 	brake_light.light_energy = 5.0 if player.braking else 1.2
 	cars.suspend(body,player.sim.pitch,player.sim.roll,player.sim.heave)

@@ -32,6 +32,9 @@ func build() -> void:
 			rows.append(["next_event", "Next: " + Data.find(next).title])
 	if not summary.get("next_round", false):
 		rows.append(["restart", "Retry"])
+	var bill := _repair_price()
+	if bill > 0:
+		rows.append(["repair", "Repair: " + ui.P.money(bill)])
 	rows.append(["career", "Career"] if not event.is_empty() else ["events", "Events"])
 	if event.is_empty():
 		rows.append(["free", "Free drive"])
@@ -39,6 +42,11 @@ func build() -> void:
 	var top := 648 - rows.size() * 50
 	for i in rows.size():
 		ui._add(rows[i][0], rows[i][1], top + i * 50, 43, 405)
+
+
+func _repair_price() -> int:
+	var condition = game.module("condition")
+	return condition.bill(game.profile.cars[game.profile.active].wear) if condition else 0
 
 
 func activate(key: String, _direction: int) -> bool:
@@ -51,6 +59,13 @@ func activate(key: String, _direction: int) -> bool:
 			var next: String = career.next_event()
 			game.command("career")
 			ui._activate(next)
+			return true
+		"repair":
+			if game.module("condition").repair_owned(game.profile.active):
+				game.effects.cue("cash")
+				game.toast("Good as new")
+			else:
+				game.toast("Insufficient credits")
 			return true
 		"after":
 			ui.story(_summary().event.after, func(): pass)
@@ -75,7 +90,6 @@ func draw() -> void:
 	var lines: Array = [["Prize", r.payout]]
 	if r.bonus: lines.append(["Career bonus", r.bonus])
 	if summary.get("extras", 0): lines.append(["Bonuses", summary.extras])
-	if summary.get("repair", 0): lines.append(["Repairs", -summary.repair])
 	var notes: Array = summary.get("notes", []).slice(0, 5)
 	var table: Array = summary.get("cup", [])
 	var height := 118 + lines.size() * 32 + notes.size() * 27 + (50 + mini(table.size(), 6) * 28 if not table.is_empty() else 0)

@@ -14,7 +14,7 @@ static func models(city) -> Dictionary[String, Mesh]:
 	out["palm"] = city._mesh(city._city)
 	city._tree_model()
 	out["tree"] = city._mesh(city._city)
-	for name: String in ["pine", "birch", "bush", "rock", "far_pine", "far_tree"]:
+	for name: String in ["pine", "birch", "bush", "rock", "far_pine", "far_tree", "rotor"]:
 		var kit := Kit.new()
 		kit.rng.seed = 5
 		Callable(new(), "_" + name).call(kit)
@@ -54,6 +54,17 @@ func _far_pine(kit: Kit) -> void:
 
 func _far_tree(kit: Kit) -> void:
 	_crown(kit, U * 4.6, 2.7, 2.9, Color("3e8060"), 5)
+
+
+## Three blades, seen from +Z.
+func _rotor(kit: Kit) -> void:
+	kit.box(Vector3(0, 0, 0.2), Vector3(1.8, 1.8, 1.8), Color("d5dadb"), 0.0, true)
+	for k in 3:
+		var a := TAU * k / 3.0 + 0.3
+		var r := Vector3(cos(a), sin(a), 0)
+		var s := Vector3(-r.y, r.x, 0)
+		kit.leaf(s * -0.7, r * 27.0, s * 1.3, Color("eef1f1"))
+		kit.leaf(s * -0.7 + Vector3(0, 0, 0.5), r * 27.0, s * 1.3, Color("dfe4e5"))
 
 
 ## Faceted ball of leaves.
