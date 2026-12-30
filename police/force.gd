@@ -694,7 +694,7 @@ func _drive(dt: float) -> void:
 func _look_around(unit: Unit) -> void:
 	unit.near.clear()
 	for car in _traffic.civilians():
-		if car.pos.distance_squared_to(unit.pos) < 70.0 * 70.0:
+		if car.pos.distance_squared_to(unit.pos) < 70.0 * 70.0 and absf(car.height - unit.ai.sim._ground) < 5.0:
 			unit.near.append(car)
 	for other in bodies:
 		if other != unit and other.pos.distance_squared_to(unit.pos) < 45.0 * 45.0:
@@ -903,7 +903,7 @@ func _contacts() -> void:
 			if sim.pos.distance_squared_to(other.pos) < 25.0 and absf(sim._ground - other._ground) < 3.0:
 				sim.collide(other)
 		for car in unit.near:
-			if not (car is Unit) and car != _player and car.pos.distance_squared_to(sim.pos) < 25.0:
+			if not (car is Unit) and car != _player and car.pos.distance_squared_to(sim.pos) < pow(4.0 + car.arm, 2.0):
 				_brush(unit, car)
 
 
@@ -936,7 +936,7 @@ func _hit_player(unit: Unit) -> void:
 ## Police against civilian cars, which ride on their lanes instead of a simulation.
 func _brush(unit: Unit, car) -> void:
 	var sim := unit.ai.sim
-	var separation: Vector2 = sim.overlap(car.pos, car.heading)
+	var separation: Vector2 = sim.overlap(car.pos, car.heading, car.arm)
 	if separation.is_zero_approx():
 		return
 	var normal := separation.normalized()
