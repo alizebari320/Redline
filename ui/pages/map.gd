@@ -4,7 +4,8 @@ extends "res://ui/page.gd"
 const MapArt = preload("res://ui/map_art.gd")
 const AREA := Rect2(470, 105, 732, 535)
 const PLACES := [["Harborfront", Vector2(-480, 240)], ["City center", Vector2.ZERO], ["North pass", Vector2.INF], ["East end", Vector2(480, 0)], ["South coast", Vector2(0, 480)]]
-const KIND_TINT := {"fuel": "gold", "repair": "ice", "garage": "ice", "business": "gold"}
+const Places = preload("res://world/places.gd")
+const KIND_TINT := {"dealer": "red", "poi": "white", "fuel": "gold", "repair": "ice", "garage": "ice", "business": "gold"}
 
 var _zoom := 1.0
 var _center := Vector2.ZERO
@@ -35,6 +36,7 @@ func build() -> void:
 		for i in PLACES.size():
 			ui._add("place%d" % i, PLACES[i][0], 200 + i * 45, 39, 350)
 		ui._add("clear", "Clear destination", 437, 39, 350)
+		ui._add("mode", "Route: " + game.Settings.TABLE.gps_route[3][game.profile.settings.gps_route].to_lower(), 527, 39, 350)
 	ui._add("center", "Show my car", 482, 39, 350)
 	ui._add("back", "Close map", 601, 39, 350)
 
@@ -46,6 +48,9 @@ func activate(key: String, _direction: int) -> bool:
 		return true
 	match key:
 		"clear": game.set_destination(Vector2.INF)
+		"mode":
+			game.change_setting("gps_route", 1)
+			ui.show_screen("map", ui.focus)
 		"center":
 			_center = game.player.pos
 			_zoom = maxf(_zoom, 2.5)
@@ -132,6 +137,20 @@ func _line(points: PackedVector2Array, color: Color, width: float) -> void:
 			ui.draw_line(part[0], part[1], color, width, true)
 
 
+## A circle on the map, cut off at the frame.
+func _area(center: Vector2, radius: float, tint: Color) -> void:
+	var ring := PackedVector2Array()
+	for i in 49:
+		ring.append(center + Vector2.RIGHT.rotated(TAU * i / 48.0) * radius)
+	var inside := PackedVector2Array()
+	for i in 48:
+		inside.append(to_map(ring[i]))
+	var frame := PackedVector2Array([AREA.position, Vector2(AREA.end.x, AREA.position.y), AREA.end, Vector2(AREA.position.x, AREA.end.y)])
+	for part in Geometry2D.intersect_polygons(inside, frame):
+		ui.draw_colored_polygon(part, Color(tint, 0.2))
+	_line(ring, tint, 2.0)
+
+
 func draw() -> void:
 	_pad()
 	ui.draw_rect(AREA, Color("0b2541"))
@@ -150,15 +169,20 @@ func draw() -> void:
 	var target: Vector2 = activity.target if activity else game.nav.target
 	if route != null:
 		_line(PackedVector2Array(route), ui.tone("ice"), maxf(4.0, width * 0.55))
+	var police = game.traffic.police
+	if not activity and police.search_center.is_finite() and police.search_radius > 0.0:
+		_area(police.search_center, police.search_radius, ui.tone("red"))
 	var state := {}
 	var condition = game.module("condition")
 	if condition: condition.hud(state)
 	var estate = game.module("estate")
 	if estate and game.mode == "free": state.places = state.get("places", []) + estate.places()
 	if activity and activity.has_method("hud"): activity.hud(state)
+	else: state.places = state.get("places", []) + Places.LIST
 	for place: Variant in state.get("places", []):
 		var at := to_map(MapArt.spot(place))
 		if AREA.grow(-8).has_point(at):
+			if place is Dictionary and place.get("kind", "") == "poi" and _zoom < 1.5: continue
 			var tint: String = KIND_TINT.get(place.get("kind", "") if place is Dictionary else "", "red")
 			ui.draw_circle(at, 7, Color("07172b"), true, -1.0, true)
 			ui.draw_circle(at, 5, ui.tone(tint), true, -1.0, true)
@@ -186,4 +210,4 @@ func draw() -> void:
 	if game.mode != "free":
 		ui._para(ui.body, "Destinations are available in Free drive. During an event the map shows its course.", 70, 210, 18, ui.MUTE, 350, 4)
 	else:
-		ui._text(ui.body, "%.1f km to go" % (game.nav.distance / 1000.0) if target.is_finite() else "No destination set", 72, 562, 18, ui.tone("ice") if target.is_finite() else ui.MUTE, HORIZONTAL_ALIGNMENT_LEFT, 340)
+		ui._text(ui.body, "%.1f km to go   /   %d min" % [game.nav.distance / 1000.0, maxi(1, roundi(game.nav.eta / 60.0))] if target.is_finite() else "No destination set", 72, 589, 18, ui.tone("ice") if target.is_finite() else ui.MUTE, HORIZONTAL_ALIGNMENT_LEFT, 340)

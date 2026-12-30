@@ -79,6 +79,10 @@ func reset_drive() -> void:
 	arrive()
 
 
+func settings_changed(settings: Dictionary) -> void:
+	game.nav.set_mode(settings.gps_route, game.player.pos)
+
+
 func state_changed(state: String) -> void:
 	if state in ["countdown", "drive"] and _planning >= 0:
 		arrive()

@@ -60,6 +60,7 @@ static func apply(q: Dictionary, settings: Dictionary, viewport: Viewport, clima
 	RenderingServer.directional_soft_shadow_filter_set_quality(softness)
 	RenderingServer.positional_soft_shadow_filter_set_quality(softness)
 
+	RenderingServer.global_shader_parameter_set("world_detail", 0.0 if q.preset == 0 else 1.0)
 	env.ssao_enabled = q.occlusion > 0
 	env.ssao_radius = 1.6
 	env.ssao_intensity = 1.6 if advanced else 1.1

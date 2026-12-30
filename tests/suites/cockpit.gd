@@ -77,6 +77,37 @@ func _views(t) -> void:
 	camera.drive(DT, Camera.COCKPIT, true, false)
 	t._check((-camera.global_basis.z).dot(ahead) < -0.8 and game.body.visible, "look back shows what follows")
 
+	# Between two chase views the camera travels instead of jumping.
+	player.teleport(Vector2(3.5, 200), 0.0)
+	camera.drive(DT, Camera.CHASE, false, false)
+	var from: Vector3 = camera.global_position
+	camera.drive(DT, Camera.FAR, false, false)
+	var step := from.distance_to(camera.global_position)
+	for i in 60: camera.drive(DT, Camera.FAR, false, false)
+	t._check(step < 0.3 and from.distance_to(camera.global_position) > 2.0, "chase and far chase glide into each other")
+
+	# The car and its camera also move in frames without a physics step.
+	game.change_setting("camera", 0)
+	player.sim.velocity = player.sim.forward() * 40.0
+	await t.process_frame
+	await t.process_frame
+	var rate := Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = 8 # many frames for every step, however slow the machine
+	for i in 3: await t.physics_frame
+	var ticks := Engine.get_physics_frames()
+	var moved := 0
+	var apart := 0.0
+	var last: Vector3 = camera.global_position
+	while Engine.get_physics_frames() < ticks + 5:
+		await t.process_frame
+		moved += int(camera.global_position.distance_to(last) > 0.0001)
+		last = camera.global_position
+		apart = maxf(apart, player.drawn().origin.distance_to(player.get_global_transform_interpolated().origin))
+	Engine.physics_ticks_per_second = rate
+	t._check(moved > 8, "movement is drawn between physics steps (%d frames for 5 steps)" % moved)
+	t._check(apart < 0.05, "the camera follows the place where the car is drawn (%.3f m apart)" % apart)
+	t._check(game.body.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF and not camera.is_physics_interpolated(), "what is animated per frame is not smoothed twice")
+
 	# Instruments follow the car.
 	game.change_setting("camera", 1)
 	var cabin = camera.dashboard

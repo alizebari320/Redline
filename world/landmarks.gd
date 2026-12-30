@@ -16,6 +16,9 @@ const PLACES := [
 	["pond_park", Vector2(1262, -240), Vector2(54, 24), 0.0],
 	["sports_field", Vector2(1262, 240), Vector2(60, 26), 0.0],
 	["pond_park", Vector2(1552, 240), Vector2(56, 24), 0.0],
+	["dealer", Vector2(1160, -33), Vector2(22, 15), 0.0],
+	["dealer", Vector2(715, -352), Vector2(22, 14), 0.0],
+	["dealer", Vector2(-274, 2250), Vector2(22, 15), -90.0],
 	["arena", Vector2(592, -160), Vector2(62, 62), 90.0],
 	["monument", Vector2(592, 160), Vector2(58, 58), 0.0],
 	# Market Quarter

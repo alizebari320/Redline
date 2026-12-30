@@ -1,6 +1,7 @@
 extends Node3D
 ## The game owns the simulation clock. All positions here are ground-plane (x,z).
 
+const Glide = preload("res://vehicles/glide.gd")
 const Cars = preload("res://cars.gd")
 const Network = preload("res://traffic_lanes.gd")
 const Force = preload("res://police/force.gd")
@@ -175,6 +176,7 @@ func _new_car() -> Driver:
 	var id: int = MODELS[_random.randi_range(0, MODELS.size() - 1)]
 	var paint := Color.hex(PAINT[_random.randi_range(0, PAINT.size() - 1)])
 	car.model = Cars.build(id, paint, 0, false, false)
+	Glide.start(car.model)
 	add_child(car.model)
 	car.mood = _random.randf_range(0.83, 1.17)
 	return car
@@ -202,11 +204,13 @@ func _dress(car: Driver) -> void:
 	if car.shell == null:
 		car.shell = MeshInstance3D.new()
 		car.shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		Glide.start(car.shell)
 		add_child(car.shell)
 		for i in 3:
 			var lamp := MeshInstance3D.new()
 			lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			lamp.visible = false
+			Glide.start(lamp)
 			add_child(lamp)
 			car.lamps.append(lamp)
 	car.shell.visible = false
@@ -563,10 +567,11 @@ func _show_car(car: Driver) -> void:
 		return
 	var body: Node3D = car.model if car.kind == Bodies.CAR else car.shell
 	var lean := clampf(car.shift * -0.02, -0.05, 0.05) if absf(car.shift) > 0.05 else 0.0
-	body.position = Vector3(car.pos.x, car.height, car.pos.y)
-	body.rotation = Vector3(car.pitch, atan2(-car.heading.x, -car.heading.y) - car.slide * 0.11 + lean, 0.0)
-	for lamp in car.lamps:
-		if lamp.visible:
-			lamp.transform = body.transform
+	var place := Vector3(car.pos.x, car.height, car.pos.y)
+	var angles := Vector3(car.pitch, atan2(-car.heading.x, -car.heading.y) - car.slide * 0.11 + lean, 0.0)
+	Glide.move(body, place, angles)
+	if car.kind != Bodies.CAR:
+		for lamp in car.lamps: # also while dark, so a lamp never lights up where the car was
+			Glide.move(lamp, place, angles)
 	if car.kind == Bodies.CAR:
 		Cars.animate(car.model, car.spin, car.steer, car.braking, _night > 0.35, -1.0, false)

@@ -126,6 +126,7 @@ func shot_replay() -> void:
 	await frames(3)
 	await snap("replay-clean")
 
+
 ## Joins between areas built by different systems.
 ## Look along a road of the wider map from the driver's seat.
 ## The same spot from high above.
@@ -153,26 +154,6 @@ func shot_damage() -> void:
 			await frames(3)
 			await snap("damage-%d-%d" % [id, stage])
 			game.command("back")
-
-func shot_stops() -> void:
-	setting("damage", 2)
-	setting("fuel", 1)
-	for time in [1, 2]:
-		await roam(time)
-		for i in [0, 5, 1, 7]:
-			var stop = game.module("condition").Stops.PLACES[i]
-			var side: Vector2 = stop.side
-			var way = Vector2(-side.y, side.x)
-			game.player.sim.fuel = 0.4
-			game.player.sim.zones[0] = 0.5
-			place(stop.road + side * 6.0 - way * (22.0 if time == 2 else 0.0), atan2(-way.x, -way.y) + (0.5 if way.cross(side) > 0 else -0.5) * (-1.0 if time == 2 else 0.0))
-			await frames(12)
-			if time == 1:
-				game.camera.orbit = 0.0
-				game.camera.look_at_from_position(Vector3(stop.road.x - side.x * 9 + way.x * 9, 3.2, stop.road.y - side.y * 9 + way.y * 9), Vector3(stop.road.x + side.x * 16, 1.9, stop.road.y + side.y * 16))
-				game.set_process(false)
-			await snap("stop-%d-%d" % [time, i])
-			game.set_process(true)
 
 func shot_lamps() -> void:
 	await roam(2)
@@ -361,11 +342,11 @@ func shot_pages() -> void:
 	setting("graphics", 0)
 	game.profile.credits = 184500
 	game.profile.xp = 9400
-	for page in ["menu", "events", "career", "garage", "map", "controls", "page:driver"]:
+	for page in ["menu", "events", "career", "garage", "map", "controls", "settings", "page:driver"]:
 		if page != "menu": game.command(page)
 		await frames(14)
 		await snap("page-" + page.replace("page:", ""))
-		if page in ["events", "career", "page:driver"]:
+		if page in ["events", "career", "settings", "page:driver"]:
 			for i in 5 if page == "page:driver" else 3:
 				game.interface._tab(1)
 				await frames(2)
@@ -649,23 +630,7 @@ func _fleet(time: int) -> void:
 	await snap("cover-" + ("night" if time == 2 else "day"))
 
 ## Joins between areas built by different systems.
-func shot_joins() -> void:
-	await roam(1)
-	for stop in [["east-gate", Vector2(470, -320), -PI / 2], ["east-road", Vector2(620, -320), -PI / 2]]:
-		place(stop[1], stop[2])
-		await frames(4)
-		await snap("join-" + stop[0])
-
 ## Look along a road of the wider map from the driver's seat.
-func road(label: String, p: Vector2, yaw: float, wait := 6) -> void:
-	place(game.roads.closest(p), yaw)
-	var world = game.module("streamer")
-	for i in 600:
-		await process_frame
-		if world.settled(): break
-	await frames(wait)
-	await snap(label)
-
 ## The same spot from high above.
 func above(label: String, p: Vector2, height: float, tilt := 0.0) -> void:
 	place(p, 0.0)
@@ -696,8 +661,16 @@ func shot_ring() -> void:
 	await road("ring-bay", Vector2(-989, 300), 0)
 	await above("ring-interchange", Vector2(800, 0), 420, 0.6)
 
-## The wider map in one light: suburb, market, forest, hills, farmland and coast.
-## Everything that flies: smoke, spray, rain, flames and sparks, by day and night.
+## One look at the high-contrast overlay under pursuit.
+func shot_contrast() -> void:
+	setting("graphics", 0)
+	setting("contrast", 1)
+	setting("colors", 1)
+	game.start_mode("free")
+	game.traffic.start_pursuit(3)
+	await frames(24)
+	await snap("hud-contrast")
+
 func shot_hud() -> void:
 	setting("graphics", 0)
 	setting("fuel", 1)
@@ -743,6 +716,11 @@ func shot_hud() -> void:
 	game.start_mode("parking")
 	await frames(220)
 	await snap("hud-parking")
+	game.back_to_menu()
+	game.command("settings")
+	setting("fullscreen", 1)
+	await frames(8)
+	await snap("flow-keep-screen")
 
 ## Two extra drivers join a game hosted by this process on 127.0.0.1.
 func shot_online() -> void:
@@ -802,6 +780,55 @@ func shot_online() -> void:
 	await frames(3)
 
 
+## What each part of the map asks of the renderer; the figures are printed with each picture.
+func shot_cost() -> void:
+	await roam(1)
+	game.traffic.set_density(0.0)
+	for stop in [["city", Vector2(3.5, 200), 0.0], ["linden", Vector2(1010, 3.5), -PI / 2], ["harbour", Vector2(-655, 990), 0.0], ["sands", Vector2(-545, 2190), 0.0]]:
+		await road("cost-" + stop[0], stop[1], stop[2])
+
+## Every kind of ordinary vehicle, from the front and the back, and what a busy road looks like.
+func shot_traffic() -> void:
+	await roam(1)
+	game.traffic.set_density(0.0)
+	place(Vector2(3.5, 300), 0)
+	var Bodies = preload("res://world/bodies.gd")
+	for kind in range(1, 6):
+		for side in 2:
+			var body := MeshInstance3D.new()
+			body.mesh = Bodies.shell(kind, side)
+			game.add_child(body)
+			body.position = Vector3(-7 + kind * 3.5, 0, 284 - side * 13)
+			body.rotation.y = PI * side
+			var lamp := MeshInstance3D.new()
+			lamp.mesh = Bodies.lamp(kind, side * 2)
+			body.add_child(lamp)
+	var eye := Camera3D.new()
+	game.add_child(eye)
+	eye.look_at_from_position(Vector3(-8, 6, 296), Vector3(4, 0.5, 277))
+	eye.fov = 55
+	eye.current = true
+	await frames(3)
+	await snap("traffic-bodies")
+	eye.free()
+	game.camera.current = true
+	game.traffic.set_density(1.0)
+	await road("traffic-ring", Vector2(810.8, 500), 0)
+	await frames(200)
+	await snap("traffic-ring-later")
+
+## Dealerships and service stops outside the original city, and the map page.
+func shot_services() -> void:
+	await roam(1)
+	game.traffic.set_density(0.0)
+	await road("services-dealer", Vector2(1128, 6), -PI / 2 + 0.6)
+	await road("services-fuel", Vector2(1225, 3), -PI / 2 - 0.4)
+	await road("services-sands", Vector2(-790, 2200), -PI / 2 - 0.35)
+	game.set_destination(Vector2(-545, 2190))
+	game.command("map")
+	await frames(3)
+	await snap("services-map")
+
 ## Property signs, a hidden tag and the property page.
 func shot_estate() -> void:
 	await roam(1)
@@ -835,6 +862,7 @@ func shot_linden() -> void:
 
 func shot_harbour() -> void:
 	await roam(1)
+
 	await road("market-street", Vector2(80, 763.5), -PI / 2)
 	await road("harbour-quay", Vector2(-1187.7, 1250), 0)
 	await road("harbour-dock", Vector2(-720, 757.7), PI / 2)
@@ -869,6 +897,8 @@ func shot_corvus() -> void:
 	await above("corvus-above", Vector2(1550, -1500), 760, 0.7)
 	await above("northwood-above", Vector2(-300, -1600), 700, 0.7)
 	await above("bay-above", Vector2(-1000, -150), 420, 0.9)
+
+
 ## The wider map in one light: suburb, market, forest, hills, farmland and coast.
 func _regions(time: int, weather: int, label: String) -> void:
 	await roam(time, weather)
@@ -920,3 +950,4 @@ func shot_compare() -> void:
 		await roam(1, 0, level)
 		await still(Vector2(-476.5, 265), 0)
 		await snap("compare-%d" % level)
+

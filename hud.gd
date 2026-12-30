@@ -119,6 +119,8 @@ func _draw() -> void:
 	_corner(Vector2(0, _view.y), Vector2(340, 324), Vector2(1, -1))
 	_corner(_view, Vector2(435, 302), Vector2(-1, -1))
 	_origin(Vector2.ZERO)
+	if _state.get("contrast", false):
+		_bar(MARGIN - 14, 20, 356, 90, 0, shade)
 	var target: Vector2 = _state.get("target", Vector2.INF)
 	var route: PackedVector2Array = _state.get("route", _empty)
 	var pos: Vector2 = _state.get("pos", Vector2.ZERO)
@@ -173,7 +175,7 @@ func _text(s: String, x: float, y: float, px: int, tint: Color = WHITE,
 
 
 func _bar(x: float, y: float, w: float, h: float, slant: float, tint: Color) -> void:
-	if w <= 0.0:
+	if w < 0.05 or h < 0.05: # nothing to see, and the engine rejects empty shapes
 		return
 	draw_colored_polygon(PackedVector2Array([Vector2(x + slant, y), Vector2(x + w + slant, y),
 		Vector2(x + w, y + h), Vector2(x, y + h)]), tint)
@@ -274,6 +276,10 @@ func _account() -> void:
 	var mode: String = _state.get("mode", "free")
 	var heat = clampi(int(_state.get("heat", 0)), 0, 5)
 	var right = _view.x - MARGIN
+	if _state.get("contrast", false): # solid ground instead of the soft corner
+		_bar(right - 222, 22, 232, 40, 0, shade)
+	if heat > 0 or mode == "pursuit" or _state.get("contrast", false):
+		_bar(right - 196, 62, 206, 48 if heat > 0 or mode == "pursuit" else 24, 0, shade)
 	var amount = str(int(_state.get("credits", 0)))
 	for i in range(amount.length() - 3, 0, -3):
 		amount = amount.insert(i, ",")
@@ -670,6 +676,8 @@ func _search_area() -> void:
 		area.append(at + way * radius)
 		rim.append(way * (RADIUS - 0.5))
 	for part in Geometry2D.intersect_polygons(area, rim):
+		if Geometry2D.triangulate_polygon(part).is_empty(): # a sliver at the rim
+			continue
 		draw_colored_polygon(part, Color(red, 0.22))
 		part.append(part[0])
 		draw_polyline(part, Color(red, 0.75), 1.6, true)
@@ -807,6 +815,8 @@ func _instruments() -> void:
 		rows.append(["TEMP", clampf(heat, 0.0, 1.0), red if heat > 0.76 else WHITE])
 	var anchor = _view - Vector2(MARGIN + 264, 153 + 26 * rows.size())
 	_origin(anchor)
+	if _state.get("contrast", false):
+		_bar(-12, -24, 286, 163 + 26 * rows.size(), 0, shade)
 	var redline = maxf(1000.0, float(_state.get("redline", 7600.0)))
 	var top = ceilf(redline * 1.08 / 1000.0) * 1000.0
 	var rpm = clampf(float(_state.get("rpm", 0.0)), 0.0, top)

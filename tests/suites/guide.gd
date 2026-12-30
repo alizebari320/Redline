@@ -58,6 +58,8 @@ func _directions() -> void:
 
 func _driving() -> void:
 	game.start_mode("free")
+	var roads = game.roads
+	t._check(roads.road_name(roads.segment_at(Vector2(80, 0))) == "Central Avenue" and roads.road_name(roads.segment_at(Vector2(0, 80))) == "Crown Street", "streets of the original city have names")
 	var guide = game.module("guide")
 	var state := {"mph": false, "info": "GPS"}
 	guide.hud(state)
@@ -66,6 +68,13 @@ func _driving() -> void:
 	state = {"mph": true, "info": ""}
 	guide.hud(state)
 	t._check(state.limit < metric and state.limit % 5 == 0, "in miles too (%d)" % state.limit)
+	var home: Vector2 = game.player.pos
+	var yaw: float = game.player.yaw
+	game.player.teleport(Vector2(1700, 760), 0.0)
+	state = {"mph": false}
+	guide.hud(state)
+	t._check(not state.has("limit"), "a race circuit has no speed limit")
+	game.player.teleport(home, yaw)
 	# Drive a real route by hand from corner to corner and count the calls.
 	var sound = game.effects._sound
 	var start: Vector2 = game.player.pos

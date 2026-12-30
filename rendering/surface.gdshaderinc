@@ -11,6 +11,7 @@ global uniform float world_wet;
 global uniform float world_puddles;
 global uniform float world_rain;
 global uniform float world_clock;
+global uniform float world_detail; // 0 on the Low preset: fewer lookups, no interiors
 
 const vec3 LAMP_TINT = vec3(1.0, .77, .50);
 
@@ -27,6 +28,7 @@ float luma(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
 
 // Two unrelated scales and angles hide the repeat of a single 256 px texture.
 vec4 detail(vec2 p) {
+    if (world_detail < .5) { return mix(texture(detail_noise, p), vec4(.5), .25); }
     return mix(texture(detail_noise, p), texture(detail_noise, mat2(vec2(.8, .6), vec2(-.6, .8)) * p * .37 + .31), .45);
 }
 
@@ -57,7 +59,8 @@ float lamp_mirror(vec3 p, vec3 ray, float tightness) {
 // Expanding rings from rain drops, as a slope to add to an upward normal.
 vec2 rain_rings(vec2 p, float time) {
     vec2 slope = vec2(0.0);
-    for (int layer = 0; layer < 2; layer++) {
+    int layers = world_detail < .5 ? 1 : 2;
+    for (int layer = 0; layer < layers; layer++) {
         vec2 q = p * (layer == 0 ? 2.6 : 4.1) + float(layer) * 7.7;
         vec2 cell = floor(q);
         float seed = hash21(cell);

@@ -149,3 +149,38 @@ static func make_hotel(kit: Kit, w: float, d: float, chunk) -> void:
 		for s: float in [-4.0, 4.0]:
 			kit.box(Vector3(s, 1.7, z + 4.5), Vector3(0.3, 3.4, 0.3), Kit.WHITE)
 		kit.flat(Vector3(0, 0.03, z + 3.0), 7, 5.5, Color("8c3f3a"))
+
+
+## Paved ground for a stop of vehicles/service_stops.gd, which builds the rest.
+static func make_forecourt(kit: Kit, w: float, d: float, _chunk) -> void:
+	B.slab(kit, w, d, Color("7d8490"))
+
+
+## A glass showroom with cars on the forecourt.
+static func make_dealer(kit: Kit, w: float, d: float, chunk) -> void:
+	var accent := kit.pick([Kit.CORAL, Kit.ICE])
+	B.slab(kit, w, d, Color("b9bcbd"))
+	kit.block(Vector3(0, 0, -d * 0.2), w * 0.86, d * 0.5, 5.2, Color("e9ebeb"), 4.0)
+	kit.block(Vector3(w * 0.27, 0, -d * 0.32), w * 0.3, d * 0.28, 7.4, Color("3a4552"), 5.0)
+	var face := -d * 0.2 + d * 0.25
+	kit.box(Vector3(0, 5.5, -d * 0.2 + 0.6), Vector3(w * 0.92, 0.6, d * 0.58), Color("f3f4f3"))
+	kit.box(Vector3(0, 5.5, face + 1.95), Vector3(w * 0.92, 0.22, 0.1), accent, -1.4)
+	if not chunk.detailed:
+		return
+	kit.sign_board(Vector3(-w * 0.18, 6.9, face + 0.4), F, 13.0, 2.0, "REDLINE CARS", accent)
+	for k in 5:
+		var x := (k - 2) * w * 0.17
+		kit.flat(Vector3(x, 0.17, d * 0.3), 3.0, 5.6, Color("8f9698"))
+		_forecourt_car(kit, Vector3(x, 0.17, d * 0.3), [Kit.CORAL, Color("2e5e92"), Color("e6e4dc"), Color("d9a32c"), Color("37424d")][(k + int(w)) % 5])
+	for s: float in [-1.0, 1.0]:
+		kit.box(Vector3(s * w * 0.47, 3.0, d * 0.42), Vector3(0.14, 6.0, 0.14), Kit.INK)
+		kit.box(Vector3(s * w * 0.47 - s * 0.7, 4.7, d * 0.42), Vector3(1.3, 2.4, 0.05), accent)
+
+
+static func _forecourt_car(kit: Kit, at: Vector3, tint: Color) -> void:
+	kit.box(at + Vector3(0, 0.62, 0), Vector3(1.86, 0.62, 4.4), tint)
+	kit.box(at + Vector3(0, 1.14, -0.25), Vector3(1.6, 0.5, 2.1), Color("1f2a35"))
+	kit.box(at + Vector3(0, 1.42, -0.25), Vector3(1.5, 0.08, 1.6), tint)
+	for s: float in [-1.0, 1.0]:
+		for z: float in [-1.35, 1.35]:
+			kit.box(at + Vector3(s * 0.88, 0.33, z), Vector3(0.24, 0.66, 0.66), Color("16191d"))

@@ -26,6 +26,7 @@ var distance_scale := 1.0
 var fov_offset := 0.0
 var speed_effect := 1.0
 var gaze := Vector2.ZERO # free look: x right, y up, radians
+var _far := 0.0 # 0 chase .. 1 far chase
 var _boom := 1.0 # share of the chase distance that is free of walls
 var _shot := 0
 var _shot_left := 0.0
@@ -58,7 +59,7 @@ func showroom(dt: float, garage: bool) -> void:
 	var angle = player.yaw + (2.48 if garage else 0.62) + spin
 	var radial = Vector3(sin(angle),0,cos(angle))
 	var side = Vector3(radial.z,0,-radial.x)
-	var origin = player.global_position
+	var origin = player.drawn().origin
 	var focus = origin + Vector3.UP * 1.0 - side * (1.45 if garage else 1.58)
 	var eye = origin + radial * (6.6 if garage else 6.25) + Vector3.UP * (1.69 + sin(cinema*.23)*.18)
 	fov = 39.5 if garage else 38.0
@@ -74,24 +75,30 @@ func snap() -> void:
 
 func drive(dt: float, view: int, rear: bool, vibrate: bool) -> void:
 	var mode: int = CHASE if rear else view
+	# Between the two chase views the camera glides; every other change is a cut.
 	var cut = view != last_view or rear != last_rear
+	if cut and not rear and not last_rear and view in [CHASE, FAR] and last_view in [CHASE, FAR]:
+		cut = false
+		last_view = view
 	if cut:
 		last_view = view
 		last_rear = rear
 		yaw_follow = player.yaw
 		gaze = Vector2.ZERO
 		_boom = 1.0
+		_far = 1.0 if view == FAR and not rear else 0.0
 		_shot_left = 0.0
 	if dashboard: dashboard.visible = mode == COCKPIT
 	car_body.visible = mode not in [COCKPIT, BUMPER]
 	_look(dt, mode)
-	var target_yaw = player.yaw
+	var heading: float = player.drawn().basis.get_euler().y
+	var target_yaw = heading
 	if player.speed > 22 and player.gear > 0:
 		var vel: Vector2 = player.velocity
-		target_yaw = lerp_angle(player.yaw, atan2(-vel.x,-vel.y), 0.28)
+		target_yaw = lerp_angle(heading, atan2(-vel.x,-vel.y), 0.28)
 	yaw_follow = lerp_angle(yaw_follow, target_yaw, 1.0-exp(-8.5*dt))
 	var outside: bool = mode in [CHASE, FAR]
-	var aim_angle = player.yaw+PI if rear else (yaw_follow if outside else player.yaw)
+	var aim_angle = heading+PI if rear else (yaw_follow if outside else heading)
 	if outside: aim_angle -= gaze.x
 	var flat = Vector2(-sin(aim_angle),-cos(aim_angle))
 	var slope = (player.sim.ground_at(player.pos+flat*4.0)-player.sim.ground_at(player.pos-flat*2.0))/6.0
@@ -102,7 +109,9 @@ func drive(dt: float, view: int, rear: bool, vibrate: bool) -> void:
 	shake = move_toward(shake,0.0,dt*1.1)
 	var jolt = Vector3(randf()-.5,randf()-.5,0)*shake if vibrate and shake > 0 else Vector3.ZERO
 	match mode:
-		CHASE, FAR: _chase(dt, Vector3(flat.x,0,flat.y), mode == FAR, speed_ratio, jolt)
+		CHASE, FAR:
+			_far = move_toward(_far, float(mode == FAR), dt*2.2)
+			_chase(dt, Vector3(flat.x,0,flat.y), smoothstep(0.0, 1.0, _far), speed_ratio, jolt)
 		CINEMATIC: _cinematic(dt, jolt)
 		_: _mounted(mode, speed_ratio, jolt)
 
@@ -113,10 +122,10 @@ func _look(dt: float, mode: int) -> void:
 	var reach = Vector2(1.6, 0.55) if mode == COCKPIT else (Vector2(2.6, 0.45) if mode in [CHASE, FAR] else Vector2(1.6, 0.5))
 	gaze = gaze.lerp(Vector2(side, up)*reach, 1.0-exp(-7.5*dt))
 
-func _chase(dt: float, fwd: Vector3, far_back: bool, speed_ratio: float, jolt: Vector3) -> void:
-	var origin = player.global_position
-	var distance = ((9.4 if far_back else 6.35)+speed_ratio*.85) * distance_scale
-	var height = (3.75 if far_back else 2.84) * lerpf(1.0, distance_scale, 0.6) - gaze.y*3.4
+func _chase(dt: float, fwd: Vector3, back: float, speed_ratio: float, jolt: Vector3) -> void:
+	var origin = player.drawn().origin
+	var distance = (lerpf(6.35,9.4,back)+speed_ratio*.85) * distance_scale
+	var height = lerpf(2.84,3.75,back) * lerpf(1.0, distance_scale, 0.6) - gaze.y*3.4
 	var wish = origin - fwd * distance + Vector3.UP * (height - current_pitch*distance)
 	# Come in at once when a wall is behind the car, drift back out gently.
 	var clear = _clear_eye(origin, wish)
@@ -138,7 +147,7 @@ func _mounted(mode: int, speed_ratio: float, jolt: Vector3) -> void:
 			HOOD: seat = dashboard.bonnet
 			BUMPER: seat = dashboard.bumper
 			ROOF: seat = Vector3(0,dashboard.roof_height()+.24,-.10)
-	var car: Transform3D = player.global_transform
+	var car: Transform3D = player.drawn()
 	var tilt = Basis.from_euler(Vector3((-.10 if mode == COCKPIT else -.067)+gaze.y, -gaze.x, 0))
 	if mode == COCKPIT:
 		# The neck: looking over a shoulder also moves the head sideways and forward.
@@ -150,7 +159,7 @@ func _mounted(mode: int, speed_ratio: float, jolt: Vector3) -> void:
 
 # Cuts between a trackside camera ahead of the car, a low tracking shot and a crane.
 func _cinematic(dt: float, jolt: Vector3) -> void:
-	var origin = player.global_position + Vector3.UP*.75
+	var origin = player.drawn().origin + Vector3.UP*.75
 	_shot_left -= dt
 	var kind = _shot % 3
 	var gone = kind == 0 and (_spot.distance_to(origin) > 78.0 or _hidden(_spot, origin))
@@ -219,7 +228,7 @@ func _clear_eye(origin: Vector3, eye: Vector3) -> Vector3:
 # Outside the space between the buildings, or through the wall of a tunnel.
 func _beyond(point: Vector2) -> bool:
 	var id: int = roads.segment_at(point, player.sim.segment)
-	if roads.in_tunnel(player.sim.segment) and absf(roads.altitude(point, id) - player.global_position.y) > 3.0: return true # a road over the hill
+	if roads.in_tunnel(player.sim.segment) and absf(roads.altitude(point, id) - player.drawn().origin.y) > 3.0: return true # a road over the hill
 	return roads.clearance(point, id) > (.1 if roads.in_tunnel(id) else 3.5)
 
 func _under_vault(eye: Vector3) -> Vector3:
@@ -230,7 +239,7 @@ func _under_vault(eye: Vector3) -> Vector3:
 func photo() -> void:
 	if dashboard: dashboard.visible = false
 	car_body.visible = true
-	var center = player.global_position + Vector3.UP*.86
+	var center = player.drawn().origin + Vector3.UP*.86
 	var angle = player.yaw + orbit
 	var ray = Vector3(sin(angle)*cos(elevation),sin(elevation),cos(angle)*cos(elevation))
 	var eye = _clear_eye(center, center + zoom*ray)
