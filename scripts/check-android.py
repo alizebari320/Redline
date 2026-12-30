@@ -210,8 +210,29 @@ def play(phone):
         phone.picture("restored")
 
 
+def first_drive(phone):
+    """Only what a new player does first: open the game, tap free drive, hold the gas."""
+    state = phone.launch()
+    if not phone.check(state is not None, "the game starts and shows its menu"):
+        return
+    print("     ", state["renderer"], state["size"], f"{state['memory']} MB", flush=True)
+    process = phone.alive()
+    if not phone.row("free", "drive", "a tap starts free drive"):
+        return
+    state = phone.until(lambda now: now["spots"], 5)
+    phone.picture("first-drive")
+    if state:
+        phone.down(0, state["spots"]["throttle"])
+        time.sleep(40)
+        phone.up(0)
+        phone.picture("first-drive-40s")
+        print("      last report:", phone.probe(), flush=True)
+    phone.check(phone.alive() == process, "still running 40 seconds later")
+
+
 if __name__ == "__main__":
-    apk, folder = sys.argv[1:]
+    quick = "--first-drive" in sys.argv
+    apk, folder = [word for word in sys.argv[1:] if not word.startswith("--")]
     adb("wait-for-device")
     adb("root", check=False)
     time.sleep(3)
@@ -222,10 +243,13 @@ if __name__ == "__main__":
     phone.find_screen()
     everything = ""
     try:
-        play(phone)
+        first_drive(phone) if quick else play(phone)
     finally:
         everything = adb("logcat", "-d")
         (phone.folder / "logcat.txt").write_text(everything)
+    if phone.failures: # Android's own account of a crash, and what came just before
+        print("--- crash report", adb("logcat", "-d", "-b", "crash", check=False)[-9000:], sep="\n")
+        print("--- end of the log", *everything.splitlines()[-120:], sep="\n", flush=True)
     bad = [line for line in everything.splitlines() if re.search(r"SCRIPT ERROR|FATAL EXCEPTION|ANR in " + re.escape(APP) + r"|SHADER ERROR|Fatal signal", line)]
     phone.check(not bad, "no script, shader or system errors")
     print(*bad[:20], sep="\n")
