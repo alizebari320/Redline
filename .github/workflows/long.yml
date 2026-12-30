@@ -1,0 +1,64 @@
+name: Long run and packages
+
+# Started by hand, or by putting the label "long-run" on a pull request.
+# Packages are built and tested, then thrown away: nothing is published.
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Minutes of accelerated play
+        type: number
+        default: 32
+
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'long-run'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/godot
+      - name: Accelerated play
+        env:
+          MINUTES: ${{ inputs.minutes || 32 }}
+        run: |
+          set -o pipefail
+          python3 scripts/stress.py --minutes "$MINUTES" | tee stress.txt
+      - name: Ten minutes with sixteen players on a bad network
+        env:
+          SOAK: 1
+          SUITE_TIMEOUT: 3000
+        run: ./tests/run.sh net_race
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: stress
+          path: stress.txt
+          if-no-files-found: ignore
+
+  packages:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'long-run'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/godot
+      - name: Packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends appstream desktop-file-utils libgl1 libgl1-mesa-dri libxcursor1 libxi6 libxinerama1 libxrandr2 rpm xauth xvfb
+      - name: Build twice and compare
+        run: python3 scripts/build-linux.py --check-reproducible
+      - name: Start, install, update and remove
+        run: python3 scripts/check-packages.py --xvfb
+      - name: Checksums
+        run: cat dist/SHA256SUMS

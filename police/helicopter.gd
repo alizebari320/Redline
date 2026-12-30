@@ -158,6 +158,6 @@ func show_state(clock: float, night: float) -> void:
 	var right := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
 	_lamp.position = nose
 	_lamp.basis = Basis(right, right.cross(-up), up).orthonormalized()
-	_lamp.light_energy = lerpf(2.5, 11.0, night)
+	_lamp.light_energy = lerpf(4.0, 90.0, night) # asphalt is dark, as for headlights
 	_beam.transform = Transform3D(Basis(right, up * length, right.cross(up)), nose + ray * 0.5)
 	_beam.material_override.set_shader_parameter("strength", lerpf(0.05, 0.16, night))

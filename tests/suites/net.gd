@@ -200,6 +200,14 @@ func _permissions(t) -> void:
 		t._check(Room.is_private(address), "private: " + address)
 	for address in ["8.8.8.8", "172.32.0.1", "192.169.1.1", "2001:db8::1", "::ffff:8.8.8.8", "", "10.evil"]:
 		t._check(not Room.is_private(address), "public: '%s'" % address)
+	# Guessing passwords slows down for one address, not for everybody.
+	var refused := 0
+	for i in 12:
+		var guesser := join("Guess", P.default_look(), "word%d" % i, PackedByteArray(), "10.0.0.66")
+		run_for(0.3)
+		refused += int("Too many" in guesser.reason)
+		clients.erase(guesser)
+	t._check(refused >= 8 and room.players.size() == 1, "password guessing is slowed down (%d of 12 turned away unheard)" % refused)
 	var twin := join("Ana", P.default_look(), "secret")
 	run_for(0.5)
 	t._check(twin.me().get("name") == "Ana 2", "names are unique")

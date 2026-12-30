@@ -237,7 +237,7 @@ func _para(f: Font, text: String, x: float, y: float, px: int, color: Color, wid
 # --- Shapes -----------------------------------------------------------------
 
 func _stripe(x: float,y: float,w: float,h: float,color: Color,slope: float=9.0) -> void:
-	if w <= 0.0: return
+	if w < .05 or h < .05: return
 	draw_colored_polygon(PackedVector2Array([Vector2(x+slope,y),Vector2(x+w+slope,y),Vector2(x+w,y+h),Vector2(x,y+h)]),color)
 
 ## A quiet dark card with an accent edge.
@@ -289,6 +289,8 @@ func _tab_rects() -> Array:
 func _draw_tabs() -> void:
 	if _tabs.is_empty(): return
 	var rects = _tab_rects()
+	# The sky behind can be as bright as the letters.
+	draw_rect(Rect2(70,_tabs[2],rects[-1].end.x-70,34),Color("0b182a9c"))
 	draw_line(Vector2(70,_tabs[2]+34),Vector2(70+_tabs[3],_tabs[2]+34),Color("718ea64a"),1)
 	for i in rects.size():
 		var area: Rect2 = rects[i]

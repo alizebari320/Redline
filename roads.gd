@@ -54,6 +54,7 @@ var _H: PackedFloat32Array
 var _direction := Vector2.UP
 var _asphalt: Surface
 var _stone: Surface
+var _ground: Surface
 var _paint: Surface
 var _lamps: StandardMaterial3D
 var _signals: Array[MeshInstance3D] = []
@@ -74,6 +75,11 @@ func setup() -> void:
 	Grid.new().build(self)
 	Ridge.new().build(self)
 	set_night(0.0)
+
+
+## Streets of the original city: seven run east, listed north to south, and seven run south, west to east.
+const ROWS: Array[String] = ["Summit Avenue", "Glass Avenue", "Lantern Avenue", "Central Avenue", "Meridian Avenue", "Tidewater Avenue", "Quayside Avenue"]
+const COLUMNS: Array[String] = ["Marina Street", "Copper Street", "Orchard Street", "Crown Street", "Beacon Street", "Station Street", "Signal Street"]
 
 
 func _build_graph() -> void:
@@ -437,7 +443,9 @@ func road_class(id: int) -> String:
 func road_name(id: int) -> String:
 	if id >= _legacy:
 		return net.links[net.owner[id - _legacy]].name
-	return "Azure Ridge" if id >= _mountain_start else "Port Azure"
+	if id >= _mountain_start:
+		return "Azure Ridge"
+	return ROWS[id / 6] if id < 42 else COLUMNS[(id - 42) / 6]
 
 
 ## km/h
@@ -642,6 +650,7 @@ func _material(roughness: float, emissive: bool = false) -> StandardMaterial3D:
 func _materials() -> void:
 	_asphalt = Surface.new("asphalt", 0.88)
 	_stone = Surface.new("stone")
+	_ground = Surface.new("ground")
 	_paint = Surface.new("marking")
 	_lamps = _material(0.45, true)
 

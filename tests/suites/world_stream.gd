@@ -96,7 +96,9 @@ func _plots(lots) -> void:
 		if not Buildings.known(lot.kind): unknown[lot.kind] = true
 		if lot.kind in OVER_ROADS: continue
 		for p in Lots.outline(lot.pos, lot.half, lot.yaw):
-			if net.clearance(p) < 2.9 or roads.clearance(p) < 2.9: blocked = "%s at %s" % [lot.kind, lot.pos]
+			if net.clearance(p) < 2.9 or roads.clearance(p) < 2.9: blocked += "%s at %s, " % [lot.kind, lot.pos]
+			else: continue
+			break
 	t._check(blocked == "", "no building stands on a road " + blocked)
 	t._check(unknown.is_empty(), "every kind of plot has a builder %s" % [unknown.keys()])
 
@@ -119,7 +121,9 @@ static func _over(list: Array, p: Vector2, h: float) -> bool:
 func _stream() -> void:
 	var game = await t.launch()
 	var world = game.module("streamer")
-	t._check(world != null and world.counts().x > 0, "the map around the menu car is loaded")
+	t._check(world != null, "the map loader runs")
+	world.arrive()
+	t._check(world.counts().x > 0, "the map around the menu car is loaded")
 	game.start_mode("free")
 	game.player.teleport(Vector2(810.8, 1100), 0.0)
 	await t.process_frame

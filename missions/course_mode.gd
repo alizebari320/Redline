@@ -3,6 +3,7 @@ extends "res://missions/mode.gd"
 ## opponents, positions, recovery, the guide line and medals. Subclasses decide
 ## what winning means by overriding the hooks at the bottom.
 
+const Glide = preload("res://vehicles/glide.gd")
 const Course = preload("res://missions/course.gd")
 const Routes = preload("res://missions/routes.gd")
 const Drivers = preload("res://missions/drivers.gd")
@@ -163,6 +164,7 @@ func _field(names: Array) -> void:
 			racer.ai.speed_limit = Catalog.DATA[_player.car_id].top / 3.6 * 1.02
 			racer.pace = clampf(_class(_player.car_id) / _class(id), 0.90, 1.04)
 		racer.car = Cars.build(Cars.model(id), Color(person.paint), i % 4, i % 2 == 0, true)
+		Glide.start(racer.car)
 		add_child(racer.car)
 		var s := travel + 3.5 + 3.0 * (i % 3) + 10.0 * (i / 3)
 		var forward: Vector2 = course.forward(s)
@@ -206,8 +208,7 @@ func _show(racer: Racer, night: float) -> void:
 	var half: Vector2 = sim.forward() * 1.3
 	var front: float = _roads.altitude(sim.pos + half)
 	var rear: float = _roads.altitude(sim.pos - half)
-	racer.car.position = Vector3(sim.pos.x, (front + rear) * 0.5, sim.pos.y)
-	racer.car.rotation = Vector3(atan2(front - rear, 2.6), sim.yaw, 0.0)
+	Glide.move(racer.car, Vector3(sim.pos.x, (front + rear) * 0.5, sim.pos.y), Vector3(atan2(front - rear, 2.6), sim.yaw, 0.0))
 	Cars.animate(racer.car, sim.spin, sim.steer_angle, sim.braking, night > 0.28, -1.0, sim.boosting)
 
 

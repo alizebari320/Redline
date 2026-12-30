@@ -459,5 +459,5 @@ func _smoke_from(sim) -> void:
 		if level > 0:
 			_smoke.color = [Color.WHITE, Color(0.8, 0.82, 0.86, 0.20), Color(0.95, 0.97, 1.0, 0.48), Color(0.13, 0.13, 0.15, 0.62)][level]
 	if level > 0:
-		var hood: Vector3 = game.player.global_transform * Vector3(0, 0.82, -sim.spec.half_length * 0.62)
+		var hood: Vector3 = game.player.drawn() * Vector3(0, 0.82, -sim.spec.half_length * 0.62)
 		_smoke.global_position = hood

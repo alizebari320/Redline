@@ -846,7 +846,7 @@ func refresh(dt: float, game) -> void:
 	_crack(condition.stages[0] if condition else 0)
 	var lamps: bool = game.headlights.visible
 	_dome.light_energy = 0.0 if _open else 0.5 * (lights.dome if lights else 0.0)
-	_glow.light_energy = lerpf(0.05, 0.30, night) if lamps or night > 0.1 else 0.0
+	_glow.light_energy = lerpf(0.05, 0.16, night) if lamps or night > 0.1 else 0.0
 	_tick += 1
 	# Instruments at 30 Hz, mirrors at the rate the player chose.
 	if _tick % 2 == 0:
@@ -856,7 +856,7 @@ func refresh(dt: float, game) -> void:
 	if mode != _mirror_mode:
 		_set_mirrors(mode)
 	if mode > 0 and _tick % (3 if mode == 1 else 1) == 0:
-		var pose: Transform3D = player.get_global_transform_interpolated() if player.is_inside_tree() else player.transform
+		var pose: Transform3D = player.drawn()
 		_mirror_camera.global_transform = pose * Transform3D(Basis(Y, PI), Vector3(0, _roof + _lift - 0.05, 0.4))
 		_mirror_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 

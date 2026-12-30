@@ -142,6 +142,8 @@ func _scatter(title: String, placements: Array[Transform3D]) -> void:
 	batch.name = title
 	batch.multimesh = mm
 	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# rendering/graphics.gd reads this; asking the renderer would wait for the GPU.
+	batch.set_meta("places", placements.duplicate())
 	add_child(batch)
 	placements.clear()
 
