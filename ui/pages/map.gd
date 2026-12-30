@@ -4,7 +4,7 @@ extends "res://ui/page.gd"
 const MapArt = preload("res://ui/map_art.gd")
 const AREA := Rect2(470, 105, 732, 535)
 const PLACES := [["Harborfront", Vector2(-480, 240)], ["City center", Vector2.ZERO], ["North pass", Vector2.INF], ["East end", Vector2(480, 0)], ["South coast", Vector2(0, 480)]]
-const KIND_TINT := {"fuel": "gold", "repair": "ice", "garage": "ice"}
+const KIND_TINT := {"fuel": "gold", "repair": "ice", "garage": "ice", "business": "gold"}
 
 var _zoom := 1.0
 var _center := Vector2.ZERO
@@ -153,7 +153,9 @@ func draw() -> void:
 	var state := {}
 	var condition = game.module("condition")
 	if condition: condition.hud(state)
-	if activity and activity.get("info") is Dictionary: state.merge(activity.info, true)
+	var estate = game.module("estate")
+	if estate and game.mode == "free": state.places = state.get("places", []) + estate.places()
+	if activity and activity.has_method("hud"): activity.hud(state)
 	for place: Variant in state.get("places", []):
 		var at := to_map(MapArt.spot(place))
 		if AREA.grow(-8).has_point(at):

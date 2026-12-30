@@ -59,6 +59,14 @@ The new road network is not merged yet: its roads have no visible surface.
 
 - Career results no longer charge for damage. The repair shop does, once. The test now checks that nothing is billed twice.
 
+## Integration 4 (cockpits, HUD, online pages and server, police suite)
+
+2,018 checks across 27 suites: 2,016 passed on the full run. The two failures were fixed (a missing repair offer after a damaged race, and a node count that included the streamed map) and their suites, `career` and `online`, then passed completely.
+
+## Integration 5 (audio and radio, stress tool, CI workflow, property and discoveries)
+
+2,272 checks passed in all 29 suites before the property system was added. With it, `estate` (35), `condition`, `ui`, `career`, `main` and `core` passed again. Property pages, signs and a tag were rendered and inspected.
+
 ## Never verified here
 
 - Frame rate, frame time or VRAM on the RTX 4060 laptop, or on any real GPU.

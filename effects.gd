@@ -148,7 +148,7 @@ func step(dt: float, wet: float, volume: float, patrol: float = 0.0) -> void:
 		load_hint = 0.0
 	elif boost:
 		load_hint = 1.0
-	_sound.drive(dt, _driver.rpm, speed, load_hint, slip, boost, wet, shifted, patrol)
+	_sound.drive(dt, _driver.rpm * _driver.sim.spec.voice_pitch, speed, load_hint, slip, boost, wet, shifted, patrol)
 	if _particles_on:
 		if shifted and gear > _previous_gear and load_hint > 0.5 and _driver.rpm > 4200.0: _pop = 0.13
 		_update_particles(dt, body, speed, slip, wet, boost)

@@ -1,0 +1,45 @@
+name: Tests
+
+# Branches are tested through their pull request, so nothing runs twice.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Nothing here writes to the repository or needs a secret.
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_URL: https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+  # From SHA512-SUMS.txt of the same release.
+  GODOT_SHA512: 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install Godot 4.8
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/godot.zip" "$GODOT_URL"
+          echo "$GODOT_SHA512  $RUNNER_TEMP/godot.zip" | sha512sum --check
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          mv "$RUNNER_TEMP"/godot/Godot_v4.8-stable_linux.x86_64 "$RUNNER_TEMP/godot/godot"
+          chmod +x "$RUNNER_TEMP/godot/godot"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+      - name: Test suites
+        env:
+          SUITE_TIMEOUT: 300
+        run: JOBS=2 ./tests/run.sh
+      - name: Dedicated server and players as separate processes
+        run: python3 scripts/check-server.py
+      - name: Accelerated play
+        run: python3 scripts/stress.py --minutes 8

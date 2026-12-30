@@ -38,6 +38,8 @@ var rail_f: float
 var rail_r: float
 var deck: float
 var glazing: Panels
+## True leaves the tail clear for a spoiler from vehicles/customization.gd.
+var bare := false
 
 func _init(model: int, high: bool):
 	id = model
@@ -79,8 +81,11 @@ func construct(wing: bool) -> ArrayMesh:
 		Vector3(width*0.82,0.154,floor_z),Vector3(-width*0.82,0.154,floor_z), -Y,INK)
 	if detail:
 		_badging()
+		var first = tags.size()
 		_interior()
-	if wing or id == 1 or id == 3:
+		for i in range(first,tags.size()): tags[i].y = 2.0 # recoloured by the interior choice
+	if bare: pass
+	elif wing or id == 1 or id == 3:
 		_wing(wing)
 	elif detail:
 		_lip()

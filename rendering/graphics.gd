@@ -1,6 +1,6 @@
 extends "res://core/module.gd"
 ## Applies the graphics settings and runs the camera-side effects: speed blur, rain on
-## the lens, wipers, wet-road reflections and the optional live reflection probe.
+## the lens, wet-road reflections and the optional live reflection probe.
 
 const Quality = preload("res://rendering/quality.gd")
 const Renderer = preload("res://rendering/renderer.gd")
@@ -12,8 +12,6 @@ var _glass := ColorRect.new()
 var _lens := ShaderMaterial.new()
 var _sheen := ShaderMaterial.new()
 var _probe := ReflectionProbe.new()
-var _blades: Array[Node3D] = []
-var _wiped := 0.0
 var _on_glass := 0.0
 var _clock := 0.0
 var _blur := 0.0
@@ -51,7 +49,6 @@ func setup(owner) -> void:
 	_chunk(game.city)
 	add_child(_lamps)
 	_lamps.follow(0.0, game.player.pos)
-	_build_wipers()
 	_resolution = game.profile.settings.resolution
 	if game.profile.settings.renderer != Renderer.chosen():
 		# The start-up guard may have switched renderers since this was saved.
@@ -106,7 +103,6 @@ func frame(dt: float) -> void:
 	var driving: bool = state == "drive"
 	if not driving and state != "countdown":
 		_glass.visible = false
-		_show_blades(false)
 		return
 	if driving: _clock += dt
 	var speed: float = game.player.speed
@@ -114,15 +110,15 @@ func frame(dt: float) -> void:
 	var strength: float = [0.0, 0.045, 0.09][quality.motion_blur] * (1.0 - game.profile.settings.reduced_motion)
 	var rush := smoothstep(110.0, 290.0, speed) + (0.35 if game.player.boosting else 0.0)
 	_blur = lerpf(_blur, strength * rush, 1.0 - exp(-6.0 * dt))
-	var exposed: float = [0.0, 1.0, 0.75, 0.8][view]
+	# Inside the car the rain is on the windscreen instead, see vehicles/cockpit.gd.
+	# A chase camera is nobody's lens, so only the mounted ones collect drops.
+	var exposed: float = [0.0, 0.0, 0.75, 0.8, 0.0, 0.6, 0.0][view]
 	var falling: float = 0.0 if _covered else climate.rain * exposed
 	_on_glass = move_toward(_on_glass, falling, dt * (0.5 if falling > _on_glass else 0.12))
-	_wipers(dt if driving else 0.0, view == 1)
 	_glass.visible = _blur > 0.002 or _on_glass > 0.01
 	if _glass.visible:
 		_lens.set_shader_parameter("blur", _blur)
 		_lens.set_shader_parameter("rain", _on_glass)
-		_lens.set_shader_parameter("wiped", _wiped)
 		_lens.set_shader_parameter("clock", _clock)
 		_lens.set_shader_parameter("speed", clampf(speed / 160.0, 0.0, 1.0))
 		_lens.set_shader_parameter("aspect", _glass.size.x / maxf(_glass.size.y, 1.0))
@@ -144,40 +140,6 @@ func _reflect() -> void:
 	if on != _sheen_on:
 		_sheen_on = on
 		game.roads.set_sheen(_sheen if on else null)
-
-
-## The lights module times the blades; here they are drawn and clear the glass.
-func _wipers(dt: float, cockpit: bool) -> void:
-	var stalk = game.module("lights")
-	var turn: float = stalk.wiper if stalk else 0.0
-	_wiped = maxf(_wiped - dt * 0.55, smoothstep(0.2, 0.9, turn)) if cockpit else 0.0
-	_show_blades(cockpit and stalk != null and (stalk.wiping or turn > 0.01))
-	for blade in _blades: blade.rotation.z = lerpf(1.42, -0.72, turn)
-
-
-func _show_blades(on: bool) -> void:
-	if _blades[0].visible != on:
-		for blade in _blades: blade.visible = on
-
-
-func _build_wipers() -> void:
-	var rubber := StandardMaterial3D.new()
-	rubber.albedo_color = Color("0b0d12")
-	rubber.roughness = 0.6
-	var strip := BoxMesh.new()
-	strip.size = Vector3(0.012, 0.74, 0.01)
-	strip.material = rubber
-	for x in [-0.42, 0.36]:
-		var pivot := Node3D.new()
-		pivot.position = Vector3(x, -0.47, -1.02)
-		var blade := MeshInstance3D.new()
-		blade.mesh = strip
-		blade.position.y = 0.38
-		blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		pivot.add_child(blade)
-		pivot.visible = false
-		game.camera.add_child(pivot)
-		_blades.append(pivot)
 
 
 ## One capture every few dozen metres keeps the cost of six views occasional.

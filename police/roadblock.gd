@@ -3,10 +3,9 @@ extends Node3D
 ## least one whole lane left open. Placed ahead and out of view, never on the player.
 
 const Models = preload("res://police/models.gd")
-const LANES := [-10.5, -3.5, 3.5, 10.5]
 const STRIP_AHEAD := 13.0 # the spikes lie before the cars
 const FLARES_AHEAD := 42.0
-const STRIP_HALF := 3.1
+const STRIP_HALF := 3.1 # on a seven metre lane
 
 var active := false
 var center := Vector2.ZERO
@@ -18,7 +17,9 @@ var cars: Array[float] = []
 var strip := INF # lateral offset of the spikes, INF without
 var units: Array = []
 var spent := false # the spikes have been used
+var width := 7.0 # of one lane
 
+var _segment := -1
 var _spikes: MeshInstance3D
 var _flares: Array[MeshInstance3D] = []
 
@@ -32,46 +33,45 @@ func setup() -> void:
 	remove()
 
 
-## Choose which lanes to close. Pure, so fairness can be tested for every seed.
-static func plan(count: int, spikes: bool, random: RandomNumberGenerator) -> Dictionary:
-	var lanes := LANES.duplicate()
+## Choose which lanes to close on a road "half" metres wide each way. Pure, so
+## fairness can be tested for every seed. Two neighbouring lanes stay open if possible.
+static func plan(count: int, spikes: bool, random: RandomNumberGenerator, half: float = 14.0) -> Dictionary:
+	var total := maxi(2, floori(2.0 * half / 5.6) if half < 13.0 else 4)
+	var size := 2.0 * half / total
+	var lanes: Array[float] = []
+	for i in total:
+		lanes.append(-half + size * (i + 0.5))
+	var closed := mini(count + int(spikes), total - 1)
 	var free: Array[float] = []
-	var shut: Array[float] = []
-	var closed := mini(count + int(spikes), LANES.size() - 1)
-	if closed <= 2:
-		# Two neighbouring lanes stay open: a gap that suits any speed.
-		var gap := random.randi_range(0, 2)
-		free.assign([lanes[gap], lanes[gap + 1]])
-		lanes.remove_at(gap + 1)
-		lanes.remove_at(gap)
-	else:
-		var gap := random.randi_range(0, 3)
-		free.append(lanes[gap])
-		lanes.remove_at(gap)
+	var gap := random.randi_range(0, closed)
+	for i in total - closed:
+		free.append(lanes.pop_at(gap))
+	# Cars come first: spikes alone would be hard to notice.
 	var at := INF
-	if spikes:
+	if spikes and closed > 1:
 		at = lanes.pop_at(random.randi_range(0, lanes.size() - 1))
-	for i in mini(count, lanes.size()):
-		shut.append(lanes[i])
-	return {"open": free, "cars": shut, "strip": at}
+	return {"open": free, "cars": lanes, "strip": at, "width": size}
 
 
-func place(at: Vector2, course: Vector2, layout: Dictionary, roads) -> void:
+func place(at: Vector2, course: Vector2, layout: Dictionary, roads, segment: int = -1) -> void:
 	active = true
 	center = at
 	way = course
+	_segment = segment
 	age = 0.0
 	passed = false
 	spent = false
 	open.assign(layout.open)
 	cars.assign(layout.cars)
 	strip = layout.strip
+	width = layout.get("width", 7.0)
 	units.clear()
 	visible = true
 	var right := Vector2(-way.y, way.x)
 	_spikes.visible = strip != INF
 	if strip != INF:
 		_lay(_spikes, center - way * STRIP_AHEAD + right * strip, roads)
+		_spikes.scale.x = width / 7.0
 	for i in _flares.size():
 		_flares[i].visible = i < cars.size()
 		if i < cars.size():
@@ -79,8 +79,8 @@ func place(at: Vector2, course: Vector2, layout: Dictionary, roads) -> void:
 
 
 func _lay(part: Node3D, p: Vector2, roads) -> void:
-	var slope: float = roads.altitude(p + way * 2.0) - roads.altitude(p - way * 2.0)
-	part.position = Vector3(p.x, roads.altitude(p) + 0.03, p.y)
+	var slope: float = roads.altitude(p + way * 2.0, _segment) - roads.altitude(p - way * 2.0, _segment)
+	part.position = Vector3(p.x, roads.altitude(p, _segment) + 0.03, p.y)
 	part.basis = Basis.from_euler(Vector3(atan2(slope, 4.0), atan2(-way.x, -way.y), 0.0))
 
 
@@ -102,8 +102,8 @@ func bite(before: Vector2, after: Vector2) -> int:
 		return 0
 	var hit := before.lerp(after, a / (a - b))
 	var offset := (hit - line).dot(Vector2(-way.y, way.x)) - strip
-	var left := absf(offset - 0.8) < STRIP_HALF
-	var right := absf(offset + 0.8) < STRIP_HALF
+	var left := absf(offset - 0.8) < STRIP_HALF * width / 7.0
+	var right := absf(offset + 0.8) < STRIP_HALF * width / 7.0
 	if (after - before).dot(way) < 0.0:
 		var swap := left
 		left = right

@@ -5,6 +5,7 @@ extends Node3D
 
 const Clip = preload("res://replay/clip.gd")
 const Cars = preload("res://cars.gd")
+const Dress = preload("res://vehicles/customization.gd")
 const Preview = preload("res://replay/preview.gd")
 const VIEWS := ["Chase", "Trackside", "Cinematic", "Orbit", "Onboard", "Free"]
 const SPEEDS := [0.1, 0.25, 0.5, 1.0, 2.0, 4.0]
@@ -153,7 +154,7 @@ func _pose(slot: int, step: float) -> void:
 			_cars[slot] = null
 		if who >= 0:
 			var c: Dictionary = clip.cast[who]
-			_cars[slot] = Cars.build(c.id, Color(c.paint), c.wheel, c.wing, true)
+			_cars[slot] = Dress.build(c.car, c, Color(c.paint)) if c.car >= 0 else Cars.build(c.id, Color(c.paint), c.wheel, c.wing, true)
 			add_child(_cars[slot])
 	var car := _cars[slot]
 	if car == null:

@@ -12,6 +12,8 @@ func _init() -> void:
 func build() -> void:
 	var rows := [["resume", "Resume"], ["restart", "Restart event" if game.mode != "free" else "Return to harbor"], ["map", "Map"], ["photo", "Photo mode"],
 		["settings", "Settings"], ["controls", "Controls"], ["menu", "Save and exit to menu"], ["quit", "Quit game"]]
+	if game.mode == "online":
+		rows[1] = ["page:lobby", "Lobby and chat"]
 	for i in rows.size():
 		ui._add(rows[i][0], rows[i][1], 166 + i * 54)
 	hints = [["ENTER", "A", "Select", ""], ["ESC", "B", "Resume", "back"]]
