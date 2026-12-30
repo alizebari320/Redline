@@ -3,12 +3,12 @@ extends Node3D
 
 const Cars = preload("res://cars.gd")
 const Network = preload("res://traffic_lanes.gd")
+const Force = preload("res://police/force.gd")
 const START := Vector2(-476.5, 265.0)
 const MAX_TRAFFIC := 32
 const MODELS := [1, 1, 1, 2, 2, 3, 3, 0, 4]
 const PAINT := [0xbec9d6ff, 0x285190ff, 0xd89630ff, 0x415268ff, 0xede8dcff,
 	0x235c62ff, 0x853031ff, 0x797d89ff, 0x777496ff, 0x273241ff]
-const COP_SPEED := [0.0, 32.0, 38.0, 44.0, 49.0, 55.0] # m/s
 
 class Driver:
 	var model: Node3D
@@ -31,18 +31,25 @@ class Driver:
 	var cruise := 0.0
 	var offset := 0.0
 	var committed := false
-	# Police unit
-	var slot := -1
-	var route := PackedVector2Array()
-	var waypoint := 0
-	var rethink := 0.0
-	var barricade := 0.0
+	var velocity: Vector2:
+		get: return heading * speed
 
-var heat := 0
-var busted := false
-var escaped := false
-var escape_progress := 0.0
-var cop_positions := PackedVector2Array()
+## Pursuits, patrols and closures. The names below stay for everyone who reads them here.
+var police := Force.new()
+var heat: int:
+	get: return police.heat
+var busted: bool:
+	get: return police.busted
+var escaped: bool:
+	get: return police.escaped
+var escape_progress: float:
+	get: return police.escape_progress
+var capture_progress: float:
+	get: return police.capture_progress
+var cop_positions: PackedVector2Array:
+	get: return police.positions
+var _police: Array:
+	get: return police.units
 var traffic_positions := PackedVector2Array()
 
 var _roads
@@ -50,20 +57,13 @@ var _player
 var _network: Network
 var _random := RandomNumberGenerator.new()
 var _traffic: Array[Driver] = []
-var _police: Array[Driver] = []
 var _sites: Array[Network.Site] = []
 var _ring: Array[Network.Site] = []
 var _center := Vector2.INF
 var _density := 0.75
-var _enforcement := true
 var _clock := 0.0
 var _signal_axis := -2
 var _night := 0.0
-var _reckless := 0.0
-var _pressure := 0.0
-var _pinned := 0.0
-var capture_progress: float:
-	get: return clampf(_pinned / (3.4 - heat * 0.18), 0.0, 1.0)
 var _last_pos := Vector2.INF
 
 
@@ -71,11 +71,14 @@ func setup(roads, player) -> void:
 	_roads = roads
 	_player = player
 	_network = Network.new(roads)
+	if not police.is_inside_tree():
+		add_child(police)
+		police.setup(self, roads, player)
 	reset()
 
 
 func reset() -> void:
-	clear_pursuit()
+	police.reset()
 	_clock = 0.0
 	_signals()
 	_last_pos = _player.pos
@@ -94,35 +97,25 @@ func set_density(fraction: float) -> void:
 
 
 func set_enforcement(on: bool) -> void:
-	_enforcement = on
-	if not on:
-		clear_pursuit()
+	police.set_enforcement(on)
 
 
 func clear_pursuit() -> void:
-	for unit in _police:
-		unit.model.queue_free()
-	_police.clear()
-	cop_positions.clear()
-	heat = 0
-	busted = false
-	escaped = false
-	escape_progress = 0.0
-	_reckless = 0.0
-	_pressure = 0.0
-	_pinned = 0.0
+	police.clear()
 
 
 func start_pursuit(level: int = 1) -> void:
-	clear_pursuit()
-	if not _enforcement:
-		return
-	if _center.distance_squared_to(_player.pos) > 50.0 * 50.0:
-		_cache_sites()
-	heat = clampi(level, 1, 5)
-	for i in heat:
-		_dispatch(i)
-	_publish()
+	police.start(level)
+
+
+## The cars police have to drive around.
+func civilians() -> Array:
+	return _traffic
+
+
+## Direction with a green light: 0 north/south, 1 east/west, -1 none.
+func signal_axis() -> int:
+	return _signal_axis
 
 
 func step(dt: float, night: float) -> void:
@@ -148,22 +141,14 @@ func step(dt: float, night: float) -> void:
 				_drive(car, delta)
 				if car.pos.is_finite():
 					_contact(car, delta)
-		if _enforcement and not busted and not escaped:
-			if heat > 0:
-				_chase(delta)
-			else:
-				# About 9 seconds at 230 km/h, or several serious at-fault hits.
-				var rate := clampf((_player.speed - 200.0) / 255.0, -0.035, 0.16)
-				_reckless = maxf(0.0, _reckless + delta * rate)
-				if _reckless >= 1.0:
-					start_pursuit()
+		police.step(delta, night)
 	_publish()
 
 
-func _new_car(police: bool) -> Driver:
+func _new_car() -> Driver:
 	var car := Driver.new()
-	var id: int = 5 if police else MODELS[_random.randi_range(0, MODELS.size() - 1)]
-	var paint := Color("e4edf7") if police else Color.hex(PAINT[_random.randi_range(0, PAINT.size() - 1)])
+	var id: int = MODELS[_random.randi_range(0, MODELS.size() - 1)]
+	var paint := Color.hex(PAINT[_random.randi_range(0, PAINT.size() - 1)])
 	car.model = Cars.build(id, paint, 0, false, false)
 	add_child(car.model)
 	return car
@@ -175,7 +160,7 @@ func _resize_traffic() -> void:
 		var car: Driver = _traffic.pop_back()
 		car.model.queue_free()
 	while _traffic.size() < count:
-		_traffic.append(_new_car(false))
+		_traffic.append(_new_car())
 	for i in count:
 		if not _traffic[i].pos.is_finite():
 			_spawn(_traffic[i], i)
@@ -199,7 +184,7 @@ func _room(pos: Vector2) -> bool:
 	for car in _traffic:
 		if pos.distance_squared_to(car.pos) < 8.0 * 8.0:
 			return false
-	for car in _police:
+	for car in police.bodies:
 		if pos.distance_squared_to(car.pos) < 5.0 * 5.0:
 			return false
 	return true
@@ -314,12 +299,12 @@ func _drive(car: Driver, dt: float) -> void:
 			evade = clampf(lateral + (-2.9 if lateral > 0.0 else 2.9), -2.8, 2.8)
 		if along > 0.0 and absf(side) < 2.2 and lead >= -1.0:
 			desired = minf(desired, sqrt(lead * lead + 13.0 * maxf(0.0, along - 5.8)))
-	for unit in _police:
+	for unit in police.bodies:
 		var to_unit := unit.pos - car.pos
 		if to_unit.length_squared() < 28.0 * 28.0 and absf(car.heading.cross(to_unit)) < 3.0:
 			if car.heading.dot(to_unit) > 0.0:
 				desired = minf(desired, sqrt(15.0 * maxf(to_unit.length() - 6.0, 0.0)))
-			else:
+			elif unit.lights:
 				evade = 1.6
 	car.offset = move_toward(car.offset, evade, dt * 3.8)
 	if car.stagger > 0.0:
@@ -362,8 +347,7 @@ func _contact(car: Driver, dt: float) -> void:
 	if car.cooldown > 0.0 or closing < 0.5:
 		_player.separate(separation, car.heading * car.speed)
 		return
-	if _enforcement and heat == 0 and _player.speed > 80.0 and normal.dot(_player.velocity) < -16.0 and closing > 13.0:
-		_reckless += clampf(closing / 65.0, 0.28, 0.58)
+	police.crash(closing, _player.speed > 80.0 and normal.dot(_player.velocity) < -16.0 and closing > 13.0)
 	_player.impact(normal, minf(42.0, closing * 0.72))
 	car.cooldown = 0.7
 	car.stagger = clampf(closing * 0.038, 0.18, 1.3)
@@ -371,152 +355,14 @@ func _contact(car: Driver, dt: float) -> void:
 	_player.separate(separation, car.heading * car.speed)
 	# Ease into the deflection over several frames instead of jumping lanes.
 	car.slide_target = (-1.0 if car.heading.cross(normal) > 0.0 else 1.0) * minf(2.7, closing * 0.12)
-	car.rethink = 0.0
-
-
-func _dispatch(slot: int) -> void:
-	var unit := _new_car(true)
-	unit.slot = slot
-	var forward := Vector2.UP.rotated(-_player.yaw)
-	var right := Vector2(-forward.y, forward.x)
-	var from_front := slot >= 2
-	var offset: float = [-53.0, -90.0, 185.0, 142.0, 142.0][slot]
-	var aim: Vector2 = _player.pos + forward * offset
-	var candidate: Vector2 = _roads.confine(aim + right * (-6.5 if slot == 2 else 0.0))
-	if slot >= 3:
-		# Two cruisers can cover the outbound lanes. The other half of the
-		# boulevard always remains open, with plenty of warning distance.
-		var center: Vector2 = _roads.closest(aim)
-		var block := center + right * (3.5 if slot == 3 else 10.5)
-		if center.distance_to(aim) <= 13.0 and block.distance_to(_roads.confine(block)) < 0.1 and _room(block):
-			candidate = block
-			unit.barricade = 10.0
-	if not _room(candidate) or (slot >= 3 and unit.barricade <= 0.0):
-		var best := INF
-		for site in _sites:
-			var score := site.pos.distance_squared_to(aim)
-			if score < best and _room(site.pos):
-				candidate = site.pos
-				best = score
-	unit.pos = candidate
-	unit.heading = right if unit.barricade > 0.0 else candidate.direction_to(_player.pos)
-	unit.speed = 0.0 if unit.barricade > 0.0 else (12.0 if from_front else 8.0)
-	_police.append(unit)
-
-
-func _chase(dt: float) -> void:
-	var nearest := INF
-	var blocked := false
-	for unit in _police:
-		_pursue(unit, dt)
-		_contact(unit, dt)
-		var distance: float = unit.pos.distance_to(_player.pos)
-		if distance < nearest:
-			nearest = distance
-			blocked = false
-			if unit.waypoint < unit.route.size() - 1:
-				var corner := unit.route[unit.waypoint]
-				var line := Geometry2D.get_closest_point_to_segment(corner, unit.pos, _player.pos)
-				blocked = corner.distance_squared_to(line) > 14.0 * 14.0
-	var pinned: bool = nearest < 8.5 and _player.speed < 15.0
-	_pinned = maxf(0.0, _pinned + dt * (1.0 if pinned else -2.0))
-	if capture_progress >= 1.0:
-		busted = true
-		return
-	var lost := nearest > 110.0 + 8.0 * heat or (blocked and nearest > 74.0 + 4.0 * heat)
-	escape_progress = move_toward(escape_progress, 1.0 if lost else 0.0, dt / (6.0 + heat if lost else 3.0))
-	if escape_progress >= 1.0:
-		escaped = true
-		return
-	if heat < 5 and nearest < 85.0 and escape_progress == 0.0:
-		_pressure += dt
-		if _pressure >= 22.0 + 3.0 * heat:
-			_pressure = 0.0
-			_dispatch(heat)
-			heat += 1
-
-
-func _pursue(unit: Driver, dt: float) -> void:
-	var distance: float = unit.pos.distance_to(_player.pos)
-	if unit.barricade > 0.0:
-		unit.barricade -= dt
-		unit.braking = true
-		if distance > 8.0 and distance < 195.0:
-			return
-		unit.barricade = 0.0
-	var goal: Vector2 = _player.pos
-	if unit.slot > 0 and distance > 18.0:
-		# Secondary units cut toward the player's predicted exit from a block.
-		var lead := minf(1.8, 0.55 * unit.slot) * clampf((distance - 18.0) / 50.0, 0.0, 1.0)
-		goal = _roads.confine(goal + _player.velocity.limit_length(42.0) * lead)
-	unit.rethink -= dt
-	if unit.rethink <= 0.0:
-		unit.rethink = 0.36 + unit.slot * 0.052
-		unit.route = _roads.route(unit.pos, goal) if distance > 24.0 else PackedVector2Array()
-		unit.waypoint = 1 # index zero is the snapped position of this cruiser
-	var desired: float = COP_SPEED[heat]
-	while unit.waypoint < unit.route.size() - 1:
-		var corner := unit.route[unit.waypoint]
-		var gap := unit.pos.distance_to(corner)
-		if gap < 12.0:
-			unit.waypoint += 1
-			continue
-		var after := corner.direction_to(unit.route[unit.waypoint + 1])
-		if unit.pos.direction_to(corner).dot(after) < 0.82:
-			desired = minf(desired, sqrt(16.0 * 16.0 + 27.0 * (gap - 12.0)))
-		goal = corner
-		break
-	var aim := unit.pos.direction_to(goal)
-	var side := 0.0
-	for other in _traffic:
-		var gap := other.pos - unit.pos
-		if not gap.is_finite() or gap.length_squared() > 35.0 * 35.0 or gap.dot(aim) < 0.0:
-			continue
-		var lateral := aim.cross(gap)
-		if absf(lateral) < 3.0:
-			side += (-1.0 if lateral > 0.0 else 1.0) * (3.0 - absf(lateral)) * 0.22
-	for other in _police:
-		if other == unit:
-			continue
-		var gap := other.pos - unit.pos
-		if gap.length_squared() < 10.0 * 10.0 and gap.dot(aim) > 0.0:
-			side += -0.85 if aim.cross(gap) > 0.0 else 0.85
-			if gap.length_squared() < 6.0 * 6.0:
-				desired = minf(desired, other.speed)
-	var angle := unit.heading.angle_to(aim.rotated(clampf(side, -0.85, 0.85)))
-	var turn_rate := clampf(34.0 / maxf(unit.speed, 1.0), 0.85, 3.1)
-	unit.steer = clampf(-angle, -0.5, 0.5)
-	unit.heading = unit.heading.rotated(clampf(angle, -turn_rate * dt, turn_rate * dt))
-	if absf(angle) > 0.65:
-		desired = minf(desired, 14.0 if absf(angle) < 1.45 else 2.0)
-	if distance < 38.0 and _player.speed < 30.0:
-		desired = minf(desired, sqrt(23.0 * maxf(distance - 4.8, 0.0)))
-	if unit.stagger > 0.0:
-		desired = 0.0
-	unit.braking = desired < unit.speed - 0.5 or desired < 0.5
-	unit.speed = move_toward(unit.speed, desired, dt * (17.0 if unit.braking else 7.0 + heat))
-	var before := unit.pos
-	var move := unit.heading * unit.speed + Vector2(-unit.heading.y, unit.heading.x) * unit.slide
-	unit.pos = _roads.confine(before + move * dt)
-	unit.stopped = unit.stopped + dt if distance > 10.0 and before.distance_to(unit.pos) < dt else 0.0
-	if unit.stopped > 1.5:
-		# Pull away from a curb under our own power, never warp onto the player.
-		unit.heading = unit.pos.direction_to(_roads.closest(unit.pos)).lerp(aim, 0.35).normalized()
-		unit.speed = 4.0
-		unit.stopped = 0.0
-		unit.rethink = 0.0
 
 
 func _publish() -> void:
 	traffic_positions.clear()
-	cop_positions.clear()
 	for car in _traffic:
 		if car.pos.is_finite():
 			traffic_positions.append(car.pos)
 		_show_car(car)
-	for unit in _police:
-		cop_positions.append(unit.pos)
-		_show_car(unit)
 
 
 func _show_car(car: Driver) -> void:
@@ -531,5 +377,4 @@ func _show_car(car: Driver) -> void:
 		pitch = atan2(_roads.altitude(car.pos + car.heading * 2.0) - _roads.altitude(car.pos - car.heading * 2.0), 4.0)
 	car.model.position = Vector3(car.pos.x, height, car.pos.y)
 	car.model.rotation = Vector3(pitch, atan2(-car.heading.x, -car.heading.y) - car.slide * 0.11, 0.0)
-	var siren := _clock + 0.13 * car.slot if car.slot >= 0 else -1.0
-	Cars.animate(car.model, car.spin, car.steer, car.braking, _night > 0.35 or car.slot >= 0, siren, false)
+	Cars.animate(car.model, car.spin, car.steer, car.braking, _night > 0.35, -1.0, false)

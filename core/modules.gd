@@ -8,4 +8,5 @@ const LIST := [
 	"res://vehicles/lights.gd",
 	"res://replay/photo.gd",
 	"res://rendering/graphics.gd",
+	"res://police/police.gd",
 ]

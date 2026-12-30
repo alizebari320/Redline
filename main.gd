@@ -618,14 +618,15 @@ func _physics_process(dt: float) -> void:
 				return
 			traffic.clear_pursuit()
 			if escaped:
-				profile.credits += 1800
-				toast("Escaped   /   +1,800 CR")
+				profile.credits += traffic.police.bounty
+				toast("Escaped   /   +"+Profile.money(traffic.police.bounty))
 			else:
 				player.teleport(SPAWN,0.0)
 				traffic.reset()
 				nav.refresh(player.pos)
 				camera.snap()
-				toast("Busted   /   Released at the harbor")
+				profile.credits = maxi(0,profile.credits-traffic.police.fine)
+				toast("Busted   /   -"+Profile.money(traffic.police.fine)+"   /   Released at the harbor",3.2)
 	save_in -= dt
 	if save_in <= 0: _save()
 
@@ -665,9 +666,7 @@ func _process(dt: float) -> void:
 	elif game_state in ["drive","countdown"]:
 		camera.drive(dt,profile.settings.camera,Input.is_action_pressed("look_back"),profile.settings.shake==1)
 		if game_state == "drive":
-			var distance = 200.0
-			for cop in traffic.cop_positions: distance = minf(distance,player.pos.distance_to(cop))
-			effects.step(minf(dt,.05),climate.wet,1.0 if profile.settings.sound else 0.0,1.0 - smoothstep(8,185,distance))
+			effects.step(minf(dt,.05),climate.wet,1.0 if profile.settings.sound else 0.0)
 		if hud_enabled or game_state=="countdown": _update_hud()
 	elif game_state == "photo":
 		camera.zoom = clampf(camera.zoom + (_controller_axis(JOY_AXIS_TRIGGER_LEFT)-_controller_axis(JOY_AXIS_TRIGGER_RIGHT))*dt*6.0,3.4,13.5)

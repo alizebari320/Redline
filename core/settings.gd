@@ -38,6 +38,7 @@ const TABLE := {
 	"ui_volume": ["audio", "Interface", 7, 10],
 	"hud_scale": ["accessibility", "Instrument size", 1, ["90%", "100%", "115%", "130%"]],
 	"units": ["accessibility", "Speed units", 0, ["km/h", "mph"]],
+	"police": ["world", "Police", 2, ["Off", "Relaxed", "Standard", "Strict"]],
 	"voice_volume": ["audio", "Radio and navigation", 7, 10],
 	"difficulty": ["driving", "Opponents", 1, ["Beginner", "Normal", "Hard", "Expert"]],
 	"radio": ["audio", "Car radio", 1, ["Off", "Neon Tide", "Harbor Dub", "Redline Radio", "Late Glass"]],
