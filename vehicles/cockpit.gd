@@ -846,7 +846,7 @@ func refresh(dt: float, game) -> void:
 	_crack(condition.stages[0] if condition else 0)
 	var lamps: bool = game.headlights.visible
 	_dome.light_energy = 0.0 if _open else 0.5 * (lights.dome if lights else 0.0)
-	_glow.light_energy = lerpf(0.05, 0.30, night) if lamps or night > 0.1 else 0.0
+	_glow.light_energy = lerpf(0.05, 0.16, night) if lamps or night > 0.1 else 0.0
 	_tick += 1
 	# Instruments at 30 Hz, mirrors at the rate the player chose.
 	if _tick % 2 == 0:
