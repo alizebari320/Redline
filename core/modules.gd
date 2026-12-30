@@ -16,4 +16,6 @@ const LIST := [
 	"res://ui/coach.gd",
 	"res://missions/career.gd", # last: settles results after the car has stored its wear
 	"res://net/online.gd",
+	# Last, so that nothing written after a test drive survives it.
+	"res://vehicles/showroom.gd",
 ]

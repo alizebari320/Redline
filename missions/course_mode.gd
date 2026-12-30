@@ -162,7 +162,7 @@ func _field(names: Array) -> void:
 			# A borrowed supercar must not simply drive away on the straights.
 			racer.ai.speed_limit = Catalog.DATA[_player.car_id].top / 3.6 * 1.02
 			racer.pace = clampf(_class(_player.car_id) / _class(id), 0.90, 1.04)
-		racer.car = Cars.build(id, Color(person.paint), i % 4, i % 2 == 0, true)
+		racer.car = Cars.build(Cars.model(id), Color(person.paint), i % 4, i % 2 == 0, true)
 		add_child(racer.car)
 		var s := travel + 3.5 + 3.0 * (i % 3) + 10.0 * (i / 3)
 		var forward: Vector2 = course.forward(s)
