@@ -32,6 +32,7 @@ The gearbox shifts automatically unless you choose otherwise. Release nitro to r
 - **Events** has 19 disciplines: street and circuit races, elimination, downhill, duels, endurance, drag, time trials, checkpoint sprints, speed traps, ghost races, drifting, highway traffic, parking, street challenges, pursuits, taxi shifts and deliveries. Most have bronze, silver and gold targets.
 - **Career** links them into eight chapters with rivals, cups, levels and reputation.
 - **Garage** is where you buy cars, tune them and change paint, wheels and body parts.
+- **Property** (from the garage) lists garages with parking spaces, businesses that make fuel and repairs cheaper, and what you have found: sights, districts and red tags hidden above the roads.
 - **Replays** keeps the last five minutes of driving, with six cameras, slow motion and files you can save.
 - **Multiplayer** opens free roam, races, time trials, drag races and drift battles for 2 to 16 players. No account is needed.
 

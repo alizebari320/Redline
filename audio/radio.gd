@@ -13,6 +13,7 @@ var _songs := {} # station: {stream, title, started (seconds of listening time)}
 var _next := {} # {station, stream, title}
 var _order: Array[int] = [] # least recently heard first
 var _job: Composer
+var _song: Array = [null] # what the background job hands back
 var _task := -1
 var _job_station := -1
 var _count := {}
@@ -116,7 +117,7 @@ func _work() -> void:
 			return
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
-		var stream: Variant = _job.get_meta("song", null)
+		var stream: Variant = _song[0]
 		if stream != null and _job_station == _station:
 			_next = {"station": _job_station, "stream": stream, "title": _job.title}
 			if not _player.playing:
@@ -130,7 +131,9 @@ func _work() -> void:
 		var job := _job
 		var station := _station
 		var number: int = _count[_station]
-		_task = WorkerThreadPool.add_task(func(): job.set_meta("song", job.render(station, number)), false, "radio")
+		var song := [null] # stays null when the job is cancelled
+		_song = song
+		_task = WorkerThreadPool.add_task(func(): song[0] = job.render(station, number), false, "radio")
 
 
 func frame(dt: float) -> void:
