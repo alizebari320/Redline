@@ -44,6 +44,7 @@ func build() -> void:
 		rows.append_array([["paint", "Paint", true], ["wheel", "Wheels", true], ["wing", "Rear wing", true]])
 	for part: String in ui.P.PARTS:
 		rows.append([part, PART_NAMES.get(part, part.capitalize()), false])
+	if Pages.TABLE.has("tuning") and owned: rows.append(["page:tuning", "Workshop and set-up", false])
 	if Pages.TABLE.has("dealership"):
 		rows.append(["page:dealership", "Dealership", false])
 	rows.append(["page:estate", "Garages and property", false])
