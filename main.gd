@@ -200,6 +200,7 @@ func _apply_settings() -> void:
 	Buses.apply(s)
 	_drive_rules()
 	effects.set_volume(1.0 if s.sound else 0.0)
+	traffic.steady = s.get("flashes", 1) == 0
 	_density()
 	for module in modules.values(): module.settings_changed(s)
 

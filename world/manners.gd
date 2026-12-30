@@ -15,7 +15,8 @@ static func must_wait(car, traffic: Array, player, signal_axis: int, joint_pos: 
 			return false
 		Lanes.SIGNAL:
 			if signal_axis != lane.axis:
-				return true
+				# A steady stream came the other way: turn left as the light changes.
+				return signal_axis >= 0 or lane.link < 0 or car.waited < 5.0 or car.turning >= 0 or _occupied(car, traffic, joint_pos)
 			if lane.link < 0 or lane.exit.angle_to(car.next.entry) > -0.6:
 				return false
 			# Turning left across the oncoming side.
@@ -28,7 +29,8 @@ static func must_wait(car, traffic: Array, player, signal_axis: int, joint_pos: 
 	if lane.halt and car.waited < HALT:
 		return true # "waited" only counts while standing at the line
 	if car.waited > 9.0:
-		return false # nobody is letting us in: take the next chance
+		# Nobody is letting us in: take the next chance, once the junction is empty.
+		return lane.control != Lanes.MERGE and car.waited < 22.0 and _occupied(car, traffic, joint_pos)
 	for other in traffic:
 		if other == car or other.road == null or not other.pos.is_finite():
 			continue
@@ -47,6 +49,17 @@ static func must_wait(car, traffic: Array, player, signal_axis: int, joint_pos: 
 	var pace: float = player.velocity.length()
 	if pace > 4.0 and gap.length_squared() < pow(14.0 + pace * 2.2, 2) and player.velocity.dot(gap) > 0.7 * pace * gap.length():
 		return car.heading.dot(player.velocity) < 0.8 * pace
+	return false
+
+
+## Somebody is still inside the junction, or can no longer stop before it.
+static func _occupied(car, traffic: Array, joint_pos: Vector2) -> bool:
+	for other in traffic:
+		if other == car or other.road == null or other.road == car.road or not other.pos.is_finite():
+			continue
+		if other.pos.distance_squared_to(joint_pos) < 26.0 * 26.0 and other.speed > 1.5 and absf(other.height - car.height) < 3.6:
+			if other.distance >= other.road.length or other.committed:
+				return true
 	return false
 
 
