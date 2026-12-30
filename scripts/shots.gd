@@ -897,6 +897,23 @@ func shot_garage() -> void:
 				await frames(6)
 				await snap("garage-" + stop[0])
 
+## Junctions with stop signs, seen from the car that has to stop.
+func shot_stop() -> void:
+	await roam(1)
+	game.traffic.set_density(0.0)
+	var net = game.roads.net
+	var shown := 0
+	for joint in net.joints:
+		for id in joint.halt:
+			if shown == 2 or net.links[id].length < 60.0: continue
+			var arm: Array = joint.arms.filter(func(a): return a[0] == id)[0]
+			var d: Vector2 = net.bearing(arm)
+			var link = net.links[id]
+			await road("stop-%d" % shown, joint.pos + d * ((link.trim_b if arm[1] else link.trim_a) + 13.0) + d.orthogonal() * 3.4, atan2(d.x, d.y))
+			print("STOP ", joint.pos, " ", link.name)
+			shown += 1
+			break
+
 func shot_canyon() -> void:
 	await roam(1)
 	game.traffic.set_density(0.0)

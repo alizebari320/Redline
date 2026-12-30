@@ -4,6 +4,7 @@ extends RefCounted
 
 const Lanes = preload("res://traffic_lanes.gd")
 const Plan = preload("res://world/plan.gd")
+const HALT := 1.2 # seconds a driver stands at a stop sign
 
 
 ## True while a driver should wait at the end of its lane.
@@ -24,6 +25,8 @@ static func must_wait(car, traffic: Array, player, signal_axis: int, joint_pos: 
 				if other.road.exit.dot(lane.exit) < -0.8 and _coming(other, 3.0) and other.road.exit.angle_to(other.next.entry) > -0.6:
 					return true
 			return false
+	if lane.halt and car.waited < HALT:
+		return true # "waited" only counts while standing at the line
 	if car.waited > 9.0:
 		return false # nobody is letting us in: take the next chance
 	for other in traffic:

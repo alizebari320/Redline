@@ -39,6 +39,7 @@ class Joint:
 	var kind := PLAIN
 	var arms := [] # [link id, true at its end], sorted by bearing
 	var signal_on := false
+	var halt := PackedInt32Array() # links whose drivers find a stop sign here
 	var key := ""
 	var radius := 0.0 # roundabouts only
 	var center := Vector2.INF
@@ -80,6 +81,34 @@ func build() -> void:
 	for joint in joints:
 		_join(joint)
 	_mark_alone()
+	_stop_signs()
+
+
+## A few minor roads meet a bigger one without lights and with a poor view: there
+## a stop sign replaces the triangle. Every third such junction gets one.
+func _stop_signs() -> void:
+	var found := 0
+	for joint in joints:
+		if joint.kind != CROSSING or joint.signal_on:
+			continue
+		var top := 0
+		var roads := 0
+		for arm: Array in joint.arms:
+			if links[arm[0]].kind != Plan.LOT:
+				roads += 1
+				top = maxi(top, links[arm[0]].priority)
+		if roads < 3:
+			continue
+		var minor := PackedInt32Array()
+		for arm: Array in joint.arms:
+			var link := links[arm[0]]
+			if link.priority < top and link.kind in [Plan.STREET, Plan.COUNTRY, Plan.SERVICE] and link.garage < 0 and link.length > 60.0:
+				minor.append(link.id)
+		if minor.is_empty():
+			continue
+		if found % 3 == 0:
+			joint.halt = minor
+		found += 1
 
 
 # --- Shape ---------------------------------------------------------------
