@@ -3,6 +3,7 @@ extends "res://core/module.gd"
 ## Closed, photo mode works as it always has. Leaving restores the game exactly:
 ## the preview, the camera's own environment and the hidden car are all undone.
 
+const Platform = preload("res://mobile/platform.gd")
 const Preview = preload("res://replay/preview.gd")
 const Settings = preload("res://core/settings.gd")
 const Fingers = preload("res://ui/fingers.gd")
@@ -526,4 +527,6 @@ func _save_large() -> void:
 	saving = false
 	DirAccess.make_dir_recursive_absolute("user://photos")
 	var path := "user://photos/Port-Azure-%s-%d-%dx%d.png" % [Time.get_datetime_string_from_system().replace(":", "-"), Time.get_ticks_msec(), picture.get_width(), picture.get_height()]
-	game.toast("Saved %d x %d in redline-midnight-rush/photos" % [picture.get_width(), picture.get_height()] if picture.save_png(path) == OK else "Unable to save photo")
+	var saved := picture.save_png(path) == OK
+	var place := "Pictures/REDLINE" if saved and Platform.share_photo(path) else "redline-midnight-rush/photos"
+	game.toast("Saved %d x %d in %s" % [picture.get_width(), picture.get_height(), place] if saved else "Unable to save photo")

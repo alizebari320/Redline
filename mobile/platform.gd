@@ -39,3 +39,13 @@ static func safe_rect(extent: Vector2) -> Rect2:
 		screen = extent
 	var scale := extent / screen
 	return Rect2(edge.x * scale.x, edge.y * scale.y, extent.x - (edge.x + edge.z) * scale.x, extent.y - (edge.y + edge.w) * scale.y)
+
+
+## Copy a photo to where the phone's gallery looks. Needs no permission from Android 11 on;
+## where it is refused, the photo still exists in the game's own folder.
+static func share_photo(path: String) -> bool:
+	if not OS.has_feature("android"):
+		return false
+	var folder := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join("REDLINE")
+	DirAccess.make_dir_recursive_absolute(folder)
+	return DirAccess.copy_absolute(path, folder.path_join(path.get_file())) == OK

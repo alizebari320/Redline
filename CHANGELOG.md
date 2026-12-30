@@ -1,6 +1,17 @@
 # Changelog
 
-## 1.9.0, test build for 2.0 (not released)
+## 1.10.0, test build for 2.0
+
+### Added
+- Android version for 64-bit ARM phones and tablets, from the same project as the Linux version.
+- Touch controls with any number of fingers: steering, gas, brake and reverse, drift, nitro, look back, camera, map, reset, pause and a panel with everything else. Each button can be moved, resized and faded.
+- Steering by tilting the phone, with calibration and sensitivity; automatic accelerator.
+- Every menu, the map, garage, dealership, photo mode, replays and online play by touch, with dragging, pinching and the phone's own keyboard.
+- Instruments and menus that keep clear of camera cutouts and the driving buttons.
+- Graphics presets for phones, 30 or 60 frames per second, battery saver.
+- The game pauses, saves and goes quiet when it leaves the screen, and continues where it was even if Android has removed it from memory.
+
+## 1.9.0, test build (not released)
 
 ### Added
 - Deterministic 120 Hz vehicle simulation: torque curves, six gears, load transfer, tyre slip, drag, slope gravity, body roll.

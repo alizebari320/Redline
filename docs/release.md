@@ -5,7 +5,7 @@ Test build on the way to 2.0. It passed the automatic tests, but nobody has play
 Download the `.rpm`, then in the download folder:
 
 ```bash
-sudo dnf install ./redline-midnight-rush-1.9.0-1.x86_64.rpm
+sudo dnf install ./redline-midnight-rush-1.10.0-1.x86_64.rpm
 redline
 ```
 
@@ -20,7 +20,7 @@ __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only redline
 - **AppImage:** make the file executable and run it.
 - **Portable `.tar.gz`:** extract the folder and run `./redline`. `./install.sh` adds a launcher.
 - **Debian and Ubuntu:** the `.deb`.
-- **Dedicated server:** `redline-server-1.9.0-linux-x86_64.tar.gz`; see `SERVER.md`.
+- **Dedicated server:** `redline-server-1.10.0-linux-x86_64.tar.gz`; see `SERVER.md`.
 
 Needs glibc 2.34 or later and Vulkan or OpenGL 3.3. Check downloads with `sha256sum --ignore-missing -c SHA256SUMS`.
 

@@ -514,7 +514,8 @@ func photograph() -> void:
 	var path = "user://photos/Port-Azure-"+name_part+"-"+str(Time.get_ticks_msec())+".png"
 	var error = get_viewport().get_texture().get_image().save_png(path)
 	if error == OK and OS.is_stdout_verbose(): print("REDLINE photo saved")
-	toast("Saved in redline-midnight-rush/photos" if error==OK else "Unable to save photo")
+	if error == OK and Platform.share_photo(path): toast("Saved in Pictures/REDLINE")
+	else: toast("Saved in redline-midnight-rush/photos" if error==OK else "Unable to save photo")
 
 func _controller_axis(axis: int) -> float:
 	if device < 0: return 0.0
