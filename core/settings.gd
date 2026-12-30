@@ -38,7 +38,16 @@ const TABLE := {
 	"ui_volume": ["audio", "Interface", 7, 10],
 	"hud_scale": ["accessibility", "Instrument size", 1, ["90%", "100%", "115%", "130%"]],
 	"units": ["accessibility", "Speed units", 0, ["km/h", "mph"]],
+	"police": ["world", "Police", 2, ["Off", "Relaxed", "Standard", "Strict"]],
 	"voice_volume": ["audio", "Radio and navigation", 7, 10],
+	"difficulty": ["driving", "Opponents", 1, ["Beginner", "Normal", "Hard", "Expert"]],
+	"radio": ["audio", "Car radio", 1, ["Off", "Neon Tide", "Harbor Dub", "Redline Radio", "Late Glass"]],
+	"hud_detail": ["camera", "Instruments", 1, ["Essential", "Standard", "Full"]],
+	"hints": ["camera", "Driving tips", 1, ONOFF],
+	"contrast": ["accessibility", "High contrast", 0, ONOFF],
+	"colors": ["accessibility", "Color palette", 0, ["Standard", "Red-green safe", "Blue-yellow safe"]],
+	"subtitles": ["accessibility", "Subtitles", 1, ONOFF],
+	"reduced_motion": ["accessibility", "Reduced motion", 0, ONOFF],
 	# Graphics overrides. 0 follows the preset; see rendering/quality.gd for the levels.
 	"shadows": ["graphics", "Shadows", 0, ["Preset", "Off", "Cars only", "Medium", "High", "Ultra"]],
 	"reflections": ["graphics", "Reflections", 0, ["Preset", "Sky only", "Wet roads", "Screen space", "Screen space + probe"]],
@@ -55,15 +64,7 @@ const TABLE := {
 	"brightness": ["display", "Brightness", 2, ["80%", "90%", "100%", "112%", "125%"]],
 	"renderer": ["display", "Renderer (restart)", 0, ["Forward+", "Compatibility"]],
 	"day_length": ["world", "Day cycle length", 1, ["12 min", "24 min", "48 min", "96 min"]],
-	"difficulty": ["driving", "Opponents", 1, ["Beginner", "Normal", "Hard", "Expert"]],
-	"radio": ["audio", "Car radio", 1, ["Off", "Neon Tide", "Harbor Dub", "Redline Radio", "Late Glass"]],
-	"hud_detail": ["camera", "Instruments", 1, ["Essential", "Standard", "Full"]],
-	"hints": ["camera", "Driving tips", 1, ONOFF],
-	"contrast": ["accessibility", "High contrast", 0, ONOFF],
-	"colors": ["accessibility", "Color palette", 0, ["Standard", "Red-green safe", "Blue-yellow safe"]],
-	"subtitles": ["accessibility", "Subtitles", 1, ONOFF],
-	"reduced_motion": ["accessibility", "Reduced motion", 0, ONOFF],
-	"flashes": ["accessibility", "Flashing effects", 1, ONOFF],
+	"flashes": ["accessibility", "Flashing effects", 1, ["Reduced", "Full"]],
 }
 
 

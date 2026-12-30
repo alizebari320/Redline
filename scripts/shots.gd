@@ -293,3 +293,198 @@ func shot_photo() -> void:
 	game.command("back")
 	await frames(3)
 	await snap("photo-after")
+func shot_pages() -> void:
+	setting("graphics", 0)
+	game.profile.credits = 184500
+	game.profile.xp = 9400
+	for page in ["menu", "events", "career", "garage", "map", "controls", "page:driver"]:
+		if page != "menu": game.command(page)
+		await frames(14)
+		await snap("page-" + page.replace("page:", ""))
+		if page in ["events", "career", "page:driver"]:
+			for i in 5 if page == "page:driver" else 3:
+				game.interface._tab(1)
+				await frames(2)
+				await snap("page-%s-%d" % [page.replace("page:", ""), i + 1])
+		if page != "menu": game.command("back")
+
+func shot_flow() -> void:
+	setting("graphics", 0)
+	game.command("career")
+	await frames(4)
+	key(KEY_X, true)
+	await frames(200)
+	await snap("flow-story")
+	key(KEY_ESCAPE, true)
+	await frames(2)
+	game.command("back")
+	key(KEY_UP, true)
+	key(KEY_ENTER, true)
+	await frames(2)
+	await snap("flow-confirm")
+	key(KEY_ESCAPE, true)
+	game.start_mode("circuit")
+	await frames(6)
+	await snap("flow-countdown")
+	game.pause_drive()
+	await frames(14)
+	await snap("flow-pause")
+	game.command("map")
+	await frames(14)
+	await snap("flow-map")
+	game.command("back")
+	game.command("resume")
+	var career = game.module("career")
+	career.launch("coast1")
+	game.events.clock = 18.4
+	game.events._end(true, "Won by 1.2 seconds")
+	game._finish(true, 1400, "Won by 1.2 seconds", 18.4)
+	await frames(14)
+	await snap("flow-result")
+
+func shot_portraits() -> void:
+	setting("graphics", 0)
+	game.command("career")
+	await frames(14)
+	var art = load("res://ui/portrait.gd")
+	var sheet := Control.new()
+	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+	game.interface.add_child(sheet)
+	sheet.draw.connect(func():
+		var i := 0
+		for id: String in art.LOOKS:
+			art.draw(sheet, id, Rect2(20 + (i % 5) * 250, 60 + i / 5 * 290, 236, 270))
+			i += 1)
+	sheet.queue_redraw()
+	await frames(2)
+	await snap("portraits")
+	sheet.queue_free()
+func _pursuit(level: int, time: int, seconds: float) -> void:
+	await roam(time)
+	game.traffic.police.random.seed = 40 + level
+	place(Vector2(3.5, 400), 0)
+	game.traffic.start_pursuit(level)
+	var driver = load("res://vehicles/ai_driver.gd").new()
+	driver.setup(game.roads, game.player.sim.spec, {}, 0.5)
+	driver.sim = game.player.sim
+	driver.swing = 2.0
+	driver.speed_limit = 34.0
+	driver.follow(PackedVector2Array([Vector2(0, 400), Vector2(0, -320), Vector2(320, -320), Vector2(320, 320), Vector2(-320, 320)]))
+	var label = "police%d-%s" % [level, "night" if time == 2 else "day"]
+	for i in int(seconds * 60.0):
+		driver.controls = driver._drive(1.0 / 60.0, game.traffic.civilians())
+		for pair in [["throttle", "gas"], ["brake", "brake"]]:
+			Input.action_press(pair[0], driver.controls[pair[1]])
+		Input.action_press("steer_right" if driver.controls.steer > 0 else "steer_left", absf(driver.controls.steer))
+		Input.action_release("steer_left" if driver.controls.steer > 0 else "steer_right")
+		await process_frame
+		if game.traffic.heat == 0: break
+		if i % 300 == 299: await snap("%s-%d" % [label, i / 60 + 1])
+	for action in ["throttle", "brake", "steer_left", "steer_right"]: Input.action_release(action)
+
+func shot_police1() -> void:
+	await _pursuit(1, 1, 5.0)
+	await _pursuit(1, 2, 5.0)
+
+func shot_police2() -> void:
+	await _pursuit(2, 1, 10.0)
+	await _pursuit(2, 2, 10.0)
+
+func shot_police3() -> void:
+	await _pursuit(3, 1, 15.0)
+	await _pursuit(3, 2, 15.0)
+
+func shot_police4() -> void:
+	await _pursuit(4, 1, 15.0)
+	await _pursuit(4, 2, 15.0)
+
+func shot_police5() -> void:
+	await _pursuit(5, 1, 15.0)
+	await _pursuit(5, 2, 15.0)
+
+## The fleet and its equipment, parked in front of the camera.
+func shot_fleet() -> void:
+	const Units = preload("res://police/units.gd")
+	const Models = preload("res://police/models.gd")
+	for time in [1, 2]:
+		await roam(time)
+		place(Vector2(3.5, 100), 0)
+		game.traffic.set_density(0.0)
+		game.player.visible = false
+		var force = game.traffic.police
+		var parts: Array[Node3D] = []
+		for i in 4:
+			var model = Models.build(Units.ORDER[i])
+			root.add_child(model)
+			model.position = Vector3(-7.5 + i * 3.6, 0, 88.0 - i * 0.8)
+			model.rotation.y = 2.5
+			Models.animate(model, false, time == 2, 0.01)
+			parts.append(model)
+		force.helicopter.launch(Vector2(-3, 62), 60.0)
+		force.helicopter._altitude = 9.0
+		force.helicopter.aim = Vector2(5, 78)
+		force.helicopter._yaw = -1.0
+		force.helicopter.show_state(1.0, 1.0 if time == 2 else 0.0)
+		force.blocks[0].place(Vector2(0, 80), Vector2.UP, {"open": [10.5], "cars": [], "strip": 3.5}, game.roads)
+		force.blocks[0]._spikes.position = Vector3(6.0, 0.03, 90.5)
+		game.set_physics_process(false)
+		await snap("fleet-" + ("night" if time == 2 else "day"))
+		game.set_physics_process(true)
+		force.helicopter.retire()
+		force.blocks[0].remove()
+		for part in parts: part.free()
+		# A covered bay.
+		var bay: Vector2 = force.hideouts.places[0]
+		var way: Vector2 = force.hideouts.ways[0]
+		place(bay - way * 22.0 + Vector2(-way.y, way.x) * -6.0, atan2(-way.x, -way.y))
+		game.player.visible = true
+		await frames(3)
+		await snap("cover-" + ("night" if time == 2 else "day"))
+
+## Joins between areas built by different systems.
+func shot_joins() -> void:
+	await roam(1)
+	for stop in [["east-gate", Vector2(470, -320), -PI / 2], ["east-road", Vector2(620, -320), -PI / 2]]:
+		place(stop[1], stop[2])
+		await frames(4)
+		await snap("join-" + stop[0])
+
+## Look along a road of the wider map from the driver's seat.
+func road(label: String, p: Vector2, yaw: float, wait := 6) -> void:
+	place(p, yaw)
+	var world = game.module("streamer")
+	for i in 600:
+		await process_frame
+		if world.settled(): break
+	await frames(wait)
+	await snap(label)
+
+## The same spot from high above.
+func above(label: String, p: Vector2, height: float, tilt := 0.0) -> void:
+	place(p, 0.0)
+	var world = game.module("streamer")
+	for i in 600:
+		await process_frame
+		if world.settled(): break
+	var eye := Camera3D.new()
+	game.add_child(eye)
+	eye.far = 6000
+	eye.fov = 60
+	eye.look_at_from_position(Vector3(p.x, height, p.y + height * tilt + 0.1), Vector3(p.x, 0, p.y))
+	eye.current = true
+	game.climate.atmosphere.fog_enabled = false
+	await frames(2)
+	await snap(label)
+	game.climate.atmosphere.fog_enabled = true
+	game.camera.current = true
+	eye.free()
+
+func shot_ring() -> void:
+	await roam(1)
+	await road("ring-east-gate", Vector2(470, 3.5), -PI / 2)
+	await road("ring-under", Vector2(700, 3.5), -PI / 2)
+	await road("ring-road", Vector2(810.8, 330), 0)
+	await road("ring-tunnel", Vector2(-160, -1409), -PI / 2)
+	await road("ring-inside", Vector2(100, -1409), -PI / 2)
+	await road("ring-bay", Vector2(-989, 300), 0)
+	await above("ring-interchange", Vector2(800, 0), 420, 0.6)
