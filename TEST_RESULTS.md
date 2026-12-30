@@ -94,6 +94,7 @@ The new road network is not merged yet: its roads have no visible surface.
 ## Test build 1.9.0
 
 - GitHub Actions on `5005299`: all 56 suites, 3788 checks, the server check and the short stress run passed.
+- 64-minute stress run on `5005299`, the version in the packages: passed, last reading 160.6 MB, trend -0.37 MB per round, 443 impacts, no orphans. 16 players for ten minutes: passed.
 - 64-minute stress run on `59a1c93` (before the emergency vehicles): memory 157.3 to 160.6 MB, trend -0.28 MB per round, 453 impacts, no orphans. 16 players for ten minutes: passed. Packages: passed.
 - Inspected renders: emergency vehicles with drivers making way, dealership, cars 12 to 18, every district at night, car park on all floors.
 - Smoke, dust and sparks were inspected in Compatibility only; the Forward+ capture did not finish within two minutes on the software renderer.
