@@ -50,6 +50,7 @@ func setup(owner) -> void:
 	add_child(_probe)
 	_chunk(game.city)
 	add_child(_lamps)
+	if Platform.mobile(): get_window().size_changed.connect(_resized) # folding, split screen
 	_lamps.follow(0.0, game.player.pos)
 	_resolution = game.profile.settings.resolution
 	if not Platform.mobile() and game.profile.settings.renderer != Renderer.chosen():
@@ -78,6 +79,10 @@ func settings_changed(settings: Dictionary) -> void:
 	if game.module("streamer"): game.module("streamer").set_shadows(quality.shadows > 1)
 	# In Compatibility a shadow would turn the soft rim of the beam into a hard line.
 	game.headlights.shadow_enabled = quality.shadows > 2 and Renderer.advanced()
+
+
+func _resized() -> void:
+	if not quality.is_empty(): settings_changed(game.profile.settings)
 
 
 func reset_drive() -> void:
@@ -116,7 +121,7 @@ func frame(dt: float) -> void:
 	# Inside the car the rain is on the windscreen instead, see vehicles/cockpit.gd.
 	# A chase camera is nobody's lens, so only the mounted ones collect drops.
 	var exposed: float = [0.0, 0.0, 0.75, 0.8, 0.0, 0.6, 0.0][view]
-	var falling: float = 0.0 if _covered else climate.rain * exposed
+	var falling: float = 0.0 if _covered else climate.rain * exposed * float(quality.rain_lens)
 	_on_glass = move_toward(_on_glass, falling, dt * (0.5 if falling > _on_glass else 0.12))
 	_glass.visible = _blur > 0.002 or _on_glass > 0.01
 	if _glass.visible:

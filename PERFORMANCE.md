@@ -43,6 +43,16 @@ Start with a preset under **Settings > Graphics**: Low, Medium, High or Ultra. E
 - **V-Sync** avoids tearing. **Frame limit** keeps the laptop cool and quiet; choose a value below your screen's rate for a variable-rate screen.
 - The driving simulation always runs at 60 steps per second, whatever the frame rate.
 
+## Android
+
+No Android device was available, so nothing here has been measured on one.
+
+- The first start chooses Low (under 5.5 GB of memory, fewer than eight cores or an entry-level graphics chip) or Medium. See `mobile/budget.gd`.
+- The presets draw the city with at most 720, 900, 1080 and 1440 lines. Passes that read the picture back wait for High (glow) and Ultra (mirrors in wet roads, speed blur, occlusion). The table is `PHONE` in `rendering/quality.gd`.
+- Driving runs at 60 or 30 frames per second, menus at 30 until the screen is touched.
+- **Battery saver** (Automatic: below 20 %) limits the game to 30 frames per second, 720 lines and the plainest effects.
+- The first start compiles all shaders behind the loading screen and takes longer than later ones.
+
 ## For developers
 
 ```bash

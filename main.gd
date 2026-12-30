@@ -11,6 +11,7 @@ const Modules = preload("res://core/modules.gd")
 const Dress = preload("res://vehicles/customization.gd")
 const Registry = preload("res://missions/registry.gd")
 const Renderer = preload("res://rendering/renderer.gd")
+const Warmup = preload("res://rendering/warmup.gd")
 const Platform = preload("res://mobile/platform.gd")
 const Budget = preload("res://mobile/budget.gd")
 const SPAWN = Vector2(-476.5,265)
@@ -75,6 +76,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if Renderer.guard(get_tree()): return
 	get_tree().auto_accept_quit = false
+	get_viewport().disable_3d = true # nothing to see until _reveal()
 	profile.select_slot(profile.last_slot())
 	if Platform.mobile() and not FileAccess.file_exists(profile.file) and not FileAccess.file_exists(profile.file+".bak"):
 		profile.settings.merge(Budget.first_settings(Budget.device_class()),true)
@@ -142,6 +144,7 @@ func _ready() -> void:
 	layer.move_child(interface,-1)
 	hud.setup(roads)
 	hud.hide()
+	await _stage(.9,"Starting race control")
 	for path in Modules.LIST:
 		var module = load(path).new()
 		module.name = path.get_file().get_basename()
@@ -149,10 +152,40 @@ func _ready() -> void:
 		modules[path.get_file().get_basename()] = module
 	for module in modules.values(): module.setup(self)
 	_apply_settings()
+	await _reveal()
 	await _stage(1.0,"Ready to drive")
 	world_ready = true
 	back_to_menu()
 	if not profile.warning.is_empty(): toast(profile.warning,5.0)
+
+## Draw the city step by step behind the loading screen, with its final settings and lights.
+func _reveal() -> void:
+	if DisplayServer.get_name() == "headless":
+		get_viewport().disable_3d = false
+		return
+	traffic.visible = false
+	brake_light.visible = Platform.mobile()
+	camera.showroom(0,false)
+	var groups = Warmup.groups(self)
+	for group in groups:
+		for item in group: item.visible = false
+	get_viewport().disable_3d = false
+	# With headlights as in the menu and, on a phone, without them as by day.
+	var passes = [false,true] if Platform.mobile() else [true]
+	var step = 0.0
+	for lit in passes:
+		headlights.visible = lit
+		for group in groups:
+			await _stage(.92+.07*step/(groups.size()*passes.size()),"Turning on the lights")
+			step += 1.0
+			for item in group:
+				if is_instance_valid(item): item.visible = true
+		await _stage(.99,"Turning on the lights")
+		if lit != passes[-1]:
+			for group in groups:
+				for item in group:
+					if is_instance_valid(item): item.visible = false
+	await _stage(.99,"Turning on the lights")
 
 func module(key: String):
 	return modules.get(key)
@@ -679,6 +712,11 @@ func _process(dt: float) -> void:
 	headlights.visible = lights
 	brake_light.visible = player.braking or climate.night>.20
 	brake_light.light_energy = 1.6 if player.braking else .6
+	if Platform.mobile() and not brake_light.visible:
+		# Without any point light the renderer wants other shaders, and a phone would
+		# stop to compile them at the first touch of the brake.
+		brake_light.light_energy = 0.0
+		brake_light.visible = true
 	cars.suspend(body,player.sim.pitch,player.sim.roll,player.sim.heave)
 	cars.animate(body,player.spin,player.steer_angle,player.braking,lights,-1.0,player.boosting)
 	if game_state in ["menu","garage","events","career"] or (game_state in ["settings","controls"] and last_page == "menu"):
