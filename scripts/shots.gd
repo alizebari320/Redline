@@ -650,6 +650,7 @@ func above(label: String, p: Vector2, height: float, tilt := 0.0) -> void:
 	game.camera.current = true
 	eye.free()
 
+## Look along a road of the wider map from the driver's seat.
 func shot_ring() -> void:
 	await roam(1)
 	await road("ring-east-gate", Vector2(470, 3.5), -PI / 2)
