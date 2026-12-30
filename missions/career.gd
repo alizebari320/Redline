@@ -349,6 +349,10 @@ func _settle() -> void:
 		profile.credits += bonus
 		summary.notes.append("Driver level %d   /   +%s" % [profile.level(), profile.money(bonus)])
 	_review()
+	# Damage stays on the car (vehicles/condition.gd) and is paid for once, at a garage.
+	var condition = game.module("condition")
+	if condition and profile.settings.damage == 2 and condition.current_price() > 0:
+		summary.notes.append("Car damaged   /   repairs %s" % profile.money(condition.current_price()))
 	# Level, chapter, achievement and challenge money, itemised in the notes.
 	summary.extras = profile.credits - purse - (int(result.payout) - paid)
 	profile.save()

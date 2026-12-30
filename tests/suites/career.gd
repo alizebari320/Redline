@@ -191,21 +191,30 @@ func _records() -> void:
 	t._check(game.result.record and career.best("highway:").value == 5000.0, "higher scores beat lower ones")
 
 
-## Results never bill for damage. In full damage the car keeps it until a shop,
-## paid once, puts it right (tests/suites/condition.gd covers the shop).
+## Damage is paid for once: the result page takes nothing and the car keeps its
+## wear until a garage repairs it.
 func _repairs() -> void:
+	var condition = game.module("condition")
+	var car: int = game.profile.active
 	game.change_setting("damage", 1)
 	game.start_mode("sprint")
+	game.player.sim.engine_wear = 0.6
+	game.player.sim.zones[0] = 0.8
+	career.drive_step(1.0 / 60.0)
 	game.profile.credits = 10000
 	settle(false)
-	t._check(game.profile.credits == 10000 + career.summary.extras, "a lost event costs nothing by itself")
-	game.start_mode("free")
-	game.player.sim.damage = 0.5
-	game.module("condition").remember()
-	var wear: Dictionary = game.profile.cars[game.player.car_id].wear
-	t._check(wear.damage == 0.5 and game.profile.credits == 10000 + career.summary.get("extras", 0), "full damage stays with the car, unpaid")
+	var wear: Dictionary = game.profile.cars[car].wear
+	var price: int = condition.repair_price(wear)
+	t._check(game.profile.credits == 10000 and price > 500, "a damaged finish costs nothing yet and leaves a %d credit repair" % price)
+	t._check(career.summary.notes.any(func(note): return note.begins_with("Car damaged")), "the result page says so")
+	t._check(condition.repair_owned(car) and game.profile.credits == 10000 - price, "the garage charges that price")
+	t._check(not condition.repair_owned(car) and game.profile.credits == 10000 - price and condition.repair_price(game.profile.cars[car].wear) == 0, "and only once")
 	game.change_setting("damage", -1)
-	game.profile.cars[game.player.car_id].wear = {}
+	game.start_mode("sprint")
+	game.player.damage = 0.5
+	career.drive_step(1.0 / 60.0)
+	settle(false)
+	t._check(game.profile.credits == 10000 - price and game.profile.cars[car].wear.is_empty(), "arcade damage is free")
 
 
 func _tasks() -> void:
