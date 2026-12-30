@@ -90,7 +90,7 @@ static func _triangle(m: Panels, size: float, low: float, depth: float) -> void:
 	var b := Vector3(size, low, depth)
 	var c := Vector3(0, low + size * 1.73, depth)
 	m.tri(a, b, c, Z, RED)
-	m.tri(a, b, c, -Z, POLE)
+	m.tri(a - Z * 0.03, b - Z * 0.03, c - Z * 0.03, -Z, POLE)
 	var mid := (a + b + c) / 3.0
 	m.tri(mid + (a - mid) * 0.66 + Z * 0.01, mid + (b - mid) * 0.66 + Z * 0.01, mid + (c - mid) * 0.66 + Z * 0.01, Z, Panels.WHITE)
 
