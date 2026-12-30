@@ -32,17 +32,21 @@
 - 18 cars with their own bodies, interiors, handling and sound; paint, liveries, body parts, tuning, dealership, test drives.
 - Districts with their own buildings: Linden Park, Eastgate, harbour, beach, airfield, farms, mountains.
 - Route guidance, speed-limit sign, colour-blind palettes, dynamic resolution, screen modes that revert by themselves.
+- Traffic of cars, vans, lorries, buses and taxis on the whole network; people on pavements and crossings; Redrock Canyon.
+- Train, ships, boats, airliners, a working crane and flags. Tunnel echo and traffic horns.
 - Installation, controls, multiplayer, server, performance and troubleshooting guides. Tests on GitHub Actions.
 
 ## In progress on agent branches, not merged
 
-Traffic, pedestrians and activity on the new roads; map and GPS options; weather and effects polish, the Forward+ check; final camera and interior work; long stress run and packages.
+A multi-storey car park, stop signs, ambulances and fire engines; speed cameras, roadworks and roadside events; last effects polish.
 
 ## Known gaps
 
-- Traffic keeps to the original city streets. There are no pedestrians yet.
-- No voice navigation, trains, aircraft, speed cameras or roadworks yet.
+- No spoken navigation: turns are announced by tones and text.
 - Online play has been tested on one machine only.
 - Frame rates on a real graphics card are unknown.
+- Damaged cars bend, crack and scratch, but parts do not fall off.
+- Body kits are cosmetic; only the wing changes the car's grip.
+- Nobody has listened to the audio yet; it is checked by measurement only.
 
 See `DEVELOPMENT_PLAN.md` for the phases and `BUG_TRACKER.md` for known problems.

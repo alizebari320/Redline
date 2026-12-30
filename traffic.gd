@@ -71,6 +71,7 @@ var _police: Array:
 	get: return police.units
 var traffic_positions := PackedVector2Array()
 
+var people # world/people.gd, when it runs
 var _roads
 var _player
 var _network: Network
@@ -448,6 +449,12 @@ func _drive(car: Driver, dt: float) -> void:
 				desired = minf(desired, sqrt(15.0 * maxf(to_unit.length() - 6.0, 0.0)))
 			elif unit.lights:
 				evade = 1.6
+	if people:
+		for p: Vector2 in people.crossing:
+			var to_them := p - car.pos
+			var ahead := car.heading.dot(to_them)
+			if ahead > 0.0 and ahead < 34.0 and absf(car.heading.cross(to_them)) < 3.4:
+				desired = minf(desired, sqrt(11.0 * maxf(0.0, ahead - 4.6 - car.extra)))
 	car.offset = move_toward(car.offset, evade, dt * 3.8)
 	_consider_lanes(car, dt, slowed, remaining)
 	if car.stagger > 0.0:

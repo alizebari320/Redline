@@ -12,8 +12,9 @@ const COLS := 118
 const ROWS := 126
 const SEA := -1.62
 const AIRFIELD := Rect2(585, 1735, 1640, 460)
+const STRATA: Array[Color] = [Color("b9522f"), Color("d27a48"), Color("a3432a"), Color("e0a070"), Color("c4633a"), Color("8f3d2b"), Color("d98d5c")]
 const FLAT := 12.0 # level ground beside every road
-const ROUGH := [0.0, 0.0, 1.2, 0.3, 0.3, 2.2, 7.0, 34.0, 24.0]
+const ROUGH := [0.0, 0.0, 1.2, 0.3, 0.3, 2.2, 7.0, 34.0, 24.0, 5.0]
 
 var net: Network
 var _level := PackedFloat32Array()
@@ -201,6 +202,8 @@ func height(p: Vector2, low := false) -> float:
 	var under := 1000.0 # kept clear below a bridge
 	var must := -1000.0 # right beneath a road
 	var slope := lerpf(0.42, 0.95, clampf(rough / 26.0, 0.0, 1.0))
+	var red := canyon(p)
+	slope = lerpf(slope, 6.0, red)
 	var drop := 2.2 if low else 0.3
 	var last := -1
 	for i in list:
@@ -248,6 +251,8 @@ func height(p: Vector2, low := false) -> float:
 	var wild := smoothstep(6.0, 84.0, gap)
 	var land := base + rough * wild * (0.42 + 0.85 * _noise.get_noise_2dv(p) + 0.10 * _fine.get_noise_2dv(p))
 	land += _fine.get_noise_2dv(p) * 0.5 * wild
+	if red > 0.0:
+		land += red * _walls(p, gap)
 	# The river runs out under the Skyline Bridge towards the city.
 	if p.y > -970.0 and p.y < -470.0 and absf(p.x) < 152.0:
 		var valley := (1.0 - smoothstep(52.0, 150.0, absf(p.x))) * smoothstep(-965.0, -846.0, p.y) * (1.0 - smoothstep(-520.0, -500.0, p.y))
@@ -267,6 +272,24 @@ func height(p: Vector2, low := false) -> float:
 	if city < 60.0:
 		land = minf(land, -0.7 + 0.5 * maxf(0.0, city - 1.0)) if city < 1.0 or inland > 0.0 else land
 	return land
+
+
+## How much a point belongs to the canyon country, 0..1.
+static func canyon(p: Vector2) -> float:
+	var area := Plan.CANYON
+	if not area.has_point(p):
+		return 0.0
+	# The map ends in the east, so there is no far side to fade out on.
+	return smoothstep(0.0, 130.0, minf(p.x - area.position.x, minf(p.y - area.position.y, area.end.y - p.y)))
+
+
+## Cliffs in two steps on both sides of the canyon road, then mesas on the plateau.
+func _walls(p: Vector2, gap: float) -> float:
+	var broad := _noise.get_noise_2dv(p * 1.9 + Vector2(310, 77))
+	var out := gap + _fine.get_noise_2dv(p) * 7.0 - maxf(0.0, broad) * 34.0 + 3.0
+	var high := 24.0 * smoothstep(15.0, 21.0, out) + 4.0 * smoothstep(21.0, 34.0, out) + 27.0 * smoothstep(35.0, 42.0, out)
+	var mesa := _noise.get_noise_2dv(p * 0.95 + Vector2(-700, 1400))
+	return high + (34.0 * smoothstep(0.10, 0.17, mesa) + 26.0 * smoothstep(0.30, 0.36, mesa)) * smoothstep(48.0, 66.0, out)
 
 
 ## Colour of the ground, by height, slope and use.
@@ -291,6 +314,13 @@ func tint(p: Vector2, h: float, upright: float, style: int) -> Color:
 			green = Color("41685a").lerp(Color("557552"), clampf(0.5 + broad, 0.0, 1.0))
 			if h > 170.0:
 				green = green.lerp(Color("8a907c"), smoothstep(170.0, 230.0, h + n * 20.0))
+		Plan.DESERT:
+			# Flat ground is sand with sage; rock faces show their layers.
+			if upright > 0.80:
+				var sand := Color("d8a66c").lerp(Color("c4854f"), clampf(0.5 + broad * 1.4, 0.0, 1.0))
+				return sand.lerp(Color("a0996a"), smoothstep(0.12, 0.45, n) * 0.55)
+			var layer := floori((h + broad * 7.0) / 10.5)
+			return STRATA[posmod(layer * 7 + layer / 3, STRATA.size())].darkened(0.05 + n * 0.06)
 	var inland := shore(p)
 	if inland < 46.0 and style != Plan.PORT and style != Plan.CITY and h < 5.0:
 		green = green.lerp(Color("e2cf9f"), 1.0 - smoothstep(20.0, 44.0, inland + n * 10.0))

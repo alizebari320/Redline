@@ -43,8 +43,9 @@ const ROWS := {
 		["greenhouse", 16.0, 14.0, 8.0, 100.0, 1.5], ["bales", 14.0, 12.0, 8.0, 60.0, 3.0]],
 	Plan.ALPINE: [["chalet", 10.0, 10.0, 7.0, 60.0, 5.0], ["cabin", 7.0, 7.0, 7.0, 50.0, 3.0], ["logs", 7.0, 5.0, 7.0, 80.0, 2.0]],
 	Plan.FOREST: [["cabin", 7.0, 7.0, 7.0, 90.0, 5.0], ["logs", 7.0, 5.0, 7.0, 60.0, 3.0], ["chalet", 10.0, 10.0, 7.0, 110.0, 2.0]],
+	Plan.DESERT: [["hoodoo", 5.0, 5.0, 7.0, 45.0, 5.0], ["trading_post", 12.0, 9.0, 7.0, 260.0, 0.8]],
 }
-const STEEP := {Plan.ALPINE: 5.0, Plan.FOREST: 4.5, Plan.FARM: 4.0}
+const STEEP := {Plan.DESERT: 7.0, Plan.ALPINE: 5.0, Plan.FOREST: 4.5, Plan.FARM: 4.0}
 
 
 func build(network: Network, land: Terrain) -> void:

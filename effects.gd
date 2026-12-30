@@ -232,39 +232,40 @@ func _build_particles() -> void:
 	const Streak := preload("res://rendering/streak.gdshader")
 	var wheels := PackedVector3Array([Vector3(-HALF_TRACK, 0.16, REAR_AXLE), Vector3(HALF_TRACK, 0.16, REAR_AXLE)])
 	# Tyre smoke hangs in the air and spreads; dust on loose ground uses it too.
-	_smoke = _emitter(76, 1.5, QuadMesh.new(), Puff)
+	_smoke = _emitter(110, 1.7, QuadMesh.new(), Puff)
 	_smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
 	_smoke.emission_points = wheels
 	_smoke.direction = Vector3(0.0, 0.45, 1.0)
-	_smoke.spread = 38.0
+	_look(_smoke, {"ragged": 0.38})
+	_smoke.spread = 24.0
 	_smoke.initial_velocity_min = 0.6
 	_smoke.initial_velocity_max = 2.4
 	_smoke.damping_min = 0.8
 	_smoke.damping_max = 1.4
 	_smoke.gravity = Vector3(0.0, 0.75, 0.0)
-	_smoke.scale_amount_min = 2.2
-	_smoke.scale_amount_max = 3.8
-	_grow(_smoke, [Vector2(0.0, 0.16), Vector2(0.4, 0.66), Vector2.ONE])
-	_smoke.color_ramp.offsets = PackedFloat32Array([0.0, 0.12, 0.45, 1.0])
-	_smoke.color_ramp.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color.WHITE, Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.0)])
+	_smoke.scale_amount_min = 2.6
+	_smoke.scale_amount_max = 4.6
+	_grow(_smoke, [Vector2(0.0, 0.24), Vector2(0.4, 0.70), Vector2.ONE])
+	_smoke.color_ramp.offsets = PackedFloat32Array([0.0, 0.04, 0.45, 1.0])
+	_smoke.color_ramp.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color.WHITE, Color(1, 1, 1, 0.6), Color(1, 1, 1, 0.0)])
 
 	# Water thrown up by the wheels: finer, lower and gone sooner than smoke.
-	_spray = _emitter(60, 0.62, QuadMesh.new(), Puff)
-	_look(_spray, {"ragged": 1.0})
+	_spray = _emitter(90, 0.7, QuadMesh.new(), Puff)
+	_look(_spray, {"ragged": 0.7})
 	_spray.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
 	_spray.emission_points = wheels
 	_spray.direction = Vector3(0.0, 0.55, 1.0)
 	_spray.spread = 24.0
 	_spray.gravity = Vector3(0.0, -2.2, 0.0)
-	_spray.scale_amount_min = 1.3
-	_spray.scale_amount_max = 2.6
+	_spray.scale_amount_min = 1.7
+	_spray.scale_amount_max = 3.2
 	_grow(_spray, [Vector2(0.0, 0.22), Vector2(0.5, 0.8), Vector2.ONE])
 
-	_rain = _emitter(420, 0.54, _ribbon(1.0), Streak)
-	_look(_rain, {"width": 0.009})
+	_rain = _emitter(680, 0.54, _ribbon(1.0), Streak)
+	_look(_rain, {"width": 0.011})
 	_rain.local_coords = true
 	_rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_rain.emission_box_extents = Vector3(12.0, 0.4, 12.0)
+	_rain.emission_box_extents = Vector3(10.0, 0.4, 10.5)
 	_rain.preprocess = 0.43
 	_rain.particle_flag_align_y = true
 	_rain.spread = 2.0
@@ -358,17 +359,16 @@ func _update_particles(dt: float, body: Transform3D, speed: float, slip: float, 
 	_run(_smoke, haze > 0.09, dt)
 	if _smoke.emitting:
 		var tint := Color(0.88, 0.90, 0.94).lerp(Color(0.80, 0.68, 0.50), loose)
-		tint.a = 0.10 + haze * 0.44
+		tint.a = 0.16 + haze * 0.56
 		_smoke.color = tint
+		_fling(_smoke, body, lerpf(0.34, 0.68, loose), Vector3(0.0, 0.7, 1.3))
 		_smoke.gravity = Vector3(_wind * 1.6, 0.75 - 0.55 * loose, _wind * 0.7)
 	var thrown := wet * smoothstep(22.0, 130.0, speed)
 	_spray.global_transform = body
 	_run(_spray, thrown > 0.04, dt)
 	if _spray.emitting:
-		_spray.color = Color(0.86, 0.92, 1.0, 0.07 + thrown * 0.24)
-		# Carried along behind the car, falling back at about half its speed.
-		_spray.initial_velocity_min = speed * 0.06
-		_spray.initial_velocity_max = speed * 0.06 + 2.6
+		_spray.color = Color(0.86, 0.92, 1.0, 0.10 + thrown * 0.42)
+		_fling(_spray, body, 0.45, Vector3(0.0, 1.6, 0.8))
 	var view := _camera.global_transform
 	_run(_rain, _downpour > 0.02, dt)
 	if _rain.emitting:
@@ -379,7 +379,7 @@ func _update_particles(dt: float, body: Transform3D, speed: float, slip: float, 
 		_rain.direction = Vector3(0.03 + 0.16 * _wind, -1.0, slant).normalized()
 		_rain.initial_velocity_min = 26.0 * sqrt(1.0 + slant * slant)
 		_rain.initial_velocity_max = _rain.initial_velocity_min * 1.09
-		_rain.color = Color(0.86, 0.93, 1.0, 0.34 + 0.40 * _downpour)
+		_rain.color = Color(0.86, 0.93, 1.0, 0.45 + 0.40 * _downpour)
 	_run(_splashes, _downpour > 0.2 and speed < 150.0, dt)
 	if _splashes.emitting:
 		_splashes.global_transform = Transform3D(body.basis, body.origin + ahead * 0.10 - body.basis.z * 3.0 + body.basis.y * 0.05)
@@ -401,6 +401,14 @@ func _update_particles(dt: float, body: Transform3D, speed: float, slip: float, 
 	if _streaks.emitting:
 		_streaks.global_transform = view
 		_streaks.color = Color(0.72, 0.90, 1.0, rush * 0.30)
+
+
+## Puffs keep a share of the car's speed, so they trail behind it instead of staying put.
+func _fling(emitter: CPUParticles3D, body: Transform3D, share: float, own: Vector3) -> void:
+	var push: Vector3 = body.basis.inverse() * Vector3(_driver.velocity.x, 0.0, _driver.velocity.y) * share + own
+	emitter.direction = push.normalized()
+	emitter.initial_velocity_min = push.length() * 0.75
+	emitter.initial_velocity_max = push.length() * 1.15
 
 
 func _build_tracks() -> void:

@@ -7,7 +7,7 @@ const Terrain = preload("res://world/terrain.gd")
 const Lots = preload("res://world/lots.gd")
 const Buildings = preload("res://world/buildings.gd")
 const Chunk = preload("res://world/chunk.gd")
-const OVER_ROADS := ["pylon", "gantry", "start_gantry"] # stand astride a road
+const OVER_ROADS := ["pylon", "gantry", "start_gantry", "rock_arch"] # stand astride a road
 
 var t
 var roads

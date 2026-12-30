@@ -34,11 +34,12 @@ Start with a preset under **Settings > Graphics**: Low, Medium, High or Ultra. E
 
 | If this is the limit | Try |
 |---|---|
-| Graphics card | Render scale, Shadows, Anti-aliasing, Reflections, Ambient occlusion, Volumetric fog |
+| Graphics card | Render scale, Dynamic resolution, Shadows, Anti-aliasing, Reflections, Ambient occlusion, Volumetric fog |
 | Processor | Traffic, Draw distance |
 | Video memory | Shadows, Window size |
 
-- **Renderer** (under Display) chooses Forward+ (Vulkan), which offers all effects, or Compatibility (OpenGL 3.3), which is lighter. It changes at the next start.
+- **Renderer** (under Display) chooses Forward+ (Vulkan, the default), which offers all effects, or Compatibility (OpenGL 3.3), which is lighter. It changes at the next start.
+- **Dynamic resolution** (under Display) adjusts the render scale while you drive. **Particles** and **Surface detail** (under Graphics) can be lowered on their own.
 - **V-Sync** avoids tearing. **Frame limit** keeps the laptop cool and quiet; choose a value below your screen's rate for a variable-rate screen.
 - The driving simulation always runs at 60 steps per second, whatever the frame rate.
 
@@ -51,3 +52,7 @@ python3 scripts/stress.py --minutes 30
 plays unattended in accelerated game time: every mode with restarts, traffic, all weather, cameras, maximum police heat, garage, menus, saves, online sessions and replays. It prints memory and object counts after each round and fails on engine errors, impossible positions or steady growth. Results of the last runs are in [TEST_RESULTS.md](TEST_RESULTS.md).
 
 `benchmark.py --xvfb` and `stress.py --xvfb` work without a graphics card, but use a software renderer. Their frame rates say nothing about real hardware.
+
+## Measured without a graphics card
+
+Game code only (physics, traffic, people, police, HUD data, sound mixing decisions), averaged over 300 steps on a shared 4-core cloud machine that was busy with other work: 3.0 ms per frame in the old city with traffic and pedestrians, 2.2 ms in Linden Park, 1.7 ms in the mountains. A frame at 60 frames per second has 16.7 ms. Traffic and pedestrians are the largest parts, and both have a density setting. This says nothing about drawing the picture.

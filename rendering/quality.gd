@@ -16,11 +16,15 @@ const PRESETS := {
 	"distance": [0, 1, 2, 3],
 	"volumetric": [0, 0, 1, 2],
 	"bloom": [0, 1, 1, 1],
+	"particles": [0, 1, 2, 2], # index into PARTICLES
+	"detail": [0, 1, 1, 1], # texture layers, normal maps, rooms behind windows
 	"motion_blur": [0, 0, 1, 1],
 }
 const SCALES := [0.5, 0.67, 0.8, 0.9, 1.0, 1.25]
+const PARTICLES := [0.4, 0.7, 1.0]
 const FRAME_LIMITS := [0, 30, 60, 75, 90, 120, 144, 165, 240]
-const RESOLUTIONS := [Vector2i.ZERO, Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]
+const RESOLUTIONS := [Vector2i.ZERO, Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160),
+	Vector2i(1366, 768), Vector2i(1920, 1200), Vector2i(2560, 1080), Vector2i(3440, 1440)]
 ## Metres after which scattered plants and lamps are dropped; 0 keeps everything.
 const DISTANCES := [320.0, 560.0, 950.0, 0.0]
 const SHADOW_RANGE := [0.0, 45.0, 120.0, 190.0, 300.0]
@@ -34,7 +38,7 @@ static func resolve(settings: Dictionary) -> Dictionary:
 		var own: int = settings.get(key, 0)
 		out[key] = PRESETS[key][preset] if own <= 0 else own - 1
 	out.preset = preset
-	out.particles = [0.4, 0.7, 1.0, 1.0][preset]
+	out.particles = PARTICLES[out.particles]
 	return out
 
 
@@ -60,7 +64,7 @@ static func apply(q: Dictionary, settings: Dictionary, viewport: Viewport, clima
 	RenderingServer.directional_soft_shadow_filter_set_quality(softness)
 	RenderingServer.positional_soft_shadow_filter_set_quality(softness)
 
-	RenderingServer.global_shader_parameter_set("world_detail", 0.0 if q.preset == 0 else 1.0)
+	RenderingServer.global_shader_parameter_set("world_detail", float(q.detail > 0))
 	env.ssao_enabled = q.occlusion > 0
 	env.ssao_radius = 1.6
 	env.ssao_intensity = 1.6 if advanced else 1.1
@@ -81,6 +85,7 @@ static func apply(q: Dictionary, settings: Dictionary, viewport: Viewport, clima
 	# occlusion and glow come as one. Low skips the pass and is tone mapped directly.
 	var post: bool = advanced or bloom > 0 or q.occlusion > 0
 	env.adjustment_enabled = post
+	env.tonemap_agx_contrast = 1.45 if post else 1.62
 	env.glow_enabled = bloom > 0 or (post and not advanced)
 	env.glow_intensity = [0.02, 0.42, 0.9][bloom] if advanced else [0.0, 0.16, 0.34][bloom]
 	env.glow_bloom = 0.0

@@ -63,11 +63,11 @@ func build() -> void:
 			row(key, VARIANTS[key][0], y, true, 31)
 			y += 34
 	else:
-		row("preset", "Preset", y, true, 31)
-		y += 34
+		row("preset", "Preset", y, true, 30)
+		y += 32
 		for key: String in Tuning.SLIDERS:
-			row("set_" + key, Tuning.SLIDERS[key][0], y, true, 31)
-			y += 34
+			row("set_" + key, Tuning.SLIDERS[key][0], y, true, 30)
+			y += 32
 		row("undo", "Undo set-up changes", y, false, 31, 1)
 		row("reset", "Factory set-up", y, false, 31, 2)
 	row("page:customize", "Customize", 612, false, 34, 1)
@@ -91,7 +91,7 @@ func value(key: String) -> String:
 	if key == "preset": return Tuning.PRESETS.keys()[preset].capitalize()
 	if key.begins_with("set_"):
 		var slider := key.trim_prefix("set_")
-		if not Tuning.unlocked(slider, car()): return "Needs " + {"gearbox": "transmission", "brakes": "brakes", "suspension": "suspension", "aero": "a spoiler", "diff": "differential"}[Tuning.SLIDERS[slider][6]]
+		if not Tuning.unlocked(slider, car()): return "Needs " + {"gearbox": "transmission", "brakes": "brakes", "suspension": "suspension", "aero": "a spoiler", "diff": "differential", "nitro": "nitrous"}[Tuning.SLIDERS[slider][6]]
 		return Tuning.text(slider, sheet()[slider])
 	return ""
 
@@ -132,6 +132,7 @@ func activate(key: String, direction: int) -> bool:
 
 func tab(_step: int) -> bool:
 	sheet_open = not sheet_open
+	_now = {} # figures of the other tab
 	return true
 
 

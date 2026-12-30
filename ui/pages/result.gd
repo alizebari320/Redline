@@ -38,6 +38,7 @@ func build() -> void:
 	rows.append(["career", "Career"] if not event.is_empty() else ["events", "Events"])
 	if event.is_empty():
 		rows.append(["free", "Free drive"])
+	if game.module("replay") and game.module("replay").can_watch(): rows.append(["page:replays", "Watch replay"])
 	rows.append(["menu", "Main menu"])
 	var top := 648 - rows.size() * 50
 	for i in rows.size():

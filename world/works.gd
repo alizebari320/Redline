@@ -374,3 +374,38 @@ static func make_radar(kit: Kit, w: float, d: float, _chunk) -> void:
 	kit.box(U * 16.3, Vector3(5, 0.5, 5), Kit.WHITE)
 	kit.drum(U * 16.6, 2.6, 1.6, Color("e8ecec"), 0.0, 3.0, 10)
 	kit.drum(U * 18.2, 3.0, 2.4, Color("e8ecec"), 0.0, 1.2, 10)
+
+
+## A building going up: raw floors, a hoarding and the mast of the tower crane.
+## Its turning part belongs to skyline.gd.
+static func make_crane_site(kit: Kit, w: float, d: float, chunk) -> void:
+	kit.box(Vector3(0, -0.6, 0), Vector3(w, 1.3, d), Color("a58f72"))
+	var raw := Color("b4b1a8")
+	var x := -w * 0.5 + 15.0
+	for floor_index in 5:
+		kit.box(Vector3(x, 0.4 + floor_index * 3.4, 0), Vector3(22, 0.4, 26), raw, 0.0, true)
+		if floor_index == 4: break
+		for px: float in [-9.5, 0.0, 9.5]:
+			for pz: float in [-11.5, 0.0, 11.5]:
+				kit.box(Vector3(x + px, 2.3 + floor_index * 3.4, pz), Vector3(0.6, 3.2, 0.6), raw)
+	for k in 8 if chunk.detailed else 0: # bars waiting for the next floor
+		kit.box(Vector3(x - 9.5 + (k % 4) * 6.3, 14.9, -11.5 if k < 4 else 11.5), Vector3(0.12, 1.8, 0.12), Color("8c5a44"))
+	var tall := 34.0
+	for sx: float in [-0.8, 0.8]:
+		for sz: float in [-0.8, 0.8]:
+			kit.box(Vector3(sx, tall * 0.5, sz), Vector3(0.2, tall, 0.2), Color("e0a83a"))
+	for k in 17 if chunk.detailed else 0:
+		var y := k * 2.0
+		kit.beam(Vector3(-0.8, y, 0.8), Vector3(0.8, y + 2.0, 0.8), 0.1, Color("e0a83a"))
+		kit.beam(Vector3(0.8, y, -0.8), Vector3(-0.8, y + 2.0, -0.8), 0.1, Color("e0a83a"))
+	kit.box(Vector3(0, 0.6, 0), Vector3(4, 1.2, 4), Color("8a8d8c"))
+	for s: float in [-1.0, 1.0]:
+		kit.box(Vector3(0, 1.1, s * (d * 0.5 - 0.3)), Vector3(w - 1, 2.0, 0.12), Color("3f7f8c"), 5.0)
+		kit.box(Vector3(s * (w * 0.5 - 0.4), 1.1, 0), Vector3(0.12, 2.0, d - 1), Color("3f7f8c"), 5.0)
+	kit.box(Vector3(w * 0.5 - 7, 1.4, -8), Vector3(6, 2.6, 2.5), Color("d9d5c8"), 3.0)
+	truck(kit, Vector3(w * 0.5 - 8, 0.05, 6), Color("d8663f"))
+
+
+## Only keeps the ground under the railway free of trees.
+static func make_railhead(_kit: Kit, _w: float, _d: float, _chunk) -> void:
+	pass

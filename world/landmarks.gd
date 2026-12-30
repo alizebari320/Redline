@@ -27,6 +27,9 @@ const PLACES := [
 	["pond_park", Vector2(-160, 620), Vector2(62, 27), 0.0],
 	["sports_field", Vector2(560, 920), Vector2(62, 27), 0.0],
 	["pond_park", Vector2(-160, 905), Vector2(62, 27), 0.0],
+	["crane_site", Vector2(438, 704), Vector2(26, 20), 0.0],
+	# The station and the end of the railway in the woods, see skyline.gd.
+	["railhead", Vector2(-1075, -1185), Vector2(10, 62), 0.0],
 	# Harbour Works: the quays, the terminal and two ships.
 	["crane", Vector2(-1221, 1010), Vector2(9, 13), 90.0],
 	["crane", Vector2(-1221, 1090), Vector2(9, 13), 90.0],
@@ -87,6 +90,9 @@ const PLACES := [
 	["turbine", Vector2(2680, -720), Vector2(4, 4), 40.0],
 	["turbine", Vector2(2930, -420), Vector2(4, 4), 40.0],
 	["turbine", Vector2(2760, -500), Vector2(4, 4), 40.0],
+	# Redrock Canyon: two natural arches over the road
+	["rock_arch", Vector2(3482.6, -32.6), Vector2(20, 5), -45.0, 20.0],
+	["rock_arch", Vector2(3997.3, 309.4), Vector2(20, 6), -159.0, 23.3],
 	# Mount Corvus and Northwood
 	["observatory", Vector2(1914, -1930), Vector2(15, 13), -90.0],
 	["mast", Vector2(1930, -2090), Vector2(4, 4), 0.0],

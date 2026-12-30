@@ -15,11 +15,17 @@
 - 13 new cars, 18 in total, with paint finishes, liveries, body parts, wheels, tuning, a dealership and test drives.
 - 60 km of new roads around the original city: motorway ring, interchanges, bridges, a tunnel, a mountain pass, a circuit, gravel tracks and ten districts, streamed while driving.
 - Traffic on the whole network with vans, lorries, buses and taxis.
+- Redrock Canyon, a desert district with cliffs and rock arches.
+- People on pavements and crossings who step away from cars.
+- A train across the bay, ships, sailing boats, airliners that land and take off, a working crane and flags.
+- Speed cameras with personal records, roadworks with a closed lane, breakdowns and small crashes at the roadside.
+- Tunnel echo and other drivers' horns.
 - Garages, businesses, sights, districts and hidden tags to find.
 - Career of 49 events in eight chapters, 20 modes, medals, levels, reputation, achievements, daily and weekly challenges.
 - Police with five heat levels, roadblocks, spike strips, a helicopter and search areas. They drive by the same physics as the player.
 - Weather from clear to storms, a full day cycle, wet reflections, street lighting, four quality presets with single overrides, and a choice of renderer.
 - Engine voices for each car, surroundings, and four radio stations with generated music.
+- Watch the last drive from the pause and result screens.
 - Replays with six cameras and files, ghosts, and a photo studio.
 - Online play over a local network or direct connection for 2 to 16 players, and a dedicated server.
 - Route guidance, speed limits, colour-blind palettes, reduced motion and flashing, captions.

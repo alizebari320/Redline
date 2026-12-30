@@ -102,6 +102,35 @@ func _pages() -> void:
 	t._check(online.hosting() and online.server.port == port, "hosting from the menu")
 
 
+## Above 60 frames a second the other cars have to be drawn between their steps as well.
+func _glides() -> void:
+	var other = online._build({"look": P.default_look(), "name": "Mover"})
+	var node: Node3D = other.node
+	var remote := Client.Remote.new()
+	remote.pos = game.player.pos
+	online._pose(other, remote, P.TICK, 0.0)
+	await t.process_frame
+	t._check(node.get_global_transform_interpolated().origin.distance_to(node.position) < 0.01, "a new car appears in its place, not on the way there")
+	t._check(node.is_physics_interpolated() and not node.get_child(0).is_physics_interpolated(), "its moving parts are not smoothed twice")
+	var rate := Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = 10 # many frames for every step
+	var between := 0
+	var frame := Engine.get_physics_frames()
+	var last := node.position
+	for i in 40:
+		await t.process_frame
+		if Engine.get_physics_frames() != frame:
+			frame = Engine.get_physics_frames()
+			last = node.position
+			remote.pos += Vector2(0, -1.0)
+			online._pose(other, remote, P.TICK, 0.0)
+		var seen := node.get_global_transform_interpolated().origin
+		between += int(seen.distance_to(last) > 0.05 and seen.distance_to(node.position) > 0.05)
+	Engine.physics_ticks_per_second = rate
+	t._check(between > 10, "other cars are drawn between steps (%d of 40 frames)" % between)
+	node.free()
+
+
 func _roam() -> void:
 	t._check(await until(func(): return online.client.sim != null and game.game_state == "drive"), "free roam starts by itself")
 	guest = Client.new(game.roads, Link.new())
@@ -121,6 +150,7 @@ func _roam() -> void:
 	t._check(other.node.visible and Vector2(other.node.position.x, other.node.position.z).distance_to(online.room.find(guest.id).sim.pos) < 12.0, "the other car is drawn near its place")
 	t._check(other.label.text == "Guest" and other.look.car == 6 and other.look.custom.number == 12, "with its name, body and parts")
 	t._check(game.activity.rivals.size() == 1, "and on the minimap")
+	await _glides()
 	guest.say("hello there")
 	t._check(await until(func(): return "Guest: hello there" in online.client.chat), "chat arrives")
 	key(KEY_ENTER)

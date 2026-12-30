@@ -270,7 +270,15 @@ func judge() -> void:
 			var growth: float = float(to[key] - from[key]) / span
 			if growth > {"objects": 60.0, "nodes": 8.0, "resources": 12.0, "orphans": 0.5}[key]:
 				problem("%s keep growing: %+.1f each round" % [key, growth])
-		var more: float = (to.memory_mb - from.memory_mb) / span
+		# The median slope between all pairs of rounds: a leak raises every pair, a
+		# single step (a cache or an allocator page) raises only a few of them.
+		var slopes: Array[float] = []
+		for i in range(1, rounds.size()):
+			for j in range(i + 1, rounds.size()):
+				slopes.append((rounds[j].memory_mb - rounds[i].memory_mb) / (j - i))
+		slopes.sort()
+		var more: float = slopes[slopes.size() / 2]
+		print("STRESS memory trend %+.2f MB each round" % more)
 		if more > 1.5: problem("memory keeps growing: %+.2f MB each round" % more)
 	else:
 		print("STRESS too short to judge growth; use --minutes 30")

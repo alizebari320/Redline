@@ -27,10 +27,10 @@ The package is not signed, so dnf may ask you to confirm that. Start the game fr
 3. From a terminal, choose the card yourself:
 
    ```bash
+   # Forward+ renderer (Vulkan), the default
+   __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only redline
    # Compatibility renderer (OpenGL)
    __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia redline
-   # Forward+ renderer (Vulkan)
-   __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only redline
    ```
 
    `redline --verbose` prints the card in use in a line with `Using Device`.
