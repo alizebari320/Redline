@@ -157,11 +157,10 @@ func _move_probe() -> void:
 func _chunk(world: Node) -> void:
 	for whole: MultiMeshInstance3D in world.find_children("*", "MultiMeshInstance3D", true, false):
 		var source := whole.multimesh
-		if source == null or source.instance_count < 64 or source.use_colors or source.use_custom_data or whole.is_in_group("scatter"):
+		if source == null or source.instance_count < 64 or not whole.has_meta("places"):
 			continue
 		var cells: Dictionary[Vector2i, Array] = {}
-		for i in source.instance_count:
-			var place := source.get_instance_transform(i)
+		for place: Transform3D in whole.get_meta("places"):
 			var cell := Vector2i((Vector2(place.origin.x, place.origin.z) / CHUNK).floor())
 			if not cells.has(cell): cells[cell] = []
 			cells[cell].append(place)
