@@ -64,7 +64,7 @@ godot --path .
 | `python3 scripts/check-packages.py --xvfb` | Starts, installs, updates and removes them in a temporary home |
 | `python3 scripts/check-desktop.py /path/to/redline wayland` | Real key presses in a private desktop session (needs Mutter and PyGObject) |
 
-`GODOT` selects another path to the editor. GitHub Actions runs the suites, the server check and a short stress run for every pull request; the workflow "Long run and packages" is started by hand. [ARCHITECTURE.md](ARCHITECTURE.md) explains the code.
+`GODOT` selects another path to the editor. GitHub Actions runs the suites, the server check and a short stress run for every pull request; the workflow "Long run and packages" is started by hand or with the label `long-run`; it tests the packages and throws them away. [ARCHITECTURE.md](ARCHITECTURE.md) explains the code.
 
 ## Credits and notices
 
