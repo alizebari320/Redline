@@ -2,8 +2,13 @@ extends RefCounted
 ## Directed lanes, trimmed at the crosswalks. The short connector curves through
 ## intersections are created only when a driver chooses the next road.
 
+const More = preload("res://world/lanes.gd")
+const CELL := 128.0
 const GATE := 17.5 # start turning after the stop stripe, clear of the far curb
 const STOP_AHEAD := 23.5 - GATE # front bumper clears the painted stripe at 20.79 m
+
+## Who goes first at the end of a lane.
+enum { SIGNAL, FREE, YIELD, SHARE, MERGE }
 
 class Lane:
 	var path := Curve2D.new()
@@ -16,6 +21,27 @@ class Lane:
 	var axis: int
 	var straight := -1
 	var turn := -1
+	# Set by world/lanes.gd for roads outside the original city.
+	var id := -1
+	var link := -1 # road of world/network.gd, -1 for the original streets
+	var kind := 0
+	var back := false
+	var inset := 0.0
+	var cut := 0.0
+	var inner := false
+	var left := -1 # neighbouring lanes in the same direction
+	var right := -1
+	var limit := 15.0 # m/s
+	var rank := 0
+	var joint := -1
+	var control := SIGNAL
+	var stop := STOP_AHEAD
+	var ways := PackedInt32Array() # every legal continuation ...
+	var weights := PackedFloat32Array() # ... and how often it is taken
+	var rivals := PackedInt32Array() # lanes to give way to
+	var level := PackedFloat32Array()
+	var pace := PackedFloat32Array()
+	var pace_end := 60.0
 
 class Site:
 	var lane: Lane
@@ -24,6 +50,7 @@ class Site:
 
 var lanes: Array[Lane] = []
 var sites: Array[Site] = []
+var _cells: Dictionary[Vector2i, Array] = {}
 
 
 func _init(roads) -> void:
@@ -56,6 +83,30 @@ func _init(roads) -> void:
 		# Both lanes turn at the corners of the map.
 		if lane.straight < 0 and lane.turn < 0:
 			lane.turn = fallback
+	for i in lanes.size():
+		lanes[i].id = i
+		lanes[i].inner = not lanes[i].outer
+		lanes[i].limit = 14.5 if lanes[i].outer else 16.5
+	if "net" in roads:
+		More.extend(self, roads)
+	for site in sites:
+		var key := Vector2i((site.pos / CELL).floor())
+		if not _cells.has(key):
+			_cells[key] = []
+		_cells[key].append(site)
+
+
+## Spawn places within a distance.
+func sites_near(p: Vector2, radius: float) -> Array[Site]:
+	var out: Array[Site] = []
+	var low := Vector2i(((p - Vector2(radius, radius)) / CELL).floor())
+	var high := Vector2i(((p + Vector2(radius, radius)) / CELL).floor())
+	for x in range(low.x, high.x + 1):
+		for y in range(low.y, high.y + 1):
+			for site: Site in _cells.get(Vector2i(x, y), []):
+				if site.pos.distance_squared_to(p) <= radius * radius:
+					out.append(site)
+	return out
 
 
 func _add_road(points: PackedVector2Array) -> void:
@@ -91,6 +142,18 @@ func _add_road(points: PackedVector2Array) -> void:
 
 
 func choose_exit(lane: Lane, random: RandomNumberGenerator) -> Lane:
+	if not lane.ways.is_empty():
+		var total := 0.0
+		for weight in lane.weights:
+			total += weight
+		var pick := random.randf() * total
+		for i in lane.ways.size():
+			pick -= lane.weights[i]
+			if pick <= 0.0:
+				return lanes[lane.ways[i]]
+		return lanes[lane.ways[0]]
+	if lane.link >= 0:
+		return null # a dead end
 	if lane.straight < 0 or (lane.turn >= 0 and random.randf() < 0.32):
 		return lanes[lane.turn]
 	return lanes[lane.straight]
