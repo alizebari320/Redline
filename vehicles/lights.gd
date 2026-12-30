@@ -4,8 +4,6 @@ extends "res://core/module.gd"
 ## so every body made with car_mesh.gd works without extra data.
 
 ## Asphalt reflects only a tenth of the light, so beams are strong.
-const LOW_BEAM := 70.0
-const HIGH_BEAM := 110.0
 const Panels = preload("res://car_mesh.gd")
 const BLINK := 0.36 # seconds on, and seconds off
 const RATE := 24000
@@ -168,9 +166,10 @@ func frame(_dt: float) -> void:
 	if _flash > 0.0:
 		beam.visible = true
 	beam.position.z = -sim.spec.half_length + 0.1
-	beam.spot_range = (105.0 if bright else 62.0) * lerpf(0.45, 1.0, lamps_left)
-	beam.light_energy = (HIGH_BEAM if bright else LOW_BEAM) * lerpf(0.25, 1.0, lamps_left)
-	beam.rotation.x = -0.05 if bright else -0.085
+	beam.spot_range = (112.0 if bright else 72.0) * lerpf(0.45, 1.0, lamps_left)
+	# rendering/graphics.gd has just set the energy for the time of day.
+	beam.light_energy *= (1.7 if bright else 1.0) * lerpf(0.25, 1.0, lamps_left)
+	beam.rotation.x = -0.045 if bright else -0.075
 	_reverse_light.position = Vector3(0, 0.7, sim.spec.half_length + 0.25)
 	_reverse_light.visible = sim.gear < 0 and game.game_state in ["drive", "pause", "photo"]
 	if _lamps.is_empty():

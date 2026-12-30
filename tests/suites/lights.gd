@@ -78,8 +78,9 @@ func run(t) -> void:
 	game.player.sim.gear = 1
 	for i in 60:
 		game.module("condition").frame(DT)
+		game.headlights.light_energy = 10.0 # as set for every frame before this module runs
 		lights.frame(DT)
-	t._check(lights.lamps_left < 0.1 and game.headlights.light_energy < lights.LOW_BEAM * 0.5, "a smashed front has weak light")
+	t._check(lights.lamps_left < 0.1 and game.headlights.light_energy < 5.0, "a smashed front has weak light")
 	press(game, "horn")
 	steps(game, 1)
 	game.pause_drive()

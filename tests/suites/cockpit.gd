@@ -41,17 +41,22 @@ func _views(t) -> void:
 	game.traffic.set_density(0.0)
 	var camera = game.camera
 	var player = game.player
-	# Narrow street, open bridge, a corner next to buildings; every heading.
+	var tunnel := Vector2(200, -1420)
+	t._check(game.roads.in_tunnel(game.roads.segment_at(tunnel)), "the test drives through a tunnel")
+	# Narrow street, open bridge, a corner next to buildings, a tunnel; every heading.
 	for view in Camera.VIEWS.size():
 		var bad := ""
-		for spot: Vector2 in [Vector2(3.5, 200), Vector2(12.5, 120), Vector2(0, game.roads.bridge_z), Vector2(-160, 80)]:
+		for spot: Vector2 in [Vector2(3.5, 200), Vector2(12.5, 120), Vector2(0, game.roads.bridge_z), Vector2(-160, 80), tunnel]:
 			for turn in 8:
 				player.teleport(spot, turn * TAU / 8.0)
 				camera.snap()
 				for i in 30: camera.drive(0.05, view, false, false)
 				var eye: Vector3 = camera.global_position
 				var flat := Vector2(eye.x, eye.z)
-				if not eye.is_finite() or eye.y < game.roads.altitude(flat) + 0.25 or flat.distance_to(game.roads.closest(flat)) > 17.6 or eye.distance_to(player.global_position) > 90.0:
+				var id: int = game.roads.segment_at(flat, player.sim.segment)
+				var ground: float = game.roads.altitude(flat, id)
+				var inside: bool = game.roads.in_tunnel(id)
+				if not eye.is_finite() or eye.y < ground + 0.25 or game.roads.clearance(flat, id) > (0.2 if inside else 3.6) or (inside and eye.y > ground + 4.1) or eye.distance_to(player.global_position) > 90.0:
 					bad = "%s at %s facing %d" % [eye, spot, turn]
 		t._check(bad == "", "%s camera stays above the road and out of buildings %s" % [Camera.VIEWS[view], bad])
 	player.teleport(Vector2(3.5, 200), 0.0)

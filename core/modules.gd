@@ -6,9 +6,9 @@ const LIST := [
 	"res://world/streamer.gd",
 	"res://replay/replay.gd",
 	"res://vehicles/condition.gd",
-	"res://vehicles/lights.gd",
-	"res://vehicles/cabin.gd",
 	"res://replay/photo.gd",
 	"res://rendering/graphics.gd",
+	"res://vehicles/lights.gd",
+	"res://vehicles/cabin.gd",
 	"res://police/police.gd",
 ]

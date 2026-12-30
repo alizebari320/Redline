@@ -4,7 +4,8 @@ extends Camera3D
 const VIEWS = ["Chase", "Cockpit", "Hood", "Bumper", "Far chase", "Roof", "Cinematic"]
 enum { CHASE, COCKPIT, HOOD, BUMPER, FAR, ROOF, CINEMATIC }
 const SHOT_TIME := 7.0
-const SIDEWALK := 15.6 # where a trackside camera stands, metres from the centre line
+const SIDEWALK := 1.6 # where a trackside camera stands, metres from the kerb
+const VAULT := 3.9 # headroom for a camera in a tunnel
 var dashboard: Node3D
 var car_body: Node3D
 var player
@@ -123,6 +124,7 @@ func _chase(dt: float, fwd: Vector3, far_back: bool, speed_ratio: float, jolt: V
 	_boom = free if free < _boom else lerpf(_boom, free, 1.0-exp(-4.0*dt))
 	var eye = origin - fwd * distance * _boom + Vector3.UP * (height - current_pitch*distance*_boom)
 	eye.y = maxf(eye.y,player.sim.ground_at(Vector2(eye.x,eye.z))+(1.1 if gaze.y < 0.05 else 0.5))
+	eye = _under_vault(eye)
 	var focus = origin + fwd*5.8 + Vector3.UP*(1.08+current_pitch*5.8+maxf(0.0,gaze.y)*4.0)
 	fov = 57.0 + speed_ratio*8.0 + fov_extra + fov_offset
 	look_at_from_position(eye+jolt,focus)
@@ -174,6 +176,7 @@ func _cinematic(dt: float, jolt: Vector3) -> void:
 		eye = origin + Vector3(sin(angle),0,cos(angle))*reach + Vector3.UP*(-.15 if kind == 1 else lerpf(1.2,4.6,t))
 		eye = _clear_eye(origin, eye)
 		eye.y = maxf(eye.y, player.sim.ground_at(Vector2(eye.x,eye.z))+.38)
+		eye = _under_vault(eye)
 		fov = 48.0
 	look_at_from_position(eye+jolt*.3, origin)
 
@@ -181,10 +184,11 @@ func _trackside(origin: Vector3) -> bool:
 	var way: Vector2 = player.velocity.normalized() if player.speed > 18 else Vector2(-sin(player.yaw),-cos(player.yaw))
 	for ahead in [46.0, 30.0, 17.0]:
 		for side in ([1.0,-1.0] if _shot % 2 == 0 else [-1.0,1.0]):
-			var center: Vector2 = roads.closest(player.pos + way*ahead)
-			var spot = center + Vector2(-way.y,way.x)*side*SIDEWALK
+			var id: int = roads.segment_at(player.pos + way*ahead, player.sim.segment)
+			if roads.in_tunnel(id): return false # no pavement to stand on
+			var spot: Vector2 = roads.closest(player.pos + way*ahead, id) + Vector2(-way.y,way.x)*side*(roads.half_width(id)+SIDEWALK)
 			_spot = Vector3(spot.x, player.sim.ground_at(spot)+[1.0,2.6,4.2][(_shot/3)%3], spot.y)
-			if spot.distance_to(roads.closest(spot)) > 12.0 and not _hidden(_spot, origin): return true
+			if roads.clearance(spot, id) > -2.0 and not _hidden(_spot, origin): return true
 	return false
 
 func _hidden(eye: Vector3, target: Vector3) -> bool:
@@ -200,19 +204,30 @@ func _clear_eye(origin: Vector3, eye: Vector3) -> Vector3:
 	var steps = maxi(1, ceili(length / 1.5))
 	for i in range(1, steps + 1):
 		var point = start.lerp(end, float(i) / steps)
-		if roads.clearance(point, player.sim.segment) > 3.5:
+		if _beyond(point):
 			# Refine the edge so a slow orbit doesn't jump by a whole step.
 			var lo = float(i - 1) / steps
 			var hi = float(i) / steps
 			for j in 7:
 				var mid = (lo + hi) * 0.5
 				point = start.lerp(end, mid)
-				if roads.clearance(point, player.sim.segment) > 3.5:
+				if _beyond(point):
 					hi = mid
 				else:
 					lo = mid
 			var safe = start.lerp(end, lo)
 			return Vector3(safe.x, eye.y, safe.y)
+	return eye
+
+# Outside the space between the buildings, or through the wall of a tunnel.
+func _beyond(point: Vector2) -> bool:
+	var id: int = roads.segment_at(point, player.sim.segment)
+	if roads.in_tunnel(player.sim.segment) and absf(roads.altitude(point, id) - player.global_position.y) > 3.0: return true # a road over the hill
+	return roads.clearance(point, id) > (.1 if roads.in_tunnel(id) else 3.5)
+
+func _under_vault(eye: Vector3) -> Vector3:
+	var point = Vector2(eye.x,eye.z)
+	if roads.in_tunnel(roads.segment_at(point, player.sim.segment)): eye.y = minf(eye.y, player.sim.ground_at(point)+VAULT)
 	return eye
 
 func photo() -> void:
@@ -223,5 +238,6 @@ func photo() -> void:
 	var ray = Vector3(sin(angle)*cos(elevation),sin(elevation),cos(angle)*cos(elevation))
 	var eye = _clear_eye(center, center + zoom*ray)
 	eye.y = maxf(eye.y,player.sim.ground_at(Vector2(eye.x,eye.z))+.28)
+	eye = _under_vault(eye)
 	fov = 42
 	look_at_from_position(eye,center)
