@@ -1,0 +1,68 @@
+name: Publish
+
+# Puts the Linux packages and the Android APK on the Releases page as a pre-release.
+# The owner starts it, by putting the label "publish" on the pull request or by hand.
+# The version comes from project.godot; an existing release is never changed.
+#
+# The APK is signed with two repository secrets (Settings > Secrets and variables > Actions):
+#   REDLINE_KEYSTORE_BASE64    the keystore, as text from "base64 -w0 redline-release.p12"
+#   REDLINE_KEYSTORE_PASSWORD  its password
+# Without them only the Linux files are published.
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: publish
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'publish'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - uses: ./.github/actions/godot
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends aapt appstream desktop-file-utils libgl1 libgl1-mesa-dri libxcursor1 libxi6 libxinerama1 libxrandr2 rpm xauth xvfb zipalign
+      - name: Linux packages
+        run: |
+          python3 scripts/build-linux.py
+          python3 scripts/check-packages.py --xvfb
+      - name: Android package
+        env:
+          KEYSTORE: ${{ secrets.REDLINE_KEYSTORE_BASE64 }}
+          REDLINE_KEYSTORE_PASSWORD: ${{ secrets.REDLINE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning::No signing key in the repository secrets: the APK is left out."
+            exit 0
+          fi
+          umask 077
+          export REDLINE_KEYSTORE="$RUNNER_TEMP/release.p12"
+          printf %s "$KEYSTORE" | base64 --decode > "$REDLINE_KEYSTORE"
+          trap 'rm -f "$REDLINE_KEYSTORE"' EXIT
+          unset KEYSTORE
+          python3 scripts/build-android.py
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)
+          cd dist
+          rm SHA256SUMS
+          sha256sum redline-* > SHA256SUMS
+          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$COMMIT" --prerelease \
+            --title "REDLINE: Midnight Rush $version (test build)" --notes-file ../docs/release.md redline-* SHA256SUMS

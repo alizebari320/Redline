@@ -2,6 +2,7 @@ extends "res://core/module.gd"
 ## Screen safety and dynamic resolution. A new window mode or size is undone after
 ## 15 seconds unless it is confirmed, so nobody gets stuck with an unreadable picture.
 
+const Platform = preload("res://mobile/platform.gd")
 const HOLD := 15.0
 const KEYS := ["fullscreen", "resolution"]
 const LEAST := 0.5
@@ -40,7 +41,7 @@ func _revert() -> void:
 
 
 func frame(dt: float) -> void:
-	_guard(dt)
+	if not Platform.mobile(): _guard(dt) # a phone has one screen mode
 	_adapt(dt)
 
 
