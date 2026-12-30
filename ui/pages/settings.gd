@@ -65,6 +65,14 @@ const ABOUT := {
 	"colors": "Replaces the red, cyan and gold accents with colors that stay distinct.",
 	"subtitles": "Text for spoken lines from rivals and passengers.",
 	"reduced_motion": "No sliding menus, typing text or pulsing instruments.",
+	"touch_controls": "Automatic shows the driving buttons on phones and tablets and hides them when a gamepad is used.",
+	"touch_steering": "Buttons steer left and right with the thumb. Tilt steers by turning the whole phone.",
+	"tilt_range": "Direct reaches full lock with a small turn of the phone, Gentle needs a large one.",
+	"touch_gas": "Automatic drives by itself, so only braking and steering are left to do.",
+	"touch_size": "Size of all driving buttons. Each one can also be changed in the button editor.",
+	"touch_opacity": "How clearly the driving buttons stand out from the road.",
+	"haptics": "A short buzz for button presses, contact and gear changes.",
+	"battery": "Fewer frames and simpler effects for longer drives. Automatic starts when the battery runs low.",
 	"flashes": "Turn off to replace blinking warnings with steady ones.",
 }
 
