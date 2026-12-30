@@ -26,7 +26,7 @@ var pace := 1.0 # scales cornering and top speed; keep within 0.85..1.1 to stay 
 var lane := 0.0 # metres right of the ideal line
 var swing := 6.0 # how far the line may leave the given path to open up corners
 var speed_limit := INF # m/s
-var nitro := true # may use the bottle
+var nitro := true # allowed to boost on straights
 var wet := 0.0
 var gap := 0.0 # metres to stay behind the target during a chase
 
@@ -374,7 +374,9 @@ func _drive(dt: float, others: Array) -> Dictionary:
 		if not _blocks.is_empty() or _free_left > -90.0 or _free_right < 90.0:
 			var off := _shift if _line.size() < 2 else (sim.pos - _ahead(0.0)).dot(across)
 			var dodge := _dodge(want - off, across)
-			if dodge.is_finite():
+			# Racers can change lanes without braking. In a pursuit keep aiming at
+			# the moving target unless traffic actually forces a slowdown.
+			if not _chasing or is_finite(dodge.y):
 				want = off + dodge.x
 				ideal = minf(ideal, dodge.y)
 	want = clampf(want, -11.0, 11.0)
@@ -427,8 +429,9 @@ func _drive(dt: float, others: Array) -> Dictionary:
 		out.gas = clampf(short * 0.6 + 0.25, 0.0, lerpf(0.88, 1.0, skill))
 		var slide := absf(sim.velocity.dot(right)) / maxf(6.0, mps)
 		out.gas *= 1.0 - 0.7 * smoothstep(0.16, 0.45, slide)
-		out.boost = nitro and not _chasing and skill > 0.25 and short > 9.0 and u > 14.0 \
-			and effort < 0.25 and sim.nitro > (0.05 if sim.boosting else 0.75)
+		# Use boost to build speed on clear straights. Leave room to react at high speed.
+		out.boost = nitro and not _chasing and skill > 0.25 and short > 9.0 and effort < 0.25 \
+			and u > 14.0 and u < 45.0 and (others.is_empty() or _blocks.is_empty())
 	elif short < -0.8:
 		out.brake = clampf(-short * 0.28, 0.0, 1.0)
 		if u < 1.0:
@@ -458,7 +461,7 @@ func _look_around(others: Array, course: Vector2, across: Vector2, u: float) -> 
 
 
 ## Sideways move (x) and speed (y) that clear the cars around, starting from the
-## move the course asks for. INF leaves the plan as it is.
+## move the course asks for. An infinite speed leaves the planned speed alone.
 func _dodge(wish: float, across: Vector2) -> Vector2:
 	var left := maxf(_free_left, -_room(sim.pos, -across))
 	var right := minf(_free_right, _room(sim.pos, across))

@@ -175,19 +175,25 @@ def play(phone):
 
     if not phone.row("free", "drive", "a tap starts free drive"):
         return
-    state = phone.until(lambda now: now["spots"], 10)
+    state = phone.until(lambda now: "map" in now["spots"] and "repair" in now["spots"], 10)
     if not phone.check(state is not None, "touch controls are on the screen"):
         return
     phone.picture("drive")
     spots = state["spots"]
-    for name in ("throttle", "brake", "steer_left", "steer_right", "handbrake", "nitro", "camera", "look_back", "pause", "reset"):
+    for name in ("throttle", "brake", "steer_left", "steer_right", "handbrake", "nitro", "camera", "look_back", "pause", "reset", "repair"):
         phone.check(name in spots, f"button {name}")
+    phone.tap(spots["map"])
+    if not phone.check(phone.until(lambda now: now["state"] == "map", 10) is not None, "tap the minimap"):
+        return
+    phone.picture("map")
+    if not phone.row("close_map", "drive", "X closes the map"):
+        return
     begin = phone.fresh()
     phone.down(0, spots["throttle"])
     phone.check(phone.until(lambda now: now["speed"] > 35, 12) is not None, "gas")
     phone.down(1, spots["steer_right"])
     phone.down(2, spots["nitro"])
-    turned = phone.until(lambda now: abs(now["yaw"] - begin["yaw"]) > 0.12 and now["nitro"] < 0.97, 12)
+    turned = phone.until(lambda now: abs(now["yaw"] - begin["yaw"]) > 0.12 and now["boosting"] and now["nitro"] == 1.0, 12)
     phone.picture("three-fingers")
     phone.check(turned is not None, "gas, steering and nitro with three fingers at once")
     for finger in (2, 1, 0):
@@ -197,6 +203,9 @@ def play(phone):
     still = phone.fresh()
     phone.check(phone.until(lambda now: abs(now["x"] - still["x"]) + abs(now["z"] - still["z"]) > 2, 12) is not None, "reverse")
     phone.up(0)
+    phone.tap(spots["repair"])
+    repaired = phone.fresh()
+    phone.check(repaired and repaired["state"] == "drive" and repaired["damage"] == 0, "repair keeps the car in drive")
     view = phone.fresh()["camera"]
     phone.tap(spots["camera"])
     phone.check(phone.until(lambda now: now["camera"] != view, 8) is not None, "camera button")

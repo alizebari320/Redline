@@ -64,6 +64,13 @@ func _bindings(t) -> void:
 	var loaded: Dictionary = JSON.parse_string(JSON.stringify(custom))
 	Actions.install(loaded)
 	t._check(Actions.pressed(press(KEY_T)) == "map", "bindings survive a save")
+	var legacy := {"map": {"key": float(KEY_G)}, "horn": {"key": float(KEY_T)}}
+	Actions.install(legacy)
+	t._check(Actions.pressed(press(KEY_G)) == "map" and Actions.pressed(press(KEY_T)) == "horn", "old controls keep their keys when G was taken")
+	t._check(Actions.pressed(press(Actions.keys("repair", legacy)[0])) == "repair", "Repair gets a free key on an old profile")
+	Actions.rebind("repair", press(KEY_G), legacy)
+	Actions.install(legacy)
+	t._check(Actions.pressed(press(KEY_G)) == "repair" and Actions.pressed(press(Actions.keys("map", legacy)[0])) == "map", "Repair can swap keys normally")
 	Actions.install()
 
 
@@ -124,6 +131,11 @@ func _game(t) -> void:
 	game._update_hud()
 	t._check(probe.calls.get("reset", 0) == 1 and probe.calls.get("step", 0) > 5 and probe.calls.get("frame", 0) > 0 and probe.calls.has("state"), "modules get their hooks")
 	t._check(game.hud._state.get("probe") == true, "modules add HUD data")
+	game.player.sim.damage = 0.65
+	game.player.sim.tires[0] = 0.0
+	var here: Vector2 = game.player.pos
+	game._input(press(KEY_G))
+	t._check(game.game_state == "drive" and game.player.pos == here and game.player.damage == 0 and game.player.sim.tires[0] == 1.0, "G repairs in place without interrupting the drive")
 	game._input(press(KEY_B))
 	t._check(probe.calls.get("horn") == 1, "unhandled actions reach modules")
 	game.change_setting("units", 1)

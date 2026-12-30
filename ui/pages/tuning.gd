@@ -4,7 +4,7 @@ extends "res://ui/pages/stage.gd"
 
 const PART_TITLES := {"engine": "Engine", "turbo": "Turbo", "tires": "Tyres", "brakes": "Brakes", "suspension": "Suspension", "weight": "Weight reduction", "nitro": "Nitrous system"}
 const PART_HELP := {"engine": "More torque at every speed", "turbo": "More torque, shaped by the induction below", "tires": "Grip for corners, braking and launches", "brakes": "Shorter stops",
-	"suspension": "Grip and quicker answers to the wheel", "weight": "Helps everything", "nitro": "A stronger push and a larger bottle"}
+	"suspension": "Grip and quicker answers to the wheel", "weight": "Helps everything", "nitro": "More power while boosting"}
 const VARIANTS := {"induction": ["Induction", Tuning.INDUCTION], "compound": ["Tyre compound", Tuning.COMPOUNDS], "swap": ["Engine swap", Tuning.SWAPS]}
 
 var sheet_open := false # set-up instead of parts
@@ -21,7 +21,7 @@ var _dirty := false
 
 func _init() -> void:
 	title = "WORKSHOP"
-	hints = [["Q / E", "LB RB", "Parts or set-up", ""], ["LEFT / RIGHT", "D-PAD", "Adjust", ""], ["ENTER", "A", "Buy or fit", "choose"], TURN, REV, ["ESC", "B", "Back", "back"]]
+	hints = [["Q / E", "LB RB", "Parts or set-up", ""], ["LEFT / RIGHT", "D-PAD", "Adjust", ""], ["ENTER", "A", "Fit", "choose"], TURN, REV, ["ESC", "B", "Back", "back"]]
 
 
 func opened() -> void:
@@ -34,7 +34,7 @@ func opened() -> void:
 
 
 func closed() -> void:
-	# Sliders are free, so they are saved once on the way out.
+	# Save repeated slider adjustments once on the way out.
 	if _dirty: game._save()
 	_dirty = false
 
@@ -75,16 +75,14 @@ func build() -> void:
 
 
 func value(key: String) -> String:
-	var p = game.profile
 	if PART_TITLES.has(key):
 		var stage: int = car()[key]
-		return "MAX" if stage >= 3 else "Stage %d  /  %s" % [stage + 1, p.money(p.price(game.garage_id, key))]
+		return "MAX" if stage >= ui.P.PARTS[key] else "Fit stage %d" % (stage + 1)
 	if key.begins_with("kit_"):
-		var kind := key.trim_prefix("kit_")
-		var stage: int = sheet()["diff_kit" if kind == "diff" else kind]
-		var price := Tuning.part_price(kind, stage)
-		if price == 0: return "MAX"
-		return "Stage %d  /  %s" % [stage + 1, p.money(price)] if Tuning.PARTS[kind].prices.size() > 1 else p.money(price)
+		var part: Dictionary = Tuning.PARTS[key.trim_prefix("kit_")]
+		var stage: int = sheet()[part.field]
+		if part.stages == 1: return "Fitted" if stage > 0 else "Fit"
+		return "MAX" if stage >= part.stages else "Fit stage %d" % (stage + 1)
 	if VARIANTS.has(key):
 		var option: Dictionary = VARIANTS[key][1][pick[key]]
 		return option.title
@@ -100,16 +98,11 @@ func activate(key: String, direction: int) -> bool:
 	var id: int = game.garage_id
 	var known: bool = PART_TITLES.has(key) or VARIANTS.has(key) or key.begins_with("kit_") or key.begins_with("set_") or key in ["preset", "undo", "reset"]
 	if not known: return link(key)
-	if not car().owned:
-		reject("Buy this car first")
-		return true
 	if PART_TITLES.has(key):
-		if car()[key] >= 3: reject("Fully upgraded")
-		elif game.profile.credits < game.profile.price(id, key): reject("Insufficient credits")
-		else: ask("Fit %s stage %d?" % [PART_TITLES[key].to_lower(), car()[key] + 1], game.profile.price(id, key), func():
-			if game.profile.tune(id, key): _bought(PART_TITLES[key] + " fitted"))
+		if game.profile.tune(id, key): _fitted(PART_TITLES[key] + " fitted")
+		else: reject("Fully upgraded")
 	elif key.begins_with("kit_"):
-		_purchase(key.trim_prefix("kit_"), 0)
+		_fit(key.trim_prefix("kit_"), 0)
 	elif VARIANTS.has(key):
 		var options: Array = VARIANTS[key][1]
 		var next: int = posmod(pick[key] + direction, options.size())
@@ -135,7 +128,7 @@ func previews(key: String) -> bool: return PART_TITLES.has(key) or key.begins_wi
 
 func choose(key: String) -> bool:
 	if not VARIANTS.has(key): return false
-	_purchase(key, pick[key])
+	_fit(key, pick[key])
 	return true
 
 
@@ -150,49 +143,42 @@ func tab(_step: int) -> bool:
 	return true
 
 
-## ENTER on a variant buys or fits it; the arrows only choose.
+## ENTER fits a variant. The arrows only preview it.
 func input(event: InputEvent) -> bool:
 	var code := 0
 	if event is InputEventKey and event.pressed and not event.echo: code = event.keycode
 	elif event is InputEventJoypadButton and event.pressed:
 		code = {JOY_BUTTON_A: KEY_ENTER}.get(event.button_index, 0)
 	var key: String = ui.panel[ui.focus].key if ui.focus < ui.panel.size() else ""
-	if code in [KEY_ENTER, KEY_KP_ENTER] and VARIANTS.has(key):
-		_purchase(key, pick[key])
+	if code in [KEY_ENTER, KEY_KP_ENTER] and choose(key):
 		ui._refresh_page()
 		return true
 	return super(event)
 
 
-func _purchase(kind: String, index: int) -> void:
-	if not car().owned: return reject("Buy this car first")
-	var price := Tuning.part_price(kind, sheet()["diff_kit" if kind == "diff" else kind]) if Tuning.PARTS.has(kind) \
-		else (0 if Tuning.has_part(car(), kind, index) else int(VARIANTS[kind][1][index].price))
-	if price > game.profile.credits: return reject("Insufficient credits")
-	var name: String = Tuning.PARTS[kind].title if Tuning.PARTS.has(kind) else VARIANTS[kind][1][index].title
-	ask("Fit the %s?" % name.to_lower(), price, func():
-		var problem := Tuning.buy(game.profile, game.garage_id, kind, index)
-		if problem.is_empty(): _bought("Fitted")
-		else: reject(problem))
+func _fit(kind: String, index: int) -> void:
+	var problem := Tuning.fit(game.profile, game.garage_id, kind, index)
+	if problem.is_empty(): _fitted("Fitted")
+	else: reject(problem)
 
 
-func _bought(text: String) -> void:
+func _fitted(text: String) -> void:
 	_reset_picks()
-	game.effects.cue("cash")
 	game.toast(game.profile.warning if not game.profile.warning.is_empty() else text)
 	room().refresh()
 
 
-## The car with the selected row bought or fitted, or {} when nothing would change.
+## The car with the selected row fitted, or {} when nothing would change.
 func _candidate(key: String) -> Dictionary:
 	var next: Dictionary = car().duplicate(true)
 	if PART_TITLES.has(key):
-		if next[key] >= 3: return {}
+		if next[key] >= ui.P.PARTS[key]: return {}
 		next[key] += 1
 	elif key.begins_with("kit_"):
-		var field := "diff_kit" if key == "kit_diff" else key.trim_prefix("kit_")
-		if sheet()[field] >= Tuning.PARTS[key.trim_prefix("kit_")].prices.size(): return {}
-		next.tuning[field] = sheet()[field] + 1
+		var part: Dictionary = Tuning.PARTS[key.trim_prefix("kit_")]
+		var stage: int = sheet()[part.field]
+		if stage >= part.stages: return {}
+		next.tuning[part.field] = stage + 1
 	elif VARIANTS.has(key):
 		if sheet()[key] == pick[key]: return {}
 		next.tuning[key] = pick[key]
@@ -234,6 +220,6 @@ func _help(key: String) -> String:
 	if key.begins_with("set_"): return Tuning.SLIDERS[key.trim_prefix("set_")][7]
 	if VARIANTS.has(key):
 		var option: Dictionary = VARIANTS[key][1][pick[key]]
-		var price: String = "fitted" if sheet()[key] == pick[key] else "owned" + (", ENTER to fit" if not ui.touch else "") if Tuning.has_part(car(), key, pick[key]) else game.profile.money(option.price) + (", ENTER to buy" if not ui.touch else "")
-		return option.get("about", option.title) + "    /    " + price
+		var status := "Fitted" if sheet()[key] == pick[key] else "Preview"
+		return option.get("about", option.title) + "    /    " + status
 	return ""

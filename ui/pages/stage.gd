@@ -4,7 +4,6 @@ extends "res://ui/car_page.gd"
 
 const Dress = preload("res://vehicles/customization.gd")
 const Tuning = preload("res://vehicles/tuning.gd")
-const Trade = preload("res://vehicles/dealership.gd")
 const TURN := ["DRAG", "RS", "Turn", ""]
 const MOOD := ["Y", "Y", "Lighting", "extra_Y"]
 const LEFT := 70
@@ -32,16 +31,6 @@ func row(key: String, text: String, y: int, adjustable: bool = false, height: in
 	var out: Dictionary = ui._add(key, text, y, height, WIDE if column == 0 else 234, adjustable)
 	if column == 2: out.rect.position.x = LEFT + 243
 	return out
-
-
-## Ask before spending. Free changes are made at once.
-func ask(title_text: String, price: int, action: Callable) -> void:
-	if price <= 0:
-		action.call()
-		return
-	ui.confirm(title_text, "%s of your %s." % [game.profile.money(price), game.profile.money(game.profile.credits)], "Pay", func():
-		action.call()
-		ui._refresh_page())
 
 
 func extra(button: String) -> void:

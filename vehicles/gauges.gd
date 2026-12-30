@@ -129,7 +129,7 @@ func _wide_panel() -> void:
 	_gear(Vector2(256, 212), 46)
 	_level(Rect2(28, 60, 74, 10), "FUEL", state.fuel, WARN if state.low_fuel else BLUE)
 	_level(Rect2(28, 100, 74, 10), "TEMP", state.temp, OK if state.temp < 0.75 else WARN)
-	_level(Rect2(410, 60, 74, 10), "NITRO", state.nitro, look.accent)
+	_nitro(Vector2(410, 60))
 	_text(Vector2(447, 112), "%.1f g" % state.g, 26, look.ink, 1)
 
 
@@ -141,9 +141,14 @@ func _gear(at: Vector2, height: int) -> void:
 
 func _small(at: Vector2, width: float) -> void:
 	_level(Rect2(at.x, at.y + 12, width, 8), "FUEL", state.fuel, WARN if state.low_fuel else BLUE)
-	_level(Rect2(at.x, at.y + 36, width, 8), "NITRO", state.nitro, look.accent)
+	_nitro(at + Vector2(0, 36))
 	if at.y < 150.0 and state.temp >= 0.0:
 		_level(Rect2(at.x, at.y + 60, width, 8), "TEMP", state.temp, OK if state.temp < 0.75 else WARN)
+
+
+func _nitro(at: Vector2) -> void:
+	_text(at - Vector2(0, 3), "NITRO", 13, look.ink, 0, _wide)
+	_text(at + Vector2(0, 9), "ACTIVE" if state.boosting else "UNLIMITED", 15, OK if state.boosting else look.accent)
 
 
 func _level(box: Rect2, label: String, share: float, tint: Color) -> void:

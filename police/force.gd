@@ -37,8 +37,6 @@ var player_seen := false
 var hidden := false
 var last_known := Vector2.INF
 var pursuit_time := 0.0
-var fine := 0 # of the latest arrest
-var bounty := 0 # of the latest escape
 var helicopter := Helicopter.new()
 var blocks: Array[Roadblock] = []
 var hideouts := Hideouts.new()
@@ -354,8 +352,7 @@ func _pursuit(dt: float) -> void:
 	_pinned = maxf(0.0, _pinned + dt * (1.0 if pinned else -2.0))
 	if capture_progress >= 1.0:
 		busted = true
-		fine = level.fine
-		reported.emit("busted", {"heat": heat, "fine": fine, "time": pursuit_time})
+		reported.emit("busted", {"heat": heat, "time": pursuit_time})
 		return
 	# Escape: out of everyone's sight for long enough. Leaving the search zone or
 	# sitting in a covered bay is quicker than circling the block.
@@ -368,8 +365,7 @@ func _pursuit(dt: float) -> void:
 		escape_progress = maxf(0.0, escape_progress - dt / 3.0)
 	if escape_progress >= 1.0:
 		escaped = true
-		bounty = level.bounty + mini(int(pursuit_time) * 8, level.bounty >> 1)
-		reported.emit("escaped", {"heat": heat, "bounty": bounty, "time": pursuit_time, "hidden": hidden})
+		reported.emit("escaped", {"heat": heat, "time": pursuit_time, "hidden": hidden})
 		return
 	if player_seen and nearest < 85.0:
 		_pressure += dt
@@ -455,7 +451,7 @@ func _can_see(unit: Unit) -> bool:
 	return d < reach and streets.visible(eye, _player.pos)
 
 
-## Heat 1 begins as a traffic stop: stopping costs a ticket, driving on a pursuit.
+## Heat 1 begins as a traffic stop: pull over for a warning or risk a pursuit.
 func _pull_over(dt: float) -> bool:
 	var closest := INF
 	for unit in units:
@@ -463,11 +459,9 @@ func _pull_over(dt: float) -> bool:
 	if _player.speed < 6.0 and closest < 26.0:
 		_halted += dt
 		if _halted > 2.4:
-			fine = Units.HEAT[1].fine >> 1
-			var detail := {"fine": fine}
 			_stand_down()
 			_grace = 14.0
-			reported.emit("ticket", detail)
+			reported.emit("ticket", {})
 			return true
 	else:
 		_halted = 0.0

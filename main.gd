@@ -60,6 +60,7 @@ var headlights = SpotLight3D.new()
 var brake_light = OmniLight3D.new()
 var device = -1
 var using_pad = false
+var _pointer_time := 0.0
 var last_warning = 0.0
 var modules: Dictionary = {}
 var _modes: Dictionary = {}
@@ -261,6 +262,7 @@ func _screen(state: String, focus: int = 0) -> void:
 	interface.show_screen(state,focus)
 	effects.pause_effects(not driving)
 	Blackbox.mark("drive: started" if driving else state)
+	_pointer_time = 0.0
 	if not Platform.mobile(): Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if driving else Input.MOUSE_MODE_VISIBLE
 	for module in modules.values(): module.state_changed(state)
 	if OS.is_stdout_verbose(): print("REDLINE state: ",state)
@@ -344,7 +346,6 @@ func start_mode(next: String, contract: bool = false) -> void:
 	last_warning = 0
 	_prepare_car(profile.active)
 	player.damage = 0
-	player.nitro = 1.0
 	activity = _runner(mode)
 	if activity:
 		activity.start(mode)
@@ -386,10 +387,10 @@ func toast(text: String, seconds: float = 2.1) -> void:
 	message = text
 	message_time = seconds
 
-func _finish(won: bool, payout: int, detail: String, seconds: float) -> void:
+func _finish(won: bool, detail: String, seconds: float) -> void:
 	var record = won and seconds > 0 and seconds < profile.best.get(mode, INF)
-	var bonus = profile.award(mode,won,payout,seconds,career_mode)
-	result = {"won":won,"payout":payout,"bonus":bonus,"detail":detail,"time":seconds,"record":record}
+	var advanced = profile.award(mode,won,seconds,career_mode)
+	result = {"won":won,"advanced":advanced,"detail":detail,"time":seconds,"record":record}
 	message_time = 0.0
 	_screen("result")
 	if not profile.warning.is_empty(): toast(profile.warning, 5)
@@ -415,21 +416,10 @@ func garage_action(key: String, direction: int) -> void:
 		module("showroom").show_car(posmod(garage_id+direction,Profile.NAMES.size()))
 		message_time = 0.0
 		return
-	if key == "buy":
-		var owned = choice.owned
-		var crowded: String = "" if owned else module("showroom").crowded()
-		if not crowded.is_empty():
-			toast(crowded)
-			return
-		if not profile.buy_or_select(garage_id):
-			toast("Earn more credits in Events or Career")
-			return
-		effects.cue("select" if owned else "cash")
+	if key == "equip":
+		if not profile.select_car(garage_id): return
 		toast(Profile.NAMES[garage_id]+" equipped")
 		if not profile.warning.is_empty(): toast(profile.warning,5)
-		return
-	if not choice.owned:
-		toast("Buy this car to customize it")
 		return
 	if key in ["paint","wheel"]: choice.custom.erase(key) # the swatch replaces a custom job
 	match key:
@@ -438,10 +428,9 @@ func garage_action(key: String, direction: int) -> void:
 		"wing": choice.wing = not choice.wing
 		"engine", "tires", "nitro", "brakes", "suspension", "weight", "turbo":
 			if profile.tune(garage_id,key):
-				effects.cue("cash")
 				toast(key.capitalize()+" upgraded to stage "+str(choice[key]))
 				if not profile.warning.is_empty(): toast(profile.warning,5)
-			else: toast("Fully upgraded" if choice[key]==3 else "Insufficient credits")
+			else: toast("Fully upgraded")
 			return
 	_model(garage_id)
 	_save()
@@ -463,7 +452,7 @@ func command(key: String, direction: int = 1) -> void:
 		_opened_from.append(game_state)
 		_screen(key.substr(5))
 		return
-	if game_state == "garage" and (key in ["car","buy","wheel","paint","wing"] or key in Profile.PARTS):
+	if game_state == "garage" and (key in ["car","equip","wheel","paint","wing"] or key in Profile.PARTS):
 		garage_action(key,direction)
 		return
 	if key == "free" or Registry.TABLE.has(key):
@@ -491,7 +480,8 @@ func command(key: String, direction: int = 1) -> void:
 			last_page = game_state
 			_screen(key)
 		"map":
-			if game_state == "drive": resumed_state = "drive"
+			if game_state == "map": return
+			if game_state in ["drive","countdown"]: resumed_state = game_state
 			last_page = game_state
 			_screen("map")
 		"photo":
@@ -612,12 +602,22 @@ func _input(event: InputEvent) -> void:
 	if game_state not in ["drive","countdown"]:
 		interface.handle(event)
 		return
+	if event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION:
+		if event is InputEventMouseMotion and not Platform.mobile():
+			if _pointer_time <= 0.0: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			_pointer_time = 2.5
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			# Godot supplies viewport coordinates; the HUD hit test uses window pixels.
+			if hud.minimap_contains(get_viewport().get_final_transform() * event.position): command("map")
+		return
 	var action = Actions.pressed(event)
 	# B has always paused as well as Start, unless the player gave it another job.
 	if action.is_empty() and code == KEY_ESCAPE: action = "pause"
 	match action:
 		"": return
 		"pause": pause_drive()
+		"map": command("map")
+		"repair": module("condition").action(action)
 		"camera":
 			change_setting("camera",1)
 			toast(Camera.VIEWS[profile.settings.camera]+" camera")
@@ -628,7 +628,6 @@ func _input(event: InputEvent) -> void:
 			if game_state != "drive": return
 			match action:
 				"reset": _reset_position()
-				"map": command("map")
 				"photo": command("photo")
 				"hud":
 					hud_enabled = not hud_enabled
@@ -666,15 +665,11 @@ func _physics_process(dt: float) -> void:
 		if elapsed > last_warning:
 			effects.cue("crash")
 			last_warning = elapsed+.45
-	var previous_segment = floori(profile.distance/500.0)
 	profile.distance += minf(5.0,driven)
 	profile.max_speed = maxf(profile.max_speed,player.speed)
-	if previous_segment != floori(profile.distance/500.0):
-		profile.credits += 400
-		toast("+400 CR   /   500 m driven")
 	if activity:
 		if activity.finished:
-			_finish(activity.won,activity.reward,activity.result_text,activity.clock)
+			_finish(activity.won,activity.result_text,activity.clock)
 			return
 	else:
 		if nav.step(dt,player.pos):
@@ -684,19 +679,17 @@ func _physics_process(dt: float) -> void:
 		if traffic.escaped or traffic.busted:
 			var escaped: bool = traffic.escaped
 			if mode == "pursuit":
-				_finish(escaped,Registry.TABLE.pursuit.payout if escaped else 0,"Pursuit escaped" if escaped else "Caught by patrol",elapsed)
+				_finish(escaped,"Pursuit escaped" if escaped else "Caught by patrol",elapsed)
 				return
 			traffic.clear_pursuit()
 			if escaped:
-				profile.credits += traffic.police.bounty
-				toast("Escaped   /   +"+Profile.money(traffic.police.bounty))
+				toast("Escaped the patrol")
 			else:
 				player.teleport(SPAWN,0.0)
 				traffic.reset()
 				nav.refresh(player.pos)
 				camera.snap()
-				profile.credits = maxi(0,profile.credits-traffic.police.fine)
-				toast("Busted   /   -"+Profile.money(traffic.police.fine)+"   /   Released at the harbor",3.2)
+				toast("Busted   /   Released at the harbor",3.2)
 	save_in -= dt
 	if save_in <= 0: _save()
 
@@ -712,7 +705,7 @@ func _update_hud() -> void:
 		"heat":traffic.heat,"escape_progress":traffic.escape_progress,"capture_progress":traffic.capture_progress,"cops":traffic.cop_positions,
 		"traffic":traffic.traffic_positions if not racing else PackedVector2Array(),"rivals":activity.rivals if racing else PackedVector2Array(),
 		"route":activity.route if racing else nav.route,"target":activity.target if racing else nav.target,
-		"credits":profile.credits,"countdown":countdown,"message":message if message_time>0 else "",
+		"countdown":countdown,"message":message if message_time>0 else "",
 		"rank":activity.rank if racing else 0,"total":activity.total if racing else 0,
 		"gamepad":using_pad,"fps":int(Engine.get_frames_per_second()) if profile.settings.fps else 0,
 		"fuel":player.sim.fuel if player.sim.fuel_on else -1.0,"gearbox":player.sim.gearbox,"limiter":player.sim.limiter,
@@ -739,6 +732,9 @@ func _process(dt: float) -> void:
 	if game_state in ["menu","garage","events","career"] or (game_state in ["settings","controls"] and last_page == "menu"):
 		camera.showroom(dt,interface if game_state == "garage" else null)
 	elif game_state in ["drive","countdown"]:
+		if _pointer_time > 0.0:
+			_pointer_time -= dt
+			if _pointer_time <= 0.0: Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 		camera.drive(dt,profile.settings.camera,Input.is_action_pressed("look_back"),profile.settings.shake==1)
 		if game_state == "drive":
 			effects.step(minf(dt,.05),climate.wet,1.0 if profile.settings.sound else 0.0)

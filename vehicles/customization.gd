@@ -1,7 +1,6 @@
 extends RefCounted
-## What a player can change about the look of a car, what it costs, and how it
-## reaches the model. Choices live in profile.cars[i].custom as plain JSON values;
-## nothing read from there is trusted: clean() repairs or drops it.
+## Choices live in profile.cars[i].custom as plain JSON values. clean() repairs
+## or drops invalid choices before they reach the model.
 ##
 ## Paint, finishes, vinyls, rims, tint and lamps are shader uniforms. Bolt-on parts
 ## are one extra mesh per car, rebuilt only when a part changes.
@@ -17,37 +16,35 @@ const Tuning = preload("res://vehicles/tuning.gd")
 const PLATE_LENGTH := 8
 const SECTIONS := ["Paint", "Wheels", "Body", "Details"]
 
-## key: section, label, kind, then what the kind needs.
-##   list    [[name, price], ...]; index 0 is the factory state
-##   colour  price; an empty string is the factory colour
-##   text, number   price
+## Key: section, label, kind, then list choices in save order.
+## Index 0 is the factory part. An empty string is the factory colour.
 const OPTIONS := {
-	"paint": ["Paint", "Paint", "colour", 450],
-	"finish": ["Paint", "Finish", "list", [["Factory metallic", 0], ["Gloss", 600], ["Pearl", 1500], ["Satin", 900], ["Matte", 1100], ["Chrome", 3800], ["Carbon", 2900]]],
-	"pearl": ["Paint", "Pearl shift", "colour", 300],
-	"paint2": ["Paint", "Second colour", "colour", 350],
-	"vinyl": ["Paint", "Vinyl", "list", [["None", 0], ["Twin stripes", 500], ["Offset stripe", 500], ["Sash", 600], ["Two-tone", 700], ["Spear", 600],
-		["Hex fade", 1200], ["Camouflage", 1100], ["Slashes", 1000], ["Checkered tail", 900], ["Contour lines", 1200], ["Colour fade", 1300]]],
-	"vinyl_paint": ["Paint", "Vinyl colour", "colour", 200],
-	"number": ["Paint", "Race number", "number", 250],
+	"paint": ["Paint", "Paint", "colour"],
+	"finish": ["Paint", "Finish", "list", ["Factory metallic", "Gloss", "Pearl", "Satin", "Matte", "Chrome", "Carbon"]],
+	"pearl": ["Paint", "Pearl shift", "colour"],
+	"paint2": ["Paint", "Second colour", "colour"],
+	"vinyl": ["Paint", "Vinyl", "list", ["None", "Twin stripes", "Offset stripe", "Sash", "Two-tone", "Spear",
+		"Hex fade", "Camouflage", "Slashes", "Checkered tail", "Contour lines", "Colour fade"]],
+	"vinyl_paint": ["Paint", "Vinyl colour", "colour"],
+	"number": ["Paint", "Race number", "number"],
 	"wheel": ["Wheels", "Design", "list", []], # filled from wheels.gd
-	"wheel_size": ["Wheels", "Rim size", "list", [["Factory", 0], ["Small", 300], ["Medium", 500], ["Large", 900], ["Extra large", 1400]]],
-	"tyre": ["Wheels", "Tyres", "list", [["Factory", 0], ["Street", 300], ["Semi-slick", 600], ["All-terrain", 700], ["Whitewall", 500]]],
-	"wheel_paint": ["Wheels", "Rim colour", "colour", 300],
-	"caliper_paint": ["Wheels", "Calipers", "colour", 250],
-	"wide": ["Body", "Wide body", "list", [["Factory", 0], ["Moulded arches", 2600], ["Riveted arches", 2200]]],
-	"front": ["Body", "Front bumper", "list", [["Factory", 0], ["Street lip", 700], ["Track splitter", 1600], ["Rally bar", 1200]]],
-	"rear": ["Body", "Rear bumper", "list", [["Factory", 0], ["Street valance", 700], ["Track diffuser", 1500], ["Steel guard", 1100]]],
-	"skirts": ["Body", "Side skirts", "list", [["Factory", 0], ["Blades", 600], ["Winglets", 1100], ["Rock sliders", 900]]],
-	"bonnet": ["Body", "Bonnet", "list", [["Factory", 0], ["Twin vents", 700], ["Ram scoop", 950], ["Raised cowl", 900], ["Louvres", 1000]]],
-	"roof": ["Body", "Roof", "list", [["Factory", 0], ["Carbon panel", 1400], ["Roof scoop", 800], ["Rack and box", 650], ["Light bar", 750]]],
-	"spoiler": ["Body", "Spoiler", "list", [["Factory", 0], ["Ducktail", 700], ["Street wing", 1100], ["Race wing", 1900], ["Swan neck", 2600]]],
-	"exhaust": ["Body", "Exhaust", "list", [["Factory", 0], ["Twin round", 600], ["Quad", 900], ["Centre exit", 950], ["Titanium", 1500]]],
-	"tint": ["Details", "Window tint", "list", [["Factory", 0], ["Light smoke", 200], ["Dark smoke", 350], ["Limousine", 500], ["Blue mirror", 700], ["Gold mirror", 700]]],
-	"glow": ["Details", "Underglow", "colour", 800],
-	"lamp": ["Details", "Headlights", "list", [["Factory", 0], ["Warm halogen", 150], ["Pure white", 250], ["Ice blue", 350], ["Endurance yellow", 350], ["Violet", 450]]],
-	"trim": ["Details", "Interior", "list", [["Factory", 0], ["Charcoal", 400], ["Tan leather", 900], ["Oxblood", 900], ["Ivory", 1100], ["Midnight blue", 900], ["Racing green", 900], ["Signal orange", 700]]],
-	"plate": ["Details", "Number plate", "text", 150],
+	"wheel_size": ["Wheels", "Rim size", "list", ["Factory", "Small", "Medium", "Large", "Extra large"]],
+	"tyre": ["Wheels", "Tyres", "list", ["Factory", "Street", "Semi-slick", "All-terrain", "Whitewall"]],
+	"wheel_paint": ["Wheels", "Rim colour", "colour"],
+	"caliper_paint": ["Wheels", "Calipers", "colour"],
+	"wide": ["Body", "Wide body", "list", ["Factory", "Moulded arches", "Riveted arches"]],
+	"front": ["Body", "Front bumper", "list", ["Factory", "Street lip", "Track splitter", "Rally bar"]],
+	"rear": ["Body", "Rear bumper", "list", ["Factory", "Street valance", "Track diffuser", "Steel guard"]],
+	"skirts": ["Body", "Side skirts", "list", ["Factory", "Blades", "Winglets", "Rock sliders"]],
+	"bonnet": ["Body", "Bonnet", "list", ["Factory", "Twin vents", "Ram scoop", "Raised cowl", "Louvres"]],
+	"roof": ["Body", "Roof", "list", ["Factory", "Carbon panel", "Roof scoop", "Rack and box", "Light bar"]],
+	"spoiler": ["Body", "Spoiler", "list", ["Factory", "Ducktail", "Street wing", "Race wing", "Swan neck"]],
+	"exhaust": ["Body", "Exhaust", "list", ["Factory", "Twin round", "Quad", "Centre exit", "Titanium"]],
+	"tint": ["Details", "Window tint", "list", ["Factory", "Light smoke", "Dark smoke", "Limousine", "Blue mirror", "Gold mirror"]],
+	"glow": ["Details", "Underglow", "colour"],
+	"lamp": ["Details", "Headlights", "list", ["Factory", "Warm halogen", "Pure white", "Ice blue", "Endurance yellow", "Violet"]],
+	"trim": ["Details", "Interior", "list", ["Factory", "Charcoal", "Tan leather", "Oxblood", "Ivory", "Midnight blue", "Racing green", "Signal orange"]],
+	"plate": ["Details", "Number plate", "text"],
 }
 const FINISHES := [Paint.METALLIC, Paint.GLOSS, Paint.PEARL, Paint.SATIN, Paint.MATTE, Paint.CHROME, Paint.CARBON]
 const FILMS := [Color(1, 1, 1, 0), Color(0.75, 0.78, 0.84, 0.35), Color(0.45, 0.48, 0.54, 0.65), Color(0.16, 0.17, 0.20, 0.94), Color(0.55, 0.95, 1.7, 0.70), Color(1.75, 1.25, 0.55, 0.70)]
@@ -62,8 +59,8 @@ static var _glow: Shader
 
 static func list_of(key: String) -> Array:
 	if key != "wheel": return OPTIONS[key][3]
-	var out := [["Factory", 0]]
-	for i in Wheels.DESIGNS.size(): out.append([Wheels.DESIGNS[i].name, 500 + 150 * i])
+	var out := ["Factory"]
+	for design in Wheels.DESIGNS: out.append(design.name)
 	return out
 
 
@@ -119,74 +116,34 @@ static func clean(id: int, raw: Variant) -> Dictionary:
 	return out
 
 
-static func price_of(key: String, value: Variant) -> int:
-	if key == "wheel" or OPTIONS[key][2] == "list": return list_of(key)[value][1]
-	if value is String and value.is_empty() or value is int and value < 0: return 0
-	return OPTIONS[key][3]
-
-
-## Parts stay with the car: fitting one again costs nothing. Paint is a job, not a part.
-static func has_part(car: Dictionary, key: String, value: Variant) -> bool:
-	if price_of(key, value) == 0: return true
-	return OPTIONS[key][2] == "list" and "%s%d" % [key, value] in _shelf(car)
-
-static func _shelf(car: Dictionary) -> Array:
-	var shelf: Variant = car.get("custom", {}).get("shelf")
-	return shelf.filter(func(entry): return entry is String and entry.length() < 20).slice(0, 160) if shelf is Array else []
-
-
-## What a draft would change: [{key, label, text, price}].
+## What a draft would change: [{key, label, text}].
 static func changes(id: int, car: Dictionary, draft: Dictionary) -> Array:
 	var now := clean(id, car.custom)
 	var next := clean(id, draft)
 	var out := []
 	for key: String in OPTIONS:
 		if now[key] == next[key]: continue
-		out.append({"key": key, "label": OPTIONS[key][1], "text": text(key, next[key]), "price": 0 if has_part(car, key, next[key]) else price_of(key, next[key])})
+		out.append({"key": key, "label": OPTIONS[key][1], "text": text(key, next[key])})
 	return out
 
-static func total(list: Array) -> int:
-	return list.reduce(func(sum, item): return sum + item.price, 0)
 
-
-## Pay for a draft and fit it. Returns "" or the reason it was refused.
-static func buy(profile, id: int, draft: Dictionary) -> String:
-	if id < 0 or id >= profile.cars.size() or not profile.cars[id].owned: return "Buy this car first"
+## Keep only non-factory options in the save, including race number zero.
+static func fit(profile, id: int, draft: Dictionary) -> String:
+	if id < 0 or id >= profile.cars.size(): return "Unknown car"
 	var car: Dictionary = profile.cars[id]
-	var list := changes(id, car, draft)
-	if list.is_empty(): return "Nothing to change"
-	var cost := total(list)
-	if profile.credits < cost: return "%s short" % profile.money(cost - profile.credits)
 	var next := clean(id, draft)
-	var shelf := _shelf(car)
-	for item: Dictionary in list:
-		var key: String = item.key
-		var entry := "%s%s" % [key, next[key]]
-		if item.price > 0 and OPTIONS[key][2] == "list" and entry not in shelf: shelf.append(entry)
-		if next[key] is String and next[key].is_empty() or next[key] is int and (next[key] < 0 or next[key] == 0 and OPTIONS[key][2] == "list"):
-			car.custom.erase(key)
+	if next == clean(id, car.custom): return "Nothing to change"
+	var factory := clean(id, {})
+	for key: String in OPTIONS:
+		if next[key] == factory[key]: car.custom.erase(key)
 		else: car.custom[key] = next[key]
-	if not shelf.is_empty(): car.custom.shelf = shelf
-	profile.credits -= cost
 	profile.save()
 	return ""
 
 
-## Money spent on parts that stay with the car, for resale.
-static func invested(car: Dictionary) -> int:
-	var sum := 0
-	for entry: String in _shelf(car):
-		for key: String in OPTIONS:
-			var index := entry.trim_prefix(key)
-			if OPTIONS[key][2] == "list" and entry.begins_with(key) and index.is_valid_int() and int(index) > 0 and int(index) < list_of(key).size():
-				sum += price_of(key, int(index))
-				break
-	return sum
-
-
 static func text(key: String, value: Variant) -> String:
 	match OPTIONS[key][2]:
-		"list": return list_of(key)[value][0]
+		"list": return list_of(key)[value]
 		"colour": return "#" + value.to_upper() if not value.is_empty() else ("Off" if key == "glow" else "Factory")
 		"number": return str(value) if value >= 0 else "None"
 	return value if not value.is_empty() else "Factory"

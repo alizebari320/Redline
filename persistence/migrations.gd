@@ -52,7 +52,5 @@ static func _from_1(old: Dictionary) -> Dictionary:
 static func _valid(data: Dictionary) -> bool:
 	if not data.get("cars") is Dictionary or not data.get("settings") is Dictionary:
 		return false
-	if not (data.get("credits") is int or data.get("credits") is float):
-		return false
 	var starter: Variant = data.cars.get(FIRST_FIVE[0])
 	return starter is Dictionary and starter.get("owned") == true

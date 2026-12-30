@@ -36,8 +36,8 @@ func cancel() -> void:
 		_props.clear()
 
 
-func finish(success: bool, text: String, payout: int = 0) -> void:
-	super(success, text, payout)
+func finish(success: bool, text: String) -> void:
+	super(success, text)
 	_props.clear()
 
 

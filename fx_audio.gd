@@ -6,7 +6,7 @@ const Synth = preload("res://audio/synth.gd")
 const RATE := 24000
 const BASE_RPM := Synth.BANDS
 const CUES := {
-	"select": 0.088, "tick": 0.054, "go": 0.26, "cash": 0.32,
+	"select": 0.088, "tick": 0.054, "go": 0.26,
 	"win": 0.66, "lose": 0.48, "crash": 0.56, "shift": 0.17, "vent": 0.26,
 	"bump": 0.30, "crackle": 0.34, "notice": 0.42, "left": 0.5, "right": 0.5,
 }
@@ -328,8 +328,6 @@ func _transient(kind: String, duration: float) -> AudioStreamWAV:
 				sample = (0.37 * sin(TAU * t * (hz + 190.0 * u)) + 0.25 * noise) * exp(-6.0 * u)
 			"go":
 				sample = (0.25 * sin(TAU * t * 655.0) + 0.1 * sin(TAU * t * 1310.0)) * (1.0 - u)
-			"cash":
-				sample = (0.3 * sin(1541.0 * TAU * t) + 0.18 * sin(2378.0 * TAU * t) + noise * 0.11) * exp(-5.5 * u)
 			"win":
 				sample = sin(PI * u) * (0.54 * filtered + 0.13 * sin(TAU * t * (260.0 + 510.0 * u)))
 			"lose":

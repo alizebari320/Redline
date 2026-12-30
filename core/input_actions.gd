@@ -28,6 +28,7 @@ const TABLE := {
 	"hazards": ["Hazard lights", "Vehicle", [KEY_J], -1],
 	"horn": ["Horn", "Vehicle", [KEY_B], JOY_BUTTON_RIGHT_STICK],
 	"wipers": ["Wipers", "Vehicle", [KEY_U], -1],
+	"repair": ["Repair car", "Vehicle", [KEY_G], -1],
 	"interact": ["Use / enter", "World", [KEY_F], JOY_BUTTON_DPAD_RIGHT],
 	"radio": ["Next radio station", "World", [KEY_N], -1],
 	"reset": ["Return to road", "World", [KEY_R], JOY_BUTTON_RIGHT_SHOULDER],
@@ -41,13 +42,23 @@ const RESERVED := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F11, KEY_F12]
 const DEADZONES := [0.05, 0.09, 0.13, 0.18, 0.25]
 ## What prompts call the buttons on the screen.
 const TOUCH_NAMES := {"throttle": "Gas", "steer_left": "the left arrow", "steer_right": "the right arrow", "handbrake": "Drift", "interact": "Use",
-	"radio": "Radio, behind the three dots,", "reset": "The round arrow", "map": "The map button", "shift_up": "the upper arrow", "shift_down": "the lower arrow"}
+	"radio": "Radio, behind the three dots,", "reset": "The round arrow", "map": "The minimap", "repair": "Repair", "shift_up": "the upper arrow", "shift_down": "the lower arrow"}
 
 ## The touch buttons are in use, see mobile/touch.gd.
 static var touch := false
 
 
 static func install(bindings: Dictionary = {}, deadzone: int = 2) -> void:
+	# Older profiles could use G for any action. Keep their keys and give Repair a free one.
+	if not bindings.is_empty() and not (bindings.get("repair") is Dictionary and bindings.repair.has("key")):
+		var used := []
+		for action: String in TABLE:
+			if action != "repair": used.append_array(keys(action, bindings))
+		if KEY_G in used:
+			for spare in [KEY_T, KEY_Y, KEY_I, KEY_O] + range(KEY_A, KEY_Z + 1) + range(KEY_0, KEY_9 + 1):
+				if spare not in used:
+					_assign("repair", "key", spare, bindings)
+					break
 	for action: String in TABLE:
 		if InputMap.has_action(action):
 			InputMap.erase_action(action)

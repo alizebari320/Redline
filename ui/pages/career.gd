@@ -1,5 +1,5 @@
 extends "res://ui/page.gd"
-## Career: one tab per chapter, its events, its host and what each event pays.
+## Career: one tab per chapter, its host, events and medals.
 
 const Data = preload("res://missions/career_data.gd")
 const Registry = preload("res://missions/registry.gd")
@@ -158,10 +158,7 @@ func draw() -> void:
 	var need: String = career.needs_text(event)
 	if not need.is_empty():
 		ui._text(ui.bold, "ALSO   " + need, 712, y + 4, 15, ui.tone("gold"), HORIZONTAL_ALIGNMENT_LEFT, 464)
-	ui._text(ui.bold, "PRIZE", 712, 602, 14, ui.MUTE)
-	var bonus := ""
-	if _chapter == 0:
-		bonus = "   +%s" % ui.P.money(12500 if event.id == "coast5" else 3500) if career.medal_of(event.id) == 0 else ""
-	ui._text(ui.display, ui.P.money(career.payout_of(event)) + bonus, 711, 631, 24, ui.tone("ice"), HORIZONTAL_ALIGNMENT_LEFT, 300)
 	var medal: int = career.medal_of(event.id)
-	ui._right(ui.bold, Data.MEDALS[medal].to_upper() if medal else "NOT WON YET", 1180, 631, 17, ui.medal_tone(medal) if medal else ui.MUTE, 150)
+	ui.draw_line(Vector2(712, 594), Vector2(1180, 594), Color("718ea64a"), 1)
+	ui._text(ui.bold, "BEST MEDAL", 712, 626, 17, ui.MUTE)
+	ui._right(ui.bold, Data.MEDALS[medal].to_upper() if medal else "NOT WON YET", 1180, 626, 17, ui.medal_tone(medal) if medal else ui.MUTE, 150)

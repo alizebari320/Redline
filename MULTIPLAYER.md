@@ -55,7 +55,9 @@ Others see your car as you built it: paint, vinyls, wheels, body parts, underglo
 | Drag race | A straight sprint |
 | Drift battle | Most drift points when the time is up |
 
-Points add up over a session: 10, 8, 6, 5, 4, 3, 2, 1. Someone who joins during a race watches until the next one. Traffic, police, pit stops and full damage are not part of online play, and online results do not pay credits or change your career.
+Points add up over a session: 10, 8, 6, 5, 4, 3, 2, 1. Someone who joins during a race watches until the next one. Online results leave your career unchanged. Online play uses arcade damage and omits traffic, police and pit stops.
+
+On the current source build, hold nitro while accelerating for unlimited boost. Press **G** or tap the wrench to repair the car in place. Use a matching game and server build so both run the same physics.
 
 ## How it feels at higher ping
 

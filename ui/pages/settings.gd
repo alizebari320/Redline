@@ -10,7 +10,7 @@ const ABOUT := {
 	"weather": "Rain costs grip and fog costs sight.",
 	"traffic": "How many cars share the streets in free drive and city work.",
 	"gearbox": "Manual uses the shift keys. The clutch version stalls nothing, but rewards timing.",
-	"damage": "Arcade heals by itself. Full keeps its marks until repaired, and a garage charges for repairs.",
+	"damage": "Arcade heals by itself. Full keeps damage between drives. Use Repair to fix it instantly.",
 	"fuel": "The tank empties while you drive. Endurance races always use fuel.",
 	"abs": "Keeps the wheels turning under hard braking, so the car still steers.",
 	"traction": "Trims the throttle when the driven wheels spin.",

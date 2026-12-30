@@ -1,5 +1,5 @@
 extends RefCounted
-## On-screen controls: every check drives the game with screen touches only.
+## On-screen driving controls and switching between touch, mouse, keys and gamepad.
 
 const Platform = preload("res://mobile/platform.gd")
 const Layout = preload("res://mobile/layout.gd")
@@ -33,6 +33,7 @@ func run(harness) -> void:
 	await _buttons()
 	await _sliding()
 	await _letting_go()
+	await _minimap()
 	await _one_shots()
 	await _look()
 	await _automatic()
@@ -164,10 +165,34 @@ func _tilt_maths() -> void:
 	Input.set_accelerometer(Vector3.ZERO)
 
 
+func _instruments() -> void:
+	game.hud.audit = []
+	await t.process_frame
+	await t.process_frame
+	var labels: Array = game.hud.audit.map(func(item): return item[0])
+	game.hud.audit = null
+	t._check("NITRO" in labels and "UNLIMITED" in labels and "CR" not in labels, "the HUD shows unlimited nitro and no credit balance")
+
+
 func _desktop() -> void:
 	game.start_mode("free")
-	await frames(2)
+	await _instruments()
 	t._check(not touch.active() and not touch.view.visible and touch.occupied().is_empty() and touch.spots().is_empty(), "a desktop shows no buttons")
+	var pixels: Transform2D = t.root.get_final_transform()
+	var radar: Vector2 = Vector2(135, -148) * game.hud._scale + Vector2(0, game.hud.size.y)
+	t._check(game.hud.minimap_contains(pixels * radar) and not game.hud.minimap_contains(pixels * Vector2.ZERO), "the desktop minimap accepts window coordinates")
+	game.pause_drive()
+	game.command("map")
+	var ui = game.interface
+	var close: Vector2 = ui.inset + ui.custom().CLOSE.get_center() * ui.unit
+	for down: bool in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.position = close
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		game._input(click)
+	t._check(game.game_state == "pause", "clicking X returns to the pause menu that opened the map")
+	game.command("resume")
 	finger(0, Vector2(1200, 640))
 	await frames(4)
 	t._check(power("throttle") == 0.0, "and ignores touches")
@@ -186,8 +211,9 @@ func _desktop() -> void:
 
 func _buttons() -> void:
 	game.start_mode("free")
-	await frames(2)
+	await _instruments()
 	t._check(touch.active() and touch.occupied().size() == touch.rects.size() and touch.rects.size() > 10, "a phone shows the buttons")
+	t._check(touch.rects.has("repair") and not touch.rects.has("map"), "Repair takes the former Map button's place")
 	t._check(touch.spots().throttle.is_equal_approx(touch.view.get_viewport().get_final_transform() * centre("gas")) and touch.spots().has("more"), "their places can be asked for")
 	finger(0, centre("steer_left"))
 	await frames(2)
@@ -205,6 +231,12 @@ func _buttons() -> void:
 	finger(1, Vector2.ZERO, false)
 	await frames(15)
 	t._check(power("throttle") == 0.0 and power("steer_left") == 0.0 and touch._sent.is_empty(), "lifting all releases all")
+	finger(0, centre("nitro"))
+	await frames(3)
+	t._check(power("throttle") == 1.0 and power("nitro") == 1.0 and game.player.boosting, "one finger on Nitro supplies its own throttle")
+	finger(0, centre("nitro"), false)
+	await frames(2)
+	t._check(power("throttle") == 0.0 and power("nitro") == 0.0, "lifting the single finger releases both actions")
 	finger(1, centre("brake"))
 	await frames(2)
 	t._check(power("brake") == 1.0 and power("throttle") == 0.0, "the brake works")
@@ -276,6 +308,48 @@ func _letting_go() -> void:
 	await frames(2)
 
 
+func _minimap() -> void:
+	var original: Rect2 = touch.rects.repair
+	var before: Vector2 = game.hud.minimap_center
+	# A saved Map button over the radar should move the radar out of its way.
+	var legacy := Layout.pin(before, touch._safe)
+	legacy["size"] = 1.2
+	legacy["opacity"] = 0.7
+	var saved: Dictionary = touch.buttons()
+	saved["map"] = legacy
+	touch.refresh()
+	await t.process_frame
+	await t.process_frame
+	t._check(touch.buttons().get("repair") == legacy and not touch.buttons().has("map") and centre("repair").is_equal_approx(before), "Repair inherits a saved Map layout")
+	game.player.damage = 0.5
+	tap("repair")
+	t._check(game.player.damage == 0.0 and game.game_state == "drive", "Repair fixes the car without opening the map")
+	var pixels: Transform2D = t.root.get_final_transform()
+	var center: Vector2 = game.hud.minimap_center
+	t._check(touch.spots().get("map", Vector2.INF).is_equal_approx(pixels * center) and not game.hud.minimap_contains(pixels * before), "the target follows the relocated minimap")
+	t._check(not game.hud.minimap_contains(pixels * (center + Vector2(70, 70) * game.hud._scale)), "the corners outside the round map stay clear")
+	finger(0, center)
+	finger(0, center, false)
+	t._check(game.game_state == "map" and not game.hud.minimap_contains(pixels * center), "tapping the minimap opens the map and hides the HUD target")
+	if game.game_state == "map":
+		var ui = game.interface
+		var close: Vector2 = ui.inset + ui.custom().CLOSE.get_center() * ui.unit
+		finger(0, close)
+		slide(0, close + Vector2.LEFT * 90)
+		finger(0, close + Vector2.LEFT * 90, false)
+		t._check(game.game_state == "map", "sliding off X cancels the touch")
+		var camera: int = game.profile.settings.camera
+		finger(0, close)
+		t._check(game.game_state == "map" and not touch.active(), "pressing X keeps the driving buttons hidden until lift")
+		finger(0, close, false)
+		t._check(game.game_state == "drive" and touch.active(), "tapping X returns to driving")
+		t._check(game.profile.settings.camera == camera, "X does not also press the camera button beneath it")
+		if game.game_state == "map": game.command("back")
+	touch.reset_button("repair")
+	t._check(touch.rects.repair.is_equal_approx(original), "resetting Repair clears the inherited layout")
+	await frames(2)
+
+
 func _one_shots() -> void:
 	var view: int = game.profile.settings.camera
 	tap("camera")
@@ -290,9 +364,6 @@ func _one_shots() -> void:
 	finger(1, Vector2.ZERO, false)
 	await frames(20)
 	t._check(honk and not game.module("lights").honking, "the horn sounds while held")
-	tap("map")
-	t._check(game.game_state == "map", "map")
-	game.command("back")
 	t._check(touch.spots().has("more") and not touch.spots().has("photo"), "extra buttons are folded away")
 	tap("more")
 	t._check(touch.spots().has("photo"), "and unfold")
@@ -310,12 +381,12 @@ func _one_shots() -> void:
 	tap("radio")
 	t._check(game.profile.settings.radio != station, "radio")
 	tap("hud")
-	t._check(not game.hud_enabled and touch.active(), "instruments hide, buttons stay")
+	t._check(not game.hud_enabled and touch.active() and not touch.spots().has("map"), "instruments and minimap hide, buttons stay")
 	tap("hud")
 	tap("photo")
 	t._check(game.game_state == "photo", "photo mode")
 	game.command("back")
-	# Every action has a button, apart from the four that come from dragging.
+	# Every action has a touch target, apart from the four that come from dragging.
 	setting("gearbox", 2)
 	game.player.sim.gearbox = 2
 	touch.refresh()
@@ -335,7 +406,9 @@ func _one_shots() -> void:
 	game.modules.erase("listener")
 	listener.free()
 	t._check(probe == ["interact"], "use: %s" % [probe])
-	t._check(game.module("coach").text("nitro").begins_with("NITRO") and not game.module("coach").text("drive").contains("W accel"), "tips name the buttons: " + game.module("coach").text("drive"))
+	var coach = game.module("coach")
+	t._check(coach.text("nitro").begins_with("NITRO") and coach.text("nitro").contains("unlimited") and coach.text("drive").contains("GAS"), "tips explain unlimited touch boost: " + coach.text("nitro"))
+	t._check(coach.text("dent").contains("REPAIR") and coach.text("map").contains("minimap") and coach.text("map").contains("X"), "tips explain Repair and how to open and close the map")
 
 
 func _look() -> void:
@@ -444,8 +517,12 @@ func _mixed() -> void:
 	pad = pad.duplicate()
 	pad.pressed = false
 	Input.parse_input_event(pad)
-	finger(0, Vector2(600, 300))
-	finger(0, Vector2(600, 300), false)
+	await frames(3)
+	var radar: Vector2 = game.hud.minimap_center
+	finger(0, radar)
+	finger(0, radar, false)
+	t._check(game.game_state == "map", "the very first touch after controller use opens the visible minimap")
+	if game.game_state == "map": game.command("back")
 	t._check(touch.active() and not game.using_pad, "a touch brings them back")
 
 

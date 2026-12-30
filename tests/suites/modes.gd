@@ -21,8 +21,8 @@ func run(harness) -> void:
 	for id: String in Registry.TABLE:
 		var entry: Dictionary = Registry.TABLE[id]
 		if entry.get("hidden", false):
-			continue # online pays nothing and needs a server; tests/suites/online.gd covers it
-		t._check(entry.category in Registry.CATEGORIES and entry.payout > 0 and not entry.win.is_empty() and not entry.lose.is_empty(), id + " explains itself")
+			continue # online needs a server; tests/suites/online.gd covers it
+		t._check(entry.category in Registry.CATEGORIES and not entry.about.is_empty() and not entry.win.is_empty() and not entry.lose.is_empty(), id + " explains itself")
 		if not entry.script.is_empty():
 			_lifecycle(id)
 	_racing()
@@ -111,7 +111,7 @@ func _racing() -> void:
 	for id in ["circuit", "downhill", "endurance", "duel"]:
 		var mode = start(id)
 		follow(mode)
-		t._check(mode.finished and mode.won and mode.reward == mode.options.payout and mode.rank == 1, id + " can be won")
+		t._check(mode.finished and mode.won and mode.medal == 3 and mode.rank == 1 and not mode.result_text.is_empty(), id + " can be won")
 		if id == "duel":
 			continue # leaving the rival behind ends a duel early, see below
 		mode = start(id)
@@ -120,6 +120,12 @@ func _racing() -> void:
 			racer.finish = 1.0
 		follow(mode)
 		t._check(mode.finished and not mode.won, id + " can be lost")
+	for place in [2, 3]:
+		var podium = start("circuit")
+		for i in range(place - 1):
+			podium.racers[i].finish = 1.0
+		follow(podium)
+		t._check(podium.finished and not podium.won and podium.rank == place and podium.medal == 4 - place, "place %d keeps its podium medal" % place)
 	var mode = start("duel")
 	mode.racers[0].travel = 700.0
 	mode.racers[0].ai.place(mode.course.at(700.0), 0.0)
@@ -170,7 +176,7 @@ func _timed() -> void:
 	t._check(mode.finished and mode.won and mode.medal == 3 and mode._bank > bank, "sprint gates add time")
 	mode = start("sprint")
 	step(mode, 20.0)
-	t._check(mode.finished and not mode.won and mode.reward == 0, "sprint ends when the clock is empty")
+	t._check(mode.finished and not mode.won and mode._bank == 0.0 and mode.medal == 0, "sprint ends when the clock is empty")
 	for wanted in [240.0, 40.0]:
 		mode = start("speedtrap")
 		for guard in 20:
@@ -204,6 +210,10 @@ func _timed() -> void:
 	t._check(mode.rivals.size() == 1 and mode.rivals[0].distance_to(game.roads.closest(mode.rivals[0])) < 14.0, "the ghost replays the run on the road")
 	follow(mode, 0.9)
 	t._check(mode.finished and not mode.won and absf(mode._saved_ghosts().values()[0].time - first) < 0.01, "a slower run loses and leaves the ghost alone")
+	mode = start("ghost")
+	mode.clock = mode._ghost_time * 1.02
+	mode._judge_ghost()
+	t._check(mode.finished and not mode.won and mode.rank == 2 and mode.medal == 1 and mode.score == mode.clock, "a close ghost loss keeps bronze and the finish time")
 
 
 func _highway() -> void:
@@ -236,11 +246,15 @@ func _taxi() -> void:
 			game.player.teleport(mode.target, 0.0)
 			mode._speed_before = 0.0
 			step(mode, 1.4)
-		t._check(mode.finished and mode.won and mode.medal == 3 and mode.reward > 1000, "three quick fares win gold (shift %d, %d CR)" % [shift, roundi(mode._earned)])
+		var state := {}
+		mode.hud(state)
+		var points := "%d PTS" % roundi(mode.score)
+		t._check(mode.finished and mode.won and mode.medal == 3 and mode.score >= mode.medals[0], "three quick trips win gold (shift %d, %s)" % [shift, points])
+		t._check(state.medal_value == mode.score and state.big.text == points and mode.result_text == points, "taxi HUD and results show the same points")
 	mode = start("taxi")
 	for fare in 3:
 		step(mode, mode._patience + 0.1)
-	t._check(mode.finished and not mode.won, "ignored passengers leave")
+	t._check(mode.finished and not mode.won and mode.score == 0.0, "ignored passengers leave without scoring")
 	mode = start("taxi")
 	game.player.teleport(mode.target, 0.0)
 	step(mode, 1.4)
@@ -260,7 +274,7 @@ func _delivery() -> void:
 	for drop in 4:
 		game.player.teleport(mode.target, 0.0)
 		step(mode, 1.2)
-	t._check(mode.finished and mode.won and mode._comfort == 1.0 and mode.reward == mode.prize(3), "a full round wins")
+	t._check(mode.finished and mode.won and mode._comfort == 1.0 and mode.medal == 3 and mode.score == mode.clock, "a full round wins gold and records the delivery time")
 	mode = start("delivery")
 	step(mode, mode._limit + 0.5)
 	t._check(mode.finished and not mode.won, "closing time ends the round")

@@ -1,6 +1,5 @@
 extends "res://ui/pages/stage.gd"
-## Everything about the look of a car. Choices are a draft shown on the car at
-## once; nothing is charged or saved until "Fit and pay" is confirmed.
+## Preview a draft on the car immediately. Fit changes to save it on this car.
 
 const PALETTE := ["", "f53527", "b3121d", "ff487a", "ff7a1a", "eba526", "ffe14a", "b7e04a", "67e548", "1f7a4d", "0d3b2a", "22cfbd", "7fd4ff", "2366f5", "17307a", "bd4aff",
 	"5a2a86", "6b3a22", "c9a36a", "e9dfc6", "f1f2ef", "b9c0c8", "92abc9", "5f6875", "202938", "0c0e12"]
@@ -70,12 +69,7 @@ func build() -> void:
 	for key in Dress.keys_in(section, game.garage_id):
 		row("look_" + key, Dress.OPTIONS[key][1], y, true)
 		y += 38
-	var changes := list()
-	var cost := Dress.total(changes)
-	var label: String = "Fit and pay     /     " + game.profile.money(cost)
-	if not car().owned: label = "Buy this car first"
-	elif changes.is_empty(): label = "Nothing changed yet"
-	row("pay", label, 502, false, 38)
+	row("fit", "Nothing changed yet" if list().is_empty() else "Fit changes", 502, false, 38)
 	row("undo", "Undo all", 546, false, 32, 1)
 	row("stock", "Factory look", 546, false, 32, 2)
 	row("slot", "Look", 582, false, 32, 1)
@@ -84,7 +78,7 @@ func build() -> void:
 	row("back", "Back", 618, false, 32, 2)
 	if ui.phone:
 		for item: Dictionary in ui.panel:
-			if item.key in ["pay", "undo", "stock", "slot", "store"]: item.pin = true
+			if item.key in ["fit", "undo", "stock", "slot", "store"]: item.pin = true
 		if not _stored(slot).is_empty(): row("forget", "Delete look %d" % (slot + 1), 618, false, 32, 2)
 
 
@@ -103,7 +97,7 @@ func value(key: String) -> String:
 func activate(key: String, direction: int) -> bool:
 	if typing: _end_typing(true)
 	match key:
-		"pay": _pay()
+		"fit": _fit()
 		"undo":
 			draft = Dress.clean(game.garage_id, car().custom)
 			_show()
@@ -266,20 +260,11 @@ func _end_typing(keep: bool) -> void:
 	ui._refresh_page()
 
 
-func _pay() -> void:
-	if not car().owned: return reject("Buy this car first")
-	var changes := list()
-	if changes.is_empty(): return reject("Nothing changed yet")
-	if game.profile.credits < Dress.total(changes): return reject("Insufficient credits")
-	ask("Fit these changes?", Dress.total(changes), _fit)
-
-
 func _fit() -> void:
-	var problem := Dress.buy(game.profile, game.garage_id, draft)
+	var problem := Dress.fit(game.profile, game.garage_id, draft)
 	if not problem.is_empty(): return reject(problem)
 	draft = Dress.clean(game.garage_id, car().custom)
 	compare = false
-	game.effects.cue("cash")
 	game.toast(game.profile.warning if not game.profile.warning.is_empty() else "Fitted")
 	_show()
 
@@ -327,21 +312,17 @@ func draw() -> void:
 		if ui.row_shown(item) and Dress.OPTIONS.has(option) and Dress.OPTIONS[option][2] == "colour":
 			var stock: Color = Color(game.profile.SWATCHES[car().paint]) if option == "paint" else Color("55606c")
 			swatch(Vector2(LEFT + WIDE + 24, ui.row_rect(item).get_center().y), draft[option], stock)
-	_bill()
+	_draw_changes()
 
 
-## What has changed and what each change costs.
-func _bill() -> void:
+func _draw_changes() -> void:
 	var changes := list()
-	var rows := mini(changes.size(), 9)
-	var top := 604.0 - rows * 22.0
 	if changes.is_empty(): return
-	ui._stripe(812, top - 34, 392, rows * 22 + 66, Color("081223e6"), 8)
+	var rows := mini(changes.size(), 9)
+	var top := 632.0 - rows * 22.0
+	ui._stripe(812, top - 34, 392, rows * 22 + 42, Color("081223e6"), 8)
 	ui._text(ui.bold, "YOUR CHANGES" if not compare else "SHOWING THE CAR AS IT IS", 836, top - 12, 15, ui.ICE)
 	for i in rows:
 		var item: Dictionary = changes[i]
 		var text: String = "%s:  %s" % [item.label, item.text] if i < 8 or changes.size() == 9 else "and %d more" % (changes.size() - 8)
-		ui._text(ui.body, text, 836, top + 10 + i * 22, 16, ui.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 250)
-		if i < 8 or changes.size() == 9: ui._right(ui.bold, game.profile.money(item.price) if item.price > 0 else "OWNED" if Dress.OPTIONS[item.key][2] == "list" and not item.text == "Factory" else "FREE", 1184, top + 10 + i * 22, 15, ui.MUTE, 100)
-	var cost := Dress.total(changes)
-	ui._right(ui.bold, "TOTAL   " + game.profile.money(cost), 1184, top + 18 + rows * 22, 18, ui.ICE if cost <= game.profile.credits else Color("ff8d7a"), 300)
+		ui._text(ui.body, text, 836, top + 10 + i * 22, 16, ui.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 344)

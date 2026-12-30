@@ -1,5 +1,11 @@
 # Progress
 
+## Current source (unreleased)
+
+- A tap or click on a Garage picture equips and saves the car. Dragging scrolls the pictures, and the Dealership still supports previews.
+- All 18 cars are available on new and restored profiles. Garage changes, fuel, repairs and property claims are free. Event results show progression and scores. Collection milestones use per-car distance.
+- Unlimited nitro, instant Repair on the road and online, a clickable minimap and an X to close the map. The phone wrench takes the old Map button's layout.
+
 ## Done and verified
 
 **Version 2.0.0**
@@ -35,7 +41,7 @@
 - Network core: authoritative room, prediction, LAN discovery.
 
 - Cockpits for every car, race HUD, online pages, dedicated server, police suite, synthesised audio and four radio stations.
-- Property: five garages with parking spaces, three businesses with working perks, 14 sights, 16 districts and 36 hidden tags.
+- Property: five garages, three businesses, 14 sights, 16 districts and 36 hidden tags.
 
 - 18 cars with their own bodies, interiors, handling and sound; paint, liveries, body parts, tuning, dealership, test drives.
 - Districts with their own buildings: Linden Park, Eastgate, harbour, beach, airfield, farms, mountains.

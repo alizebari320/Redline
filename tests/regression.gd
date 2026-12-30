@@ -114,19 +114,20 @@ func _add(module: String, parent: Node = root):
 func _test_profile() -> void:
 	var profile = load("res://profile.gd")
 	var p = profile.new()
-	_check(p.cars[0].owned and p.active == 0, "starter car owned and selected")
-	p.credits = profile.PRICES[1] + p.price(1, "tires")
-	_check(not p.tune(1, "engine"), "cannot modify an unowned car")
-	_check(p.buy_or_select(1) and p.tune(1, "tires") and p.credits == 0, "purchase and upgrade at exact budget")
-	_check(p.buy_or_select(1) and not p.buy_or_select(2) and p.active == 1, "reselection is free; unaffordable purchase rejected")
+	_check(p.active == 0 and p.cars.all(func(car): return car.owned), "all cars available on a new profile")
+	for id in p.cars.size():
+		_check(p.select_car(id) and p.active == id and p.credits == 0, "select car %d with an empty balance" % id)
+	_check(p.tune(1, "tires") and p.select_car(1) and p.credits == 0, "fit a part before equipping the car")
+	_check(not p.select_car(-1) and not p.select_car(p.cars.size()) and p.active == 1, "invalid selections leave the active car alone")
+	_check(not p.tune(-1, "engine") and not p.tune(1, "unknown"), "invalid upgrades are refused")
 	p.settings.sound = 3
 	p.cars[1].wheel = 3
 	p.saved_pos = SPAWN
 	p.saved_yaw = -0.3
 	p.waypoint = Vector2(160, -320)
 	var mode = profile.TOURS[0]
-	var bonus = p.award(mode, true, 700, 21.5, true)
-	_check(bonus > 0 and p.credits == 700 + bonus and p.career == 1, "contract bonus and progression")
+	_check(not p.award(mode, false, 30.0, true) and p.career == 0, "a loss does not advance the tour")
+	_check(p.award(mode, true, 21.5, true) and p.credits == 0 and p.career == 1, "contract win advances the tour without a payout")
 	var restored = profile.new()
 	restored.restore()
 	_check(restored.credits == p.credits and restored.active == 1 and restored.cars[1].tires == 1, "garage round trip")
@@ -135,12 +136,12 @@ func _test_profile() -> void:
 	_check(restored.saved_pos == SPAWN and restored.waypoint == p.waypoint and is_equal_approx(restored.saved_yaw, p.saved_yaw), "position round trip")
 
 	# The next save should keep a complete previous generation in the backup.
-	p.credits += 100
+	p.wins += 1
 	_check(p.save(), "second save")
 	_write_invalid_profile(profile.FILE)
 	var recovered = profile.new()
 	recovered.restore()
-	_check(recovered.credits == restored.credits and not recovered.warning.is_empty() and recovered.save(), "recover previous save")
+	_check(recovered.wins == restored.wins and not recovered.warning.is_empty() and recovered.save(), "recover previous save")
 	_write_invalid_profile(profile.FILE)
 	_write_invalid_profile(profile.FILE + ".bak")
 	var damaged = profile.new()
@@ -269,9 +270,8 @@ func _test_drive() -> void:
 	_drive(player, 120, 1.0, 0.0)
 	_check(player.pos.y < SPAWN.y - 5 and absf(player.pos.x - SPAWN.x) < 0.5 and player.gear > 0, "northbound acceleration")
 	_check(absf(player.velocity.length() * 3.6 - player.speed) < 1.0 and player.rpm >= 900 and player.rpm <= 9000, "speed and tachometer units")
-	var before = player.nitro
 	_drive(player, 15, 1.0, 0.0, 0.0, true)
-	_check(player.boosting and player.nitro >= 0 and player.nitro < before, "nitro consumption")
+	_check(player.boosting and player.nitro == 1.0, "boost leaves the nitro gauge full")
 	_drive(player, 12, 1.0, 0.0, 1.0)
 	_check(wrapf(player.yaw, -PI, PI) < 0.0 and player.pos.x > SPAWN.x, "right steering sign")
 	var speed = player.speed
@@ -374,7 +374,7 @@ func _test_events() -> void:
 					if events.finished:
 						break
 					events.step(1.0 / 30.0, 0.5)
-				_check(events.finished and not events.won and events.reward == 0, "idle drift times out without payout")
+				_check(events.finished and not events.won and not events.result_text.is_empty(), "idle drift times out with a loss")
 				# Feed a sustained slide to the scoring system independently of steering.
 				events.start(mode)
 				player.speed = 95.0
@@ -393,7 +393,7 @@ func _test_events() -> void:
 					events.step(DT, 1.0)
 					if events.target == target:
 						break
-		_check(events.finished and events.won and events.reward > 0 and not events.result_text.is_empty(), mode + " win and payout")
+		_check(events.finished and events.won and not events.result_text.is_empty(), mode + " win and result")
 		events.cancel()
 		_check(events.rivals.is_empty() and events.route.is_empty(), mode + " cleanup")
 	events.start("drag")
@@ -473,7 +473,7 @@ func _test_hud() -> void:
 		"nitro": 0.7, "damage": 0.15, "drift": 0.65, "boosting": true,
 		"district": roads.district(SPAWN), "info": "Checkpoint 2/8", "clock": 65.4,
 		"heat": 3, "escape_progress": 0.4, "cops": markers, "traffic": markers,
-		"rivals": markers, "credits": 15000, "message": "Perfect start",
+		"rivals": markers, "message": "Perfect start",
 		"rank": 2, "total": 4, "fps": 60,
 	}
 	var drawn = {}
@@ -624,7 +624,8 @@ func _test_main() -> void:
 			game.set_destination(Vector2.INF)
 			_check(game.nav.route.is_empty() and game.nav.distance == 0.0, "clearing GPS removes the remaining distance")
 		if mode == "drag":
-			var balance = game.profile.credits
+			var wins = game.profile.wins
+			var xp = game.profile.xp
 			for gate in 16:
 				if game.game_state != "drive" or not game.events.target.is_finite():
 					break
@@ -633,12 +634,13 @@ func _test_main() -> void:
 			await process_frame
 			_check(game.game_state == "result" and game.events.won, "drag result screen")
 			_check(game.result.record and game.profile.best.get("drag") == game.result.time, "first winning time is a personal best")
-			_check(game.events.reward > 0 and game.profile.credits == balance + game.events.reward + game.module("career").summary.extras, "award paid exactly once")
-			_check(game.module("career").summary.notes.size() > 0 or game.module("career").summary.extras == 0, "extra income is itemised")
+			_check(game.profile.wins == wins + 1 and game.profile.credits == 0 and not game.result.has("payout"), "win counted exactly once without a payout")
+			_check(game.profile.xp > xp and game.module("career").summary.xp == game.profile.xp - xp, "results show the XP earned")
 		game.back_to_menu()
 		await process_frame
 		_check(game.game_state == "menu" and game.traffic.heat == 0 and game.events.mode.is_empty(), mode + " returns to menu and clears objectives")
-	var credits = game.profile.credits
+	var progress = [game.profile.wins, game.profile.xp]
+	var drag_time: float = game.profile.best.get("drag", 0.0)
 	game.effects.set_volume(0.0)
 	var channels = game.effects.find_children("*", "AudioStreamPlayer", true, false)
 	_check(not channels.is_empty() and channels.all(func(channel): return not channel.playing), "mute stops engine and cues")
@@ -651,6 +653,7 @@ func _test_main() -> void:
 	root.add_child(game)
 	current_scene = game
 	await process_frame
-	_check(game.game_state == "menu" and game.profile.credits == credits, "race payout survives a restart")
+	_check(game.game_state == "menu" and [game.profile.wins, game.profile.xp] == progress, "wins and XP survive a restart")
+	_check(drag_time > 0 and is_equal_approx(game.profile.best.get("drag", 0.0), drag_time), "best time survives JSON rounding on restart")
 	current_scene = null
 	game.free()

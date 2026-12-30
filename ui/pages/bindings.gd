@@ -2,7 +2,7 @@ extends "res://ui/page.gd"
 ## Rebind every driving action. Pick a row, then press the new key or button.
 
 const Actions = preload("res://core/input_actions.gd")
-const ROWS := 15
+const ROWS := 16
 
 var waiting := ""
 
@@ -23,7 +23,7 @@ func build() -> void:
 	names.append("reset_bindings")
 	for i in names.size():
 		var name: String = names[i]
-		ui._add(name, "Restore defaults" if name == "reset_bindings" else Actions.TABLE[name][0], 146 + (i % ROWS) * 33, 30, 555)
+		ui._add(name, "Restore defaults" if name == "reset_bindings" else Actions.TABLE[name][0], 146 + (i % ROWS) * 31, 29, 555)
 		ui.panel[-1].rect.position.x = 70 + (i / ROWS) * 585
 	ui.panel[-1].rect.size.x = 340
 

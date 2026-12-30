@@ -113,6 +113,9 @@ def exercise(exe, backend):
         expect('REDLINE state: pause')
         tap(103)  # Up wraps to Quit game
         tap(28)
+        expect('"dialog":true')
+        tap(106)  # Right moves from Cancel to Quit.
+        tap(28)
         log.extend(proc.communicate(timeout=10)[0])
         assert proc.returncode == 0 and b'ERROR:' not in log
         profile = root / 'XDG_DATA_HOME/redline-midnight-rush'

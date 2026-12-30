@@ -88,7 +88,7 @@ func _passed(index: int, when: float) -> void:
 		"sprint":
 			var extra := _gate_time(index)
 			_bank += extra
-			game.effects.cue("cash")
+			game.effects.cue("tick")
 			_split_text = "+%.1f s" % extra
 			_split_good = true
 			_split_until = clock + 1.6
@@ -220,12 +220,10 @@ func _judge_ghost() -> void:
 		# Still on the road: it would need this much longer.
 		mark = other.finish if other.finish < INF else clock + (distance_total() - other.travel) / maxf(15.0, other.ai.sim.velocity.length())
 	medals = [mark - 1.0, mark, mark * 1.04]
-	judge(clock, "%.2f s   /   GHOST %.2f s" % [clock, mark])
 	# Bronze is a good chase, but only beating the ghost counts as a win.
-	if medal == 1:
-		var share := reward / 2
-		finish(false, result_text)
-		reward = share
+	score = clock
+	medal = rate(score)
+	finish(medal >= 2, "%.2f s   /   GHOST %.2f s" % [clock, mark])
 	total = 2
 	rank = 1 if won else 2
 	var kept: Variant = _saved_ghosts().get(record_key())

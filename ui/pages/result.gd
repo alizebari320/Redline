@@ -1,5 +1,5 @@
 extends "res://ui/page.gd"
-## What an event changed: medal, figures, prize, experience and what opens next.
+## What an event changed: medal, records, experience and what opens next.
 
 const Data = preload("res://missions/career_data.gd")
 const Registry = preload("res://missions/registry.gd")
@@ -34,9 +34,9 @@ func build() -> void:
 			rows.append(["next_event", "Next: " + Data.find(next).title])
 	if not summary.get("next_round", false):
 		rows.append(["restart", "Retry"])
-	var bill := _repair_price()
-	if bill > 0:
-		rows.append(["repair", "Repair: " + ui.P.money(bill)])
+	var condition = game.module("condition")
+	if condition and condition.needs_repair(game.profile.active):
+		rows.append(["repair", "Repair car"])
 	rows.append(["career", "Career"] if not event.is_empty() else ["events", "Events"])
 	if event.is_empty():
 		rows.append(["free", "Free drive"])
@@ -45,11 +45,6 @@ func build() -> void:
 	var top := 648 - rows.size() * 50
 	for i in rows.size():
 		ui._add(rows[i][0], rows[i][1], top + i * 50, 43, 405)
-
-
-func _repair_price() -> int:
-	var condition = game.module("condition")
-	return condition.bill(game.profile.cars[game.profile.active].wear) if condition else 0
 
 
 func activate(key: String, _direction: int) -> bool:
@@ -65,10 +60,9 @@ func activate(key: String, _direction: int) -> bool:
 			return true
 		"repair":
 			if game.module("condition").repair_owned(game.profile.active):
-				game.effects.cue("cash")
 				game.toast("Good as new")
 			else:
-				game.toast("Insufficient credits")
+				game.toast("No repairs needed")
 			return true
 		"after":
 			ui.story(_summary().event.after, func(): pass)
@@ -89,21 +83,11 @@ func draw() -> void:
 	if r.record:
 		ui._text(ui.bold, "NEW PERSONAL BEST", x + 175, 211, 17, ui.tone("ice"))
 	ui._text(ui.body, r.detail, x, 238, 18, ui.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 560 - x)
-	# The books
-	var lines: Array = [["Prize", r.payout]]
-	if r.bonus: lines.append(["Career bonus", r.bonus])
-	if summary.get("extras", 0): lines.append(["Bonuses", summary.extras])
 	var notes: Array = summary.get("notes", []).slice(0, 5)
 	var table: Array = summary.get("cup", [])
-	var height := 118 + lines.size() * 32 + notes.size() * 27 + (50 + mini(table.size(), 6) * 28 if not table.is_empty() else 0)
+	var height := 100 + notes.size() * 27 + (50 + mini(table.size(), 6) * 28 if not table.is_empty() else 0)
 	ui._card(Rect2(690, 146, 512, height), "gold" if r.won else "red")
 	var y := 184.0
-	for line: Array in lines:
-		ui._text(ui.body, line[0], 712, y, 19, ui.MUTE)
-		ui._right(ui.display, ("+ " if line[1] >= 0 else "- ") + ui.P.money(absi(line[1])), 1180, y, 22, ui.WHITE if line[1] >= 0 else ui.tone("red"), 300)
-		y += 32
-	ui.draw_line(Vector2(712, y - 12), Vector2(1180, y - 12), Color("718ea64a"), 1)
-	y += 18
 	var p = game.profile
 	var level: int = p.level()
 	var base := 250.0 * level * (level - 1)

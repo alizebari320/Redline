@@ -52,7 +52,7 @@ def prepare(fleet):
         data = json.loads((fleet / (car['id'] + '.json')).read_text())
         if data['key'] != car['id'] or not all(data.get(k) for k in ('name', 'author', 'license', 'source')):
             raise ValueError(f"Missing provenance for {car['title']}")
-        car.update({'price': 0, 'class': category})
+        car['class'] = category
         license_name = data['license'].split(' (')[0]
         license_id = {'CC BY 4.0': 'by', 'CC BY-NC 4.0': 'by-nc'}.get(license_name)
         if not license_id: raise ValueError(f"Review the license for {car['title']}: {data['license']}")

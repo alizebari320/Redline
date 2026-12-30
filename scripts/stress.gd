@@ -179,7 +179,7 @@ func workshop() -> void:
 	game._save()
 	var again = load("res://profile.gd").new()
 	again.restore()
-	if again.credits != game.profile.credits or again.active != game.profile.active: problem("the saved profile differs")
+	if again.xp != game.profile.xp or again.active != game.profile.active: problem("the saved profile differs")
 	count("saves")
 
 
@@ -242,7 +242,6 @@ func _run() -> void:
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	while not game.world_ready: await process_frame
-	game.profile.credits = 1000000
 	began = Time.get_ticks_msec()
 	while clock < limit:
 		for part in [modes, cruise, heat, workshop, online, look_back]:

@@ -19,10 +19,10 @@ func run(harness) -> void:
 	game = await t.launch()
 	if game:
 		ui = game.interface
-		game.profile.credits = 9000000
 		await _pages()
 		await _lists()
 		await _garage()
+		await _drive_last_car()
 		await _map()
 		await _settings()
 		await _typing()
@@ -183,7 +183,7 @@ func _pages() -> void:
 	t._check(not ui.story_open(), "and is skipped")
 	await button("back")
 	game.start_mode("circuit")
-	game._finish(true, 1000, "Won", 60.0)
+	game._finish(true, "Won", 60.0)
 	await inspect("result")
 	await button("back")
 	t._check(game.game_state == "menu", "the result is left by touch")
@@ -207,7 +207,6 @@ func _garage() -> void:
 	var before: int = game.garage_id
 	var strip = ui.custom().strip
 	var body = game.body
-	var credits: int = game.profile.credits
 	var active: int = game.profile.active
 	finger(Vector2(385, 580), true)
 	finger(Vector2(385, 580), false, 0, true)
@@ -221,24 +220,29 @@ func _garage() -> void:
 	await button("extra_V")
 	t._check(room._rev > 0.0 and sound._running and not room._open, "the Garage Engine button starts a preview with the automatic camera")
 	await drag(Vector2(1050, 580), Vector2(370, 580))
-	t._check(strip.offset == 680 and game.body == body and game.garage_id == before and ui._scroll == 0.0, "swipe moves only the horizontal strip")
+	t._check(strip.offset == 680 and game.body == body and game.garage_id == before and game.profile.active == active and ui._scroll == 0.0, "swipe moves only the horizontal strip")
 	t._check(room._rev > 0.1 and sound._running, "swiping past other cars keeps the selected engine playing")
 	await tap(Vector2(385, 580))
-	t._check(game.garage_id == 5 and game.profile.active == active and credits == game.profile.credits and not ui.dialog_open(), "tap the sixth picture to preview without buying or equipping")
+	t._check(game.garage_id == 5 and game.profile.active == 5 and game.player.car_id == 5 and not ui.dialog_open(), "one tap on the sixth picture equips the car")
+	var saved = ui.P.new()
+	saved.restore()
+	t._check(saved.active == 5, "the Garage saves the tapped car before leaving the page")
 	t._check(room._rev < 0.0 and not sound._running, "tapping another picture stops the first car's engine")
 	await button("extra_V")
-	t._check(sound._cylinders == 3 and room._rev >= 0.0 and game.profile.active == active and credits == game.profile.credits, "the unowned hatchback can be heard without charging or equipping it")
+	t._check(sound._cylinders == 3 and room._rev >= 0.0 and game.profile.active == 5, "the equipped hatchback can be heard")
 	await drag(Vector2(370, 580), Vector2(1050, 580))
-	t._check(strip.offset == 0.0 and game.garage_id == 5, "swiping back does not select")
+	t._check(strip.offset == 0.0 and game.garage_id == 5 and game.profile.active == 5, "swiping back does not select")
 	finger(Vector2(1050, 580), true)
 	slide(Vector2(1050, 580), Vector2(850, 580))
 	ui._activate("car", 1)
 	finger(Vector2(850, 580), false)
-	t._check(strip.offset == strip.STEP and game.garage_id == 6, "changing car mid-swipe leaves six whole tiles and ignores the old release")
+	t._check(strip.offset == strip.STEP and game.garage_id == 6 and game.profile.active == 5, "changing car mid-swipe leaves six whole tiles and ignores the old release")
 	t._check(room._rev < 0.0 and not sound._running, "changing car with the arrows also cancels pending audio")
+	await tap(Vector2(1065, 580))
+	t._check(game.profile.active == 6, "tapping the already highlighted preview equips it")
 	await tap(Vector2(100, 580))
 	await tap(Vector2(215, 580))
-	t._check(game.garage_id == before, "return to the first picture")
+	t._check(game.garage_id == before and game.profile.active == active, "return to the first picture")
 	body = game.body
 	ui.audit = []
 	for i in range(0, strip.ids.size(), 5): await tap(Vector2(1180, 580))
@@ -262,9 +266,9 @@ func _garage() -> void:
 	t._check(game.body == body and game.garage_id == before and game.profile.active == active, "dealer swipes leave the loaded and equipped cars alone")
 	var slot: int = roundi(dealer.strip.offset / dealer.strip.STEP) + 1
 	await tap(Vector2(385, 580))
-	t._check(game.garage_id == dealer.shown()[slot] and game.module("showroom").turn == turn_before, "dealer pictures use showroom order and never rotate the preview")
+	t._check(game.garage_id == dealer.shown()[slot] and game.profile.active == active and game.module("showroom").turn == turn_before, "dealer pictures preview in showroom order without equipping or rotating")
 	await row("filter", 1)
-	t._check(dealer.strip.ids == dealer.shown() and dealer.strip.offset == 0.0, "owned filter resets the strip")
+	t._check(dealer.strip.ids == dealer.shown() and dealer.strip.offset == 0.0, "changing the filter resets the strip")
 	await button("back")
 	await tap(Vector2(215, 580))
 	await row("car", 1)
@@ -272,11 +276,8 @@ func _garage() -> void:
 	await row("car", -1)
 	t._check(game.garage_id == before, "the left arrow goes back")
 	await row("car", 1)
-	game.profile.cars[game.garage_id].owned = false
-	ui._build()
-	await row("buy")
-	await answer(true)
-	t._check(game.profile.cars[game.garage_id].owned, "a car is bought by touch")
+	await row("equip")
+	t._check(game.profile.active == game.garage_id and not ui.dialog_open(), "a car is equipped in one tap")
 	await row("brakes")
 	if game.profile.cars[game.garage_id].brakes == 0: await button("choose")
 	t._check(game.profile.cars[game.garage_id].brakes == 1, "a part is fitted by touch")
@@ -296,9 +297,8 @@ func _garage() -> void:
 	var turn: float = game.module("showroom")._aim.x
 	await drag(Vector2(700, 300), Vector2(900, 300))
 	t._check(game.module("showroom")._aim.x != turn, "dragging turns the car")
-	await row("pay")
-	await answer(true)
-	t._check(game.profile.cars[game.garage_id].custom.get("paint", "") == page.draft.paint, "the paint is paid for by touch")
+	await row("fit")
+	t._check(game.profile.cars[game.garage_id].custom.get("paint", "") == page.draft.paint and not ui.dialog_open() and game.profile.credits == 0, "one tap applies the paint for free")
 	await button("back")
 	await row("page:tuning")
 	page = ui.custom()
@@ -308,6 +308,18 @@ func _garage() -> void:
 	t._check(page.preset == 1, "and changes by touch")
 	await button("back")
 	await button("back")
+
+
+func _drive_last_car() -> void:
+	await row("garage")
+	var strip = ui.custom().strip
+	var last: int = strip.ids.back()
+	for i in range(0, strip.ids.size(), strip.VISIBLE - 1): await tap(Vector2(1180, 580))
+	await tap(Vector2(strip.TRACK.end.x - strip.STEP * 0.5, 580))
+	await button("back")
+	await row("free")
+	t._check(game.game_state == "drive" and game.player.car_id == last and game.profile.active == last, "Free drive uses the last Garage picture tapped without a separate Equip step")
+	game.back_to_menu()
 
 
 func _map() -> void:
@@ -328,8 +340,8 @@ func _map() -> void:
 	t._check(game.nav.target.distance_to(Vector2(480, 0)) < 60.0, "without moving the destination")
 	await row("clear")
 	t._check(not game.nav.target.is_finite(), "the destination is cleared by touch")
-	await button("back")
-	t._check(game.game_state == "pause", "the map closes")
+	await tap(map.CLOSE.get_center())
+	t._check(game.game_state == "pause", "tapping X returns to the pause menu")
 	game.back_to_menu()
 
 
@@ -494,8 +506,8 @@ func _hud() -> void:
 	var hud = load("res://hud.gd").new()
 	view.add_child(hud)
 	hud.setup(roads)
-	var free := {"pos": Vector2(-480, 265), "yaw": 0.0, "speed": 187.0, "gear": 4, "rpm": 7600.0, "nitro": 0.4, "district": "Harbor industrial park", "credits": 1234567,
-		"mode": "free", "keys": false, "fuel": 0.1, "engine_temp": 0.9, "limit": 80, "tip": "RESET puts the car back on the road.", "prompt": "USE   Refuel   /   250 CR",
+	var free := {"pos": Vector2(-480, 265), "yaw": 0.0, "speed": 187.0, "gear": 4, "rpm": 7600.0, "nitro": 1.0, "district": "Harbor industrial park",
+		"mode": "free", "keys": false, "fuel": 0.1, "engine_temp": 0.9, "limit": 80, "tip": "RESET puts the car back on the road.", "prompt": "USE   Refuel   /   Free",
 		"heat": 3, "police_state": "chase", "message": "Back on the road", "target": Vector2(-480, -100), "guide": "Harbor Tunnel   /   120 m   /   3 min"}
 	var race := free.duplicate()
 	race.erase("limit")
@@ -503,7 +515,7 @@ func _hud() -> void:
 	race.merge({"mode": "endurance", "event_title": "Final: The Long Goodbye   3/3", "rank": 3, "total": 6, "lap": 2, "laps": 4, "clock": 512.3, "heat": 0,
 		"info": "FUEL LOW   /   STOP IN THE BLUE PIT BOX", "medals": [100.0, 200.0, 300.0], "medal_value": 150.0, "standings": [["Nova", 9.0, false, 1.2],
 		["YOU", 7.0, true, 0.0], ["Tomas", 6.0, false, -3.1]], "timer": {"label": "TIME LEFT", "value": 71.0},
-		"notice": {"title": "ACHIEVEMENT", "text": "Off the Line   +500 CR"}, "notice_time": 2.0,
+		"notice": {"title": "ACHIEVEMENT", "text": "Off the Line"}, "notice_time": 2.0,
 		"subtitle": {"who": "tomas", "text": "You brake where I accelerate. Keep doing that, it is very relaxing to watch from here."}}, true)
 	var Layout = load("res://mobile/layout.gd")
 	for shape: Vector2 in SHAPES:

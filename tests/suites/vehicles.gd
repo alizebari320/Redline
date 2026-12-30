@@ -122,12 +122,11 @@ func _figures() -> void:
 		for part in ["engine", "weight"]:
 			var now := Ratings.rating(id, {part: 3})
 			t._check(now.to_100 <= stock[id].to_100 and now.quarter < stock[id].quarter, "%s is quicker with %s: %.2f to %.2f s" % [Catalog.DATA[id].id, part, stock[id].quarter, now.quarter])
-	# No car may be better at everything than a dearer one.
+	# Every pair should offer distinct driving characteristics in the showroom.
 	for a in Catalog.size():
-		for b in Catalog.size():
-			if Catalog.DATA[a].price >= Catalog.DATA[b].price: continue
-			var beaten: bool = stock[a].top > stock[b].top and stock[a].to_100 < stock[b].to_100 and stock[a].lateral_g > stock[b].lateral_g and stock[a].braking < stock[b].braking and stock[a].quarter < stock[b].quarter
-			t._check(not beaten or Catalog.class_of(b) in ["utility", "luxury"], "%s does not make %s pointless" % [Catalog.DATA[a].id, Catalog.DATA[b].id])
+		for b in a:
+			var distinct: bool = roundi(stock[a].top) != roundi(stock[b].top) or stock[a].to_100 != stock[b].to_100 or roundi(stock[a].grip) != roundi(stock[b].grip) or roundi(stock[a].braking) != roundi(stock[b].braking)
+			t._check(distinct, "%s and %s have distinct ratings" % [Catalog.DATA[a].id, Catalog.DATA[b].id])
 
 
 ## A keyboard: full throttle and full lock, tapped on and off.

@@ -150,7 +150,7 @@ func _close(success: bool) -> void:
 	_flash = "CHALLENGE COMPLETE" if success else "CHALLENGE FAILED"
 	_pause = 2.0
 	_go(Vector2.INF, "ice")
-	game.effects.cue("cash" if success else "lose")
+	game.effects.cue("tick" if success else "lose")
 
 
 func hud(state: Dictionary) -> void:

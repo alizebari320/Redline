@@ -12,7 +12,7 @@ func build() -> void:
 
 
 func draw() -> void:
-	ui._text(ui.body, "Nothing you do here costs, earns or records anything.", 70, 168, 19, ui.MUTE)
+	ui._text(ui.body, "A test drive leaves your car and driving records unchanged.", 70, 168, 19, ui.MUTE)
 
 
 func back() -> bool:

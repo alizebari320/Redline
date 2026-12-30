@@ -143,7 +143,7 @@ func world_page() -> bool:
 ## What to press for an action: a key, a pad button or a button on the screen.
 func action_name(action: String) -> String:
 	if touch: return {"throttle":"GAS","brake":"BRAKE","steer_left":"LEFT","steer_right":"RIGHT","handbrake":"DRIFT","nitro":"NITRO","shift_up":"+",
-		"shift_down":"-","reset":"RESET","map":"MAP","interact":"USE","radio":"RADIO","pause":"PAUSE","camera":"CAMERA"}.get(action,Actions.TABLE[action][0].to_upper())
+		"shift_down":"-","reset":"RESET","repair":"REPAIR","map":"MINIMAP","interact":"USE","radio":"RADIO","pause":"PAUSE","camera":"CAMERA"}.get(action,Actions.TABLE[action][0].to_upper())
 	var bindings: Dictionary = app.profile.record("bindings")
 	return Actions.pad_name(action,bindings) if app.using_pad else Actions.key_name(action,bindings)
 
@@ -441,7 +441,8 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	if app == null: return
 	if audit != null: audit.clear()
-	var ease_in = 1.0 if option("reduced_motion") else clampf(_age/.14,0.0,1.0)
+	# Map gestures and the close target must line up from the very first frame.
+	var ease_in = 1.0 if page == "map" or option("reduced_motion") else clampf(_age/.14,0.0,1.0)
 	var slide = (1.0-ease_in)*(1.0-ease_in)*-22.0
 	draw_set_transform(inset,0,Vector2(unit,unit))
 	var extent = Rect2(-inset/unit,size/unit)
@@ -472,7 +473,7 @@ func _draw() -> void:
 		_stripe(70,49,32,5,tone("red"),3)
 		_text(bold,"REDLINE     /     MIDNIGHT RUSH",116,58,15,MUTE)
 		_text(condensed,screen.title,68,125,68,WHITE,HORIZONTAL_ALIGNMENT_LEFT,820)
-	if screen.wallet: _wallet()
+	if screen.show_level: _driver_level()
 	_draw_tabs()
 	screen.draw()
 	for i in panel.size():
@@ -491,8 +492,8 @@ func _default_hints() -> Array:
 	if page == "menu": out = [["ENTER","A","Select",""],["F11","","Fullscreen","fullscreen"]]
 	return out
 
-## Driver level and credits, on every screen that spends or earns.
-func _wallet() -> void:
+## Level progress and lifetime XP.
+func _driver_level() -> void:
 	var p = app.profile
 	_stripe(928,41,274,44,Color("050b16fa") if option("contrast") else Color("081120dd"))
 	_stripe(1199,41,4,44,tone("ice"))
@@ -500,7 +501,7 @@ func _wallet() -> void:
 	var base = 250.0*level*(level-1)
 	_text(bold,"LEVEL %d" % level,952,60,14,MUTE)
 	_meter(952,67,84,6,(p.xp-base)/(500.0*level),tone("ice"))
-	_right(display,P.money(p.credits),1186,71,23,WHITE,140)
+	_right(display,"%d XP" % p.xp,1186,71,23,WHITE,140)
 
 func _scrollbar() -> void:
 	if _list == Vector2.ZERO: return

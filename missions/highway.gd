@@ -1,6 +1,6 @@
 extends "res://missions/roam_mode.gd"
 ## Highway traffic challenge: thread through traffic at speed. Close passes
-## build a combo, contact breaks it. Any street counts, fast ones pay best.
+## build a combo, contact breaks it. Faster passes score more on any street.
 
 const FAST := 95.0 # km/h needed for a pass to count
 const CLOSE := 4.6 # metres between centres, side to side

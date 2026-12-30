@@ -25,6 +25,8 @@ func report() -> Dictionary:
 	var to_screen: Transform2D = get_viewport().get_screen_transform()
 	var rows := {}
 	if ui.visible:
+		if game.game_state == "map":
+			rows.close_map = _flat(to_screen * (ui.custom().CLOSE.get_center() * ui.unit + ui.inset))
 		for row: Dictionary in ui.panel:
 			if ui.row_shown(row):
 				rows[row.key] = _flat(to_screen * (ui.row_rect(row).get_center() * ui.unit + ui.inset))
@@ -37,7 +39,8 @@ func report() -> Dictionary:
 	var player = game.player
 	return {"state": game.game_state, "mode": game.mode, "rows": rows, "spots": spots, "dialog": ui.dialog_open(),
 		"speed": roundi(player.speed), "x": snappedf(player.pos.x, 0.1), "z": snappedf(player.pos.y, 0.1), "yaw": snappedf(player.yaw, 0.01),
-		"camera": game.profile.settings.camera, "nitro": snappedf(player.nitro, 0.01), "fps": roundi(Engine.get_frames_per_second()),
+		"camera": game.profile.settings.camera, "nitro": snappedf(player.nitro, 0.01), "boosting": player.boosting,
+		"damage": player.damage, "fps": roundi(Engine.get_frames_per_second()),
 		"size": _flat(Vector2(DisplayServer.window_get_size())), "renderer": RenderingServer.get_video_adapter_name(),
 		"memory": roundi(OS.get_static_memory_usage() / 1048576.0)}
 

@@ -300,12 +300,12 @@ func _background() -> void:
 	game.start_mode("free")
 	game.player.teleport(game.roads.confine(Vector2(-476.5, 120)), 0.0)
 	var at: Vector2 = game.player.pos
-	game.profile.credits += 77
+	game.profile.xp += 77
 	_tell(Node.NOTIFICATION_APPLICATION_PAUSED)
 	# Not one more frame: this is where Android may end the process.
 	var saved = game.Profile.new()
 	saved.restore()
-	t._check(saved.credits == game.profile.credits and saved.saved_pos.distance_to(at) < 0.5, "going to the background saves at once")
+	t._check(saved.xp == game.profile.xp and saved.saved_pos.distance_to(at) < 0.5, "going to the background saves at once")
 	t._check(game.game_state == "pause" and AudioServer.is_bus_mute(0), "pauses and is silent")
 	var toast_left: float = game.message_time
 	game.toast("still here", 3.0)

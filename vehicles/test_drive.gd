@@ -34,12 +34,10 @@ func begin(game, id: int) -> void:
 ## Returns false when the time is up.
 func step(dt: float) -> bool:
 	clock += dt
-	# Cheap every step; the rest waits for a save or the end. The distance stays
-	# clear of the next 500 m reward.
+	# Restore driving stats each step; the rest waits for a save or the end.
 	var p = _game.profile
-	p.credits = _before.credits
 	p.max_speed = _before.max_speed
-	p.distance = floorf(_before.distance / 500.0) * 500.0 + 1.0
+	p.distance = _before.distance
 	return clock < LIMIT
 
 
@@ -53,7 +51,7 @@ func finish() -> void:
 func put_back() -> void:
 	if _before.is_empty(): return
 	var p = _game.profile
-	for key in ["credits", "max_speed", "xp", "reputation", "distance", "wins", "waypoint", "saved_pos", "saved_yaw"]: p.set(key, _before[key])
+	for key in ["max_speed", "xp", "reputation", "distance", "wins", "waypoint", "saved_pos", "saved_yaw"]: p.set(key, _before[key])
 	for i in p.cars.size():
 		for key in ["fuel", "km"]: p.cars[i][key] = _before.cars[i][key]
 		p.cars[i].wear = _before.cars[i].wear.duplicate(true)
@@ -63,7 +61,7 @@ func put_back() -> void:
 
 static func _picture(p) -> Dictionary:
 	var out := {"cars": p.cars.duplicate(true), "records": p.records.duplicate(true)}
-	for key in ["credits", "max_speed", "xp", "reputation", "distance", "wins", "waypoint", "saved_pos", "saved_yaw"]: out[key] = p.get(key)
+	for key in ["max_speed", "xp", "reputation", "distance", "wins", "waypoint", "saved_pos", "saved_yaw"]: out[key] = p.get(key)
 	return out
 
 

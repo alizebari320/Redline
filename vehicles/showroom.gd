@@ -8,7 +8,6 @@ const Tuning = preload("res://vehicles/tuning.gd")
 const Rating = preload("res://vehicles/performance.gd")
 const DamageMesh = preload("res://vehicles/damage_mesh.gd")
 const TestDrive = preload("res://vehicles/test_drive.gd")
-const Trade = preload("res://vehicles/dealership.gd")
 const PAGES := ["customize", "dealership", "tuning"]
 ## Lamps around the car: colour, energy, and position in car space.
 const MOODS := [
@@ -63,7 +62,7 @@ func state_changed(state: String) -> void:
 	if state == "pause" and testing(): game._screen.call_deferred("testdrive")
 
 
-## Put a car on the stage as its owner has it.
+## Preview a saved car without changing the active selection.
 func show_car(id: int) -> void:
 	silence()
 	game.garage_id = id
@@ -75,7 +74,7 @@ func refresh() -> void:
 	show_car(game.garage_id)
 
 
-## Show choices that have not been paid for. Only a factory spoiler that has to
+## Show the current draft. Only a factory spoiler that has to
 ## go or come back needs another body; everything else changes in place.
 func preview(draft: Dictionary) -> void:
 	var id: int = game.garage_id
@@ -256,14 +255,3 @@ func body_changed() -> void:
 	var spec = game.player.sim.spec
 	bend.begin(kit.mesh, zones, spec.half_length, spec.half_width, game.player.car_id + 5)
 	kit.mesh = bend.finish()
-
-
-## Cars the driver's garages hold, or -1 when properties are not part of the game.
-func spaces() -> int:
-	var estate = game.module("estate")
-	return estate.capacity() if estate and estate.has_method("capacity") else -1
-
-
-## Why the driver has no room for another car, or nothing.
-func crowded() -> String:
-	return Trade.full(game.profile, spaces())

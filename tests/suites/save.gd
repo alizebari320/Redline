@@ -64,6 +64,19 @@ func run(t) -> void:
 	q.restore()
 	t._check(q.record("career").get("flag") == 3 and is_equal_approx(q.cars[0].fuel, 0.25) and q.xp == 4200, "records, fuel and XP round trip")
 	t._check(q.paint(0).is_equal_approx(Color("00ff80")), "custom paint round trip")
+	# Earlier version 2 profiles could lock cars. A missing balance is harmless.
+	var legacy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Profile.FILE))
+	legacy.erase("credits")
+	legacy.active = "tempest_rs"
+	legacy.cars.tempest_rs.owned = false
+	legacy.cars.tempest_rs.tuning = {"gearbox": 2}
+	legacy.cars.tempest_rs.wear = {"engine": 0.25}
+	legacy.cars.erase("vanta_gt")
+	_write(Profile.FILE, JSON.stringify(legacy))
+	q = Profile.new()
+	q.restore()
+	t._check(not q.recovering and not q.read_only and q.active == 1 and q.cars.all(func(car): return car.owned), "legacy cars and new catalog entries are immediately available")
+	t._check(q.credits == 0 and q.cars[1].tuning.gearbox == 2 and q.cars[1].wear.engine == 0.25 and q.xp == 4200 and q.save(), "tuning, wear and progress survive a missing balance")
 	for value in ["x", {}, -5, 1e300, null]:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Profile.FILE))
 		data.xp = value
@@ -77,18 +90,18 @@ func run(t) -> void:
 	# Slots are independent.
 	_clear()
 	p = Profile.new()
-	p.credits = 111
+	p.wins = 111
 	p.save()
 	q = Profile.new()
 	q.select_slot(2)
 	q.restore()
-	t._check(q.credits == 9000, "empty slot starts fresh")
-	q.credits = 222
+	t._check(q.wins == 0 and q.credits == 0 and q.cars.all(func(car): return car.owned), "empty slot starts with every car")
+	q.wins = 222
 	q.save()
 	q.remember_slot()
 	p = Profile.new()
 	p.restore()
-	t._check(p.credits == 111 and Profile.last_slot() == 2, "slots do not share progress")
+	t._check(p.wins == 111 and Profile.last_slot() == 2, "slots do not share progress")
 	var before := 0
 	for i in 60:
 		p.xp = i * 700
@@ -100,8 +113,10 @@ func run(t) -> void:
 
 func _same(t, label: String, p, old: Dictionary) -> void:
 	var ok := true
+	t._check(p.cars.all(func(car): return car.owned), label + ": full catalog available")
 	for i in 5:
 		for key: String in old.cars[i]:
+			if key == "owned": continue
 			if p.cars[i][key] != old.cars[i][key] and not is_equal_approx(float(p.cars[i][key]), float(old.cars[i][key])):
 				ok = false
 	t._check(ok, label + ": vehicles, upgrades and paint")

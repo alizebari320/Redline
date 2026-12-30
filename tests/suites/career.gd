@@ -1,5 +1,5 @@
 extends RefCounted
-## Career structure, unlocking, rewards, cups, records, achievements and
+## Career structure, unlocking, experience, cups, records, achievements and
 ## rotating challenges, driven through the same calls the game makes.
 
 const Data = preload("res://missions/career_data.gd")
@@ -43,7 +43,6 @@ func _data() -> void:
 		if not Drivers.TABLE.has(chapter.host) or chapter.intro.is_empty() or chapter.needed > chapter.events.size(): bad += chapter.id + " "
 		for line: Array in chapter.intro:
 			if not Drivers.TABLE.has(line[0]): bad += line[0] + " "
-		if chapter.has("reward_car") and Catalog.index_of(chapter.reward_car) < 0: bad += chapter.reward_car + " "
 		for event: Dictionary in chapter.events:
 			ids[event.id] = true
 			modes[event.mode] = true
@@ -68,9 +67,11 @@ func _deals() -> void:
 		same = same and str(deal) == str(Goals.deal(day))
 		fits = fits and deal.size() == 4 and deal[3].span == "weekly"
 		for task in deal:
-			kinds[task.text + task.span] = true
-	t._check(same and fits, "a day always deals the same challenges")
+			fits = fits and task.xp == (400 if task.span == "weekly" else 120)
+			kinds[task.stat + ":" + task.span] = true
+	t._check(same and fits, "a day always deals the same challenges and XP")
 	t._check(kinds.size() > 12, "challenges vary from day to day")
+	t._check(kinds.has("wins_duel:daily"), "rival duels feature in the daily rotation")
 	t._check(str(Goals.deal(20003)[3]) == str(Goals.deal(20004)[3]), "the weekly challenge stays for the week")
 
 
@@ -79,18 +80,15 @@ func settle(won: bool, medal := 1, seconds := 60.0) -> void:
 	var activity = game.activity
 	game.player.damage = 0.0
 	if activity == null:
-		game._finish(won, 4100 if won else 0, "test", seconds)
+		game._finish(won, "test", seconds)
 		return
-	if activity == game.events:
-		activity.clock = seconds
-		activity._end(won, "test")
-	else:
-		activity.clock = seconds
-		activity.finish(won, "test", activity.options.payout)
+	activity.clock = seconds
+	activity.finish(won, "test")
+	if activity != game.events:
 		activity.medal = medal if won else 0
 		activity.rank = 1 if won else 9
 		activity.score = seconds if won else -1.0
-	game._finish(activity.won, activity.reward, activity.result_text, activity.clock)
+	game._finish(activity.won, activity.result_text, activity.clock)
 
 
 func _first_chapter() -> void:
@@ -98,26 +96,24 @@ func _first_chapter() -> void:
 	t._check(not career.launch("coast3"), "locked events do not start")
 	t._check(career.launch("coast1") and game.mode == "drag" and game.career_mode, "the first event is the original contract")
 	settle(false)
-	t._check(game.profile.career == 0 and career.medal_of("coast1") == 0 and career.summary.xp > 0, "losing keeps the event open but still teaches something")
+	t._check(not game.result.advanced and game.profile.career == 0 and career.medal_of("coast1") == 0 and career.summary.xp > 0, "losing keeps the event open but still teaches something")
 	game.command("restart")
 	t._check(game.career_mode and career.active.get("id") == "coast1", "a retry stays a career event")
-	var credits: int = game.profile.credits
+	var before: int = game.profile.xp
 	settle(true, 1, 20.0)
-	t._check(game.profile.career == 1 and game.profile.credits >= credits + 1400 + 3500, "the original bonus is still paid")
-	var extras := 0
-	for note: String in career.summary.notes:
-		if note.contains("+"): extras += note.get_slice("+", 1).replace(",", "").to_int()
-	t._check(career.summary.extras == extras and game.profile.credits == credits + 1400 + 3500 + extras, "every extra credit is itemised (%d)" % extras)
+	t._check(game.result.advanced and game.profile.career == 1, "the first win advances the original tour")
+	t._check(career.summary.xp >= 420 and game.profile.xp == before + career.summary.xp, "the result includes the win, silver medal and first completion XP")
 	t._check(career.medal_of("coast1") == 2 and game.profile.reputation > 0 and career.next_event() == "coast2", "progress, medal and reputation")
 	var reputation: int = game.profile.reputation
 	career.launch("coast1")
 	t._check(not game.career_mode, "replaying a finished event does not advance the series")
 	settle(true, 1, 20.0)
-	t._check(game.profile.career == 1 and game.profile.reputation == reputation, "the same medal pays no reputation twice")
+	t._check(not game.result.advanced and game.profile.career == 1 and game.profile.reputation == reputation, "a replay keeps the same tour progress and reputation")
 
 
 ## A driver who wins every event once with bronze and never repeats anything.
 func _whole_career() -> void:
+	t._check(game.profile.collection() == range(Catalog.collection_size()), "all cars available before the first chapter ends")
 	var guard := 0
 	var levels: Array = []
 	while career.next_event() != "" and guard < 90:
@@ -145,9 +141,9 @@ func _whole_career() -> void:
 		t._check(career.medal_of(id) > 0, id + " is recorded")
 		if career.summary.has("chapter"):
 			levels.append(game.profile.level())
+			t._check(game.profile.collection() == range(Catalog.collection_size()), "chapter completion preserves the full garage")
 	t._check(career.next_event() == "" and career.total_done() == Data.count(), "one clean run reaches every event without grinding (%d of %d)" % [career.total_done(), Data.count()])
 	t._check(career.chapters_done() == Data.CHAPTERS.size(), "all chapters complete at levels %s" % str(levels))
-	t._check(game.profile.cars[4].owned and game.profile.cars[1].owned, "chapter prizes include cars")
 	game.command("menu")
 	t._check(game.climate.wet == 0.0 and career.active.is_empty(), "leaving an event restores the player's sky")
 	var stored = load("res://profile.gd").new()
@@ -191,8 +187,7 @@ func _records() -> void:
 	t._check(game.result.record and career.best("highway:").value == 5000.0, "higher scores beat lower ones")
 
 
-## Damage is paid for once: the result page takes nothing and the car keeps its
-## wear until a garage repairs it.
+## Full damage persists until the driver repairs the car from the result page.
 func _repairs() -> void:
 	var condition = game.module("condition")
 	var car: int = game.profile.active
@@ -201,22 +196,19 @@ func _repairs() -> void:
 	game.player.sim.engine_wear = 0.6
 	game.player.sim.zones[0] = 0.8
 	career.drive_step(1.0 / 60.0)
-	game.profile.credits = 10000
 	settle(false)
-	var wear: Dictionary = game.profile.cars[car].wear
-	var price: int = condition.repair_price(wear)
-	t._check(game.profile.credits == 10000 and price > 500, "a damaged finish costs nothing yet and leaves a %d credit repair" % price)
+	t._check(condition.needs_repair(car) and not game.profile.cars[car].wear.is_empty(), "a damaged finish keeps the wear on the car")
 	t._check(career.summary.notes.any(func(note): return note.begins_with("Car damaged")), "the result page says so")
 	t._check(game.interface.panel.any(func(row): return row.key == "repair"), "and offers the repair")
 	game.interface._activate("repair")
-	t._check(game.profile.credits == 10000 - price, "the garage charges that price")
-	t._check(not condition.repair_owned(car) and game.profile.credits == 10000 - price and condition.repair_price(game.profile.cars[car].wear) == 0, "and only once")
+	t._check(not condition.needs_repair(car) and game.profile.cars[car].wear.is_empty(), "repair clears active and saved damage")
+	t._check(not condition.repair_owned(car) and not game.interface.panel.any(func(row): return row.key == "repair"), "a repaired car needs no second repair")
 	game.change_setting("damage", -1)
 	game.start_mode("sprint")
 	game.player.damage = 0.5
 	career.drive_step(1.0 / 60.0)
 	settle(false)
-	t._check(game.profile.credits == 10000 - price and game.profile.cars[car].wear.is_empty(), "arcade damage is free")
+	t._check(not condition.needs_repair(car) and not game.interface.panel.any(func(row): return row.key == "repair"), "arcade damage needs no repair")
 
 
 func _tasks() -> void:
@@ -225,12 +217,11 @@ func _tasks() -> void:
 	t._check(tasks.size() == 4 and tasks.all(func(task): return task.progress == 0.0 and not task.claimed), "challenges count from the start of the day")
 	var task: Dictionary = tasks[0]
 	game.profile.record("tasks").base[task.key] = career.counter(task.stat) - task.goal
-	var credits: int = game.profile.credits
+	var before: int = game.profile.xp
 	career._review()
-	t._check(career.tasks()[0].claimed and game.profile.credits >= credits + task.credits, "a finished challenge pays once")
-	credits = game.profile.credits
+	t._check(career.tasks()[0].claimed and game.profile.xp == before + task.xp, "a finished challenge grants its XP")
 	career._review()
-	t._check(game.profile.credits == credits, "and only once")
+	t._check(game.profile.xp == before + task.xp, "and only once")
 	game.profile.records = JSON.parse_string(JSON.stringify(game.profile.records))
 	t._check(career.tasks()[0].claimed, "claims survive a save")
 	game.profile.record("tasks").day = 3
@@ -239,6 +230,15 @@ func _tasks() -> void:
 
 func _achievements() -> void:
 	t._check(game.profile.record("achievements").has("chapter_8") and game.profile.record("achievements").has("wins_10"), "achievements follow the counters")
+	var earned: Dictionary = game.profile.record("achievements")
+	t._check(not earned.has("cars_3") and not earned.has("cars_10"), "a full garage alone does not earn driving achievements")
+	for i in 3: game.profile.cars[i].km = 1.0
+	career._review()
+	t._check(earned.has("cars_3") and not earned.has("cars_10"), "driving three cars earns the first milestone")
+	earned.cars_3 = 1234
+	for i in 10: game.profile.cars[i].km = 1.0
+	career._review()
+	t._check(earned.cars_3 == 1234 and earned.has("cars_10"), "old achievement dates survive new milestones")
 	var stats := {}
 	for id: String in Goals.ACHIEVEMENTS:
 		stats[Goals.ACHIEVEMENTS[id][2]] = true

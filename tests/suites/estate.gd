@@ -15,10 +15,10 @@ func run(harness) -> void:
 	if game == null: return
 	estate = game.module("estate")
 	_places()
-	_buying()
-	_perks()
+	_claiming()
 	_discovery()
 	_pages()
+	_event()
 	_saving()
 	await t.close(game)
 
@@ -51,35 +51,30 @@ func _places() -> void:
 	t._check(far.is_empty(), "every sight can be reached by road %s" % [far])
 
 
-func _buying() -> void:
-	var profile = game.profile
-	t._check(estate.owns("lockup") and estate.capacity() == 8, "everybody starts with one garage")
-	profile.credits = 1000
-	t._check(not estate.buy("eastgate").is_empty() and profile.credits == 1000 and not estate.owns("eastgate"), "no money, no garage")
-	profile.credits = 20000
-	t._check(estate.buy("eastgate").is_empty() and profile.credits == 2000 and estate.capacity() == 12, "a garage costs its price and adds its spaces")
-	profile.credits = 90000
-	t._check(not estate.buy("eastgate").is_empty() and profile.credits == 90000, "and is only sold once")
-	t._check(not estate.buy("nowhere").is_empty() and profile.credits == 90000, "unknown places are not for sale")
-	# On the road: stop at the sign, buy, then enter.
+func _claiming() -> void:
+	t._check(estate.owns("lockup") and estate.book().owned.is_empty(), "everybody starts with the home garage")
+	t._check(estate.claim("eastgate").is_empty() and estate.owns("eastgate"), "a new driver can claim a garage immediately")
+	t._check(not estate.claim("eastgate").is_empty() and not estate.claim("lockup").is_empty(), "owned garages cannot be claimed again")
+	t._check(not estate.claim("nowhere").is_empty() and estate.book().owned == ["eastgate"], "only valid claims enter the record")
 	game.command("free")
 	settle_at("fuel")
-	profile.credits = 90000
 	var state := {}
 	estate.hud(state)
-	t._check(estate.here == "fuel" and String(state.get("prompt", "")).contains("Buy Quay Fuel"), "stopping at a sign offers the place")
-	t._check(estate.action("interact") and estate.owns("fuel") and profile.credits == 66000, "one press buys it")
+	t._check(estate.here == "fuel" and String(state.get("prompt", "")).contains("Claim Quay Fuel"), "stopping at a business offers a claim")
+	t._check(estate.action("interact") and estate.owns("fuel") and not estate.action("interact"), "one press claims a business once")
+	t._check(not estate.travel("fuel") and not estate.travel("hangar"), "travel requires an owned garage")
+	settle_at("hangar")
+	t._check(estate.action("interact") and estate.owns("hangar"), "one press claims a roadside garage")
+	state.clear()
+	estate.hud(state)
+	t._check(String(state.get("prompt", "")).contains("Enter Hangar Nine"), "the claimed garage offers entry")
+	t._check(game.profile.record("stats").properties == 3, "each garage and business claim counts once")
 	t._check(estate.travel("eastgate") and game.player.pos.distance_to(estate._spots.eastgate.kerb) < 14.0 and game.roads.clearance(game.player.pos) < -1.0, "driving from an owned garage starts beside it")
-	t._check(not estate.travel("hangar"), "but not from somebody else's")
 	estate._check = 0.0
 	estate.drive_step(DT)
 	estate.action("interact")
 	t._check(game.game_state == "garage", "the interact key opens the garage there")
 	game.command("back")
-	game.back_to_menu()
-	game.start_mode("sprint")
-	t._check(not estate.travel("eastgate"), "events cannot be left through a garage door")
-	game.back_to_menu()
 
 
 func settle_at(id: String) -> void:
@@ -89,39 +84,15 @@ func settle_at(id: String) -> void:
 	estate.drive_step(DT)
 
 
-func _perks() -> void:
-	var condition = game.module("condition")
-	var wear := {"engine": 1.0, "damage": 1.0, "zones": [1.0, 1.0, 1.0, 1.0], "tires": [1.0, 1.0, 1.0, 1.0]}
-	var full: int = condition.bill(wear)
-	t._check(full == condition.repair_price(wear), "repairs cost their full price at first")
-	game.profile.credits = 200000
-	estate.buy("body")
-	t._check(condition.bill(wear) == ceili(full * 0.5), "the body shop halves them")
-	t._check(estate.rate("fuel") == 0.5, "the fuel company halves fuel")
-	t._check(estate.sponsor(2000) == 0, "no studio, no sponsors")
-	estate.buy("sponsor")
-	t._check(estate.sponsor(2000) == 200 and estate.sponsor(0) == 0, "sponsors pay a tenth of a prize")
-	var before: int = game.profile.credits
-	game.start_mode("sprint")
-	var activity = game.activity
-	activity.clock = 60.0
-	activity.finish(true, "test", 2000)
-	game._finish(true, activity.reward, activity.result_text, activity.clock)
-	var summary: Dictionary = game.module("career").summary
-	t._check(summary.notes.any(func(note): return note.begins_with("Sponsors")) and game.profile.credits == before + game.result.payout + game.result.bonus + summary.extras, "and the result page lists them")
-	game.back_to_menu()
-
-
 func _discovery() -> void:
 	var book: Dictionary = estate.book()
 	game.command("free")
 	for list: String in ["sights", "districts", "tags"]: book[list].clear()
-	var credits: int = game.profile.credits
+	var xp: int = game.profile.xp
 	visit(Estate.SIGHTS.wheel[1])
-	t._check(book.sights == ["wheel"] and book.districts == ["Sunset Bay"] and game.profile.credits == credits + Estate.SIGHT_PAY + Estate.DISTRICT_PAY, "a sight and its district pay when first seen %s %s" % [book.sights, book.districts])
-	credits = game.profile.credits
+	t._check(book.sights == ["wheel"] and book.districts == ["Sunset Bay"] and game.profile.xp == xp + Estate.SIGHT_XP + Estate.DISTRICT_XP, "a sight and its district grant XP when first seen %s %s" % [book.sights, book.districts])
 	visit(Estate.SIGHTS.wheel[1])
-	t._check(game.profile.credits == credits, "and only then")
+	t._check(game.profile.xp == xp + Estate.SIGHT_XP + Estate.DISTRICT_XP, "revisiting earns no more XP")
 	for id: String in Estate.SIGHTS: visit(Estate.SIGHTS[id][1])
 	t._check(book.sights.size() == Estate.SIGHTS.size(), "every sight is found by driving there")
 	# Drive through a tag rather than appearing on it.
@@ -137,13 +108,14 @@ func _discovery() -> void:
 		estate.drive_step(DT)
 		if "0" in book.tags: break
 	t._check(book.tags == ["0"] and not estate._shown.has(0), "driving through collects it once")
-	credits = game.profile.credits
 	for i in range(1, Estate.TAGS.size()):
 		game.player.teleport(Vector2(estate._tags[i].x, estate._tags[i].z), 0.0)
 		estate._check = 0.0
 		estate.drive_step(DT)
 		estate.drive_step(DT)
-	t._check(book.tags.size() == Estate.TAGS.size() and game.profile.credits - credits >= (Estate.TAGS.size() - 1) * Estate.TAG_PAY + Estate.ALL_TAGS_PAY, "all of them can be collected (%d)" % book.tags.size())
+	t._check(book.tags.size() == Estate.TAGS.size(), "all tags can be collected (%d)" % book.tags.size())
+	var earned: int = book.sights.size() * Estate.SIGHT_XP + book.districts.size() * Estate.DISTRICT_XP + book.tags.size() * Estate.TAG_XP
+	t._check(game.profile.xp == xp + earned, "every sight, district and tag grants XP once")
 	estate._check = 0.0
 	estate.drive_step(DT)
 	t._check(estate._nodes.all(func(node): return not node.visible), "then the streets are clear")
@@ -161,9 +133,31 @@ func _pages() -> void:
 	game.command("page:estate")
 	for tab in 3:
 		t._check(game.interface.panel.size() == [5, 3, 0][tab], "property page %d lists its places" % tab)
+		for i in game.interface.panel.size():
+			var row: Dictionary = game.interface.panel[i]
+			if estate.owns(row.key): continue
+			t._check(row.badge == "CLAIM", "%s offers a claim" % row.title)
+			game.interface._activate(row.key)
+			t._check(estate.owns(row.key) and game.interface.panel[i].badge == "OWNED", "%s is claimed in one press" % row.title)
 		game.interface.queue_redraw()
 		game.interface.custom().tab(1)
 		game.interface._build()
+	t._check(game.profile.record("stats").properties == Estate.properties().size() - 1, "all claims count toward property progress except the home garage")
+	game.interface._activate("linden")
+	t._check(game.game_state == "drive" and game.player.pos.distance_to(estate._spots.linden.kerb) < 14.0, "selecting a claimed garage starts a drive there")
+	game.back_to_menu()
+
+
+func _event() -> void:
+	var owned: Array = estate.book().owned.duplicate()
+	var xp: int = game.profile.xp
+	game.start_mode("sprint")
+	t._check(not estate.travel("eastgate"), "events cannot be left through a garage door")
+	var activity = game.activity
+	activity.clock = 60.0
+	activity.finish(true, "test")
+	game._finish(activity.won, activity.result_text, activity.clock)
+	t._check(estate.book().owned == owned and game.profile.xp > xp, "finishing a sprint keeps property progress and grants XP")
 	game.back_to_menu()
 
 
@@ -172,7 +166,7 @@ func _saving() -> void:
 	var copy = game.Profile.new()
 	copy.file = game.profile.file
 	copy.restore()
-	t._check(copy.records.estate.owned == estate.book().owned and copy.records.estate.tags.size() == Estate.TAGS.size(), "property and finds survive a save")
+	t._check(copy.records.estate == estate.book() and copy.xp == game.profile.xp, "property, discoveries and XP survive a save")
 	game.profile.records.estate = {"owned": ["eastgate", 4, "eastgate"], "tags": "x", "sights": null}
 	estate._tidy()
-	t._check(estate.book().owned == ["eastgate"] and estate.book().tags == [] and estate.capacity() == 12, "a damaged record is cleaned, not lost")
+	t._check(estate.book().owned == ["eastgate"] and estate.book().tags == [] and estate.owns("lockup"), "a damaged record keeps the valid garage and home")

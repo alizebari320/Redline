@@ -29,7 +29,6 @@ var rpm: float:
 	get: return sim.rpm
 var nitro: float:
 	get: return sim.nitro
-	set(v): sim.nitro = v
 var drift: float:
 	get: return sim.drift
 	set(v): sim.drift = v

@@ -92,8 +92,8 @@ func cancel() -> void:
 		_markers.clear()
 
 
-func finish(success: bool, text: String, payout: int = 0) -> void:
-	super(success, text, payout)
+func finish(success: bool, text: String) -> void:
+	super(success, text)
 	_markers.clear()
 
 
@@ -182,11 +182,12 @@ func _field(names: Array) -> void:
 		_sims.append(racer.ai.sim)
 
 
-## Cars whose price is nearest to the player's, so nobody is hopeless.
+## Rotate through the three cars closest to the player's stock performance.
 func _similar_car(offset: int) -> int:
-	var mine: int = Catalog.DATA[_player.car_id].price
 	var order: Array = range(Catalog.DATA.size())
-	order.sort_custom(func(a, b): return absi(Catalog.DATA[a].price - mine) < absi(Catalog.DATA[b].price - mine))
+	var ratings := order.map(_class)
+	var mine: float = ratings[_player.car_id]
+	order.sort_custom(func(a, b): return absf(ratings[a] - mine) < absf(ratings[b] - mine))
 	return order[(offset + 1) % mini(3, order.size())]
 
 

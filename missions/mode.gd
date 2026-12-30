@@ -9,7 +9,6 @@ var game
 var mode := ""
 var finished := false
 var won := false
-var reward := 0
 var result_text := ""
 ## One short objective line for the HUD.
 var info := ""
@@ -61,7 +60,6 @@ func cancel() -> void:
 	mode = ""
 	finished = false
 	won = false
-	reward = 0
 	result_text = ""
 	info = ""
 	clock = 0.0
@@ -77,10 +75,9 @@ func cancel() -> void:
 	chatter = {}
 
 
-func finish(success: bool, text: String, payout: int = 0) -> void:
+func finish(success: bool, text: String) -> void:
 	finished = true
 	won = success
-	reward = payout if success else 0
 	result_text = text
 	info = text
 	target = Vector2.INF
@@ -96,12 +93,8 @@ func rate(value: float) -> int:
 	return 0
 
 
-## End a mode that is judged by a figure. Bronze is enough to win; better medals pay more.
+## End a mode that is judged by a figure. Bronze is enough to win.
 func judge(value: float, text: String) -> void:
 	score = value
 	medal = rate(value)
-	finish(medal > 0, text, prize(medal))
-
-
-func prize(result: int) -> int:
-	return roundi(options.get("payout", 0) * [0.0, 1.0, 1.2, 1.5][clampi(result, 0, 3)] / 10.0) * 10
+	finish(medal > 0, text)

@@ -17,8 +17,8 @@ var hints: Array = []
 var parent := ""
 ## True keeps the 3D scene visible; false draws the opaque map-style backdrop.
 var scenic := true
-## Show level and credits at the top right.
-var wallet := true
+## Show level and XP at the top right.
+var show_level := true
 ## Large condensed capitals for the rows.
 var large := false
 ## On phones the rows are enlarged between these heights (0: from the first row) and

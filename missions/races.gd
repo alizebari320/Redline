@@ -39,8 +39,8 @@ func cancel() -> void:
 		_props.clear()
 
 
-func finish(success: bool, text: String, payout: int = 0) -> void:
-	super(success, text, payout)
+func finish(success: bool, text: String) -> void:
+	super(success, text)
 	_props.clear()
 
 
@@ -100,7 +100,6 @@ func _drive(dt: float) -> void:
 		_place(rank, "TIME UP")
 		medal = 0
 		won = false
-		reward = 0
 
 
 func _nearest_rival() -> Racer:
@@ -184,16 +183,13 @@ func _completed() -> void:
 
 func _place(place: int, detail: String) -> void:
 	var field := racers.size() + 1
-	finish(place == 1, "%d / %d   /   %s" % [place, field, detail], options.payout)
+	finish(place == 1, "%d / %d   /   %s" % [place, field, detail])
 	rank = place
 	total = field
 	medal = maxi(0, 4 - place) if field > 2 else (3 if place == 1 else 0)
 	score = clock if place == 1 and mode != "elimination" and mode != "duel" else -1.0
 	if score > 0.0:
 		_keep_splits()
-	# The podium pays a share, so a close race is never a wasted evening.
-	if field > 2 and place in [2, 3]:
-		reward = roundi(options.payout * (0.4 if place == 2 else 0.2) / 10.0) * 10
 
 
 func hud(state: Dictionary) -> void:

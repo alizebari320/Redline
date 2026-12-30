@@ -19,6 +19,7 @@ const ACCENTS = {
 const INK = Color("0a1224")
 const MARGIN = 32.0
 const RADIUS = 96.0
+const RADAR_RIM = RADIUS + 4.0
 # Seven-segment order: top, upper right, lower right, bottom, lower left,
 # upper left, middle. The polygons have a built-in 10-degree forward lean.
 const MASKS = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f]
@@ -43,6 +44,9 @@ var _segments: Array[PackedVector2Array] = []
 var _streets = PackedVector2Array()
 var _scale = 1.0
 var _view = Vector2(1280.0, 720.0)
+# Actual circle drawn on the canvas, after safe-area and touch layout adjustments.
+var minimap_center := Vector2.INF
+var _minimap_radius := 0.0
 var _map_center = Vector2.ZERO
 var _map_zoom = 0.35
 var _heading = 0.0
@@ -102,6 +106,14 @@ func update_hud(d: Dictionary) -> void:
 	queue_redraw()
 
 
+## The pointer is in window pixels, as reported by the touch controls' spots().
+func minimap_contains(window_position: Vector2) -> bool:
+	if not is_visible_in_tree() or not minimap_center.is_finite():
+		return false
+	var at := get_viewport().get_final_transform().affine_inverse() * window_position
+	return at.distance_to(minimap_center) <= _minimap_radius
+
+
 ## Something that blinks, or stays on when flashing effects are turned off.
 func _blink(rate: float = 2.6) -> bool:
 	return _state.get("steady", false) or fmod(_time * rate, 1.0) < 0.62
@@ -116,6 +128,7 @@ func _medal_tint(medal: int) -> Color:
 
 
 func _draw() -> void:
+	minimap_center = Vector2.INF
 	if _state.is_empty() or _bold == null or size.x <= 0.0 or size.y <= 0.0:
 		return
 	if audit != null:
@@ -146,7 +159,7 @@ func _draw() -> void:
 	var pos: Vector2 = _state.get("pos", Vector2.ZERO)
 	_heading = _state.get("yaw", 0.0)
 	_status()
-	_account()
+	_police()
 	if _detail > 0:
 		_standings()
 	_bottom()
@@ -189,21 +202,21 @@ func _draw_touch() -> void:
 	var top = _place("center", Rect2(mid - column * 0.5, 8, column, _heights.get("center", 60.0)))
 	var room = clampf(top.position.x - map.end.x - 16.0, 250.0, 420.0) if top.position.y < 100.0 else 380.0
 	var status = _place("status", Rect2(map.end.x + 8, 8, room, _heights.get("status", 60.0)))
-	var purse = _place("account", Rect2(_view.x - 242, 8, 234, _heights.get("account", 60.0)))
+	var police = _place("police", Rect2(_view.x - 218, 8, 210, _heights.get("police", 32.0)))
 	_shift = map.position
 	_radar(pos, target, route)
 	if limited: _limit_sign()
 	_shift = status.position - Vector2(MARGIN, 26)
 	_origin(Vector2.ZERO)
 	_heights.status = _status(room) - 26.0
-	_shift = Vector2(purse.end.x - (_view.x - MARGIN + 10), purse.position.y - 26)
+	_shift = Vector2(police.end.x - (_view.x - MARGIN + 10), police.position.y - 22)
 	_origin(Vector2.ZERO)
-	_account()
-	_heights.account = _center_y - 22.0
+	_police()
+	_heights.police = _center_y - 22.0
 	var rows: Array = _state.get("standings", [])
 	if _detail > 0 and rows.size() > 1:
 		var count = mini(rows.size(), 5 if _detail == 2 else 3)
-		var list = _place("standings", Rect2(_view.x - 228, purse.end.y + 6, 220, count * 27))
+		var list = _place("standings", Rect2(_view.x - 228, police.end.y + 6, 220, count * 27))
 		_shift = list.position - Vector2(_view.x - MARGIN - 214, _center_y + 18.0)
 		_origin(Vector2.ZERO)
 		_standings()
@@ -276,7 +289,7 @@ func _touch_pill(block: String, text: String, edge: float, below: bool, px: int,
 	return area
 
 
-# Speed, gear and what runs out, in the space between the thumbs.
+# Speed, gear and vehicle condition in the space between the thumbs.
 func _touch_gauge(area: Rect2) -> void:
 	_shift = area.position + Vector2(44, 6)
 	_origin(Vector2.ZERO)
@@ -303,10 +316,7 @@ func _touch_gauge(area: Rect2) -> void:
 		_text("DRIFT", 212, 56, 15, gold, true)
 		_bar(212, 60, 52, 6, 2, Color(WHITE, 0.28))
 		_bar(212, 60, 52 * drift, 6, 2, gold)
-	var nitro = clampf(float(_state.get("nitro", 0.0)), 0.0, 1.0)
-	_text("NITRO", 0, 90, 15, ice, true)
-	_bar(58, 78, 204, 12, 4, Color(WHITE, 0.23))
-	_bar(58, 78, 204 * nitro, 12, 4, ice)
+	_nitro(90, boosting)
 	var damage = clampf(float(_state.get("damage", 0.0)), 0.0, 1.0)
 	var fuel = float(_state.get("fuel", -1.0))
 	var heat = float(_state.get("engine_temp", -1.0))
@@ -493,46 +503,37 @@ func _notice(y: float) -> void:
 	_text(notice.text, x + 16, y + 40, 16, WHITE, false, 292)
 
 
-# Credits and what the police know, top right.
-func _account() -> void:
+# What the police know, top right.
+func _police() -> void:
 	var mode: String = _state.get("mode", "free")
 	var heat = clampi(int(_state.get("heat", 0)), 0, 5)
 	var right = _view.x - MARGIN
-	if _state.get("contrast", false): # solid ground instead of the soft corner
-		_bar(right - 222, 22, 232, 40, 0, shade)
 	if heat > 0 or mode == "pursuit" or _state.get("contrast", false):
-		_bar(right - 196, 62, 206, 48 if heat > 0 or mode == "pursuit" else 24, 0, shade)
-	var amount = str(int(_state.get("credits", 0)))
-	for i in range(amount.length() - 3, 0, -3):
-		amount = amount.insert(i, ",")
-	var badge_x = right - _italic.get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x - 51
-	_bar(badge_x, 30, 35, 22, 6, red)
-	_text("CR", badge_x + 2, 47, 15, WHITE, true, 35, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(amount, right - 215, 51, 26, WHITE, true, 215, HORIZONTAL_ALIGNMENT_RIGHT)
-	_center_y = 72.0
+		_bar(right - 196, 22, 206, 48 if heat > 0 or mode == "pursuit" else 24, 0, shade)
+	_center_y = 32.0
 	var police: String = _state.get("police_state", "idle")
 	var watched = float(_state.get("police_notice", 0.0))
 	if _detail > 0 or heat > 0 or mode == "pursuit" or watched > 0.0:
 		var word: String = {"chase": "WANTED", "search": "SEARCH", "cooldown": "COOLING"}.get(police, "HEAT")
 		if _state.get("hidden", false): word = "HIDDEN"
 		var alarm = heat > 0 and police == "chase" and _blink(1.6)
-		_text(word, right - 200, 79, 14, red if alarm else (WHITE if heat > 0 else MUTED), false, 84, HORIZONTAL_ALIGNMENT_RIGHT)
+		_text(word, right - 200, 39, 14, red if alarm else (WHITE if heat > 0 else MUTED), false, 84, HORIZONTAL_ALIGNMENT_RIGHT)
 		for i in 5:
-			_bar(right - 108 + 21 * i, 67, 17, 12, 4, red if i < heat else Color(WHITE, 0.30))
-		_center_y = 94.0
+			_bar(right - 108 + 21 * i, 27, 17, 12, 4, red if i < heat else Color(WHITE, 0.30))
+		_center_y = 54.0
 	var escape = clampf(float(_state.get("escape_progress", 0.0)), 0.0, 1.0)
 	var capture = clampf(float(_state.get("capture_progress", 0.0)), 0.0, 1.0)
 	if heat > 0 or mode == "pursuit" or escape > 0.0:
 		var tint = red if capture > 0.0 else ice
-		_text("CAPTURE" if capture > 0.0 else "ESCAPE", right - 200, 101, 13, tint, false, 84, HORIZONTAL_ALIGNMENT_RIGHT)
-		_bar(right - 108, 93, 106, 6, 2, Color(WHITE, 0.25))
-		_bar(right - 108, 93, 106 * (capture if capture > 0 else escape), 6, 2, tint)
-		_center_y = 116.0
+		_text("CAPTURE" if capture > 0.0 else "ESCAPE", right - 200, 61, 13, tint, false, 84, HORIZONTAL_ALIGNMENT_RIGHT)
+		_bar(right - 108, 53, 106, 6, 2, Color(WHITE, 0.25))
+		_bar(right - 108, 53, 106 * (capture if capture > 0 else escape), 6, 2, tint)
+		_center_y = 76.0
 	elif watched > 0.0:
-		_text("NOTICED", right - 200, 101, 13, gold, false, 84, HORIZONTAL_ALIGNMENT_RIGHT)
-		_bar(right - 108, 93, 106, 6, 2, Color(WHITE, 0.25))
-		_bar(right - 108, 93, 106 * watched, 6, 2, gold)
-		_center_y = 116.0
+		_text("NOTICED", right - 200, 61, 13, gold, false, 84, HORIZONTAL_ALIGNMENT_RIGHT)
+		_bar(right - 108, 53, 106, 6, 2, Color(WHITE, 0.25))
+		_bar(right - 108, 53, 106 * watched, 6, 2, gold)
+		_center_y = 76.0
 	var fps = int(_state.get("fps", 0))
 	if fps > 0:
 		_text("%d FPS" % fps, right - 104, _center_y + 8, 13, MUTED, false, 104, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -799,10 +800,12 @@ func _radar(pos: Vector2, target: Vector2, route: PackedVector2Array) -> void:
 	var center = Vector2(MARGIN + RADIUS + 7.0, _view.y - RADIUS - 52.0)
 	if _touch: _origin(Vector2(92, 90), 0.82)
 	else: _origin(center)
+	minimap_center = _base + _at * _scale
+	_minimap_radius = RADAR_RIM * _scale * _grow
 	# The player sits just below center to give the road ahead more space.
 	_map_zoom = lerpf(0.37, 0.275, clampf(float(_state.get("speed", 0.0)) / 250.0, 0.0, 1.0))
 	_map_center = pos + Vector2.UP.rotated(-_heading) * (16.0 / _map_zoom)
-	draw_circle(Vector2.ZERO, RADIUS + 4.0, shade, true, -1.0, true)
+	draw_circle(Vector2.ZERO, RADAR_RIM, shade, true, -1.0, true)
 	draw_circle(Vector2.ZERO, RADIUS, Color("192940de"), true, -1.0, true)
 	var wide: bool = _roads != null and _roads.has_method("map_near")
 	if not wide: # the original city ends at a straight coast and mountain foot
@@ -1030,7 +1033,7 @@ func _digit(value: int, tint: Color, ghost: bool = true) -> void:
 func _instruments() -> void:
 	var fuel = float(_state.get("fuel", -1.0))
 	var heat = float(_state.get("engine_temp", -1.0))
-	var rows: Array = [["NITRO", clampf(float(_state.get("nitro", 0.0)), 0.0, 1.0), ice], ]
+	var rows: Array = []
 	var damage = clampf(float(_state.get("damage", 0.0)), 0.0, 1.0)
 	if _detail > 0 or damage > 0.0:
 		rows.append(["DMG", damage, red if damage >= 0.50 else gold])
@@ -1038,10 +1041,11 @@ func _instruments() -> void:
 		rows.append(["FUEL", clampf(fuel, 0.0, 1.0), red if _state.get("low_fuel", fuel < 0.15) else WHITE])
 	if heat >= 0.0 and (_detail == 2 or heat > 0.72):
 		rows.append(["TEMP", clampf(heat, 0.0, 1.0), red if heat > 0.76 else WHITE])
-	var anchor = _view - Vector2(MARGIN + 264, 153 + 26 * rows.size())
+	var meters_height = 26 * (1 + rows.size()) # nitro plus the condition meters
+	var anchor = _view - Vector2(MARGIN + 264, 153 + meters_height)
 	_origin(anchor)
 	if _state.get("contrast", false):
-		_bar(-12, -24, 286, 163 + 26 * rows.size(), 0, shade)
+		_bar(-12, -24, 286, 163 + meters_height, 0, shade)
 	var redline = maxf(1000.0, float(_state.get("redline", 7600.0)))
 	var top = ceilf(redline * 1.08 / 1000.0) * 1000.0
 	var rpm = clampf(float(_state.get("rpm", 0.0)), 0.0, top)
@@ -1089,8 +1093,9 @@ func _instruments() -> void:
 		_origin(anchor + Vector2(9 + 61 * i, 50))
 		_digit(digit, WHITE)
 	_origin(anchor)
+	_nitro(155, boosting)
 	for i in rows.size():
-		_meter(rows[i][0], 155 + i * 26, rows[i][1], rows[i][2], boosting and i == 0)
+		_meter(rows[i][0], 181 + i * 26, rows[i][1], rows[i][2])
 
 
 func _rise(i: float) -> float:
@@ -1138,15 +1143,20 @@ func _tires() -> void:
 			draw_line(at + Vector2(7, -7), at + Vector2(-7, 7), WHITE, 2.0, true)
 
 
-func _meter(label: String, y: float, fraction: float, tint: Color, highlight: bool) -> void:
-	_text(label, 0, y, 14, tint if fraction > 0.0 or label == "NITRO" else MUTED, true)
+func _nitro(y: float, boosting: bool) -> void:
+	var tint := WHITE if boosting else ice
+	_text("NITRO", 0, y, 15, ice, true)
+	_bar(56, y - 11, 112, 11, 4, tint)
+	_text("UNLIMITED", 176, y, 15, tint, true, 88, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func _meter(label: String, y: float, fraction: float, tint: Color) -> void:
+	_text(label, 0, y, 14, tint if fraction > 0.0 else MUTED, true)
 	for i in 10:
 		var x = 56.0 + i * 16.0
 		var amount = clampf(fraction * 10 - i, 0.0, 1.0)
 		_bar(x, y - 10, 13.5, 10, 3.5, Color(WHITE, 0.23))
 		_bar(x, y - 10, 13.5 * amount, 10, 3.5, tint)
-		if highlight and amount > 0.0:
-			_bar(x + 2.6, y - 10, 13.5 * amount, 2.5, 0.9, WHITE)
 	if label == "TEMP":
 		_text("HOT" if fraction > 0.76 else "OK", 218, y, 14, WHITE, true, 46, HORIZONTAL_ALIGNMENT_RIGHT)
 	else:

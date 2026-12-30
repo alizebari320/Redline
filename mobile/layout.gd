@@ -10,7 +10,7 @@ const SIZES := [0.8, 0.9, 1.0, 1.15, 1.3]
 const STEER := ["steer_left", "steer_right"]
 const PEDALS := ["gas", "brake", "handbrake", "nitro"]
 const GEARS := ["shift_up", "shift_down"]
-const TOP := ["pause", "camera", "map", "reset", "more"]
+const TOP := ["pause", "camera", "repair", "reset", "more"]
 
 
 ## Canvas units in one millimetre, or 0 where the screen does not tell.

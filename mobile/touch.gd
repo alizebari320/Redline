@@ -13,16 +13,16 @@ const DEVICE := 77 # marks events made here, so they never mix with a real keybo
 const WHITE := Color("f4f9ff")
 const INK := Color(0.012, 0.025, 0.06)
 const OPACITY := [0.25, 0.4, 0.6, 0.8, 1.0]
-## Held buttons and the actions they keep pressed. Nitro only burns under power.
+## Held buttons and the actions they keep pressed. Nitro also applies throttle.
 const HOLDS := {"gas": ["throttle"], "brake": ["brake"], "handbrake": ["handbrake"], "nitro": ["nitro", "throttle"],
 	"look_back": ["look_back"], "clutch": ["clutch"]}
 ## Behind the "more" button.
 const EXTRA := ["lights", "high_beam", "hazards", "wipers", "radio", "signal_left", "signal_right", "hud", "photo"]
 const CAPTIONS := {"gas": "GAS", "brake": "BRAKE", "handbrake": "DRIFT", "nitro": "NITRO", "clutch": "CLUTCH", "interact": "USE",
 	"lights": "LIGHTS", "high_beam": "HIGH", "hazards": "HAZARD", "wipers": "WIPERS", "radio": "RADIO", "signal_left": "LEFT",
-	"signal_right": "RIGHT", "hud": "GAUGES", "photo": "PHOTO", "chat": "LOBBY"}
+	"signal_right": "RIGHT", "hud": "GAUGES", "photo": "PHOTO", "chat": "LOBBY", "repair": "REPAIR"}
 const NAMES := {"steer_left": "Steer left", "steer_right": "Steer right", "gas": "Accelerator", "brake": "Brake / reverse", "handbrake": "Drift",
-	"nitro": "Nitro", "pause": "Pause", "camera": "Camera", "map": "Map", "reset": "Return to road", "more": "More", "look_back": "Look back",
+	"nitro": "Nitro", "pause": "Pause", "camera": "Camera", "repair": "Repair", "reset": "Return to road", "more": "More", "look_back": "Look back",
 	"horn": "Horn", "interact": "Use / enter", "shift_up": "Shift up", "shift_down": "Shift down", "clutch": "Clutch"}
 const STEER_OUT := 5.5 # full lock takes about a fifth of a second
 const STEER_BACK := 9.0
@@ -96,7 +96,7 @@ func occupied() -> Array[Rect2]:
 	return out
 
 
-## Action (or "more") to the centre of its button, in pixels of the window.
+## Action (or "more") to its touch target, in pixels of the window.
 func spots() -> Dictionary:
 	var out := {}
 	if not active():
@@ -105,6 +105,9 @@ func spots() -> Dictionary:
 	var shown := _targets()
 	for key: String in shown:
 		out["throttle" if key == "gas" else key] = pixels * (shown[key] as Rect2).get_center()
+	var center: Vector2 = game.hud.minimap_center
+	if game.hud.is_visible_in_tree() and center.is_finite() and _under(center).is_empty():
+		out.map = pixels * center
 	return out
 
 
@@ -118,7 +121,13 @@ func buttons() -> Dictionary:
 	var saved := record()
 	if not saved.get("buttons") is Dictionary:
 		saved.buttons = {}
-	return saved.buttons
+	var layout: Dictionary = saved.buttons
+	# Repair inherits the former Map button's position, size and opacity once.
+	if layout.has("map"):
+		if layout.map is Dictionary and not layout.get("repair") is Dictionary:
+			layout.repair = layout.map
+		layout.erase("map")
+	return layout
 
 
 func neutral() -> float:
@@ -202,7 +211,7 @@ func frame(dt: float) -> void:
 	if _open:
 		_idle += dt
 		if _idle > POPUP_TIME: _popup(false)
-	var look := "%s%s%s%s" % [_down.keys(), _open, _auto_gas(), game.player.sim.nitro > 0.02]
+	var look := "%s%s%s" % [_down.keys(), _open, _auto_gas()]
 	if look != _shown:
 		_shown = look
 		view.queue_redraw()
@@ -337,15 +346,18 @@ func _touch(index: int, at: Vector2, pressed: bool) -> bool:
 		_collect()
 		return known
 	_stale.erase(index)
+	# Waking the touch layout can put a button over the visible minimap.
+	# Only consider buttons that were already shown when the finger landed.
+	var key := _under(at) if active() else ""
 	if _pad and _state in LIVE:
 		_pad = false
 		game.using_pad = false
 		refresh()
-		return active()
 	if not active():
 		return false
 	game.using_pad = false
-	var key := _under(at)
+	if key.is_empty() and game.hud.minimap_contains(view.get_viewport().get_final_transform() * at):
+		key = "map"
 	var finger := {"key": key, "group": "", "at": at, "from": at, "gas": key == "gas"}
 	if key in Layout.STEER: finger.group = "steer"
 	elif key in Layout.PEDALS: finger.group = "pedal"
@@ -554,7 +566,6 @@ func _button(key: String, area: Rect2) -> void:
 	var accent: Color = {"brake": game.hud.red, "handbrake": game.hud.gold}.get(key, game.hud.ice)
 	var strong := 0.45 + 0.55 * alpha # the symbol stays readable when the plate fades
 	var tint := INK if held else Color(accent if key in ["brake", "handbrake", "nitro"] else WHITE, strong)
-	if key == "nitro" and active() and game.player.sim.nitro <= 0.02: tint = Color(WHITE, strong * 0.4)
 	var radius := minf(area.size.x, area.size.y) * 0.5
 	var middle := area.get_center()
 	var fill := Color(accent, maxf(alpha, 0.75)) if held else Color(INK, alpha if contrast else alpha * 0.8)

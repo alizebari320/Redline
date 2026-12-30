@@ -1,6 +1,6 @@
 extends "res://missions/mode.gd"
 ## Drives the local car from net/client.gd and shows the race the server is running.
-## Never finishes by itself, so online results cannot pay out offline credits.
+## The server decides when a race ends and reports the final standings.
 
 const P = preload("res://net/protocol.gd")
 const Markers = preload("res://event_markers.gd")
@@ -12,6 +12,7 @@ var watching := -1
 var _markers: Markers
 var _gate := -1
 var _damage := 0.0
+var _repair_pending := false
 var _guide := 0.0
 var _model := {}
 
@@ -46,6 +47,7 @@ func cancel() -> void:
 	watching = -1
 	_gate = -1
 	_damage = 0.0
+	_repair_pending = false
 	_guide = 0.0
 	_model = {}
 	if _markers:
@@ -61,6 +63,18 @@ func dress(again: bool = false) -> void:
 	P.prepare(game.player.sim, look, online.client.rules.upgrades == 0, game.roads)
 
 
+## Repair the predicted car immediately and send the same action to the server.
+func repair_car() -> void:
+	var client = online.client if online else null
+	if not client or not client.sim:
+		return
+	client.sim.repair()
+	_damage = 0.0
+	_repair_pending = true
+	_mirror()
+	game.toast("Good as new")
+
+
 func step(dt: float, night: float) -> void:
 	var client = online.client if online else null
 	if client == null or mode.is_empty():
@@ -70,7 +84,11 @@ func step(dt: float, night: float) -> void:
 		var shift := int(Input.is_action_just_pressed("shift_up")) - int(Input.is_action_just_pressed("shift_down"))
 		var controls: Dictionary = game._controls()
 		controls.shift = shift
+		controls.repair = _repair_pending
+		var before: int = client.tick
 		client.drive(controls)
+		# The client may skip a tick to stay in sync. Keep the press until it advances.
+		if client.tick != before: _repair_pending = false
 	elif client.online():
 		_watch(client)
 	# main.gd has already announced a crash into a wall; a hit by another car only shows here.

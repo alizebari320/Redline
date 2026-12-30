@@ -867,7 +867,7 @@ func _reading(game, sim, lights) -> Dictionary:
 	var hour: float = game.climate.hour
 	return {"speed": sim.speed * scale_to, "unit": "mph" if mph else "km/h", "dial": 200.0 if mph else 320.0, "rpm": sim.rpm, "redline": sim.spec.redline,
 		"gear": sim.gear, "fuel": sim.fuel if sim.fuel_on else -1.0, "temp": clampf((sim.engine_temp - 50.0) / 80.0, 0.0, 1.0) if sim.damage_mode == sim.Damage.FULL else 0.3,
-		"nitro": sim.nitro, "g": absf(sim.lateral_g), "signals": lights.signals if lights else 0, "lit": lights.blinking if lights else false,
+		"boosting": sim.boosting, "g": absf(sim.lateral_g), "signals": lights.signals if lights else 0, "lit": lights.blinking if lights else false,
 		"high": lights.high if lights else false, "lamps": game.headlights.visible, "handbrake": sim.braking and sim.slide > 0.1,
 		"engine_warning": sim.engine_wear > 0.4, "flat": sim.damage_mode == sim.Damage.FULL and sim.tires.count(1.0) < 4, "low_fuel": sim.fuel_on and sim.fuel < 0.15,
 		"abs_off": not sim.abs_on, "tc_off": not sim.traction_control, "pos": sim.pos, "yaw": sim.yaw,

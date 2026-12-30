@@ -1,6 +1,6 @@
 extends "res://missions/roam_mode.gd"
-## Taxi and delivery work. Taxi: one fare after another, paid by speed and by
-## comfort. Delivery: a full van of parcels, dropped in any order you like.
+## Taxi trips score points for speed and passenger comfort.
+## Delivery: a full van of parcels, dropped in any order you like.
 
 const PASSENGERS := [
 	["Mrs. Abara", "No rush, dear. But also, do hurry."],
@@ -9,16 +9,15 @@ const PASSENGERS := [
 	["Pip and Pop", "Can you do the thing with the handbrake? No? Aww."],
 	["Constance", "Take the coast. I want to see the lights."],
 	["Hugo", "If anyone asks, you never saw me. I am late for work."],
-	["Anneli", "I will tip well if the coffee stays in the cup."],
+	["Anneli", "Please keep the coffee in the cup."],
 	["Old Barto", "I drove these streets when they were gravel."],
 ]
 const CARGO := ["Glass lanterns", "Wedding cake", "Record collection", "Aquarium pump", "Ceramic tiles", "Theatre masks"]
 
-## Every trip has the same price. Priced by distance, a shift of three short trips
-## could not reach gold however well it was driven.
-const FARE := 440.0
+## Equal base points keep gold within reach even on three short trips.
+const TRIP_POINTS := 440.0
 
-var _earned := 0.0
+var _points := 0.0
 var _comfort := 1.0
 var _aboard := false
 var _person: Array = []
@@ -35,7 +34,7 @@ var _order: Array = []
 
 func cancel() -> void:
 	super()
-	_earned = 0.0
+	_points = 0.0
 	_comfort = 1.0
 	_aboard = false
 	_person = []
@@ -128,11 +127,11 @@ func _taxi(dt: float, knock: float, jolt: float) -> void:
 		return
 	if _stopped_at_target(dt):
 		var haste := clampf(_patience / (_distance / 15.0 + 14.0), 0.0, 1.0)
-		var pay := FARE * (0.45 + 0.55 * _comfort) + FARE * haste * 0.8
-		_earned += pay
+		var gain := TRIP_POINTS * (0.45 + 0.55 * _comfort) + TRIP_POINTS * haste * 0.8
+		_points += gain
 		_served += 1
-		game.effects.cue("cash")
-		game.toast("Fare   +%d   /   comfort %d%%" % [roundi(pay), roundi(_comfort * 100.0)])
+		game.effects.cue("tick")
+		game.toast("Trip   +%d PTS   /   comfort %d%%" % [roundi(gain), roundi(_comfort * 100.0)])
 		_advance()
 	elif _patience <= -25.0:
 		_lost("TOO LATE FOR %s" % str(_person[0]).to_upper())
@@ -149,9 +148,7 @@ func _advance() -> void:
 	if _served < _fares:
 		_next_fare()
 		return
-	judge(_earned, "%d CR IN FARES" % roundi(_earned))
-	if won:
-		reward = roundi((options.payout * 0.4 + _earned) / 10.0) * 10
+	judge(_points, Registry.figure(_points, "score"))
 
 
 func _delivery(dt: float, knock: float) -> void:
@@ -169,10 +166,9 @@ func _delivery(dt: float, knock: float) -> void:
 	if _stopped_at_target(dt, 0.8):
 		_drops.remove_at(_drops.find(target))
 		_served += 1
-		game.effects.cue("cash")
+		game.effects.cue("tick")
 		if _drops.is_empty():
 			judge(clock, "%.1f s   /   CARGO %d%% INTACT" % [clock, roundi(_comfort * 100.0)])
-			reward = roundi(reward * (0.5 + 0.5 * _comfort) / 10.0) * 10
 		else:
 			_nearest_drop()
 
@@ -200,9 +196,9 @@ func hud(state: Dictionary) -> void:
 		if not _aboard:
 			state.meters = []
 		state.timer = {"label": "PATIENCE", "value": maxf(0.0, _patience), "warn": _patience < 8.0}
-		state.big = {"label": "FARE %d OF %d" % [mini(_served + 1, _fares), _fares], "text": "%d CR" % roundi(_earned)}
+		state.big = {"label": "TRIP %d OF %d" % [mini(_served + 1, _fares), _fares], "text": Registry.figure(_points, "score")}
 		state.medal_unit = "score"
-		state.medal_value = _earned
+		state.medal_value = _points
 	else:
 		state.timer = {"label": "TIME LEFT", "value": maxf(0.0, _limit - clock), "warn": _limit - clock < 12.0}
 		state.medal_unit = "time"

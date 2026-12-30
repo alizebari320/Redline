@@ -1,19 +1,19 @@
 extends "res://ui/pages/stage.gd"
-## Browse every car by class, compare measured figures, try, buy and sell.
+## Browse by class or favourites, compare measured figures and test drive any car.
 
-const FILTERS := ["all", "owned", "favourites"]
+const Dealer = preload("res://vehicles/dealership.gd")
+const FILTERS := ["all", "favourites"]
 const CAR_VIEW := Rect2(574, 93, 648, 205)
 
 var filter := "all"
 var rival := -1 # compared car, -1 for the one being driven
 
-var _said := false
 var strip := preload("res://ui/car_strip.gd").new()
 
 
 func _init() -> void:
 	title = "DEALERSHIP"
-	touch_bottom = 482
+	touch_bottom = 514
 	hints = [["Q / E", "LB RB", "Class", ""], ["LEFT / RIGHT", "D-PAD", "Car", ""], TURN, MOOD, REV, ["ESC", "B", "Back", "back"]]
 
 
@@ -22,20 +22,17 @@ func opened() -> void:
 	if rival >= Catalog.size(): rival = -1
 	if game.garage_id not in shown(): filter = "all"
 	room().refresh()
-	# Cars bought elsewhere count as well.
-	var bonuses := Trade.collect(game.profile)
-	if not bonuses.is_empty(): game.toast(bonuses[-1], 3.4)
 
 
 func shown() -> Array[int]:
 	var out: Array[int] = []
-	for i in Catalog.size():
-		var fits: bool = {"all": true, "owned": game.profile.cars[i].owned, "favourites": Catalog.DATA[i].id in Trade.favourites(game.profile)}.get(filter, false)
-		if fits or Catalog.class_of(i) == filter: out.append(i)
 	if filter == "all":
-		# By class, then by price, so neighbours are worth comparing.
-		var order := Catalog.CLASSES.keys()
-		out.sort_custom(func(a, b): return [order.find(Catalog.class_of(a)), Catalog.DATA[a].price] < [order.find(Catalog.class_of(b)), Catalog.DATA[b].price])
+		for group: String in Catalog.CLASSES: out.append_array(Catalog.in_class(group))
+	elif filter == "favourites":
+		var favourites := Dealer.favourites(game.profile)
+		for i in Catalog.size():
+			if Catalog.DATA[i].id in favourites: out.append(i)
+	else: return Catalog.in_class(filter)
 	return out
 
 
@@ -70,22 +67,16 @@ func build() -> void:
 		filter = "all"
 		order = shown()
 	strip.sync(order, id)
-	ui.begin_list(146, 482)
+	ui.begin_list(146, 514)
 	row("filter", "Show", 146, true, 38)
-	row("car", "Vehicle", 190, true, 48)
-	var label: String = "Buy     /     " + p.money(Catalog.DATA[id].price)
-	if car().owned: label = "Your current car" if p.active == id else "Drive this car"
-	row("deal", label, 250, false, 46)
-	row("test", "Test drive     /     free", 304, false, 40)
-	if car().owned:
-		var refusal := Trade.refusal(p, id)
-		var offer := Trade.resale(p, id)
-		row("sell", refusal if not refusal.is_empty() else "Sell     /     " + p.money(offer), 350, false, 40)
-	row("compare", "Compare with", 408, true, 40)
-	row("favourite", "Remove from favourites" if Catalog.DATA[id].id in Trade.favourites(p) else "Add to favourites", 454, false, 40)
-	row("page:customize", "Customize", 512, false, 40, 1)
-	row("page:tuning", "Workshop", 512, false, 40, 2)
-	row("back", "Back", 566, false, 40)
+	row("car", "Vehicle", 190, true, 44)
+	row("deal", "Your current car" if p.active == id else "Drive this car", 244, false, 40)
+	row("test", "Test drive", 290, false, 38)
+	row("compare", "Compare with", 334, true, 38)
+	row("favourite", "Remove from favourites" if Catalog.DATA[id].id in Dealer.favourites(p) else "Add to favourites", 378, false, 38)
+	row("page:customize", "Customize", 426, false, 38, 1)
+	row("page:tuning", "Workshop", 426, false, 38, 2)
+	row("back", "Back", 470, false, 38)
 	ui.end_list()
 
 
@@ -102,20 +93,21 @@ func activate(key: String, direction: int) -> bool:
 	match key:
 		"filter": _filter(direction)
 		"car": _browse(direction)
-		"deal": _buy()
+		"deal":
+			if id != game.profile.active and game.profile.select_car(id):
+				game.toast(game.profile.warning if not game.profile.warning.is_empty() else Catalog.DATA[id].title + " is ready to drive")
 		"test": room().begin_test(id)
-		"sell": _sell()
 		"compare":
 			rival = posmod(rival + 1 + direction, Catalog.size() + 1) - 1
-		"favourite": Trade.toggle_favourite(game.profile, id)
+		"favourite": Dealer.toggle_favourite(game.profile, id)
 		_: return link(key)
 	return true
 
 
 func _filter(direction: int) -> void:
 	var keys := FILTERS + Catalog.CLASSES.keys()
+	if Dealer.favourites(game.profile).is_empty(): keys.erase("favourites")
 	filter = keys[posmod(keys.find(filter) + direction, keys.size())]
-	if filter == "favourites" and Trade.favourites(game.profile).is_empty(): return _filter(direction)
 	var list := shown()
 	if game.garage_id not in list: room().show_car(list[0])
 
@@ -129,45 +121,6 @@ func _browse(direction: int) -> void:
 func tab(step: int) -> bool:
 	_filter(step)
 	return true
-
-
-func _buy() -> void:
-	var p = game.profile
-	var id: int = game.garage_id
-	if car().owned:
-		if p.active != id:
-			p.buy_or_select(id)
-			game.toast(Catalog.DATA[id].title + " is ready to drive")
-		return
-	var crowded: String = room().crowded()
-	if not crowded.is_empty(): return reject(crowded)
-	if p.credits < Catalog.DATA[id].price: return reject(p.money(Catalog.DATA[id].price - p.credits) + " short")
-	ask("Buy the %s?" % Catalog.DATA[id].title, Catalog.DATA[id].price, _pay.bind(id))
-
-
-func _pay(id: int) -> void:
-	var p = game.profile
-	var problem := Trade.buy(p, id, room().spaces())
-	if not problem.is_empty(): return reject(problem)
-	game.effects.cue("cash")
-	var bonuses := Trade.collect(p)
-	game.toast(bonuses[-1] if not bonuses.is_empty() else Catalog.DATA[id].title + " is yours", 3.4)
-	if not p.warning.is_empty(): game.toast(p.warning, 5)
-
-
-func _sell() -> void:
-	var id: int = game.garage_id
-	var refusal := Trade.refusal(game.profile, id)
-	if not refusal.is_empty(): return reject(refusal)
-	ui.confirm("Sell the %s?" % Catalog.DATA[id].title, "The dealer pays %s, with every part and all the work on it." % game.profile.money(Trade.resale(game.profile, id)), "Sell", _hand_over.bind(id))
-
-
-func _hand_over(id: int) -> void:
-	var got := Trade.sell(game.profile, id)
-	game.effects.cue("cash")
-	game.toast("%s sold   /   +%s" % [Catalog.DATA[id].title, game.profile.money(got)], 3.0)
-	room().refresh()
-	ui._refresh_page()
 
 
 func draw() -> void:
@@ -187,11 +140,3 @@ func draw() -> void:
 	if against != id:
 		ui.draw_rect(Rect2(730, 500, 18, 4), Color("f0a65a"))
 		ui._text(ui.body, Catalog.DATA[against].title, 754, 507, 13, ui.MUTE)
-	var next := ""
-	for bonus: Array in Trade.BONUSES:
-		if not Trade.reached(game.profile, bonus[0]):
-			next = "%s: +%s" % [bonus[1], game.profile.money(bonus[2])]
-			break
-	ui._stripe(LEFT, 487, WIDE, 28, Color("081223ec"), 5)
-	ui._text(ui.bold, "%d / %d CARS OWNED" % [game.profile.collection().size(), Catalog.collection_size()], LEFT + 8, 506, 15, ui.ICE)
-	ui._right(ui.body, next, LEFT + WIDE - 8, 506, 15, ui.MUTE, 280)

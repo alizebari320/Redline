@@ -60,7 +60,6 @@ var speed := 0.0 # km/h
 var gear := 1 # -1 reverse, 0 neutral
 var rpm := 900.0
 var clutch := 0.0 # 1 = pedal down
-var nitro := 1.0
 var boosting := false
 var braking := false
 var limiter := false
@@ -93,7 +92,6 @@ var hit_normal := Vector2.ZERO
 var _torque := 1.0
 var _grip := 1.0
 var _wet_loss := 0.23
-var _tank_seconds := 3.2
 var _boost_power := 8.5
 var _brakes := 22.0
 var _mass := 1300.0
@@ -102,8 +100,6 @@ var _ratios := PackedFloat32Array()
 var _shift_time := 0.0
 var _shift_hold := 0.0
 var _reverse_wait := 0.0
-var _refill_wait := 0.0
-var _empty := false
 var _impact_time := 0.0
 var _repair_wait := 0.0
 var _ax := 0.0
@@ -116,6 +112,14 @@ var _brake_lock := 0.0
 var _levels := false # the network knows about segments; test tracks do not
 var _surfaces := false
 
+# Keep the wire types and order in STATE. Old snapshots cannot deplete unlimited nitro.
+var nitro: float:
+	get: return 1.0
+var _refill_wait: float:
+	get: return 0.0
+var _empty: bool:
+	get: return false
+
 
 ## Upgrade stages 0..3 for engine, tires, nitro, brakes, gearbox, weight and
 ## suspension; unknown parts are ignored. "tuning" adjusts gear lengths.
@@ -126,12 +130,10 @@ func setup(network, vehicle: Spec, upgrades: Dictionary = {}) -> void:
 	spec = Tuning.apply(vehicle, upgrades)
 	var engine := _stage(upgrades, "engine")
 	var tire := _stage(upgrades, "tires")
-	var bottle := _stage(upgrades, "nitro")
 	_torque = 1.0 + 0.065 * engine + 0.05 * _stage(upgrades, "turbo")
 	_grip = spec.tire_grip * (1.0 + 0.05 * tire + 0.012 * _stage(upgrades, "suspension"))
 	_wet_loss = maxf(0.05, spec.wet_loss - 0.03 * tire)
-	_tank_seconds = spec.nitro_seconds + 0.55 * bottle
-	_boost_power = spec.nitro_power + 1.2 * bottle
+	_boost_power = spec.nitro_power + 1.2 * _stage(upgrades, "nitro")
 	_brakes = spec.brakes * (1.0 + 0.05 * _stage(upgrades, "brakes"))
 	_mass = spec.mass * (1.0 - 0.03 * _stage(upgrades, "weight"))
 	_inertia = _mass * 0.25 * spec.wheelbase * spec.wheelbase * 1.05
@@ -141,7 +143,6 @@ func setup(network, vehicle: Spec, upgrades: Dictionary = {}) -> void:
 	_ratios.resize(spec.gears.size())
 	for i in _ratios.size():
 		_ratios[i] = spec.gears[i] * spec.final_drive * length
-	nitro = 1.0
 	repair()
 
 
@@ -155,7 +156,6 @@ func repair() -> void:
 	engine_temp = 70.0
 	zones.fill(0.0)
 	tires.fill(1.0)
-	_refill_wait = 0.0
 	_repair_wait = 0.0
 
 
@@ -193,7 +193,6 @@ func place(p: Vector2, heading: float) -> void:
 	_brake_lock = 0.0
 	_carry = 0.0
 	hit_strength = 0.0
-	_empty = nitro <= 0.0
 	_ground = ground_at(pos)
 
 
@@ -230,6 +229,7 @@ func advance(dt: float, controls: Dictionary) -> void:
 	if dt <= 0.0:
 		return
 	_carry = minf(_carry + dt, STEP * MAX_STEPS)
+	if controls.get("repair", false): repair()
 	var shift := int(controls.get("shift", 0))
 	if shift != 0:
 		_request_shift(shift)
@@ -283,7 +283,7 @@ func _integrate(dt: float, controls: Dictionary) -> void:
 			_reverse_wait = 0.18 if u > 0.25 else 0.0
 	gas_input = lerpf(gas_input, throttle, 1.0 - exp(-14.0 * dt))
 	braking = handbrake or pedal > 0.05
-	_update_boost(dt, controls.get("boost", false), gas > 0.1 and brake < 0.05 and not handbrake and gear > 0)
+	boosting = controls.get("boost", false) and gas > 0.1 and brake < 0.05 and not handbrake and gear > 0
 
 	# --- Ground: surface, slope and tyre loads.
 	surface = 1.0
@@ -553,20 +553,6 @@ func _request_shift(direction: int) -> void:
 	if to > 0 and to < gear and absf(u) * _ratios[to - 1] / spec.wheel_radius * 60.0 / TAU > spec.redline * 1.04:
 		return
 	_change(to)
-
-
-func _update_boost(dt: float, requested: bool, allowed: bool) -> void:
-	if not requested and nitro > 0.03:
-		_empty = false
-	boosting = requested and allowed and not _empty and nitro > 0.0
-	if boosting:
-		nitro = maxf(0.0, nitro - dt / _tank_seconds)
-		_empty = nitro <= 0.0
-		_refill_wait = 1.0
-	elif _refill_wait > 0.0:
-		_refill_wait -= dt
-	else:
-		nitro = minf(1.0, nitro + (0.052 + drift * 0.12) * dt)
 
 
 func confine_body(center: Vector2, heading: Vector2) -> Vector2:

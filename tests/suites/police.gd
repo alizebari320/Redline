@@ -71,9 +71,9 @@ func _data(t) -> void:
 			known = known and Units.TYPES.has(type)
 		if i > 1:
 			var below: Dictionary = Units.HEAT[i - 1]
-			fair = fair and level.fine > below.fine and level.bounty > below.bounty and level.skill > below.skill and level.search > below.search
+			fair = fair and level.skill > below.skill and level.search > below.search and level.reply < below.reply
 	t._check(known, "every heat level uses known units")
-	t._check(fair, "fines, rewards and difficulty grow with heat")
+	t._check(fair, "skill, search duration and response speed grow with heat")
 	var kinds := {}
 	var fastest := 0.0
 	for type: String in Units.TYPES:
@@ -155,7 +155,7 @@ func _stops(t) -> void:
 	for i in 900:
 		_tick(DT)
 		if traffic.heat == 0: break
-	t._check(log.has("ticket") and not traffic.busted and force.fine > 0 and force.fine < Units.HEAT[1].fine, "pulling over at heat 1 costs a small ticket")
+	t._check(log.has("ticket") and not traffic.busted and traffic.heat == 0, "pulling over at heat 1 ends the pursuit with a warning")
 	t._check(traffic.cop_positions.is_empty(), "the patrol leaves after a ticket")
 	var level := 3
 	for heat in [3, 5]:
@@ -166,7 +166,7 @@ func _stops(t) -> void:
 			_tick(DT)
 			warned = warned or (traffic.capture_progress > 0.1 and not traffic.busted)
 			if traffic.busted: break
-		t._check(traffic.busted and warned and force.fine == Units.HEAT[force.heat].fine, "standing still at heat %d ends in an arrest" % heat)
+		t._check(traffic.busted and warned and not traffic.escaped, "standing still at heat %d ends in an arrest" % heat)
 		level = heat
 	traffic.clear_pursuit()
 	t._check(level == 5 and traffic.heat == 0 and force.bodies.is_empty() and not force.helicopter.active, "an arrest sends everyone home")
@@ -338,7 +338,7 @@ func _hiding(t) -> void:
 		_tick(DT)
 		force._reply = 999.0
 		if traffic.escaped: break
-	t._check(traffic.escaped and force.bounty >= Units.HEAT[4].bounty, "waiting it out under cover escapes heat 4")
+	t._check(traffic.escaped and not traffic.busted, "waiting it out under cover escapes heat 4")
 	traffic.clear_pursuit()
 	_tick(0.1)
 	t._check(traffic.heat == 0 and force.units.is_empty() and force.state == "cooldown" and not traffic.escaped, "an escape ends in a cooldown")
@@ -443,22 +443,24 @@ func _game(t) -> void:
 		game.start_mode(id)
 		var allowed: bool = id == "free" or game.Registry.TABLE[id].police
 		t._check(force.enforcement == allowed and (force.heat > 0) == (id == "pursuit"), "police follow the rules of " + id)
-	# Rewards, fines and the record.
+	# Police outcomes still update the record, leaving old save balances alone.
 	var record: Dictionary = game.profile.record("police")
+	game.profile.credits = 12345
+	var tickets: int = record.tickets
+	force.reported.emit("ticket", {})
+	t._check(record.tickets == tickets + 1 and game.profile.credits == 12345, "a warning is recorded without charging the driver")
 	var pursuits: int = record.pursuits
 	game.traffic.start_pursuit(3)
 	t._check(record.pursuits == pursuits + 1 and record.top_heat >= 3, "pursuits are counted")
-	var credits: int = game.profile.credits
 	force.escape_progress = 1.0
 	await t.physics_frame
 	await t.physics_frame
-	t._check(game.traffic.heat == 0 and game.profile.credits >= credits + Units.HEAT[3].bounty and record.escapes >= 1, "an escape pays the bounty of its heat")
+	t._check(game.traffic.heat == 0 and game.profile.credits == 12345 and record.escapes >= 1 and record.best_escape >= 3, "an escape records the heat without a payout")
 	game.traffic.start_pursuit(4)
-	credits = game.profile.credits
 	force._pinned = 99.0
 	await t.physics_frame
 	await t.physics_frame
-	t._check(game.profile.credits == credits - Units.HEAT[4].fine and record.arrests >= 1 and force.bodies.is_empty(), "an arrest costs the fine of its heat")
+	t._check(game.profile.credits == 12345 and record.arrests >= 1 and force.bodies.is_empty(), "an arrest clears the pursuit without charging the driver")
 	t._check(game.player.pos.distance_to(game.SPAWN) < 3.0, "and ends at the harbour")
 	# Off duty by choice.
 	game.traffic.start_pursuit(2)

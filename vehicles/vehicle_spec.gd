@@ -6,7 +6,6 @@ extends Resource
 @export var title := ""
 @export var style := ""
 @export var maker := ""
-@export var price := 0
 ## Mesh index understood by cars.gd.
 @export var model := 0
 @export var electric := false
@@ -44,7 +43,7 @@ extends Resource
 ## 0 = eager to rotate, 1 = very stable.
 @export var stability := 0.5
 @export var suspension := 1.0
-@export var nitro_seconds := 3.2
+## Extra acceleration in m/s^2 while boosting.
 @export var nitro_power := 8.5
 ## Litres, and litres burnt per megajoule of engine work.
 @export var tank := 55.0

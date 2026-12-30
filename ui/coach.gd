@@ -8,12 +8,12 @@ const Actions = preload("res://core/input_actions.gd")
 ## id: [text with {action} placeholders, seconds on screen]
 const TIPS := {
 	"drive": ["{throttle} accelerates and {brake} brakes. Steer with {steer_left} and {steer_right}.", 7.0],
-	"drift": ["Hold {handbrake} while turning to slide. Drifting refills nitro.", 7.0],
-	"nitro": ["{nitro} spends nitro. Save it for straights.", 6.0],
+	"drift": ["Hold {handbrake} while turning to slide.", 7.0],
+	"nitro": ["Hold {nitro} while accelerating to boost. Nitro is unlimited.", 6.0],
 	"map": ["{map} opens the map. Pick a destination and follow the blue line.", 7.0],
 	"stuck": ["{reset} puts the car back on the road.", 6.0],
 	"police": ["Patrols noticed you. Get out of sight and stay there until the bar fills.", 7.0],
-	"dent": ["Hard contact damages the car. Easing off keeps it quick.", 6.0],
+	"dent": ["Press {repair} to repair the car while driving.", 6.0],
 	"fuel": ["Fuel is low. Stop beside a station and press {interact}.", 7.0],
 	"gears": ["Shift up with {shift_up} and down with {shift_down}.", 7.0],
 	"rain": ["Wet roads grip less. Brake earlier than you think.", 6.0],
@@ -25,6 +25,9 @@ const TOUCH_TIPS := {
 	"drive": "Hold GAS to accelerate and BRAKE to stop. Steer with the arrows on the left.",
 	"tilt": "Hold GAS to accelerate and BRAKE to stop. Steer by turning the phone.",
 	"stuck": "RESET puts the car back on the road.",
+	"nitro": "NITRO is unlimited. Hold it with one finger to accelerate and boost.",
+	"dent": "Tap the REPAIR wrench to fix the car while driving.",
+	"map": "Tap the minimap to pick a destination. Tap X to close the map.",
 }
 const GAP := 5.0
 
@@ -94,6 +97,8 @@ func drive_step(dt: float) -> void:
 
 func text(id: String) -> String:
 	var line: String = TIPS[id][0]
+	if id == "dent" and game.using_pad and game.interface.action_name("repair") == "--":
+		return "Assign a button to Repair car in Change controls to fix damage while driving."
 	if game.interface.touch: line = TOUCH_TIPS.get("tilt" if id == "drive" and game.profile.settings.touch_steering == 1 else id, line)
 	for name: String in Actions.TABLE:
 		if line.contains("{" + name + "}"):

@@ -1,7 +1,7 @@
 extends "res://core/module.gd"
 ## Career, driver level, reputation, medals, records, statistics, achievements
 ## and rotating challenges. Modes stay unaware of all of it: this module hands
-## them options when they start and settles the books when they end.
+## them options when they start and records progress when they end.
 ##
 ## Saved sections: "career" {done: {id: medal}, cup, seen}, "records" {mode:route: {value, medal}},
 ## "stats" {counter: number}, "achievements" {id: day}, "tasks" {day, week, base, claimed}.
@@ -10,7 +10,6 @@ const Data = preload("res://missions/career_data.gd")
 const Goals = preload("res://missions/goals.gd")
 const Registry = preload("res://missions/registry.gd")
 const Drivers = preload("res://missions/drivers.gd")
-const Catalog = preload("res://vehicles/catalog.gd")
 const RUNNING := ["drive", "countdown", "pause", "result"]
 
 ## The career event being driven, or empty.
@@ -21,8 +20,6 @@ var summary := {}
 var _launching := false
 var _knocks := 0
 var _damage := 0.0
-var _credits := -1
-var _slot := -1
 var _check := 0.0
 var _subtitle := {}
 var _subtitle_time := 0.0
@@ -32,12 +29,6 @@ var _heat := 0
 var _own_sky := false
 var _deal_cache: Array = []
 var _deal_day := -1
-
-
-func setup(owner) -> void:
-	super(owner)
-	_credits = game.profile.credits
-	_slot = game.profile.slot
 
 
 # --- Progress queries -------------------------------------------------------
@@ -128,10 +119,6 @@ func next_event() -> String:
 	return ""
 
 
-func payout_of(event: Dictionary) -> int:
-	return event.get("payout", event.get("options", {}).get("payout", Registry.TABLE.get(event.mode, {}).get("payout", 0)))
-
-
 ## Plain words for an event's extra conditions.
 func needs_text(event: Dictionary) -> String:
 	var need: Dictionary = event.get("need", {})
@@ -187,7 +174,6 @@ func options_for(id: String) -> Dictionary:
 	if not out.has("rivals"):
 		out.rivals = active.field.duplicate()
 	out.skill = active.get("skill", 0.0)
-	out.payout = 800
 	return out
 
 
@@ -268,15 +254,6 @@ func notify(title: String, text: String, tint := "ice") -> void:
 
 
 func frame(dt: float) -> void:
-	# Watching the balance catches income from every system, present and future.
-	var credits: int = game.profile.credits
-	if _slot != game.profile.slot or _credits < 0:
-		_slot = game.profile.slot
-	elif credits > _credits:
-		_count("earned", credits - _credits)
-	elif credits < _credits:
-		_count("spent", _credits - credits)
-	_credits = credits
 	if game.game_state == "drive" and not _notices.is_empty():
 		_notice_time += dt
 		if _notice_time > 3.6:
@@ -323,8 +300,6 @@ func _settle() -> void:
 	var medal := int(activity.medal) if activity and "medal" in activity else (_legacy_medal(result) if won else 0)
 	var level: int = profile.level()
 	var before: int = profile.xp
-	var purse: int = profile.credits
-	var paid: int = result.payout
 	summary = {"medal": medal, "xp": 0, "reputation": 0, "notes": [], "level_from": level, "xp_from": before, "event": active}
 	_count("events")
 	_count("won" if won else "lost")
@@ -345,27 +320,17 @@ func _settle() -> void:
 	else:
 		xp += _settle_event(won, medal, result)
 	gain_xp(xp)
+	_review()
 	summary.xp = profile.xp - before
 	if profile.level() > level:
-		var bonus: int = 500 * profile.level()
-		profile.credits += bonus
-		summary.notes.append("Driver level %d   /   +%s" % [profile.level(), profile.money(bonus)])
-	var estate = game.module("estate")
-	var share: int = estate.sponsor(int(result.payout)) if estate and won else 0
-	if share > 0:
-		profile.credits += share
-		summary.notes.append("Sponsors   /   +%s" % profile.money(share))
-	_review()
-	# Damage stays on the car (vehicles/condition.gd) and is paid for once, at a garage.
+		summary.notes.append("Driver level %d" % profile.level())
 	var condition = game.module("condition")
 	if condition:
-		condition.remember() # before the page below asks what a repair costs
-	if condition and profile.settings.damage == 2 and condition.current_price() > 0:
-		summary.notes.append("Car damaged   /   repairs %s" % profile.money(condition.current_price()))
-	# Level, chapter, achievement and challenge money, itemised in the notes.
-	summary.extras = profile.credits - purse - (int(result.payout) - paid)
+		condition.remember()
+		if profile.settings.damage == 2 and condition.needs_repair(profile.active):
+			summary.notes.append("Car damaged at the finish")
 	profile.save()
-	# The page was built before the books were done.
+	# The page was built before the summary was ready.
 	game.interface.focus = 0
 	game.interface._build()
 
@@ -411,7 +376,7 @@ func _settle_event(won: bool, medal: int, result: Dictionary) -> int:
 		# profile.award already advanced the series.
 		if won:
 			done()[id] = maxi(medal, int(done().get(id, 0)))
-			if result.bonus > 0:
+			if result.advanced:
 				return _reward_event(chapter, medal, 0)
 		return 0
 	var missing := _unmet(active.get("need", {}), medal, result)
@@ -430,7 +395,7 @@ func _unmet(need: Dictionary, medal: int, result: Dictionary) -> String:
 	return ""
 
 
-## First completions pay experience and reputation; better medals later pay the difference.
+## First completions grant experience and reputation; improved medals grant the difference.
 func _reward_event(chapter: int, medal: int, old: int) -> int:
 	var id: String = active.id
 	var was_complete := complete(chapter) if chapter > 0 else false
@@ -449,17 +414,6 @@ func _finish_chapter(chapter: int) -> void:
 	var data: Dictionary = Data.CHAPTERS[chapter]
 	summary.chapter = chapter
 	summary.notes.append("Chapter complete   /   %s" % data.title)
-	var credits: int = data.get("reward", 0)
-	var car := Catalog.index_of(data.get("reward_car", ""))
-	if car >= 0:
-		if game.profile.cars[car].owned:
-			credits += Catalog.DATA[car].price / 2
-		else:
-			game.profile.cars[car].owned = true
-			summary.notes.append("%s added to your garage" % Catalog.DATA[car].title)
-	if credits > 0:
-		game.profile.credits += credits
-		summary.notes.append("Chapter prize   /   +%s" % game.profile.money(credits))
 
 
 func _settle_cup() -> int:
@@ -482,14 +436,9 @@ func _settle_cup() -> int:
 	if place > 0:
 		game.result.won = false
 		game.result.detail = "%s in the final standings. The cup needs a first place." % ["Second", "Third", "Fourth", "Fifth", "Sixth"][mini(place - 1, 4)]
-		var share := roundi(active.payout * [0.35, 0.2, 0.0][mini(place - 1, 2)] / 10.0) * 10
-		game.result.payout += share
-		game.profile.credits += share
 		return 60
 	game.result.won = true
 	game.result.detail = "%s won" % active.title
-	game.result.payout += active.payout
-	game.profile.credits += active.payout
 	summary.medal = 3
 	return _reward_event(Data.chapter_of(active.id), 3, medal_of(active.id))
 
@@ -516,8 +465,8 @@ func stats() -> Dictionary:
 	return game.profile.record("stats")
 
 
-func _count(key: String, amount := 1) -> void:
-	stats()[key] = int(stats().get(key, 0)) + amount
+func _count(key: String) -> void:
+	stats()[key] = int(stats().get(key, 0)) + 1
 
 
 ## A counter by name. Some are read straight from the profile.
@@ -530,6 +479,11 @@ func counter(key: String) -> float:
 		"level": return profile.level()
 		"chapters": return chapters_done()
 		"cars": return profile.collection().size()
+		"cars_driven":
+			var driven := 0
+			for id in profile.collection():
+				if profile.cars[id].km > 0.0: driven += 1
+			return driven
 		"upgrades":
 			var stages := 0
 			for car: Dictionary in profile.cars:
@@ -548,23 +502,20 @@ func _review() -> void:
 		var goal: Array = Goals.ACHIEVEMENTS[id]
 		if counter(goal[2]) >= goal[3]:
 			earned[id] = Goals.today()
-			game.profile.credits += goal[4]
-			_announce("Achievement", goal[0], goal[4], "gold")
+			_announce("Achievement", goal[0], "gold")
 	for task: Dictionary in tasks():
 		if not task.claimed and task.progress >= task.goal:
 			_book_tasks().claimed.append(task.key)
-			game.profile.credits += task.credits
-			gain_xp(120 if task.span == "daily" else 400)
+			gain_xp(task.xp)
 			_count("dailies")
-			_announce("%s challenge" % task.span.capitalize(), task.text, task.credits, "ice")
+			_announce("%s challenge" % task.span.capitalize(), "%s   +%d XP" % [task.text, task.xp], "ice")
 
 
-func _announce(title: String, text: String, credits: int, tint: String) -> void:
+func _announce(title: String, text: String, tint: String) -> void:
 	if game.game_state == "drive":
-		notify(title.to_upper(), "%s   +%s" % [text, game.profile.money(credits)], tint)
-		game.effects.cue("cash")
+		notify(title.to_upper(), text, tint)
 	elif summary.has("notes"):
-		summary.notes.append("%s: %s   /   +%s" % [title, text, game.profile.money(credits)])
+		summary.notes.append("%s: %s" % [title, text])
 
 
 func _book_tasks() -> Dictionary:
@@ -581,14 +532,15 @@ func _book_tasks() -> Dictionary:
 		# A new period: forget its old claims and count from here.
 		record[span[0]] = span[1]
 		record.claimed = record.claimed.filter(func(key): return not str(key).begins_with(span[2]))
-		for i in 4:
-			var task: Dictionary = Goals.deal(day)[i]
+		var deal := Goals.deal(day)
+		for i in deal.size():
+			var task: Dictionary = deal[i]
 			if task.span == span[2]:
 				record.base[span[2] + str(i)] = counter(task.stat)
 	return record
 
 
-## Today's challenges with progress: {text, goal, progress, credits, span, claimed, key}.
+## Today's challenges with progress: {text, goal, progress, xp, span, claimed, key}.
 func tasks() -> Array:
 	var record := _book_tasks()
 	var deal := _deal_cache if _deal_day == Goals.today() else Goals.deal(Goals.today())
@@ -597,6 +549,10 @@ func tasks() -> Array:
 	for i in deal.size():
 		var task: Dictionary = deal[i]
 		task.key = task.span + str(i)
+		# Older saves may have a different counter in today's duel slot. Keep the claim.
+		if task.stat == "wins_duel" and int(record.get("duel_day", -1)) != _deal_day:
+			record.base[task.key] = counter(task.stat)
+			record.duel_day = _deal_day
 		task.claimed = task.key in record.claimed
 		task.progress = task.goal if task.claimed else clampf(counter(task.stat) - float(record.base.get(task.key, 0.0)), 0.0, task.goal)
 	return deal

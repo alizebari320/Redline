@@ -37,11 +37,10 @@ static func draw(on: CanvasItem, name: String, at: Vector2, r: float, tint: Colo
 		"reset":
 			on.draw_arc(Vector2.ZERO, 0.56, -PI * 0.35, PI * 1.25, 28, tint, w * 1.2, true)
 			_arrow(on, Vector2(-0.02, -0.72), Vector2(-0.9, -0.35), 0.36, tint)
-		"map":
-			for i in 3:
-				var x := -0.7 + i * 0.47
-				var lift := 0.16 if i % 2 else 0.0
-				on.draw_polyline(PackedVector2Array([Vector2(x, -0.5 + lift), Vector2(x + 0.47, -0.34 - lift), Vector2(x + 0.47, 0.58 - lift), Vector2(x, 0.42 + lift), Vector2(x, -0.5 + lift)]), tint, w * 0.8, true)
+		"repair": # open-ended wrench
+			on.draw_line(Vector2(-0.39, 0.39), Vector2(0.15, -0.15), tint, 0.26, true)
+			on.draw_arc(Vector2(0.34, -0.34), 0.31, 0.0, PI * 1.5, 24, tint, 0.21, true)
+			on.draw_arc(Vector2(-0.49, 0.49), 0.17, 0.0, TAU, 16, tint, w, true)
 		"interact": # a finger pressing
 			on.draw_arc(Vector2(0, -0.2), 0.42, PI * 0.85, PI * 2.15, 18, tint, w, true)
 			_box(on, Rect2(-0.12, -0.3, 0.24, 1.0), tint)

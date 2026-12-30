@@ -3,6 +3,7 @@ extends "res://ui/page.gd"
 
 const MapArt = preload("res://ui/map_art.gd")
 const AREA := Rect2(470, 105, 732, 535)
+const CLOSE := Rect2(1138, 31, 64, 64)
 const PLACES := [["Harborfront", Vector2(-480, 240)], ["City center", Vector2.ZERO], ["North pass", Vector2.INF], ["East end", Vector2(480, 0)], ["South coast", Vector2(0, 480)]]
 const Places = preload("res://world/places.gd")
 const KIND_TINT := {"dealer": "red", "poi": "white", "fuel": "gold", "repair": "ice", "garage": "ice", "business": "gold", "camera": "white", "works": "gold"}
@@ -13,12 +14,13 @@ var _fit := 1.0
 var _box := Rect2()
 var _drag := Vector2.INF
 var _moved := 0.0
+var _closing := false
 
 
 func _init() -> void:
 	title = "PORT AZURE"
 	scenic = false
-	wallet = false
+	show_level = false
 	touch_bottom = 566
 
 
@@ -27,7 +29,7 @@ func opened() -> void:
 	_fit = minf(AREA.size.x / _box.size.x, AREA.size.y / _box.size.y)
 	_zoom = 1.0
 	_center = _box.get_center()
-	_drag = Vector2.INF
+	let_go()
 
 
 func build() -> void:
@@ -89,7 +91,9 @@ func pinch(at: Vector2, factor: float, slide: Vector2) -> void:
 	_zoom_at(at, factor)
 
 
-func let_go() -> void: _drag = Vector2.INF
+func let_go() -> void:
+	_drag = Vector2.INF
+	_closing = false
 
 
 func input(event: InputEvent) -> bool:
@@ -100,6 +104,9 @@ func input(event: InputEvent) -> bool:
 		return false
 	var at: Vector2 = (event.position - ui.inset) / ui.unit
 	if event is InputEventMouseMotion:
+		if _closing:
+			_closing = CLOSE.has_point(at)
+			return true
 		if _drag.is_finite():
 			_moved += at.distance_to(_drag)
 			if not ui.touch or _moved >= ui.SLACK: _center -= (at - _drag) / _scale()
@@ -108,6 +115,16 @@ func input(event: InputEvent) -> bool:
 			return true
 		return AREA.has_point(at)
 	if event is InputEventMouseButton:
+		# The menu delivers the first finger as a mouse. Wait for lift on touch
+		# so that a pinch can cancel it and the tap cannot reach the driving buttons.
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed and CLOSE.has_point(at):
+			if ui.touch: _closing = true
+			else: game.command("back")
+			return true
+		if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and _closing:
+			_closing = false
+			if CLOSE.has_point(at) and not event.is_canceled(): game.command("back")
+			return true
 		if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and _drag.is_finite():
 			_drag = Vector2.INF
 			if _moved < (ui.SLACK if ui.touch else 6.0) and game.mode == "free":
@@ -180,6 +197,11 @@ func places() -> Array:
 
 func draw() -> void:
 	_pad()
+	ui.draw_rect(CLOSE, ui.tone("selected") if _closing else Color("1c2b44"))
+	ui.draw_rect(Rect2(CLOSE.position, Vector2(4, CLOSE.size.y)), ui.tone("red"))
+	var cross := CLOSE.get_center()
+	for diagonal: Vector2 in [Vector2(12, 12), Vector2(12, -12)]:
+		ui.draw_line(cross - diagonal, cross + diagonal, ui.WHITE, 4.0, true)
 	ui.draw_rect(AREA, Color("0b2541"))
 	var streets := MapArt.streets(game.roads)
 	var visible := PackedVector2Array()

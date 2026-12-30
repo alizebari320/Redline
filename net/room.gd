@@ -837,7 +837,7 @@ func _drive() -> void:
 			else:
 				# Late input: hold the wheel for a moment, then stop the car.
 				player.missed += 1
-				player.held = P.PARKED if player.missed > 30 or player.peer == 0 else player.held & P.NO_SHIFT
+				player.held = P.PARKED if player.missed > 30 or player.peer == 0 else player.held & P.HELD_INPUTS
 			P.unpack_input(player.held, _controls)
 			_controls.response = P.response(player.look)
 			player.sim.advance(P.TICK, _controls)

@@ -8,7 +8,6 @@ const Catalog = preload("res://vehicles/catalog.gd")
 const Drive = preload("res://drive.gd")
 const Sim = preload("res://vehicles/vehicle_sim.gd")
 const Markers = preload("res://event_markers.gd")
-const PAYOUT = {"race": 2400, "drag": 1400, "time": 2000, "drift": 1800}
 const DRIFT_GOAL = 4000
 const DRIFT_SECONDS = 60.0
 const DRIFT_BONUS = 300
@@ -38,7 +37,6 @@ class Rival:
 var mode = ""
 var finished = false
 var won = false
-var reward = 0
 var result_text = ""
 var info = ""
 var clock = 0.0
@@ -86,7 +84,6 @@ func cancel() -> void:
 	mode = ""
 	finished = false
 	won = false
-	reward = 0
 	result_text = ""
 	info = ""
 	clock = 0.0
@@ -110,10 +107,7 @@ func cancel() -> void:
 
 func start(event_mode: String) -> void:
 	cancel()
-	if not PAYOUT.has(event_mode):
-		return
-	mode = event_mode
-	match mode:
+	match event_mode:
 		"race":
 			# Coast highway, cross town through the center, then the long westbound sprint.
 			for p in [Vector2(-480, 265), Vector2(-480, -320), Vector2(0, -320),
@@ -154,6 +148,9 @@ func start(event_mode: String) -> void:
 				_point(p)
 			_city_turns()
 			_limit = DRIFT_SECONDS
+		_:
+			return
+	mode = event_mode
 	var forward = _course[0].direction_to(_course[1])
 	_last_pos = _course[0] + Vector2(-forward.y, forward.x) * 3.5
 	_player.teleport(_last_pos, atan2(-forward.x, -forward.y))
@@ -230,8 +227,8 @@ func _at(s: float) -> Vector2:
 func _show_target() -> void:
 	var g = _gates[_next]
 	target = g.center
-	var finish = mode != "drift" and _next == _gates.size() - 1
-	_markers.gate(target, g.forward, g.turn, finish, mode == "drift")
+	var finish_gate = mode != "drift" and _next == _gates.size() - 1
+	_markers.gate(target, g.forward, g.turn, finish_gate, mode == "drift")
 	if g.turn != 0 and mode != "time":
 		_markers.turn_board(_at(g.distance + GATE_LEAD), g.forward, g.turn)
 	_guide_time = 0.0
@@ -283,19 +280,19 @@ func step(dt: float, night: float) -> void:
 	if clock > _limit + 0.000001 or (clock >= _limit - 0.000001 and not crossed_finish and _score < DRIFT_GOAL):
 		clock = _limit
 		var detail = "%d / %d PTS" % [int(_score), DRIFT_GOAL] if mode == "drift" else "%d / %d GATES" % [_next, _gates.size()]
-		_end(false, "TIME UP   •   " + detail)
+		finish(false, "TIME UP   •   " + detail)
 	elif mode == "drift" and _score >= DRIFT_GOAL:
-		_end(true, "%d PTS   •   %.1f s LEFT" % [int(_score), _limit - clock])
+		finish(true, "%d PTS   •   %.1f s LEFT" % [int(_score), _limit - clock])
 	elif crossed_finish:
 		if mode == "time":
-			_end(true, "%.2f s   •   %.2f s TO SPARE" % [clock, _limit - clock])
+			finish(true, "%.2f s   •   %.2f s TO SPARE" % [clock, _limit - clock])
 		elif rank == 1:
-			_end(true, "1 / %d   •   %.2f s" % [total, clock])
+			finish(true, "1 / %d   •   %.2f s" % [total, clock])
 		else:
 			var leader = clock
 			for ai in _opponents:
 				leader = minf(leader, ai.finish)
-			_end(false, "%d / %d   •   +%.2f s" % [rank, total, clock - leader])
+			finish(false, "%d / %d   •   +%.2f s" % [rank, total, clock - leader])
 	else:
 		_last_pos = p
 		_guide_time -= dt
@@ -303,10 +300,9 @@ func step(dt: float, night: float) -> void:
 			_guide(p)
 		_update_info()
 
-func _end(success: bool, text: String) -> void:
+func finish(success: bool, text: String) -> void:
 	finished = true
 	won = success
-	reward = PAYOUT[mode] if won else 0
 	result_text = text
 	info = text
 	target = Vector2.INF

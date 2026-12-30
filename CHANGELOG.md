@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Tap or click a Garage picture to equip and save the car immediately. Swiping scrolls through the pictures. Dealership pictures still preview cars.
+- Drive all 18 cars on new and existing profiles. Upgrades, styling, services and property claims are free. Driver XP replaces the balance; races, challenges and police encounters no longer exchange money.
+- Hold nitro while accelerating for unlimited boost. Use **G** or tap the wrench for instant repairs, including online. The wrench inherits the old Map button's layout.
+- Tap or click the minimap to open the map and select **X** to return. **M** and gamepad **View** still open it.
+- Career chapters still award XP, reputation and medals. The two collection achievements now count driving 3 and 10 different cars. Previously earned achievements stay earned.
+
 ## 2.0.0 — Garage and mobile update
 
 - Browse 18 car pictures horizontally in the Garage and Dealership. Dragging scrolls through the lineup. Selecting a picture previews the car without buying or equipping it.

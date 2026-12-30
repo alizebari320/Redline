@@ -208,6 +208,7 @@ static func pack_input(c: Dictionary) -> int:
 	var clutch := roundi(clampf(c.get("clutch", 0.0), 0.0, 1.0) * 255.0)
 	var shift := int(c.get("shift", 0))
 	var bits := int(c.get("handbrake", false) == true) | int(c.get("boost", false) == true) << 1 | int(shift > 0) << 2 | int(shift < 0) << 3
+	bits |= int(c.get("repair", false) == true) << 4
 	return steer | gas << 8 | brake << 16 | clutch << 24 | bits << 32
 
 
@@ -220,9 +221,10 @@ static func unpack_input(v: int, c: Dictionary) -> void:
 	c.handbrake = v >> 32 & 1 == 1
 	c.boost = v >> 33 & 1 == 1
 	c.shift = (v >> 34 & 1) - (v >> 35 & 1)
+	c.repair = v >> 36 & 1 == 1
 
 const NEUTRAL := 128
-const NO_SHIFT := ~(3 << 34)
+const HELD_INPUTS := ~(7 << 34) # Never repeat a gear change or repair.
 const PARKED := 128 | 1 << 32 # handbrake
 
 

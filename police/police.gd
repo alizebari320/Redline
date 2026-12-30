@@ -5,7 +5,7 @@ extends "res://core/module.gd"
 const Radio = preload("res://police/radio.gd")
 const Job = preload("res://police/unit.gd").Job
 const COMPASS := ["north", "east", "south", "west"]
-const RECORD := {"pursuits": 0, "escapes": 0, "arrests": 0, "tickets": 0, "fines": 0, "bounty": 0, "top_heat": 0,
+const RECORD := {"pursuits": 0, "escapes": 0, "arrests": 0, "tickets": 0, "top_heat": 0,
 	"longest": 0.0, "seconds": 0.0, "wrecked": 0, "roadblocks": 0, "spikes": 0, "best_escape": 0}
 
 var force
@@ -124,18 +124,14 @@ func _on_report(kind: String, detail: Dictionary) -> void:
 		"heat": _say("heat%d" % detail.heat, "", true)
 		"ticket":
 			record.tickets += 1
-			record.fines += _charge(detail.fine)
-			game.toast("Ticket paid   /   -%s   /   Drive safely" % game.Profile.money(detail.fine), 3.0)
+			game.toast("Traffic warning   /   Drive safely", 3.0)
 		"busted":
 			record.arrests += 1
 			if game.mode == "free":
-				record.fines += mini(detail.fine, game.profile.credits)
-				game.player.sim.repair() # towing and tyres are part of the bill
+				game.player.sim.repair()
 		"escaped":
 			record.escapes += 1
 			record.best_escape = maxi(int(record.best_escape), detail.heat)
-			if game.mode == "free":
-				record.bounty += detail.bounty
 		"wrecked":
 			record.wrecked += 1
 			_say(kind)
@@ -148,12 +144,6 @@ func _on_report(kind: String, detail: Dictionary) -> void:
 			if not detail.harmless:
 				_say(kind, "", true)
 		_: _say(kind)
-
-
-func _charge(amount: int) -> int:
-	var paid: int = mini(amount, game.profile.credits)
-	game.profile.credits -= paid
-	return paid
 
 
 func _say(kind: String, offence: String = "", urgent: bool = false) -> void:
@@ -188,7 +178,7 @@ func hud(state: Dictionary) -> void:
 
 func _advice() -> String:
 	if force._asked:
-		return "Stop for a ticket, or run"
+		return "Pull over for a warning, or run"
 	if force.capture_progress > 0.0:
 		return "Accelerate to break free!"
 	if force.hidden:

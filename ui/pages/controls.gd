@@ -6,13 +6,13 @@ const Pages = preload("res://ui/pages.gd")
 ## Text, then the actions it covers.
 const HELP := [["Accelerate", "throttle"], ["Brake / reverse", "brake"], ["Steer", "steer_left", "steer_right"], ["Drift / handbrake", "handbrake"],
 	["Nitro", "nitro"], ["Shift gears", "shift_down", "shift_up"], ["Camera / look back", "camera", "look_back"], ["Return to road", "reset"],
-	["Map", "map"], ["Headlights / horn", "lights", "horn"], ["Radio / use", "radio", "interact"], ["Photo mode", "photo"], ["Pause", "pause"]]
+	["Repair car", "repair"], ["Map", "map"], ["Headlights / horn", "lights", "horn"], ["Radio / use", "radio", "interact"], ["Photo mode", "photo"], ["Pause", "pause"]]
 
 
 func _init() -> void:
 	title = "CONTROLS"
 	scenic = false
-	wallet = false
+	show_level = false
 	touch_top = 596
 	touch_bottom = 650
 
@@ -39,7 +39,7 @@ func draw() -> void:
 	var bindings: Dictionary = game.profile.record("bindings")
 	for i in HELP.size():
 		var row: Array = HELP[i]
-		var y := 197 + i * 32
+		var y := 197 + i * 29
 		ui.draw_line(Vector2(72, y - 23), Vector2(1206, y - 23), Color("9faccc33"))
 		var keys := []
 		var pads := []

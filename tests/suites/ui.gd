@@ -17,7 +17,6 @@ func run(harness) -> void:
 	if not game:
 		return
 	ui = game.interface
-	game.profile.credits = 1234567
 	game.profile.xp = 90000
 	game.profile.max_speed = 401.0
 	game.profile.distance = 1234567.0
@@ -31,7 +30,7 @@ func run(harness) -> void:
 	await _text()
 	await _result_page()
 	_garage()
-	_map()
+	await _map()
 	_slots()
 	_coach()
 	await t.close(game)
@@ -72,7 +71,7 @@ func _hud() -> void:
 	view.add_child(hud)
 	hud.setup(roads)
 	var empty := {"pos": Vector2(-480, 265), "yaw": 0.0, "speed": 187.0, "gear": 4, "rpm": 7600.0, "nitro": 0.4, "district": "Harbor industrial park",
-		"credits": 1234567, "mode": "free", "keys": true, "fuel": -1.0, "engine_temp": -1.0}
+		"mode": "free", "keys": true, "fuel": -1.0, "engine_temp": -1.0}
 	var race := empty.duplicate()
 	race.merge({"mode": "endurance", "event_title": "Final: The Long Goodbye   3/3", "rank": 3, "total": 6, "lap": 2, "laps": 4, "clock": 512.3,
 		"info": "FUEL LOW   /   STOP IN THE BLUE PIT BOX", "need": "FINISH UNDER 3:20.00", "need_failed": true, "medals": [100.0, 200.0, 300.0],
@@ -83,7 +82,7 @@ func _hud() -> void:
 		"search_center": Vector2(-400, 200), "search_radius": 160.0, "escape_progress": 0.4, "fps": 144, "drift": 0.6, "limiter": true, "gearbox": 2, "clutch": 0.5,
 		"fuel": 0.1, "low_fuel": true, "engine_temp": 0.9, "tires": PackedFloat32Array([1, 0.2, 0.7, 1]), "signals": 2, "signal_lit": true, "damage": 0.4,
 		"meters": [{"label": "COMFORT", "value": 0.4, "tint": "red"}, {"label": "PROGRESS", "value": 0.8, "tint": "ice"}],
-		"notice": {"title": "ACHIEVEMENT", "text": "Fixture of the Night   +12,000 CR", "tint": "gold"}, "notice_time": 2.0, "prompt": "F   Roadside assistance   /   250 CR",
+		"notice": {"title": "ACHIEVEMENT", "text": "Fixture of the Night", "tint": "gold"}, "notice_time": 2.0, "prompt": "F   Roadside assistance   /   Free",
 		"subtitle": {"who": "tomas", "text": "You brake where I accelerate. Keep doing that, it is very relaxing to watch from here."},
 		"tip": "Patrols noticed you. Get out of sight and stay there until the bar fills.", "redline": 12500.0, "high_beam": true,
 		"places": [Vector2(-470, 200), {"kind": "fuel", "title": "x", "road": Vector2(-480, 100), "side": Vector2(1, 0)}],
@@ -378,8 +377,8 @@ func _result_page() -> void:
 	var career = game.module("career")
 	career.launch("coast1")
 	game.events.clock = 20.0
-	game.events._end(true, "Won by 1.2 seconds")
-	game._finish(true, 1400, "Won by 1.2 seconds", 20.0)
+	game.events.finish(true, "Won by 1.2 seconds")
+	game._finish(true, "Won by 1.2 seconds", 20.0)
 	t._check(ui.panel[0].key == "next_event" and ui.focus == 0, "a won career event offers the next one")
 	await inspect("result")
 	ui._activate("next_event")
@@ -399,8 +398,8 @@ func _result_page() -> void:
 	game.profile.reputation = 9999
 	t._check(career.launch(cup), "a cup starts")
 	game.activity.clock = 90.0
-	game.activity.finish(true, "First of five by 2.1 seconds", 3000)
-	game._finish(true, 3000, game.activity.result_text, 90.0)
+	game.activity.finish(true, "First of five by 2.1 seconds")
+	game._finish(true, game.activity.result_text, 90.0)
 	t._check(ui.panel[0].key == "next_round", "a cup offers its next round")
 	await inspect("cup result")
 	game.back_to_menu()
@@ -411,18 +410,13 @@ func _garage() -> void:
 	var before: int = game.garage_id
 	key(KEY_E)
 	t._check(game.garage_id != before, "E shows the next car")
-	game.profile.cars[game.garage_id].owned = false
-	ui._build()
-	ui._activate("buy")
-	t._check(ui.dialog_open(), "buying a car asks first")
-	key(KEY_RIGHT)
-	key(KEY_ENTER)
-	t._check(game.profile.cars[game.garage_id].owned and game.profile.active == game.garage_id, "and then buys it")
+	t._check(game.profile.active == before and game.profile.cars[game.garage_id].owned, "preview keeps the equipped car")
+	ui._activate("equip")
+	t._check(not ui.dialog_open() and game.profile.active == game.garage_id, "one action equips the preview")
 	for part: String in game.profile.PARTS:
 		t._check(ui.panel.any(func(row): return row.key == part), part + " can be upgraded")
-	var credits: int = game.profile.credits
 	ui._activate("brakes")
-	t._check(game.profile.cars[game.garage_id].brakes == 1 and game.profile.credits < credits, "upgrades are bought from the list")
+	t._check(game.profile.cars[game.garage_id].brakes == 1 and game.profile.credits == 0, "free upgrades from the list")
 	for row in ui.panel:
 		t._check(not row.key.begins_with("page:") or Pages.TABLE.has(row.key.trim_prefix("page:")), "garage links only to pages that exist")
 	game.command("back")
@@ -430,7 +424,14 @@ func _garage() -> void:
 
 func _map() -> void:
 	game.start_mode("free")
-	game.command("map")
+	await t.process_frame
+	await t.process_frame
+	var radar: Vector2 = game.hud.minimap_center
+	click((radar - ui.inset) / ui.unit, MOUSE_BUTTON_RIGHT)
+	t._check(game.game_state == "drive", "right click on the minimap leaves the drive alone")
+	click((radar - ui.inset) / ui.unit)
+	t._check(game.game_state == "map", "left click on the minimap opens the map")
+	if game.game_state != "map": return
 	var map = ui.custom()
 	var at: Vector2 = map.AREA.get_center() + Vector2(100, 40)
 	var world: Vector2 = map.to_world(at)
@@ -456,11 +457,18 @@ func _map() -> void:
 	t._check(game.nav.target.distance_to(Vector2(480, 0)) < 30.0, "without changing the destination")
 	ui._activate("clear")
 	t._check(not game.nav.target.is_finite(), "the destination can be cleared")
+	click(map.CLOSE.get_center())
+	t._check(game.game_state == "drive", "the map X resumes driving")
+	game.start_mode("drag")
+	key(KEY_M)
+	t._check(game.game_state == "map", "M opens the map in countdown")
+	click(map.CLOSE.get_center())
+	t._check(game.game_state == "countdown", "closing the map restores the countdown")
 	game.back_to_menu()
 
 
 func _slots() -> void:
-	game.profile.credits = 4321
+	game.profile.xp = 4321
 	game.command("page:driver")
 	click(ui._tab_rects()[3].get_center())
 	t._check(ui.panel.size() == game.profile.SLOTS, "every slot is listed")
@@ -471,14 +479,14 @@ func _slots() -> void:
 	t._check(ui.dialog_open(), "starting a new driver asks first")
 	key(KEY_RIGHT)
 	key(KEY_ENTER)
-	t._check(game.profile.slot == 1 and game.profile.credits == 9000 and game.game_state == "menu", "a new driver starts fresh")
+	t._check(game.profile.slot == 1 and game.profile.wins == 0 and game.profile.credits == 0 and game.game_state == "menu", "a new driver starts fresh")
 	t._check(game.Profile.last_slot() == 1, "and is loaded next time")
 	game.command("page:driver")
 	ui.focus = 0
 	key(KEY_ENTER)
 	key(KEY_RIGHT)
 	key(KEY_ENTER)
-	t._check(game.profile.slot == 0 and game.profile.credits == 4321, "the first driver comes back")
+	t._check(game.profile.slot == 0 and game.profile.xp == 4321, "the first driver comes back")
 	game.command("page:driver")
 	key(KEY_DOWN)
 	key(KEY_X)

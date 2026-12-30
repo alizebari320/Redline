@@ -87,7 +87,7 @@ To remove it: `sudo systemctl disable --now redline-server`, then delete the thr
 - Clients send only inputs. Positions, collisions, gates, times, points and results are computed by the server, and a player who sends more inputs does not drive faster.
 - Every message is checked for size, type, range and rate before it is used. Packets over 512 bytes, malformed messages and floods end the connection of the sender. No message is ever turned into an object or script.
 - Unfinished connections are limited in number and time, and so are connection attempts per address.
-- Online play does not change credits, career or records.
+- Online results leave career progress and solo records unchanged. The server applies unlimited boost and in-place repairs from driver inputs. Use matching client and server builds.
 
 ## Check it
 

@@ -1,6 +1,6 @@
 extends "res://ui/page.gd"
 ## The driver's own hub: statistics, achievements, rotating challenges,
-## profile slots and credits.
+## profile slots and game credits.
 
 const Goals = preload("res://missions/goals.gd")
 const Data = preload("res://missions/career_data.gd")
@@ -77,8 +77,8 @@ func _statistics() -> void:
 		["EVENTS", [["Finished", str(events)], ["Won", "%d   (%d%%)" % [int(s.get("won", 0)), roundi(100.0 * int(s.get("won", 0)) / maxi(1, events))]],
 			["Without a knock", str(int(s.get("clean_wins", 0)))], ["Modes won", "%d of %d" % [career.counter("modes_won"), Registry.TABLE.size()]],
 			["Career events", "%d of %d" % [career.total_done(), Data.count()]], ["Chapters", "%d of %d" % [career.chapters_done(), Data.CHAPTERS.size()]]]],
-		["GARAGE AND BANK", [["Cars owned", "%d of %d" % [career.counter("cars"), ui.P.Catalog.collection_size()]], ["Upgrade stages", str(int(career.counter("upgrades")))],
-			["Earned", p.money(int(s.get("earned", 0)))], ["Spent", p.money(int(s.get("spent", 0)))], ["Reputation", str(p.reputation)], ["Challenges done", str(int(s.get("dailies", 0)))]]],
+		["GARAGE AND PROGRESS", [["Cars owned", "%d of %d" % [career.counter("cars"), ui.P.Catalog.collection_size()]], ["Upgrade stages", str(int(career.counter("upgrades")))],
+			["Total XP", _group(p.xp)], ["Achievements", "%d of %d" % [p.record("achievements").size(), Goals.ACHIEVEMENTS.size()]], ["Reputation", str(p.reputation)], ["Challenges done", str(int(s.get("dailies", 0)))]]],
 	]
 	for g in groups.size():
 		var x := 70.0 + g * 384.0
@@ -104,7 +104,10 @@ func _statistics() -> void:
 
 
 func _group(value: Variant) -> String:
-	return ui.P.money(int(value)).trim_suffix(" CR")
+	var text := str(int(value))
+	for i in range(text.length() - 3, 0, -3):
+		text = text.insert(i, ",")
+	return text
 
 
 func _achievements() -> void:
@@ -120,7 +123,6 @@ func _achievements() -> void:
 	var now := minf(career.counter(goal[2]), goal[3])
 	ui._meter(712, 366, 460, 10, now / goal[3], ui.tone("gold"))
 	ui._text(ui.bold, "%s / %s" % [_group(now), _group(goal[3])], 712, 412, 17, ui.MUTE)
-	ui._right(ui.display, "+ " + ui.P.money(goal[4]), 1180, 414, 22, ui.tone("ice"), 220)
 	ui._card(Rect2(690, 466, 512, 86))
 	ui._text(ui.bold, "COLLECTION", 712, 496, 14, ui.MUTE)
 	ui._right(ui.display, "%d / %d" % [earned.size(), Goals.ACHIEVEMENTS.size()], 1180, 500, 24, ui.WHITE, 200)
@@ -142,7 +144,7 @@ func _challenges() -> void:
 		ui._text(ui.condensed, task.text.to_upper(), x, y + 72, 30, ui.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 500)
 		ui._meter(x, y + 96, 506, 11, float(task.progress) / task.goal, ui.tone("gold") if weekly else ui.tone("ice"))
 		ui._text(ui.bold, "COMPLETE" if task.claimed else "%s / %s" % [_group(task.progress), _group(task.goal)], x, y + 146, 17, ui.tone("ice") if task.claimed else ui.MUTE)
-		ui._right(ui.display, "+ " + ui.P.money(task.credits), area.end.x - 22, y + 148, 22, ui.WHITE, 220)
+		ui._right(ui.display, "+%d XP" % task.xp, area.end.x - 22, y + 148, 22, ui.WHITE, 220)
 
 
 func _credits() -> void:
@@ -179,7 +181,7 @@ func _read_slots() -> void:
 				_slots.append({"empty": true, "text": "Empty. Start a new career here.", "profile": null})
 				continue
 			p.restore()
-		_slots.append({"empty": false, "profile": p, "text": p.warning if p.read_only else "Level %d   /   %s   /   %.0f km" % [p.level(), p.money(p.credits), p.distance / 1000.0]})
+		_slots.append({"empty": false, "profile": p, "text": p.warning if p.read_only else "Level %d   /   %s XP   /   %.0f km" % [p.level(), _group(p.xp), p.distance / 1000.0]})
 
 
 func _profiles() -> void:
@@ -190,7 +192,7 @@ func _profiles() -> void:
 	var slot: Dictionary = _slots[i]
 	ui._text(ui.condensed, "DRIVER %d" % (i + 1), 712, 242, 34)
 	if slot.empty:
-		ui._para(ui.body, "A new driver starts with a Kairo S1, 9,000 CR and nothing to prove. Your settings and controls come along.", 712, 278, 19, ui.MUTE, 464, 4)
+		ui._para(ui.body, "A new driver starts with a Kairo S1 and nothing to prove. Your settings and controls come along.", 712, 278, 19, ui.MUTE, 464, 4)
 		return
 	var p = slot.profile
 	var lines := [["Car", ui.P.NAMES[p.active]], ["Cars owned", "%d" % p.collection().size()], ["Wins", str(p.wins)],

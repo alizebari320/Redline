@@ -54,6 +54,7 @@ func run(t) -> void:
 	_contacts(t)
 	_aids(t)
 	_gearbox(t)
+	_nitro(t)
 	_tires(t)
 	_fuel(t)
 
@@ -335,6 +336,46 @@ func _gearbox(t) -> void:
 	var back := car(road)
 	hold(back, 3.0, {"brake": 1.0})
 	t._check(back.gear == -1 and back.speed > 15.0 and back.speed < 45.0 and back.pos.y > 0.0, "reverse is slow and backwards")
+
+
+func _nitro(t) -> void:
+	var road := Flat.new()
+	var sim := car(road)
+	var boost := {"gas": 1.0, "boost": true}
+	var sustained := true
+	for i in 60 * 12:
+		sim.advance(DT, boost)
+		sustained = sustained and sim.boosting and sim.nitro == 1.0
+	t._check(sustained, "holding boost for 12 seconds never drains or interrupts nitro")
+
+	# Compare one tick from the same speed, including a depleted snapshot from an older run.
+	var saved := sim.snapshot()
+	sim.advance(Sim.STEP, {"gas": 1.0})
+	var speed := sim.speed
+	t._check(not sim.boosting and sim.nitro == 1.0, "releasing boost stops it immediately")
+	saved.nitro = 0.0
+	saved._empty = true
+	saved._refill_wait = 1.0
+	for stage in 4:
+		sim.setup(road, Catalog.spec(0), {"nitro": stage})
+		sim.restore(saved)
+		var restored := sim.snapshot()
+		t._check(restored.nitro == 1.0 and not restored._empty and restored._refill_wait == 0.0, "old snapshots restore with full nitro")
+		sim.advance(Sim.STEP, boost)
+		t._check(sim.boosting and sim.speed > speed, "nitro stage %d adds more acceleration" % stage)
+		speed = sim.speed
+
+	for blocked: Dictionary in [{"boost": true, "gas": 0.1}, {"boost": true, "gas": 1.0, "brake": 0.05}, {"boost": true, "gas": 1.0, "handbrake": true}]:
+		sim.advance(Sim.STEP, blocked)
+		t._check(not sim.boosting, "pedals block boost: %s" % blocked)
+		sim.advance(Sim.STEP, boost)
+		t._check(sim.boosting, "held boost resumes as soon as the pedals allow it")
+	sim.place(Vector2.ZERO, 0.0)
+	sim.gearbox = Sim.Gearbox.MANUAL
+	for gear in [0, -1]:
+		sim.gear = gear
+		sim.advance(Sim.STEP, boost)
+		t._check(not sim.boosting, "boost is unavailable in gear %d" % gear)
 
 
 func _tires(t) -> void:

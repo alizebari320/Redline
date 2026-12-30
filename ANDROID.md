@@ -1,6 +1,6 @@
 # Android
 
-REDLINE runs on Android phones and tablets from the same project as the Linux version. The game notices the platform and shows touch controls; a connected gamepad hides them.
+REDLINE runs on Android phones and tablets from the same project as the Linux version. In Automatic mode, using a gamepad hides the touch controls. Touch the screen to bring them back.
 
 ## Install
 
@@ -9,6 +9,15 @@ REDLINE runs on Android phones and tablets from the same project as the Linux ve
 3. Android asks once whether your browser or file manager may install apps. Allow it, then install.
 
 An update keeps the saved game as long as it is signed with the same key. Removing the app deletes the saved game.
+
+## Touch controls in the current source build
+
+- Hold **Nitro** with one finger to accelerate and boost. Nitro is unlimited. Release it to stop boosting.
+- Tap the **wrench** to repair the car immediately, even while moving. It replaces the old Map button and keeps its position and size. Repair leaves your fuel and speed alone.
+- Tap the round **minimap** to open the map. Pinch to zoom in, then drag to pan. Tap **X** in the upper right to close it. The pause menu also has a Map entry.
+- In the Garage, swipe through the 18 cars and tap a picture once to equip and save that car. Swiping only scrolls. To preview a car first, tap its picture in the Dealership. All cars, parts and services are free.
+
+These controls postdate the published 1.10.0 APK.
 
 ## Build
 
@@ -19,7 +28,7 @@ export REDLINE_KEYSTORE_PASSWORD=...
 python3 scripts/build-android.py
 ```
 
-`--test-key` signs with a throwaway key instead. The version code comes from `config/version` in `project.godot`, so raise that for every release.
+`--test-key` signs with a throwaway key. A test build cannot update a release install. Use an emulator or a separate application ID for testing to protect the existing save. The version code comes from `config/version` in `project.godot`, so raise that for every release.
 
 **Keep the signing key.** Without it nobody can publish an update that installs over the old version. Never commit it; `.gitignore` excludes keystores and the build refuses one inside the project.
 

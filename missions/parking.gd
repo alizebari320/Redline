@@ -95,7 +95,7 @@ func _drive(dt: float) -> void:
 		var gain := 500.0 * clampf(1.0 - _offset / 1.4, 0.0, 1.0) + 300.0 * clampf(1.0 - _angle / 14.0, 0.0, 1.0)
 		gain += 200.0 * clampf(1.0 - _stage_clock / _limit, 0.0, 1.0)
 		_points += gain
-		game.effects.cue("cash")
+		game.effects.cue("tick")
 		_note("%s   +%d" % ["PERFECT" if gain > 820.0 else "PARKED", roundi(gain)])
 		_stage += 1
 		if _stage >= _stages.size():

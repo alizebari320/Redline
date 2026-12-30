@@ -8,10 +8,8 @@ extends "res://core/module.gd"
 const DamageMesh = preload("res://vehicles/damage_mesh.gd")
 const Stops = preload("res://vehicles/service_stops.gd")
 const Sim = preload("res://vehicles/vehicle_sim.gd")
-const FUEL_PRICE := 6 # credits per litre
 const PUMP_RATE := 0.14 # share of the tank per second
 const LOW_FUEL := 0.15
-const ROADSIDE_PRICE := 250
 const HOT := 112.0
 const TIRE_NAMES := ["Front left", "Front right", "Rear left", "Rear right"]
 
@@ -29,7 +27,6 @@ var _flat_shown := PackedFloat32Array([1, 1, 1, 1])
 var _wheel_rest: Array[Transform3D] = []
 var _smoke: CPUParticles3D
 var _smoke_look := -1
-var _bill := 0.0
 var _said := {}
 var _odometer := 0.0
 var _last := Vector2.INF
@@ -61,13 +58,10 @@ func reset_drive() -> void:
 		sim.engine_temp = 70.0
 	_exact = sim.tires.duplicate()
 	_said.clear()
-	_bill = 0.0
 	pumping = false
 	stop = {}
 	_last = sim.pos
-	_smoke.emitting = false
-	_smoke.restart()
-	_smoke.emitting = false
+	_clear_smoke()
 
 
 ## An endurance race fills the tank itself; that fuel is not the driver's.
@@ -126,66 +120,58 @@ func settings_changed(settings: Dictionary) -> void:
 
 # --- Repairs and fuel -------------------------------------------------------
 
-## Credits to put a car right again. wear holds the fields of remember().
-static func repair_price(wear: Dictionary) -> int:
-	var total := 1800.0 * _share(wear.get("engine")) + 500.0 * _share(wear.get("damage"))
-	for i in 4:
-		var zones: Variant = wear.get("zones")
-		var tires: Variant = wear.get("tires")
-		if zones is Array and zones.size() == 4: total += 350.0 * _share(zones[i])
-		if tires is Array and tires.size() == 4: total += 140.0 * (1.0 - _share(tires[i], 1.0))
-	return ceili(total / 10.0) * 10
+static func _damaged(sim: Sim) -> bool:
+	return (sim.damage > 0.0 or sim.engine_wear > 0.0 or sim.engine_temp > HOT
+		or sim.zones.count(0.0) < 4 or sim.tires.count(1.0) < 4)
 
 
-## What this driver pays for that. Owning the body shop halves it.
-func bill(wear: Dictionary) -> int:
-	return ceili(repair_price(wear) * _rate("repair"))
-
-
-func _rate(kind: String) -> float:
-	var estate = game.module("estate")
-	return estate.rate(kind) if estate else 1.0
-
-
-func current_price() -> int:
-	var sim = game.player.sim
-	return bill({"engine": sim.engine_wear, "damage": sim.damage, "zones": Array(sim.zones), "tires": Array(sim.tires)})
-
-
-## Repair a parked car from a menu. Returns false when there is nothing to do or no money.
-func repair_owned(id: int) -> bool:
-	var car: Dictionary = game.profile.cars[id]
-	var price := bill(car.wear)
-	if price <= 0 or game.profile.credits < price:
+## The result page can open before the last drive has been saved.
+func needs_repair(id: int) -> bool:
+	if id < 0 or id >= game.profile.cars.size() or not game.profile.cars[id].owned:
 		return false
-	game.profile.credits -= price
-	car.wear = {}
+	if id == _car and id == game.player.car_id and game.player.sim.damage_mode == Sim.Damage.FULL:
+		return _damaged(game.player.sim)
+	var wear: Dictionary = game.profile.cars[id].wear
+	if wear.is_empty(): return false
+	# Interpret partial and older saves exactly as a new drive would.
+	var parked := Sim.new()
+	_load_wear(parked, wear)
+	return _damaged(parked)
+
+
+func repair_owned(id: int) -> bool:
+	if not needs_repair(id):
+		return false
+	_repair(id)
 	game.profile.save()
 	return true
 
 
-func _repair_here() -> void:
-	var price := current_price()
+func _repair(id: int) -> void:
+	game.profile.cars[id].wear = {}
+	if id != _car or id != game.player.car_id:
+		return
+	# A later save must not copy the old damage back from the active car.
 	var sim = game.player.sim
-	if game.profile.credits >= price:
-		game.profile.credits -= price
-		sim.repair()
-		game.toast("Good as new   /   -%d CR" % price, 3.0)
-	else:
-		# Fix what the driver can pay for.
-		var share: float = float(game.profile.credits) / price
-		game.profile.credits = 0
-		sim.engine_wear *= 1.0 - share
-		sim.damage *= 1.0 - share
-		for i in 4:
-			sim.zones[i] *= 1.0 - share
-			sim.tires[i] = 1.0
-		game.toast("Repaired as far as the money went", 3.0)
-	game.effects.cue("cash")
+	sim.repair()
 	_exact = sim.tires.duplicate()
-	_said.clear()
-	remember()
-	game.profile.save()
+	_said.erase("hot")
+	_said.erase("worn")
+	_clear_smoke()
+	game.cars.suspend(game.body, sim.pitch, sim.roll, sim.heave) # undo the lean from a flat tyre
+	frame(0.0)
+
+
+func _repair_here() -> void:
+	if game.activity and game.activity.has_method("repair_car"):
+		game.activity.repair_car()
+		return
+	if not _damaged(game.player.sim) and not needs_repair(_car):
+		game.toast("No repairs needed")
+		return
+	_repair(_car)
+	game.toast("Good as new")
+	game._save()
 
 
 func _stranded() -> bool:
@@ -195,11 +181,9 @@ func _stranded() -> bool:
 	return sim.damage_mode == Sim.Damage.FULL and (sim.engine_wear > 0.85 or sim.tires.count(1.0) < 4)
 
 
-## A mobile mechanic: enough fuel, air and engine to go on. Never refused.
+## A mobile mechanic: enough fuel, air and engine to go on.
 func _roadside() -> void:
 	var sim = game.player.sim
-	var price := mini(ROADSIDE_PRICE, game.profile.credits)
-	game.profile.credits -= price
 	if sim.fuel_on:
 		sim.fuel = maxf(sim.fuel, 0.25)
 	sim.tires.fill(1.0)
@@ -207,8 +191,7 @@ func _roadside() -> void:
 	sim.engine_temp = minf(sim.engine_temp, 80.0)
 	_exact = sim.tires.duplicate()
 	_said.clear()
-	game.effects.cue("cash")
-	game.toast("Roadside assistance   /   " + ("-%d CR" % price if price > 0 else "free of charge"), 3.0)
+	game.toast("Roadside assistance   /   Free", 3.0)
 	remember()
 
 
@@ -218,20 +201,19 @@ func _wants() -> String:
 	var sim = game.player.sim
 	if stop.get("kind") == "fuel" and sim.fuel_on and sim.fuel < 0.995:
 		return "fuel"
-	if stop.get("kind") == "repair" and sim.damage_mode != Sim.Damage.OFF and current_price() > 0:
+	if stop.get("kind") == "repair" and sim.damage_mode != Sim.Damage.OFF and _damaged(sim):
 		return "repair"
 	return "roadside" if _stranded() else ""
 
 
 func action(name: String) -> bool:
+	if name == "repair" and game.game_state in ["drive", "countdown"]:
+		_repair_here()
+		return true
 	if name != "interact":
 		return false
 	match _wants():
-		"fuel":
-			if game.profile.credits <= 0 and game.player.sim.fuel >= 0.2:
-				game.toast("No credits for fuel")
-			else:
-				pumping = not pumping
+		"fuel": pumping = not pumping
 		"repair": _repair_here()
 		"roadside": _roadside()
 		_: return false
@@ -243,21 +225,10 @@ func _pump(dt: float) -> void:
 	if _wants() != "fuel":
 		pumping = false
 		return
-	var litres: float = minf(PUMP_RATE * dt, 1.0 - sim.fuel) * sim.spec.tank
-	# The first fifth is on the house for a driver without money.
-	if game.profile.credits <= 0 and sim.fuel >= 0.2:
-		pumping = false
-		game.toast("Out of credits")
-		return
-	sim.fuel = minf(1.0, sim.fuel + litres / sim.spec.tank)
-	_bill += litres * FUEL_PRICE * _rate("fuel")
-	var due := mini(int(_bill), game.profile.credits)
-	_bill -= int(_bill)
-	game.profile.credits -= due
+	sim.fuel += PUMP_RATE * dt
 	if sim.fuel >= 0.995:
 		sim.fuel = 1.0
 		pumping = false
-		game.effects.cue("cash")
 		game.toast("Tank full", 2.0)
 		remember()
 
@@ -301,7 +272,7 @@ func _warn(sim) -> void:
 	_exact = sim.tires
 	if sim.engine_temp > HOT: _once("hot", true, "Engine overheating   /   ease off")
 	elif sim.engine_temp < HOT - 8.0: _said.erase("hot")
-	_once("worn", sim.engine_wear > 0.6, "Engine damaged   /   visit a garage")
+	_once("worn", sim.engine_wear > 0.6, "Engine damaged   /   use Repair car")
 
 
 func hud(state: Dictionary) -> void:
@@ -325,9 +296,9 @@ func prompt() -> String:
 	match wish:
 		"fuel":
 			if pumping: return "Filling up   %d%%" % roundi(sim.fuel * 100.0)
-			return "%s   Refuel   /   %d CR" % [button, ceili((1.0 - sim.fuel) * sim.spec.tank * FUEL_PRICE * _rate("fuel"))]
-		"repair": return "%s   Repair   /   %d CR" % [button, current_price()]
-	return "%s   Roadside assistance   /   %d CR" % [button, mini(ROADSIDE_PRICE, game.profile.credits)]
+			return "%s   Refuel   /   Free" % button
+		"repair": return "%s   Repair   /   Free" % button
+	return "%s   Roadside assistance   /   Free" % button
 
 
 # --- What it looks like -----------------------------------------------------
@@ -343,11 +314,13 @@ func frame(_dt: float) -> void:
 		if sim.damage_mode == Sim.Damage.OFF: level = 0
 		elif sim.damage_mode == Sim.Damage.ARCADE: level = mini(level, 2)
 		stages[i] = level
-	if stages != _shown and _job == null:
-		_shown = stages.duplicate()
-		if _shown == PackedInt32Array([0, 0, 0, 0]):
+	if stages != _shown:
+		if stages.count(0) == 4:
+			_job = null # a repair supersedes any partially built dent mesh
+			_shown.fill(0)
 			_show(_clean)
-		else:
+		elif _job == null:
+			_shown = stages.duplicate()
 			_job = DamageMesh.new()
 			_job.begin(_clean, _shown, sim.spec.half_length, sim.spec.half_width, game.player.car_id + 5)
 	if _job:
@@ -436,6 +409,13 @@ func _build_smoke() -> void:
 	_smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_smoke.emitting = false
 	add_child(_smoke)
+
+
+func _clear_smoke() -> void:
+	_smoke_look = 0
+	_smoke.emitting = false
+	_smoke.restart()
+	_smoke.emitting = false
 
 
 ## 0 none, 1 thin haze, 2 white steam, 3 dark smoke

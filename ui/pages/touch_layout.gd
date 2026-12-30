@@ -11,7 +11,7 @@ var tilting := false
 
 
 func _init() -> void:
-	wallet = false
+	show_level = false
 	scenic = false
 
 

@@ -1,5 +1,5 @@
 extends RefCounted
-## Only a tap changes the preview. Dragging moves one lightweight texture under
+## Only a tap picks a car. Dragging moves one lightweight texture under
 ## the finger, without instantiating any of the cars it passes.
 const ATLAS = preload("res://ui/cars.webp")
 const Catalog = preload("res://vehicles/catalog.gd")
@@ -42,7 +42,7 @@ func _drag(at: Vector2) -> void:
 	if _moved: offset = clampf(_origin - shift.x, 0.0, _maximum())
 
 
-func input(ui, event: InputEvent, preview: Callable) -> bool:
+func input(ui, event: InputEvent, pick: Callable, allow_current := false) -> bool:
 	if not event is InputEventMouse: return false
 	var at: Vector2 = (event.position - ui.inset) / ui.unit
 	if event is InputEventMouseMotion:
@@ -76,8 +76,8 @@ func input(ui, event: InputEvent, preview: Callable) -> bool:
 			offset = clampf(offset + (VISIBLE - 1) * STEP * direction, 0.0, _maximum())
 		elif TRACK.has_point(_start):
 			var index := floori((_start.x - TRACK.position.x + offset) / STEP)
-			if index >= 0 and index < ids.size() and ids[index] != _selected:
-				preview.call(ids[index])
+			if index >= 0 and index < ids.size() and (allow_current or ids[index] != _selected):
+				pick.call(ids[index])
 				ui._refresh_page()
 				ui.app.effects.cue("select")
 	ui.queue_redraw()

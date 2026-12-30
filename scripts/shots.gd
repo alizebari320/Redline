@@ -338,7 +338,6 @@ func shot_photo() -> void:
 	await snap("photo-after")
 func shot_pages() -> void:
 	setting("graphics", 0)
-	game.profile.credits = 184500
 	game.profile.xp = 9400
 	for page in ["menu", "events", "career", "garage", "map", "controls", "settings", "page:driver"]:
 		if page != "menu": game.command(page)
@@ -380,8 +379,8 @@ func shot_flow() -> void:
 	var career = game.module("career")
 	career.launch("coast1")
 	game.events.clock = 18.4
-	game.events._end(true, "Won by 1.2 seconds")
-	game._finish(true, 1400, "Won by 1.2 seconds", 18.4)
+	game.events.finish(true, "Won by 1.2 seconds")
+	game._finish(true, "Won by 1.2 seconds", 18.4)
 	await frames(14)
 	await snap("flow-result")
 
@@ -502,25 +501,17 @@ func shot_trial() -> void:
 	const Dress = preload("res://vehicles/customization.gd")
 	const Cars = preload("res://cars.gd")
 	const Platform = preload("res://mobile/platform.gd")
-	const Trade = preload("res://vehicles/dealership.gd")
 	assert(Catalog.Extra.DATA.size() == 3)
-	assert(game.profile.collection() == [0] and game.module("career").counter("cars") == 1)
-	assert(Trade.collect(game.profile).is_empty() and Trade.classes(game.profile) == 1)
-	var test_profile = game.Profile.new()
-	for i in 7: test_profile.cars[i].owned = true
-	assert(Trade.full(test_profile, 8).is_empty())
-	test_profile.cars[7].owned = true
-	assert(not Trade.full(test_profile, 8).is_empty())
-	for i in Catalog.collection_size(): test_profile.cars[i].owned = true
-	assert(Trade.reached(test_profile, "full_house"))
-	print("ASSERT Preview cars use no parking spaces and award no collection bonuses")
+	assert(game.profile.collection() == range(Catalog.collection_size()))
+	assert(game.module("career").counter("cars") == Catalog.collection_size())
+	print("ASSERT Preview cars are excluded from the release collection")
 	Platform.forced = 1
 	game.interface.touch = true
 	game.interface._layout()
 	for entry: Dictionary in Catalog.Extra.DATA:
 		var id := Catalog.index_of(entry.id)
 		assert(id >= 18 and game.profile.cars[id].owned)
-		assert(not Trade.refusal(game.profile, id).is_empty() and Trade.sell(game.profile, id) == 0 and game.profile.cars[id].owned)
+		assert(id not in game.profile.collection())
 		var stock: Dictionary = game.profile.cars[id]
 		var paint: Color = game.profile.paint(id)
 		var looks := Dress.clean(id, {"number": 13, "plate": "PREVIEW", "roof": 1, "wheel_paint": "ffcc11"})
@@ -589,9 +580,8 @@ func shot_trial() -> void:
 		assert(ui.audit.any(func(item): return item[0] == entry.title.to_upper()), "Missing Dealership title: " + entry.title)
 		ui.audit = null
 		game.command("back")
-		var money: int = game.profile.credits
-		game.garage_action("buy", 1)
-		assert(game.profile.active == id and game.profile.credits == money)
+		game.garage_action("equip", 1)
+		assert(game.profile.active == id)
 		var saved = game.Profile.new()
 		saved.restore()
 		assert(saved.active == id and saved.cars[id].owned and saved.paint(id) == paint)
@@ -703,7 +693,7 @@ func shot_dealer() -> void:
 	game.interface._refresh_page()
 	await _settled("dealer")
 	game.profile.cars[6].custom = {"paint": "17307a", "vinyl": 1}
-	page._pay(game.garage_id)
+	page.activate("deal", 1)
 	game.interface._refresh_page()
 	game.module("showroom").mood = 2
 	game.module("showroom")._light()
@@ -750,7 +740,6 @@ func shot_workshop() -> void:
 func _shop(name: String):
 	setting("graphics", 1)
 	setting("time", 1)
-	game.profile.credits = 90000
 	game.command("page:" + name)
 	return game.interface.custom()
 
@@ -924,7 +913,7 @@ func shot_hud() -> void:
 	key(KEY_W, true)
 	await frames(260)
 	game.module("career").speak("tomas", "You brake where I accelerate. Keep doing that.")
-	game.module("career").notify("ACHIEVEMENT", "Off the Line   +500 CR", "gold")
+	game.module("career").notify("ACHIEVEMENT", "Off the Line", "gold")
 	await frames(30)
 	await snap("hud-race")
 	key(KEY_W, false)

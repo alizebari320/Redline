@@ -617,7 +617,7 @@ func drive(controls: Dictionary) -> void:
 	for i in steps:
 		tick += 1
 		_inputs[tick % RING] = packed
-		packed &= P.NO_SHIFT
+		packed &= P.HELD_INPUTS
 		_simulate(tick)
 		_record(tick)
 		if tick % 2 == 0:

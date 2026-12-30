@@ -14,34 +14,34 @@ const SLIDERS := {
 	"ride": ["Ride height", -0.08, 0.12, 0.02, 0.0, " m", "", "Low lowers the centre of gravity."],
 	"camber": ["Camber", -5.0, 0.0, 0.5, -1.0, "°", "", "Some lean grips in corners, too much hurts braking."],
 	"pressure": ["Tyre pressure", 1.6, 3.0, 0.1, 2.2, " bar", "", "Low grips and drags. High rolls freely."],
-	"downforce": ["Wing angle", 0.40, 2.0, 0.20, 1.0, "x", "aero", "Grip at speed, paid for in top speed."],
+	"downforce": ["Wing angle", 0.40, 2.0, 0.20, 1.0, "x", "aero", "More grip at speed, lower top speed."],
 	"diff": ["Differential lock", 0.0, 1.0, 0.10, 0.4, "", "diff", "Locked drives harder out of corners but pushes wide."],
 	"steer_lock": ["Steering lock", 0.75, 1.35, 0.05, 1.0, "x", "", "More angle for hairpins and long slides."],
-	"valve": ["Nitro valve", 0.60, 1.50, 0.10, 1.0, "x", "nitro", "Open pushes harder and empties the bottle sooner."],
+	"valve": ["Nitro valve", 0.60, 1.50, 0.10, 1.0, "x", "nitro", "Open the valve for a stronger boost."],
 }
 
-## Parts beyond profile.PARTS: price per stage.
+## Additional staged parts. The differential uses a separate key for its slider.
 const PARTS := {
-	"gearbox": {"title": "Transmission", "prices": [1100, 2400, 4600], "about": "Quicker shifts, and adjustable gear spread"},
-	"diff": {"title": "Adjustable differential", "prices": [2600], "about": "Puts power down, and unlocks its lock setting"},
+	"gearbox": {"title": "Transmission", "field": "gearbox", "stages": 3, "about": "Quicker shifts, and adjustable gear spread"},
+	"diff": {"title": "Adjustable differential", "field": "diff_kit", "stages": 1, "about": "Puts power down, and unlocks its lock setting"},
 }
 const COMPOUNDS := [
-	{"title": "Factory", "price": 0, "grip": 1.0, "wet": 0.0, "drag": 1.0},
-	{"title": "Touring rain", "price": 900, "grip": 0.98, "wet": -0.09, "drag": 1.01},
-	{"title": "Track soft", "price": 2800, "grip": 1.06, "wet": 0.10, "drag": 1.02},
-	{"title": "Drift hard", "price": 700, "grip": 0.90, "wet": 0.02, "drag": 0.98},
-	{"title": "Mud and gravel", "price": 1400, "grip": 0.965, "wet": -0.12, "drag": 1.05},
+	{"title": "Factory", "grip": 1.0, "wet": 0.0, "drag": 1.0},
+	{"title": "Touring rain", "grip": 0.98, "wet": -0.09, "drag": 1.01},
+	{"title": "Track soft", "grip": 1.06, "wet": 0.10, "drag": 1.02},
+	{"title": "Drift hard", "grip": 0.90, "wet": 0.02, "drag": 0.98},
+	{"title": "Mud and gravel", "grip": 0.965, "wet": -0.12, "drag": 1.05},
 ]
 const INDUCTION := [
-	{"title": "Turbocharger", "price": 0, "tilt": [-0.030, -0.015, 0.0, 0.008, 0.014, 0.018, 0.018], "about": "Turbo stages breathe best at high revs"},
-	{"title": "Supercharger", "price": 3600, "tilt": [0.045, 0.035, 0.020, 0.005, -0.008, -0.018, -0.026], "about": "Turbo stages turn into instant low-down torque"},
+	{"title": "Turbocharger", "tilt": [-0.030, -0.015, 0.0, 0.008, 0.014, 0.018, 0.018], "about": "Turbo stages breathe best at high revs"},
+	{"title": "Supercharger", "tilt": [0.045, 0.035, 0.020, 0.005, -0.008, -0.018, -0.026], "about": "Turbo stages turn into instant low-down torque"},
 ]
 ## Torque in Nm, redline, cylinders, extra mass, nose weight, voice.
 const SWAPS := [
-	{"title": "Factory engine", "price": 0},
-	{"title": "Twin-cam six", "price": 9500, "torque": 760.0, "redline": 8200.0, "cylinders": 6, "mass": 25.0, "nose": 0.005, "voice": 1.04},
-	{"title": "Crossplane eight", "price": 16500, "torque": 1090.0, "redline": 6900.0, "cylinders": 8, "mass": 85.0, "nose": 0.018, "voice": 0.78},
-	{"title": "Racing ten", "price": 34000, "torque": 1130.0, "redline": 8700.0, "cylinders": 10, "mass": 50.0, "nose": 0.010, "voice": 1.12},
+	{"title": "Factory engine"},
+	{"title": "Twin-cam six", "torque": 760.0, "redline": 8200.0, "cylinders": 6, "mass": 25.0, "nose": 0.005, "voice": 1.04},
+	{"title": "Crossplane eight", "torque": 1090.0, "redline": 6900.0, "cylinders": 8, "mass": 85.0, "nose": 0.018, "voice": 0.78},
+	{"title": "Racing ten", "torque": 1130.0, "redline": 8700.0, "cylinders": 10, "mass": 50.0, "nose": 0.010, "voice": 1.12},
 ]
 const PRESETS := {
 	"street": {},
@@ -66,8 +66,8 @@ static func clean(raw: Variant, spec: Spec = null) -> Dictionary:
 	for key: String in SLIDERS:
 		var row: Array = SLIDERS[key]
 		out[key] = snappedf(number(source.get(key), row[1], row[2], row[4]), row[3] * 0.5)
-	out.gearbox = whole(source.get("gearbox"), 3)
-	out.diff_kit = whole(source.get("diff_kit"), 1) # "diff" is the slider
+	for part: Dictionary in PARTS.values():
+		out[part.field] = whole(source.get(part.field), part.stages)
 	out.compound = whole(source.get("compound"), COMPOUNDS.size() - 1)
 	out.induction = whole(source.get("induction"), INDUCTION.size() - 1)
 	out.swap = whole(source.get("swap"), SWAPS.size() - 1)
@@ -85,10 +85,9 @@ static func swap_fits(spec: Spec, index: int) -> bool:
 static func unlocked(key: String, car: Dictionary) -> bool:
 	var needs: String = SLIDERS[key][6]
 	var tuning: Dictionary = car.get("tuning", {})
+	if PARTS.has(needs): return whole(tuning.get(PARTS[needs].field), PARTS[needs].stages) > 0
 	match needs:
 		"": return true
-		"gearbox": return whole(tuning.get("gearbox"), 3) > 0
-		"diff": return whole(tuning.get("diff_kit"), 1) > 0
 		"aero":
 			var custom: Dictionary = car.get("custom", {})
 			return whole(custom.get("spoiler"), 9) > 0 or car.get("wing", false) == true
@@ -130,7 +129,7 @@ static func apply(spec: Spec, upgrades: Dictionary) -> Spec:
 	s.stability = clampf(s.stability - 0.16 * (t.stiffness - 1.0) + 0.14 * (t.diff - 0.4) * t.diff_kit, 0.05, 1.0)
 	s.wet_loss = clampf(s.wet_loss + 0.05 * (t.stiffness - 1.0) + 0.02 * (t.pressure - 2.2), 0.03, 0.6)
 	s.cg_height = maxf(0.2, s.cg_height * (1.0 - 0.10 * (t.stiffness - 1.0)) + t.ride)
-	# Tyres: best cornering near 2.0 bar and -2.5 degrees, each with its price.
+	# Tyres: best cornering near 2.0 bar and -2.5 degrees.
 	var lean: float = (t.camber + 2.5) / 2.5
 	var stock_lean := (SLIDERS.camber[4] + 2.5) / 2.5
 	var firm: float = t.pressure - 2.0
@@ -142,69 +141,31 @@ static func apply(spec: Spec, upgrades: Dictionary) -> Spec:
 	s.traction *= (1.0 - 0.012 * maxf(0.0, -t.camber - 1.0)) * (1.0 + (0.03 + 0.05 * (t.diff - 0.4)) * t.diff_kit)
 	s.downforce *= t.downforce * (1.0 - 2.0 * t.ride)
 	s.drag *= rubber.drag * (1.0 + 0.09 * (t.downforce - 1.0)) * (1.0 + 0.35 * t.ride) * (1.0 - 0.045 * (t.pressure - 2.2))
-	# The simulation adds the upgrade stages on top of these two.
+	# The simulation adds the nitro power stages to the valve setting.
 	s.nitro_power *= t.valve
-	s.nitro_seconds /= pow(t.valve, 1.15)
 	s.steer_lock = clampf(s.steer_lock * t.steer_lock, 0.35, 0.85)
 	return s
 
 
-static func part_price(key: String, stage: int) -> int:
-	var prices: Array = PARTS[key].prices
-	return prices[stage] if stage < prices.size() else 0
-
-
-## Spend credits on a workshop part. kind: gearbox, diff, compound, induction or
-## swap; index is the chosen variant (ignored for staged parts). "" means done.
-static func buy(profile, id: int, kind: String, index: int = 0) -> String:
-	if id < 0 or id >= profile.cars.size() or not profile.cars[id].owned: return "Buy this car first"
+## Fit the next stage or the chosen variant. Return an empty string on success.
+static func fit(profile, id: int, kind: String, index: int = 0) -> String:
+	if id < 0 or id >= profile.cars.size(): return "Unknown car"
 	var car: Dictionary = profile.cars[id]
 	var spec: Spec = load("res://vehicles/catalog.gd").spec(id)
 	var now := clean(car.tuning, spec)
-	var price := 0
 	if PARTS.has(kind):
-		var key := "diff_kit" if kind == "diff" else kind
-		if now[key] >= PARTS[kind].prices.size(): return "Fully upgraded"
-		price = part_price(kind, now[key])
-		if profile.credits < price: return "Insufficient credits"
-		car.tuning[key] = now[key] + 1
+		var part: Dictionary = PARTS[kind]
+		if now[part.field] >= part.stages: return "Fully upgraded"
+		car.tuning[part.field] = now[part.field] + 1
 	else:
 		var list: Array = {"compound": COMPOUNDS, "induction": INDUCTION, "swap": SWAPS}.get(kind, [])
 		if index < 0 or index >= list.size(): return "Unknown part"
 		if kind == "swap" and not swap_fits(spec, index): return "This engine does not suit the car"
 		if kind == "induction" and spec.electric: return "Electric cars need no induction"
 		if now[kind] == index: return "Already fitted"
-		price = 0 if has_part(car, kind, index) else list[index].price
-		if profile.credits < price: return "Insufficient credits"
-		if price > 0:
-			var shelf: Array = _shelf(car)
-			shelf.append("%s%d" % [kind, index])
-			car.tuning.shelf = shelf
 		car.tuning[kind] = index
-	profile.credits -= price
 	profile.save()
 	return ""
-
-
-static func has_part(car: Dictionary, kind: String, index: int) -> bool:
-	return index == 0 or "%s%d" % [kind, index] in _shelf(car)
-
-
-static func _shelf(car: Dictionary) -> Array:
-	var shelf: Variant = car.get("tuning", {}).get("shelf")
-	return shelf.filter(func(entry): return entry is String and entry.length() < 16).slice(0, 24) if shelf is Array else []
-
-
-## Everything spent on workshop parts, for resale.
-static func invested(car: Dictionary) -> int:
-	var t := clean(car.get("tuning", {}))
-	var total := 0
-	for kind: String in PARTS:
-		for stage in t["diff_kit" if kind == "diff" else kind]: total += part_price(kind, stage)
-	for list in [["compound", COMPOUNDS], ["induction", INDUCTION], ["swap", SWAPS]]:
-		for i in range(1, list[1].size()):
-			if has_part(car, list[0], i): total += list[1][i].price
-	return total
 
 
 ## Move one slider by whole steps. Returns false when its part is missing.

@@ -19,7 +19,7 @@ There are no physics bodies: cars run a custom simulation against the road netwo
 | `world/` | The map outside the original city as data (`plan`), road network (`network`), streamed squares (`streamer`, `chunk`), buildings, traffic lanes and manners |
 | `traffic.gd`, `traffic_lanes.gd` | Civilian traffic. `police/` holds patrols, heat, roadblocks, helicopter, offences and radio |
 | `rendering/` | Quality presets, renderer choice, shaders, paint, street lamps, wet reflections |
-| `vehicles/bodies/`, `customization`, `tuning`, `dealership`, `showroom` | The 13 newer bodies, body parts, liveries, set-up, buying and selling |
+| `vehicles/bodies/`, `customization`, `tuning`, `dealership`, `showroom` | The 13 newer bodies, body parts, liveries, set-up, previews and car selection |
 | `audio/` | Engine voices, soundscape and the composer behind the radio stations |
 | `replay/` | Recorder, viewer, ghosts, photo studio |
 | `net/`, `server/` | Optional online play: `room` decides everything, `client` predicts, `server.tscn` runs it headless |
@@ -27,6 +27,8 @@ There are no physics bodies: cars run a custom simulation against the road netwo
 | `scripts/`, `tests/`, `linux/` | Development tools, checks, packaging. Never shipped in the PCK |
 
 Positions are `Vector2(x, z)` in metres. Yaw 0 faces -Z. Speeds are km/h in the public API and m/s inside the simulation.
+
+All catalog cars are available on creation and restore. Save format 2 preserves `credits` solely for older builds. Collection achievements use per-car kilometres. `VehicleSim.STATE` keeps the old nitro fields in their original positions for snapshots, with the reservoir always full. Online Repair travels in bit 36 of the five-byte input and is cleared alongside gear shifts when an input repeats.
 
 ## Rules
 

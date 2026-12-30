@@ -150,6 +150,13 @@ func _roam() -> void:
 	t._check(other.node.visible and Vector2(other.node.position.x, other.node.position.z).distance_to(online.room.find(guest.id).sim.pos) < 12.0, "the other car is drawn near its place")
 	t._check(other.label.text == "Guest" and other.look.car == 6 and other.look.custom.number == 12, "with its name, body and parts")
 	t._check(game.activity.rivals.size() == 1, "and on the minimap")
+	truth.damage = 0.65
+	truth.zones[0] = 0.8
+	t._check(await until(func(): return game.player.damage > 0.5, 60), "server damage reaches the driver")
+	key(KEY_G)
+	t._check(game.player.damage == 0.0 and online.client.sim.damage == 0.0, "repair reaches the predicted car immediately")
+	await until(Callable(), 30)
+	t._check(truth.damage == 0.0 and truth.zones[0] == 0.0 and game.player.damage == 0.0, "server and driver keep the repair after synchronization")
 	await _glides()
 	guest.say("hello there")
 	t._check(await until(func(): return "Guest: hello there" in online.client.chat), "chat arrives")

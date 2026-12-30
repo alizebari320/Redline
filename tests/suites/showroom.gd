@@ -1,12 +1,12 @@
 extends RefCounted
-## Customisation, workshop, dealerships and test drives: what is offered, what it
-## costs, what it does, and what a damaged or edited save can do to it.
+## Garage selection, customisation, workshop, favourites and test drives,
+## including the effects of damaged or edited saves.
 
 const Profile = preload("res://profile.gd")
 const Catalog = preload("res://vehicles/catalog.gd")
 const Dress = preload("res://vehicles/customization.gd")
 const Tuning = preload("res://vehicles/tuning.gd")
-const Trade = preload("res://vehicles/dealership.gd")
+const Dealer = preload("res://vehicles/dealership.gd")
 const Ratings = preload("res://vehicles/performance.gd")
 const JUNK := [null, true, "x", "zzzzzz", -5, 1e30, NAN, INF, [], {}, [1, 2], {"a": 1}, "ffffffffffffffffffffffff"]
 
@@ -19,10 +19,10 @@ func run(harness) -> void:
 	t = harness
 	_clear()
 	_sanitise()
-	_looks_shop()
+	_looks()
 	_workshop()
 	_effects()
-	_trade()
+	_collection()
 	_bodies()
 	_on_the_car()
 	game = await t.launch()
@@ -33,6 +33,7 @@ func run(harness) -> void:
 	_customize_page()
 	_workshop_page()
 	_dealer_page()
+	_garage_page()
 	_signals()
 	await _test_drive()
 	await t.close(game)
@@ -42,12 +43,6 @@ func run(harness) -> void:
 func _clear() -> void:
 	for name in DirAccess.get_files_at("user://"):
 		if name.begins_with("driver"): DirAccess.remove_absolute("user://" + name)
-
-
-func _rich() -> Profile:
-	var p = Profile.new()
-	p.credits = 500000
-	return p
 
 
 func _sanitise() -> void:
@@ -78,43 +73,40 @@ func _sanitise() -> void:
 	t._check(Tuning.clean({"swap": 3}, Catalog.spec(11)).swap == 0 and Tuning.apply(Catalog.spec(0), {}) == Catalog.spec(0), "electric cars keep their motor, stock cars their own description")
 
 
-func _looks_shop() -> void:
-	var p := _rich()
+func _looks() -> void:
+	var p := Profile.new()
+	p.credits = 0
 	var draft := Dress.clean(0, {})
-	draft.merge({"paint": "123456", "front": 2, "wheel": 3, "plate": "RED 1"}, true)
+	draft.merge({"paint": "123456", "front": 2, "wheel": 3, "plate": "RED 1", "number": 0}, true)
 	var list := Dress.changes(0, p.cars[0], draft)
-	var price: int = 450 + 1600 + Dress.list_of("wheel")[3][1] + 150
-	t._check(list.size() == 4 and Dress.total(list) == price and p.credits == 500000 and p.cars[0].custom.is_empty(), "a draft is priced but not charged")
-	p.credits = price - 1
-	t._check(not Dress.buy(p, 0, draft).is_empty() and p.credits == price - 1 and p.cars[0].custom.is_empty(), "too little money changes nothing")
-	p.credits = price + 100
-	t._check(Dress.buy(p, 0, draft).is_empty() and p.credits == 100, "the exact price is paid")
-	t._check(not Dress.buy(p, 0, draft).is_empty() and p.credits == 100, "buying the same again is refused")
+	t._check(list.size() == 5 and p.cars[0].custom.is_empty(), "a draft leaves the saved car alone")
+	t._check(Dress.fit(p, 0, draft).is_empty() and Dress.clean(0, p.cars[0].custom) == draft, "all options fit together, including number zero")
+	t._check(not Dress.fit(p, 0, draft).is_empty(), "fitting the same draft again changes nothing")
 	t._check(p.paint(0).to_html(false) == "123456", "the rest of the game sees the paint")
 	draft.front = 0
-	t._check(Dress.buy(p, 0, draft).is_empty() and p.credits == 100, "the factory part is free")
+	t._check(Dress.fit(p, 0, draft).is_empty() and not p.cars[0].custom.has("front"), "the factory part clears its override")
 	draft.front = 2
-	t._check(Dress.buy(p, 0, draft).is_empty() and p.credits == 100, "and an owned part goes back on for nothing")
-	t._check(not Dress.buy(p, 6, draft).is_empty() and not Dress.buy(p, -1, draft).is_empty() and not Dress.buy(p, 99, draft).is_empty(), "only owned cars can be changed")
+	t._check(Dress.fit(p, 0, draft).is_empty() and Dress.fit(p, 6, draft).is_empty() and p.credits == 0 and p.active == 0, "the same look can be fitted to a parked car for free")
+	t._check(not Dress.fit(p, -1, draft).is_empty() and not Dress.fit(p, Catalog.size(), draft).is_empty(), "invalid car IDs are refused")
 	var again = Profile.new()
 	again.restore()
-	t._check(Dress.clean(0, again.cars[0].custom) == Dress.clean(0, p.cars[0].custom) and Dress.invested(again.cars[0]) == Dress.invested(p.cars[0]), "looks survive saving and loading")
-	again.cars[0].custom = {"paint": 7, "front": "2", "shelf": [1, null, "front99", "front2", "x".repeat(99)], "plate": ["a"]}
-	t._check(Dress.invested(again.cars[0]) == 1600 and Dress.clean(0, again.cars[0].custom).front == 0, "an edited save loads what is valid")
+	t._check(Dress.clean(0, again.cars[0].custom) == draft and Dress.clean(6, again.cars[6].custom) == draft, "both cars keep their looks after loading")
+	var edited := Dress.clean(0, {"paint": 7, "front": "2", "wheel": 3, "shelf": [1, null, "front99", "front2"], "plate": ["a"]})
+	t._check(edited.front == 0 and edited.wheel == 3 and edited.paint.is_empty() and edited.plate.is_empty(), "an edited legacy look keeps only valid options")
 	_clear()
 
 
 func _workshop() -> void:
-	var p := _rich()
-	t._check(Tuning.buy(p, 0, "gearbox").is_empty() and p.credits == 500000 - 1100 and p.cars[0].tuning.gearbox == 1, "a transmission stage")
-	for i in 5: Tuning.buy(p, 0, "gearbox")
-	t._check(p.cars[0].tuning.gearbox == 3 and p.credits == 500000 - 1100 - 2400 - 4600, "stops at the last stage")
-	var before: int = p.credits
-	t._check(Tuning.buy(p, 0, "swap", 1).is_empty() and Tuning.buy(p, 0, "swap", 0).is_empty() and Tuning.buy(p, 0, "swap", 1).is_empty() and p.credits == before - 9500, "an engine is paid for once")
-	before = p.credits
-	t._check(not Tuning.buy(p, 0, "swap", 9).is_empty() and not Tuning.buy(p, 0, "nonsense", 1).is_empty() and not Tuning.buy(p, 7, "diff").is_empty() and p.credits == before, "unknown parts and cars are refused")
-	p.credits = 10
-	t._check(not Tuning.buy(p, 0, "diff").is_empty() and p.credits == 10 and Tuning.invested(p.cars[0]) == 1100 + 2400 + 4600 + 9500, "no part on credit")
+	var p := Profile.new()
+	p.credits = 0
+	for stage in range(1, 4):
+		t._check(Tuning.fit(p, 0, "gearbox").is_empty() and p.cars[0].tuning.gearbox == stage, "transmission stage %d" % stage)
+	t._check(not Tuning.fit(p, 0, "gearbox").is_empty() and p.cars[0].tuning.gearbox == 3, "the transmission stops at the last stage")
+	for index in [1, 0, 1]:
+		t._check(Tuning.fit(p, 0, "swap", index).is_empty() and p.cars[0].tuning.swap == index, "engines can be swapped and restored")
+	t._check(not Tuning.fit(p, 0, "swap", 9).is_empty() and not Tuning.fit(p, 0, "nonsense", 1).is_empty() and not Tuning.fit(p, -1, "diff").is_empty(), "unknown parts and cars are refused")
+	t._check(not Tuning.fit(p, 11, "swap", 3).is_empty() and not Tuning.fit(p, 11, "induction", 1).is_empty() and p.cars[11].tuning.is_empty(), "electric cars reject incompatible parts")
+	t._check(Tuning.fit(p, 7, "diff").is_empty() and not Tuning.fit(p, 7, "diff").is_empty() and Tuning.adjust(p.cars[7], "diff", 1), "a parked car can fit one differential and adjust it")
 	t._check(not Tuning.adjust(p.cars[0], "diff", 1) and Tuning.adjust(p.cars[0], "spread", 1) and not Tuning.adjust(p.cars[0], "nonsense", 1), "a slider needs its part")
 	for i in 60: Tuning.adjust(p.cars[0], "camber", -1)
 	t._check(is_equal_approx(p.cars[0].tuning.camber, -5.0), "sliders stop at their limits")
@@ -122,6 +114,11 @@ func _workshop() -> void:
 	t._check(is_equal_approx(p.cars[0].tuning.steer_lock, 1.35) and not p.cars[0].tuning.has("diff"), "a preset leaves missing parts alone")
 	Tuning.reset(p.cars[0])
 	t._check(p.cars[0].tuning.gearbox == 3 and not p.cars[0].tuning.has("camber"), "reset keeps the parts")
+	t._check(Tuning.fit(p, 7, "compound", 2).is_empty() and p.credits == 0 and p.active == 0, "workshop changes are free and independent of the active car")
+	var again := Profile.new()
+	again.restore()
+	for id in [0, 7]:
+		t._check(Tuning.clean(again.cars[id].tuning) == Tuning.clean(p.cars[id].tuning), "workshop parts and sliders survive loading car %d" % id)
 	_clear()
 
 
@@ -135,14 +132,16 @@ func _effects() -> void:
 		var better: bool = now[key] > stock[key] if key == "lateral_g" else now[key] < stock[key]
 		t._check(better, "%s improves %s: %.2f to %.2f" % [part, key, stock[key], now[key]])
 	var sim = load("res://vehicles/vehicle_sim.gd")
-	var boost := []
-	for stage in [0, 3]:
+	var previous := 0.0
+	for stage in 4:
 		var car = sim.new()
 		car.setup(Ratings.FlatRoad.new(), Catalog.spec(0), {"nitro": stage})
 		car.place(Vector2.ZERO, 0.0)
+		for i in 60: car.advance(1.0 / 60.0, {"gas": 1.0, "boost": true})
+		t._check(car.speed > previous, "nitro stage %d increases acceleration" % stage)
+		previous = car.speed
 		for i in 360: car.advance(1.0 / 60.0, {"gas": 1.0, "boost": true})
-		boost.append(car.speed)
-	t._check(boost[1] > boost[0] + 2.0, "nitrous adds speed: %.0f to %.0f" % boost)
+		t._check(car.boosting, "nitro stage %d keeps boosting while held" % stage)
 	var spec = Catalog.spec(0)
 	var parts := {"gearbox": 1, "diff_kit": 1}
 	for key: String in Tuning.SLIDERS:
@@ -150,7 +149,7 @@ func _effects() -> void:
 		var low = Tuning.apply(spec, {"tuning": parts.merged({key: row[1]})})
 		var high = Tuning.apply(spec, {"tuning": parts.merged({key: row[2]})})
 		var differs := key == "final_drive" # read by the simulation itself
-		for field in ["gears", "brake_bias", "suspension", "cg_height", "tire_grip", "downforce", "stability", "traction", "steer_lock", "drag", "nitro_power", "nitro_seconds"]:
+		for field in ["gears", "brake_bias", "suspension", "cg_height", "tire_grip", "downforce", "stability", "traction", "steer_lock", "drag", "nitro_power"]:
 			differs = differs or low.get(field) != high.get(field)
 		t._check(differs, key + " changes the car")
 	t._check(Ratings.rating(0, {"tuning": {"final_drive": 1.25}}).top < Ratings.rating(0, {"tuning": {"final_drive": 0.95}}).top, "short gearing costs top speed")
@@ -161,12 +160,6 @@ func _effects() -> void:
 	t._check(low_revs[1] > low_revs[0] * 1.05, "and pulls harder at low revs: %.0f to %.0f Nm" % low_revs)
 	t._check(Ratings.rating(0, {"tuning": {"gearbox": 3}}).to_200 < stock.to_200 and Tuning.apply(spec, {"tuning": {"diff_kit": 1}}).traction > spec.traction, "transmission and differential put power down")
 	t._check(Tuning.apply(spec, {"tuning": {"compound": 3}}).tire_grip < spec.tire_grip and Tuning.apply(spec, {"tuning": {"downforce": 2.0}}).downforce > spec.downforce, "compounds and wing change grip")
-	var bottles := []
-	for stage in [0, 3]:
-		var car = sim.new()
-		car.setup(Ratings.FlatRoad.new(), spec, {"nitro": stage})
-		bottles.append(Vector2(car._tank_seconds, car._boost_power))
-	t._check(bottles[1].x > bottles[0].x and bottles[1].y > bottles[0].y, "nitrous stages hold more and push harder")
 	# The wildest legal set-ups still drive.
 	for side in [1, 2]:
 		var tuning := {"gearbox": 3, "diff_kit": 1, "swap": 3, "compound": 3 if side == 2 else 2, "induction": side - 1}
@@ -180,51 +173,27 @@ func _effects() -> void:
 			t._check(car.pos.is_finite() and car.speed > 90.0 and car.speed < 500.0, "extreme set-up %d drives on car %d (%.0f km/h)" % [side, id, car.speed])
 
 
-func _trade() -> void:
-	var p := _rich()
-	t._check(Trade.sell(p, 0) == 0 and p.cars[0].owned, "the first car stays")
-	t._check(not Trade.refusal(p, 6).is_empty() and Trade.sell(p, 6) == 0, "nobody sells what they do not own")
-	p.credits = 100
-	t._check(not Trade.buy(p, 6).is_empty() and not p.cars[6].owned and p.credits == 100, "no car on credit")
-	p = _rich()
-	Trade.buy(p, 1)
-	t._check(Trade.buy(p, 2, 2).contains("full") and p.credits == 500000 - Catalog.DATA[1].price and not p.cars[2].owned and p.cars[1].owned, "full garages refuse a car and charge nothing")
-	t._check(Trade.buy(p, 2, 1).contains("full") and p.cars[0].owned and p.cars[1].owned, "cars beyond the limit stay with their owner")
-	t._check(Trade.buy(p, 2, 3).is_empty() and Trade.buy(p, 3).is_empty(), "a free space, or no limit, sells it")
-	# Buy, improve and sell every car, over and over: money only ever goes down.
-	p = _rich()
-	var honest := true
-	for lap in 2:
-		for id in range(1, Catalog.size()):
-			var start: int = p.credits
-			Trade.buy(p, id)
-			if lap == 1:
-				p.tune(id, "engine")
-				Tuning.buy(p, id, "compound", 1)
-				Dress.buy(p, id, {"front": 1, "paint": "ff0000"})
-			var paid: int = start - p.credits
-			var value := Trade.resale(p, id)
-			var got := Trade.sell(p, id)
-			honest = honest and got == value and got > 0 and got < paid and p.credits == start - paid + got and not p.cars[id].owned and p.active == 0
-			honest = honest and p.cars[id].engine == 0 and p.cars[id].custom.is_empty() and p.cars[id].tuning.is_empty()
-	t._check(honest, "trading never earns money, and parts leave with the car")
-	Trade.buy(p, 1)
-	var sound := Trade.resale(p, 1)
-	p.cars[1].wear = {"damage": 1.0, "engine": "broken"}
-	t._check(Trade.resale(p, 1) < sound and Trade.resale(p, 1) > 0, "a wreck is worth less")
-	# Bonuses are paid once.
-	p.credits = 500000
-	Trade.buy(p, 2)
-	var first := Trade.collect(p)
-	var credits: int = p.credits
-	Trade.sell(p, 2)
-	Trade.buy(p, 2)
-	t._check(first.size() == 1 and Trade.collect(p).is_empty() and p.credits < credits, "a collection bonus is paid once")
-	p.record("collection").bonuses = "broken"
+func _collection() -> void:
+	var p := Profile.new()
+	p.credits = 0
+	t._check(p.cars.size() == Catalog.size() and p.cars.all(func(car): return car.owned), "every car is available on a new profile")
+	for id in Catalog.size():
+		t._check(p.select_car(id) and p.active == id and p.credits == 0, "select car %d immediately" % id)
+	var last := Catalog.size() - 1
+	t._check(not p.select_car(-1) and not p.select_car(Catalog.size()) and p.active == last, "invalid selections keep the active car")
+	for part: String in Profile.PARTS:
+		for stage in 3:
+			t._check(p.tune(15, part) and p.cars[15][part] == stage + 1, "fit %s stage %d on another car" % [part, stage + 1])
+		t._check(not p.tune(15, part) and p.cars[15][part] == 3 and p.credits == 0, "%s stops at stage three" % part)
 	p.record("collection").favourites = [1, null, "kairo_s1", "no_such_car"]
-	t._check(Trade.favourites(p) == ["kairo_s1"], "damaged favourites are ignored")
-	Trade.toggle_favourite(p, 0)
-	t._check(Trade.favourites(p).is_empty(), "favourites can be removed")
+	t._check(Dealer.favourites(p) == ["kairo_s1"], "damaged favourites are ignored")
+	Dealer.toggle_favourite(p, 0)
+	t._check(Dealer.favourites(p).is_empty(), "favourites can be removed")
+	Dealer.toggle_favourite(p, 15)
+	var again := Profile.new()
+	again.restore()
+	t._check(again.active == last and again.cars[15].engine == 3 and again.cars[last].engine == 0, "selection and upgrades stay separate after reload")
+	t._check(Dealer.favourites(again) == [Catalog.DATA[15].id], "favourites survive saving and loading")
 	_clear()
 
 
@@ -278,10 +247,10 @@ func _on_the_car() -> void:
 # --- Pages
 
 func _pages() -> void:
-	game.profile.credits = 300000
+	game.profile.credits = 0
 	for page in ["dealership", "customize", "tuning"]:
 		game.command("page:" + page)
-		for step in (4 if page == "customize" else 2 if page == "tuning" else 14):
+		for step in (4 if page == "customize" else 2 if page == "tuning" else Catalog.CLASSES.size() + 1):
 			for i in ui.panel.size():
 				var area: Rect2 = ui.panel[i].rect
 				t._check(area.end.y <= 656.0 and area.position.y > 130.0, "%s row %s on the page" % [page, ui.panel[i].key])
@@ -289,7 +258,7 @@ func _pages() -> void:
 			await _inspect("%s %d" % [page, step])
 			ui._tab(1)
 		game.command("back")
-	t._check(game.game_state == "menu" and game.garage_id == game.profile.active, "and back to the menu with the own car")
+	t._check(game.game_state == "menu" and game.garage_id == game.profile.active, "return to the menu with the active car")
 
 
 func _inspect(name: String) -> void:
@@ -386,10 +355,9 @@ func _pull(room, sound) -> void:
 func _customize_page() -> void:
 	game.command("page:customize")
 	var page = ui.custom()
-	var credits: int = game.profile.credits
 	_focus("look_finish")
 	_key(KEY_RIGHT)
-	t._check(page.draft.finish == 1 and game.body.finish.get_shader_parameter("finish") == 0 and game.profile.credits == credits, "a finish is previewed at once and free")
+	t._check(page.draft.finish == 1 and game.body.finish.get_shader_parameter("finish") == Dress.Paint.GLOSS and game.profile.cars[0].custom.is_empty(), "a finish is previewed without saving it")
 	page.extra("X")
 	t._check(page.compare and game.body.finish.get_shader_parameter("finish") == Dress.Paint.METALLIC, "before")
 	page.extra("X")
@@ -424,11 +392,9 @@ func _customize_page() -> void:
 	ui._build()
 	for value in 4: ui._activate("look_spoiler")
 	t._check(page.draft.spoiler == 4 and game.body.shell.has_node("Kit"), "a wing appears")
-	ui._activate("pay")
-	t._check(ui.dialog_open() and game.profile.credits == credits, "paying asks first")
-	_key(KEY_RIGHT)
+	_focus("fit")
 	_key(KEY_ENTER)
-	t._check(game.profile.credits == credits - 2600 - 150 and page.list().is_empty() and game.profile.cars[0].custom.spoiler == 4, "and then fits the parts")
+	t._check(not ui.dialog_open() and game.profile.credits == 0 and page.list().is_empty() and game.profile.cars[0].custom.spoiler == 4 and game.profile.cars[0].custom.plate == "OK 7", "Fit applies the draft immediately")
 	ui._activate("store")
 	ui._activate("stock")
 	ui._activate("slot")
@@ -439,11 +405,15 @@ func _customize_page() -> void:
 
 func _workshop_page() -> void:
 	game.command("page:tuning")
-	var credits: int = game.profile.credits
 	ui._activate("kit_gearbox")
+	t._check(not ui.dialog_open() and game.player.sim.spec.shift_time < Catalog.spec(0).shift_time, "the car on show gets the transmission at once")
+	ui._activate("nitro")
+	t._check(game.profile.cars[0].nitro == 1 and Tuning.unlocked("valve", game.profile.cars[0]), "the first nitro stage enables the valve")
+	_focus("compound")
 	_key(KEY_RIGHT)
+	t._check(ui.custom().pick.compound == 1 and ui.custom().sheet().compound == 0, "arrows preview a different compound")
 	_key(KEY_ENTER)
-	t._check(game.profile.credits == credits - 1100 and game.player.sim.spec.shift_time < Catalog.spec(0).shift_time, "the car on show gets the part")
+	t._check(not ui.dialog_open() and ui.custom().sheet().compound == 1 and game.profile.credits == 0, "Enter fits the compound immediately")
 	ui._tab(1)
 	_focus("set_final_drive")
 	_key(KEY_RIGHT)
@@ -456,32 +426,40 @@ func _workshop_page() -> void:
 func _dealer_page() -> void:
 	game.command("page:dealership")
 	var page = ui.custom()
-	while page.filter != "track": ui._tab(1)
+	var ids: Array = page.shown()
+	ids.sort()
+	t._check(ids == range(Catalog.size()), "the showroom lists every car once")
+	for i in Catalog.CLASSES.size() + 1:
+		if page.filter == "track": break
+		ui._tab(1)
 	var id: int = game.garage_id
-	t._check(Catalog.class_of(id) == "track" and not game.profile.cars[id].owned, "browsing by class")
-	var credits: int = game.profile.credits
+	t._check(Catalog.class_of(id) == "track" and game.profile.active != id, "browsing by class leaves the active car unchanged")
+	ui._activate("favourite")
 	ui._activate("deal")
-	_key(KEY_ESCAPE)
-	t._check(not game.profile.cars[id].owned and game.profile.credits == credits, "a purchase can be cancelled")
-	ui._activate("deal")
-	_key(KEY_RIGHT)
-	_key(KEY_ENTER)
-	t._check(game.profile.cars[id].owned and game.profile.credits == credits - Catalog.DATA[id].price, "or confirmed")
-	t._check(not ui.panel.any(func(r): return r.key == "deal" and r.title.begins_with("Buy")), "and the page no longer offers it")
-	var held: Array = game.profile.cars.map(func(c): return c.owned)
-	for other in Catalog.size(): game.profile.cars[other].owned = other < game.module("estate").capacity()
-	game.garage_id = 14
-	var purse: int = game.profile.credits
-	ui._activate("deal")
-	t._check(not ui.dialog_open(), "full garages stop a purchase at the dealer")
-	game.garage_action("buy", 1)
-	t._check(not game.profile.cars[14].owned and game.profile.credits == purse, "and in the garage")
-	for other in Catalog.size(): game.profile.cars[other].owned = held[other]
-	game.garage_id = id
-	ui._activate("sell")
-	_key(KEY_RIGHT)
-	_key(KEY_ENTER)
-	t._check(not game.profile.cars[id].owned and game.profile.active == 0 and game.profile.credits < credits, "and the car sold again")
+	t._check(not ui.dialog_open() and game.profile.active == id and game.profile.credits == 0, "Drive this car selects it immediately")
+	ui._activate("compare")
+	t._check(page.other() == 0 and game.profile.active == id, "comparison leaves the active car alone")
+	ui._activate("compare", -1)
+	for i in Catalog.CLASSES.size() + 2:
+		if page.filter == "favourites": break
+		ui._tab(1)
+	t._check(page.filter == "favourites" and page.shown() == [id] and game.garage_id == id, "filter by the saved favourite")
+	ui._activate("favourite")
+	t._check(page.filter == "all" and Dealer.favourites(game.profile).is_empty(), "removing the last favourite restores all cars")
+	game.command("back")
+
+
+func _garage_page() -> void:
+	game.command("garage")
+	var active: int = game.profile.active
+	ui._tab(1)
+	var id: int = game.garage_id
+	var keys: Array = ui.panel.map(func(row): return row.key)
+	t._check(id != active and "equip" in keys and "page:tuning" in keys and "page:customize" in keys, "every preview has selection, workshop and styling controls")
+	ui._activate("engine")
+	t._check(game.profile.active == active and game.profile.cars[id].engine == 1, "a garage upgrade leaves the active car alone")
+	ui._activate("equip")
+	t._check(not ui.dialog_open() and game.profile.active == id and game.profile.credits == 0, "Equip car selects the preview immediately")
 	game.command("back")
 
 
@@ -508,18 +486,19 @@ func _test_drive() -> void:
 	var room = game.module("showroom")
 	room.show_car(16)
 	var p = game.profile
+	var active: int = p.active
 	p.distance = 499.0
 	for section in p.records.keys(): if p.records[section] == {}: p.records.erase(section)
 	var before := JSON.stringify([p.credits, p.cars, p.distance, p.max_speed, p.xp, p.records, p.wins, p.saved_pos])
 	ui._activate("test")
-	t._check(game.game_state == "drive" and game.player.car_id == 16 and p.active == 0 and not p.cars[16].owned, "a test drive starts in the car on show")
+	t._check(game.game_state == "drive" and game.player.car_id == 16 and p.active == active and active != 16, "a test drive starts in the car on show without equipping it")
 	Input.action_press("throttle")
 	var fastest := 0.0 # traffic may stop the car at any moment, so keep the best
 	for i in 400:
 		game._physics_process(1.0 / 60.0)
 		fastest = maxf(fastest, game.player.speed)
 	Input.action_release("throttle")
-	t._check(fastest > 60.0 and p.credits == JSON.parse_string(before)[0], "it drives, and the first 500 m pay nothing (%.0f km/h, %d of %d)" % [fastest, p.credits, JSON.parse_string(before)[0]])
+	t._check(fastest > 60.0, "the test car reaches %.0f km/h" % fastest)
 	p.record("probe").found = 3
 	game.pause_drive()
 	await t.process_frame
@@ -534,7 +513,7 @@ func _test_drive() -> void:
 	var after := JSON.stringify([p.credits, p.cars, p.distance, p.max_speed, p.xp, p.records, p.wins, p.saved_pos])
 	t._check(after == before, "nothing earned, worn or recorded " + _difference(before, after))
 	game.command("back")
-	t._check(game.game_state == "menu" and game.player.car_id == 0, "the own car is back in the menu")
+	t._check(game.game_state == "menu" and game.player.car_id == active and p.active == active, "the equipped car is back in the menu")
 
 
 static func _difference(a: String, b: String) -> String:

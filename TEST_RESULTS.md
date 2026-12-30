@@ -1,5 +1,12 @@
 # Test results
 
+## Unreleased — Garage selection and driving controls
+
+- Godot 4.8 on Linux: `./tests/run.sh` passed 4,741 checks across all 47 suites, including police chases, multiplayer, touch controls and save recovery. After adding a Garage-to-Free-Drive regression, `./tests/run.sh touch_ui` passed all 352 checks.
+- The exported Linux game loaded all 18 cars. For each one, simulated touch selected the picture, a fresh profile read the saved choice, and Free Drive started with the selected car.
+- `scripts/check-packages.py` passed for all five Linux packages, including install, update, removal, save retention and server restart. Native input tests on private Wayland and X11 desktops passed driving, photo capture, GPS and the Quit confirmation.
+- Touch tests used simulated input. This update has not been tested on a physical Android device.
+
 ## 2.0.0 — Garage and mobile changes
 
 Godot 4.8 on Linux: 4,568 checks passed across 47 suites. The public game passed the 18-scene render check and four additional Garage, Dealership and Settings captures under X11. The ARM64 test export used the 1536 × 384 thumbnail sheet and contained no private vehicle files. The mobile workload tests use simulated frame times. Physical phone performance remains unmeasured for this version.
