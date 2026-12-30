@@ -20,6 +20,8 @@ extends Resource
 @export var front_drive := 0.0
 ## Dry friction relative to the reference sports tyre.
 @export var tire_grip := 1.0
+## Share of the usual power the driven wheels can put down.
+@export var traction := 1.0
 ## Share of grip lost on a fully wet road.
 @export var wet_loss := 0.23
 ## Peak engine torque in Nm, and the normalised curve sampled from idle to redline.

@@ -138,15 +138,25 @@ static func repair_price(wear: Dictionary) -> int:
 	return ceili(total / 10.0) * 10
 
 
+## What this driver pays for that. Owning the body shop halves it.
+func bill(wear: Dictionary) -> int:
+	return ceili(repair_price(wear) * _rate("repair"))
+
+
+func _rate(kind: String) -> float:
+	var estate = game.module("estate")
+	return estate.rate(kind) if estate else 1.0
+
+
 func current_price() -> int:
 	var sim = game.player.sim
-	return repair_price({"engine": sim.engine_wear, "damage": sim.damage, "zones": Array(sim.zones), "tires": Array(sim.tires)})
+	return bill({"engine": sim.engine_wear, "damage": sim.damage, "zones": Array(sim.zones), "tires": Array(sim.tires)})
 
 
 ## Repair a parked car from a menu. Returns false when there is nothing to do or no money.
 func repair_owned(id: int) -> bool:
 	var car: Dictionary = game.profile.cars[id]
-	var price := repair_price(car.wear)
+	var price := bill(car.wear)
 	if price <= 0 or game.profile.credits < price:
 		return false
 	game.profile.credits -= price
@@ -241,7 +251,7 @@ func _pump(dt: float) -> void:
 		game.toast("Out of credits")
 		return
 	sim.fuel = minf(1.0, sim.fuel + litres / sim.spec.tank)
-	_bill += litres * FUEL_PRICE
+	_bill += litres * FUEL_PRICE * _rate("fuel")
 	var due := mini(int(_bill), game.profile.credits)
 	_bill -= int(_bill)
 	game.profile.credits -= due
@@ -317,7 +327,7 @@ func prompt() -> String:
 	match wish:
 		"fuel":
 			if pumping: return "Filling up   %d%%" % roundi(sim.fuel * 100.0)
-			return "%s   Refuel   /   %d CR" % [button, ceili((1.0 - sim.fuel) * sim.spec.tank * FUEL_PRICE)]
+			return "%s   Refuel   /   %d CR" % [button, ceili((1.0 - sim.fuel) * sim.spec.tank * FUEL_PRICE * _rate("fuel"))]
 		"repair": return "%s   Repair   /   %d CR" % [button, current_price()]
 	return "%s   Roadside assistance   /   %d CR" % [button, mini(ROADSIDE_PRICE, game.profile.credits)]
 

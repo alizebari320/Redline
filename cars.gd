@@ -13,6 +13,7 @@ class Vehicle extends Node3D:
 	var state := Vector4.ZERO
 	var police := false
 	var shell: MeshInstance3D
+	var ride := 0.0 # suspension height, see vehicles/customization.gd
 
 static var _bodies := {}
 static var _wheels := {}
@@ -56,7 +57,14 @@ static func _contact(car: Vehicle, width: float, length: float) -> void:
 	shadow.scale = Vector3(width*1.33, 1.0, length*1.10)
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, detail: bool = true) -> Node3D:
+## Body of a catalog vehicle. Model 5 is the patrol car, so ids and models differ.
+static func model(id: int) -> int:
+	var list: Array = load("res://vehicles/catalog.gd").DATA
+	return list[clampi(id, 0, list.size() - 1)].model
+
+
+static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, detail: bool = true, bare: bool = false) -> Node3D:
+	if id > 5: return load("res://vehicles/bodies/factory.gd").build(id - 6, paint, wheel, wing, detail, bare)
 	id = clampi(id, 0, 5)
 	wheel = posmod(wheel, 4)
 	var car = Vehicle.new()
@@ -64,7 +72,8 @@ static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, det
 	car.police = id == 5
 	car.finish = _material(Color("142037") if car.police else paint)
 	var shape = Body.new(id, detail)
-	var key = Vector3i(id, int(wing), int(detail))
+	var key = Vector3i(id, int(wing) + 2 * int(bare), int(detail))
+	shape.bare = bare
 	if not _bodies.has(key):
 		_bodies[key] = shape.construct(wing)
 	var body = _part(car, "Coachwork", _bodies[key], null)
@@ -88,7 +97,7 @@ static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, det
 static func suspend(car: Node3D, pitch: float, roll: float, heave: float) -> void:
 	var rig = car as Vehicle
 	if rig and rig.shell:
-		rig.shell.transform = Transform3D(Basis.from_euler(Vector3(pitch, 0.0, roll)), Vector3(0.0, heave, 0.0))
+		rig.shell.transform = Transform3D(Basis.from_euler(Vector3(pitch, 0.0, roll)), Vector3(0.0, heave + rig.ride, 0.0))
 
 static func animate(car: Node3D, spin: float, steer: float, braking: bool, headlights: bool, siren: float, boost: bool) -> void:
 	var rig = car as Vehicle

@@ -37,6 +37,13 @@ func _wire(t) -> void:
 		sim.advance(DT, {"gas": 1.0})
 		copy.advance(DT, {"gas": 1.0})
 	t._check(copy.pos.distance_to(sim.pos) < 0.001 and absf(copy.yaw - sim.yaw) < 0.0001, "a restored car continues the same drive")
+	var look := P.default_look()
+	look.car = 2
+	look.custom = P.Dress.clean(2, {"finish": 3, "vinyl": 4, "vinyl_paint": "12ab9f", "number": 71, "plate": "RED 1", "glow": "00ffcc", "spoiler": 2})
+	w = P.Writer.new(P.LOOK)
+	P.write_look(w, look)
+	r = P.Reader.new(w.done())
+	t._check(P.read_look(r) == look and r.ok() and look.custom.vinyl == 4, "paint, parts, number and plate travel with the car (%d bytes)" % w.done().size())
 	for text: String in ["héllo wörld", "駐車場", "🏁 go"]:
 		var writer := P.Writer.new(P.CHAT)
 		writer.text(text)

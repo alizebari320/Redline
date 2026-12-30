@@ -38,7 +38,7 @@ func start(id: String) -> void:
 func _nowhere() -> void:
 	if mode:
 		game.back_to_menu()
-		game.command("page:online")
+		game.command("page:multiplayer")
 
 
 func cancel() -> void:

@@ -6,6 +6,7 @@ extends RefCounted
 const Sim = preload("res://vehicles/vehicle_sim.gd")
 const Catalog = preload("res://vehicles/catalog.gd")
 const Settings = preload("res://core/settings.gd")
+const Dress = preload("res://vehicles/customization.gd")
 const Flat = preload("res://vehicles/performance.gd")
 
 const VERSION := 1
@@ -225,10 +226,10 @@ const NO_SHIFT := ~(3 << 34)
 const PARKED := 128 | 1 << 32 # handbrake
 
 
-# --- What a player drives: 13 bytes ------------------------------------------
+# --- What a player drives: about 60 bytes ------------------------------------------
 
 static func default_look() -> Dictionary:
-	return {"car": 0, "paint": Color("f53527"), "wheel": 0, "wing": false, "stages": 0, "prefs": 0b111100, "response": 2}
+	return {"car": 0, "paint": Color("f53527"), "wheel": 0, "wing": false, "stages": 0, "prefs": 0b111100, "response": 2, "custom": Dress.clean(0, {})}
 
 
 ## The local player's car and driver aids, for joining.
@@ -240,7 +241,8 @@ static func look_from(profile) -> Dictionary:
 		stages |= clampi(int(car.get(PARTS[i], 0)), 0, 3) << i * 2
 	var s: Dictionary = profile.settings
 	return {"car": id, "paint": profile.paint(id), "wheel": car.wheel, "wing": car.wing, "stages": stages,
-		"prefs": clampi(s.gearbox, 0, 2) | s.abs << 2 | s.traction << 3 | s.stability << 4 | s.countersteer << 5, "response": s.steering}
+		"prefs": clampi(s.gearbox, 0, 2) | s.abs << 2 | s.traction << 3 | s.stability << 4 | s.countersteer << 5, "response": s.steering,
+		"custom": Dress.clean(id, car.get("custom"))}
 
 
 static func write_look(w: Writer, look: Dictionary) -> void:
@@ -251,14 +253,32 @@ static func write_look(w: Writer, look: Dictionary) -> void:
 	w.u16(look.stages)
 	w.u8(look.prefs)
 	w.u8(look.response)
+	for key: String in Dress.OPTIONS:
+		var value: Variant = look.custom[key]
+		match Dress.OPTIONS[key][2]:
+			"list": w.u8(value)
+			"number": w.u8(255 if value < 0 else value)
+			"text": w.text(value)
+			"colour":
+				w.u8(int(not value.is_empty()))
+				if value: w.u32(Color(value).to_rgba32())
 
 
 ## Always returns a legal car, whatever was sent.
 static func read_look(r: Reader) -> Dictionary:
 	var out := {"car": r.u8(), "paint": Color.hex(r.u32() | 0xff), "wheel": r.u8(), "wing": r.u8() != 0, "stages": r.u16() & 0x3fff, "prefs": r.u8() & 63, "response": r.u8()}
+	var custom := {}
+	for key: String in Dress.OPTIONS:
+		match Dress.OPTIONS[key][2]:
+			"list": custom[key] = r.u8()
+			"number": custom[key] = r.u8()
+			"text": custom[key] = r.text(Dress.PLATE_LENGTH)
+			"colour": custom[key] = Color.hex(r.u32() | 0xff).to_html(false) if r.u8() == 1 else ""
 	if out.car >= Catalog.size() or out.wheel > 63 or out.response > Settings.limit("steering") or out.prefs & 3 == 3:
 		r.bad = true
 		out.car = 0
+	# The game's own rules decide what a legal look is.
+	out.custom = Dress.clean(out.car, custom)
 	return out
 
 

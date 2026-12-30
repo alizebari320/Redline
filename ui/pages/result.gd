@@ -46,7 +46,7 @@ func build() -> void:
 
 func _repair_price() -> int:
 	var condition = game.module("condition")
-	return condition.repair_price(game.profile.cars[game.profile.active].wear) if condition else 0
+	return condition.bill(game.profile.cars[game.profile.active].wear) if condition else 0
 
 
 func activate(key: String, _direction: int) -> bool:

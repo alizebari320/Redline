@@ -63,6 +63,15 @@ The new road network is not merged yet: its roads have no visible surface.
 
 2,018 checks across 27 suites: 2,016 passed on the full run. The two failures were fixed (a missing repair offer after a damaged race, and a node count that included the streamed map) and their suites, `career` and `online`, then passed completely.
 
+## Integration 5 (audio and radio, stress tool, CI workflow, property and discoveries)
+
+2,272 checks passed in all 29 suites before the property system was added. With it, `estate` (35), `condition`, `ui`, `career`, `main` and `core` passed again. Property pages, signs and a tag were rendered and inspected.
+
+## Integration 6 (18 cars, customisation, dealership, districts, guides)
+
+- GitHub Actions on commit `87ddb97`: all suites, the dedicated server with separate players, and 8 minutes of accelerated play passed. The first run, on `affa9d4`, found an error when a radio song was cancelled; it is fixed.
+- Customised cars, Linden Park and Eastgate were rendered with Compatibility on Xvfb and inspected.
+
 ## Never verified here
 
 - Frame rate, frame time or VRAM on the RTX 4060 laptop, or on any real GPU.

@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""Offline smoke test for trusted local Linux builds. Requires Python 3.11.4+ and dpkg-deb."""
+"""Offline smoke test for trusted local Linux builds: checksums, contents, headless starts,
+installation, removal and the dedicated server. Requires Python 3.11.4+, dpkg-deb and rpm.
 
+--xvfb also opens a real window of the portable build on a private X server."""
+
+import argparse
 import hashlib
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 from time import monotonic
@@ -86,7 +91,18 @@ def installer(run, portable, home, data):
     print("PASS portable install, installed launch, update, removal, save retention and collisions")
 
 
-def smoke(work):
+def window(work, exe, env):
+    """Open the game on a private X server with software rendering until frames were drawn."""
+    result = subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 640x360x24 +extension GLX", exe, "--display-driver", "x11", "--resolution", "640x360",
+                             "--audio-driver", "Dummy", "--verbose", "--quit-after", "70"], env=dict(env, PATH=os.environ["PATH"]), cwd=work,
+                            capture_output=True, text=True, timeout=540)
+    text = result.stdout + result.stderr
+    check(result.returncode == 0 and "REDLINE state: menu" in text and "SCRIPT ERROR" not in text, f"no menu in a window\n{text[-3000:]}")
+    device = re.search(r"Using Device: .*", text)
+    print(f"PASS menu in an X11 window ({device[0] if device else 'unknown device'})", flush=True)
+
+
+def smoke(work, xvfb):
     env = {"PATH": os.defpath, "LANG": "C.UTF-8"}
     for key in ("HOME", "TMPDIR", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME",
                 "XDG_STATE_HOME", "XDG_RUNTIME_DIR"):
@@ -109,11 +125,13 @@ def smoke(work):
     archive = DIST / f"{name}.tar.gz"
     deb = DIST / f"{PACKAGE}_{version}_amd64.deb"
     image = DIST / f"{name}.AppImage"
+    rpm = DIST / f"{PACKAGE}-{version}-1.x86_64.rpm"
+    server = DIST / f"redline-server-{version}-linux-x86_64.tar.gz"
     sums = (DIST / "SHA256SUMS").read_text().splitlines()
-    for path in (archive, deb, image):
+    for path in (archive, deb, image, rpm, server):
         check(f"{digest(path)}  {path.name}" in sums, f"missing or incorrect checksum: {path.name}")
-    check(len(sums) == 3, "expected exactly three checksums")
-    print(f"PASS {version} SHA256SUMS (3/3)", flush=True)
+    check(len(sums) == 5, "expected exactly five checksums")
+    print(f"PASS {version} SHA256SUMS (5/5)", flush=True)
 
     with tarfile.open(archive) as package:
         package.extractall(work, filter="data")
@@ -129,6 +147,20 @@ def smoke(work):
     run(portable / "redline", *FLAGS)
 
     run("dpkg-deb", "--extract", deb, work / "debian")
+    # Compare what rpm itself reports; cpio may be missing, so files are checked by digest.
+    query = subprocess.run(["rpm", "-qp", "--qf", "%{NAME} %{VERSION} %{ARCH}\\n[%{FILENAMES} %{FILEDIGESTS} %{FILEMODES:octal} %{FILEUSERNAME}\\n]", rpm],
+                           env=env, capture_output=True, text=True)
+    lines = query.stdout.splitlines()
+    check(query.returncode == 0 and lines[0] == f"{PACKAGE} {version} x86_64", f"unreadable RPM {query.stderr}")
+    packed = {line.split()[0]: line.split()[1:] for line in lines[1:]}
+    plain = {str(p.relative_to(work / "debian")): p for p in (work / "debian").rglob("*") if p.is_file()}
+    for path, file in plain.items():
+        entry = packed.get("/" + path, ["missing"])
+        check(entry[0] == digest(file), f"RPM differs: {path}")
+        check(entry[1] == ("100755" if path.endswith("bin/redline") else "100644") and entry[2] == "root", f"RPM permissions: {path} {entry}")
+    print(f"PASS RPM header and {len(plain)} files identical to the Debian package", flush=True)
+    metadata = (work / f"debian/usr/share/metainfo/{APP_ID}.metainfo.xml").read_text()
+    check(f'version="{version}"' in metadata and "@" not in metadata, "AppStream metadata")
     # Keep the runtime's extraction and any adjacent portable configuration away from dist/.
     local_image = Path(shutil.copy(image, work))
     run(local_image, "--appimage-extract")
@@ -142,10 +174,25 @@ def smoke(work):
           "incorrect AppImage license")
     print("PASS matching game binaries and notices, including AppImage runtime license")
     run(work / "debian/usr/bin/redline", *FLAGS)
+    if xvfb:
+        window(work, portable / "redline", env)
+    with tarfile.open(server) as package:
+        package.extractall(work, filter="data")
+    folder = work / f"redline-server-{version}-linux-x86_64"
+    for name in ("SERVER.md", "server.cfg", "redline-server.service", "copyright"):
+        check((folder / name).stat().st_size > 200, f"server package: {name}")
+    run(folder / "redline-server", "--config", folder / "server.cfg", "--check")
+    print("PASS server package starts and accepts its sample configuration", flush=True)
+    result = subprocess.run([sys.executable, ROOT / "scripts/check-server.py", "--package", folder], capture_output=True, text=True, timeout=300)
+    check(result.returncode == 0, "check-server.py\n" + result.stdout + result.stderr)
+    print("PASS packaged server with several players, crash, restart and stop", flush=True)
     run(local_image, "--appimage-extract-and-run", *FLAGS)
     installer(run, portable, Path(env["HOME"]), Path(env["XDG_DATA_HOME"]))
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--xvfb", action="store_true")
+    options = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="redline-packages-") as scratch:
-        smoke(Path(scratch).resolve())
+        smoke(Path(scratch).resolve(), options.xvfb)

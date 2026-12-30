@@ -8,7 +8,7 @@ const BASE_RPM := Synth.BANDS
 const CUES := {
 	"select": 0.088, "tick": 0.054, "go": 0.26, "cash": 0.32,
 	"win": 0.66, "lose": 0.48, "crash": 0.56, "shift": 0.17, "vent": 0.26,
-	"bump": 0.30, "crackle": 0.34, "notice": 0.42,
+	"bump": 0.30, "crackle": 0.34, "notice": 0.42, "left": 0.5, "right": 0.5,
 }
 const ENGINE_KIT := 4 # three speed bands and the harsh layer
 
@@ -143,7 +143,7 @@ func cue(kind: String, gain: float = 1.0) -> void:
 	var voice := _voices[_voice_index]
 	_voice_index = (_voice_index + 1) % _voices.size()
 	voice.stream = _samples[kind]
-	voice.bus = {"crash": "Effects", "bump": "Effects", "shift": "Engine", "vent": "Engine", "crackle": "Engine"}.get(kind, "UI")
+	voice.bus = {"crash": "Effects", "bump": "Effects", "shift": "Engine", "vent": "Engine", "crackle": "Engine", "left": "Voice", "right": "Voice"}.get(kind, "UI")
 	voice.volume_linear = _master * gain
 	voice.pitch_scale = _rng.randf_range(0.94, 1.06) if kind in ["crash", "bump", "crackle", "shift", "select"] else 1.0
 	voice.play()
@@ -289,6 +289,11 @@ func _transient(kind: String, duration: float) -> AudioStreamWAV:
 					var late: float = t - [0.0, 0.07, 0.115, 0.21][k]
 					if late > 0.0:
 						sample += (0.55 * noise + 0.6 * sin(TAU * 170.0 * late)) * exp(-late * 95.0) * [1.0, 0.6, 0.85, 0.5][k]
+			"left", "right":
+				var second: float = maxf(0.0, t - 0.17)
+				var low_first := kind == "right"
+				sample = 0.4 * sin(TAU * (523.0 if low_first else 784.0) * t) * exp(-t * 16.0)
+				sample += 0.4 * sin(TAU * (784.0 if low_first else 523.0) * second) * exp(-second * 13.0)
 			"notice":
 				sample = 0.26 * sin(TAU * 784.0 * t) * exp(-6.0 * u) + (0.26 * sin(TAU * 1175.0 * (t - 0.09)) * exp(-5.0 * u) if t > 0.09 else 0.0)
 			"vent":

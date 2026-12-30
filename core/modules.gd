@@ -5,6 +5,7 @@ const LIST := [
 	"res://world/streamer.gd",
 	"res://replay/replay.gd",
 	"res://vehicles/condition.gd",
+	"res://missions/estate.gd",
 	"res://replay/photo.gd",
 	"res://rendering/graphics.gd",
 	"res://vehicles/lights.gd",
@@ -13,6 +14,10 @@ const LIST := [
 	"res://audio/radio.gd",
 	"res://audio/soundscape.gd",
 	"res://ui/coach.gd",
+	"res://ui/guide.gd",
+	"res://ui/screen.gd",
 	"res://missions/career.gd", # last: settles results after the car has stored its wear
 	"res://net/online.gd",
+	# Last, so that nothing written after a test drive survives it.
+	"res://vehicles/showroom.gd",
 ]

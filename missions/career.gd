@@ -350,6 +350,11 @@ func _settle() -> void:
 		var bonus: int = 500 * profile.level()
 		profile.credits += bonus
 		summary.notes.append("Driver level %d   /   +%s" % [profile.level(), profile.money(bonus)])
+	var estate = game.module("estate")
+	var share: int = estate.sponsor(int(result.payout)) if estate and won else 0
+	if share > 0:
+		profile.credits += share
+		summary.notes.append("Sponsors   /   +%s" % profile.money(share))
 	_review()
 	# Damage stays on the car (vehicles/condition.gd) and is paid for once, at a garage.
 	var condition = game.module("condition")

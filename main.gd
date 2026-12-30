@@ -8,6 +8,7 @@ const Navigator = preload("res://navigation.gd")
 const Actions = preload("res://core/input_actions.gd")
 const Buses = preload("res://core/audio_buses.gd")
 const Modules = preload("res://core/modules.gd")
+const Dress = preload("res://vehicles/customization.gd")
 const Registry = preload("res://missions/registry.gd")
 const Renderer = preload("res://rendering/renderer.gd")
 const SPAWN = Vector2(-476.5,265)
@@ -104,7 +105,8 @@ func _ready() -> void:
 	headlights.position = Vector3(0,.7,-2.1)
 	headlights.rotation.x = -.12
 	headlights.spot_range = 72.0
-	headlights.spot_angle = 34
+	headlights.spot_angle = 40
+	headlights.spot_angle_attenuation = .5
 	headlights.spot_attenuation = .75
 	headlights.light_color = Color("ffefda")
 	headlights.shadow_enabled = false
@@ -179,9 +181,10 @@ func _model(id: int) -> void:
 		body.hide()
 		body.queue_free()
 	var custom = profile.cars[id]
-	body = cars.build(id,profile.paint(id),custom.wheel,custom.wing,true)
+	body = Dress.build(id,custom,profile.paint(id))
 	player.add_child(body)
-	camera.set_model(body,cars.cockpit(id))
+	camera.set_model(body,Dress.cockpit(id,custom))
+	headlights.light_color = Dress.lamp_light(id,custom)
 
 func _fullscreen(mode_index: int) -> void:
 	if DisplayServer.get_name() == "headless": return
@@ -365,6 +368,7 @@ func garage_action(key: String, direction: int) -> void:
 	if not choice.owned:
 		toast("Buy this car to customize it")
 		return
+	if key in ["paint","wheel"]: choice.custom.erase(key) # the swatch replaces a custom job
 	match key:
 		"paint": choice.paint = posmod(choice.paint+direction,Profile.SWATCHES.size())
 		"wheel": choice.wheel = posmod(choice.wheel+direction,4)
@@ -657,7 +661,7 @@ func _process(dt: float) -> void:
 	var lights = (climate.night>.05 or climate.wet>0 or game_state in ["menu","garage"]) if lights_override<0 else lights_override==1
 	headlights.visible = lights
 	brake_light.visible = player.braking or climate.night>.20
-	brake_light.light_energy = 5.0 if player.braking else 1.2
+	brake_light.light_energy = 2.4 if player.braking else .7
 	cars.suspend(body,player.sim.pitch,player.sim.roll,player.sim.heave)
 	cars.animate(body,player.spin,player.steer_angle,player.braking,lights,-1.0,player.boosting)
 	if game_state in ["menu","garage","events","career"] or (game_state in ["settings","controls"] and last_page == "menu"):

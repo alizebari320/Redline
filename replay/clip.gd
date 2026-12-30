@@ -6,6 +6,8 @@ extends RefCounted
 ##   "RLRP"  u16 version  u32 header size  u32 raw size  32 bytes SHA-256 of the rest
 ##   header (JSON)  body (Zstandard; frame after frame, slot after slot)
 
+const Catalog = preload("res://vehicles/catalog.gd")
+const Dress = preload("res://vehicles/customization.gd")
 const VERSION := 1
 const MAGIC := "RLRP"
 const PREFIX := 46
@@ -16,7 +18,7 @@ const STRIDE := SLOTS * SIZE
 const MAX_FRAMES := RATE * 300
 const MAX_CAST := 400
 const MAX_FILE := 3145728
-const MAX_HEADER := 65536
+const MAX_HEADER := 262144
 
 enum { PRESENT = 1, BRAKE = 2, BOOST = 4, LIGHTS = 8, CUT = 16, SIREN = 32 }
 
@@ -79,12 +81,13 @@ func begin_frame() -> void:
 		_data[at + slot * SIZE + 18] = 0
 
 
-func enter(slot: int, id: int, paint: Color, wheel: int, wing: bool, player: bool = false) -> void:
+## "id" is a body of cars.gd. "car" and "custom" describe a customised catalog car instead.
+func enter(slot: int, id: int, paint: Color, wheel: int, wing: bool, player: bool = false, car: int = -1, custom: Dictionary = {}) -> void:
 	leave(slot)
 	if cast.size() >= MAX_CAST:
 		return
 	cast.append({"slot": slot, "from": dropped + maxi(0, frames - 1), "to": -1, "id": id, "paint": paint.to_html(false),
-		"wheel": wheel, "wing": wing, "player": player})
+		"wheel": wheel, "wing": wing, "player": player, "car": car, "custom": custom})
 
 
 func leave(slot: int) -> void:
@@ -267,7 +270,10 @@ static func parse_header(data: PackedByteArray) -> Dictionary:
 		members.append({"slot": _int(item.get("slot"), 0, SLOTS - 1, 0), "from": _int(item.get("from"), 0, count - 1, 0),
 			"to": _int(item.get("to"), 0, count - 1, count - 1), "id": _int(item.get("id"), 0, 255, 0),
 			"paint": html if html.length() == 6 and html.is_valid_html_color() else "ffffff",
-			"wheel": _int(item.get("wheel"), 0, 63, 0), "wing": item.get("wing") == true, "player": item.get("player") == true})
+			"wheel": _int(item.get("wheel"), 0, 63, 0), "wing": item.get("wing") == true, "player": item.get("player") == true,
+			"car": _int(item.get("car"), -1, Catalog.size() - 1, -1), "custom": {}})
+		if members[-1].car >= 0:
+			members[-1].custom = Dress.clean(members[-1].car, item.get("custom"))
 	var facts := {}
 	if d.get("meta") is Dictionary:
 		for key: String in d.meta:
