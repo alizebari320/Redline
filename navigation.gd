@@ -5,6 +5,7 @@ var target = Vector2.INF
 var distance = 0.0
 var remaining = 0.0
 var roads
+var player # optional: its road segment keeps routes on the right level
 var sign = Node3D.new()
 var time = 0.0
 
@@ -44,7 +45,7 @@ func refresh(pos: Vector2) -> void:
 	distance = 0.0
 	if not target.is_finite(): return
 	remaining = .35
-	route = roads.route(pos,target)
+	route = roads.route(pos,target,player.sim.segment if player else -1)
 	for i in range(1,route.size()): distance += route[i-1].distance_to(route[i])
 
 func step(dt: float, pos: Vector2) -> bool:

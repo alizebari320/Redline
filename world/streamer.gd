@@ -1,0 +1,263 @@
+extends "res://core/module.gd"
+## Loads the map around the player in 256 m squares: a detailed ring, a coarse
+## ring out to the haze, nothing beyond. Worker threads build the arrays; the
+## main thread uploads a few milliseconds' worth per frame.
+
+const Terrain = preload("res://world/terrain.gd")
+const Lots = preload("res://world/lots.gd")
+const Chunk = preload("res://world/chunk.gd")
+const Pavement = preload("res://world/pavement.gd")
+const Props = preload("res://world/props.gd")
+const SIZE := 256.0
+const NEAR := 520.0 # metres to the square in which it is detailed
+const FAR := 1650.0
+const KEEP := 110.0 # hysteresis before a square is dropped again
+const JOBS := 3
+const BUDGET := 2200 # microseconds of uploads per frame
+const JUMP := 300.0 # a move this far in one frame is a teleport
+
+class Square:
+	var key: Vector2i
+	var node: Node3D
+	var shown := 0 # 0 nothing, 1 coarse, 2 detailed
+	var wanted := 0
+	var task := -1
+	var builder: Chunk
+	var level := 0 # what the builder is making
+	var next: Node3D # being filled from the builder
+	var step := 0
+	var lights: MeshInstance3D
+
+var terrain := Terrain.new()
+var lots := Lots.new()
+var net
+## Off while a caller wants a still scene, for example in a benchmark.
+var active := true
+var longest_upload := 0 # microseconds, for tests and the performance overlay
+
+var _squares: Dictionary[Vector2i, Square] = {}
+var _queue: Array[Square] = []
+var _busy: Array[Square] = []
+var _models: Dictionary[String, Mesh] = {}
+var _materials: Dictionary[String, Material] = {}
+var _center := Vector2.INF
+var _last := Vector2.INF
+var _wait := 0.0
+
+
+func setup(owner) -> void:
+	super(owner)
+	net = game.roads.net
+	terrain.build(game.roads)
+	lots.build(net, terrain)
+	for link in net.links:
+		Pavement.bands(link.kind, link.half) # fill the shared cache before threads read it
+	_models = Props.models(game.city)
+	_materials = {"ground": game.roads._stone, "stone": game.roads._stone, "asphalt": game.roads._asphalt,
+		"paint": game.roads._paint, "lamps": game.roads._lamps, "city": game.city._city}
+	game.nav.player = game.player
+	arrive()
+
+
+func frame(dt: float) -> void:
+	if not active:
+		return
+	var p: Vector2 = game.player.pos
+	if _last.is_finite() and p.distance_squared_to(_last) > JUMP * JUMP:
+		arrive()
+	_last = p
+	_wait -= dt
+	if _wait <= 0.0 or _center.distance_squared_to(p) > 40.0 * 40.0:
+		_wait = 0.5
+		# Look ahead at speed, so detail is ready where the car is going.
+		_plan(p, game.player.velocity.limit_length(90.0) * 1.6)
+	_start()
+	_collect(BUDGET)
+
+
+## Build the squares next to the player before the next frame is drawn.
+func arrive() -> void:
+	var p: Vector2 = game.player.pos
+	_last = p
+	_plan(p, Vector2.ZERO)
+	var urgent: Array[Square] = []
+	for square: Square in _squares.values():
+		if _distance(square.key, p) < 150.0 and square.shown < square.wanted:
+			urgent.append(square)
+	for square in urgent:
+		if square.task < 0 and square.builder == null:
+			_queue.erase(square)
+			_launch(square)
+	for square in urgent:
+		while square.builder != null:
+			if square.task >= 0:
+				WorkerThreadPool.wait_for_task_completion(square.task)
+				square.task = -1
+			while square.builder != null:
+				_upload(square)
+			if square.shown < square.wanted:
+				_launch(square)
+
+
+## Nothing left to load at the present position.
+func settled() -> bool:
+	return _queue.is_empty() and _busy.is_empty()
+
+
+func counts() -> Vector2i:
+	var near := 0
+	var far := 0
+	for square: Square in _squares.values():
+		if square.shown == 2: near += 1
+		elif square.shown == 1: far += 1
+	return Vector2i(near, far)
+
+
+static func _distance(key: Vector2i, p: Vector2) -> float:
+	var low := Vector2(key) * SIZE
+	return p.distance_to(p.clamp(low, low + Vector2(SIZE, SIZE)))
+
+
+func _plan(p: Vector2, lead: Vector2) -> void:
+	_center = p
+	var reach := ceili(FAR / SIZE) + 1
+	var home := Vector2i((p / SIZE).floor())
+	for x in range(home.x - reach, home.x + reach + 1):
+		for y in range(home.y - reach, home.y + reach + 1):
+			var key := Vector2i(x, y)
+			if not _squares.has(key) and _distance(key, p) < FAR:
+				var square := Square.new()
+				square.key = key
+				_squares[key] = square
+	_queue.clear()
+	var drop: Array[Vector2i] = []
+	for key: Vector2i in _squares:
+		var square := _squares[key]
+		var d := minf(_distance(key, p), _distance(key, p + lead))
+		var level := 2 if d < NEAR else (1 if d < FAR else 0)
+		if square.shown == 2 and d < NEAR + KEEP:
+			level = 2
+		elif square.shown > 0 and level == 0 and d < FAR + KEEP:
+			level = 1
+		square.wanted = level
+		if level == 0:
+			if square.builder == null:
+				drop.append(key)
+		elif level != square.shown and square.builder == null:
+			_queue.append(square)
+	for key in drop:
+		_clear(_squares[key])
+		_squares.erase(key)
+	var order := p + lead * 0.5
+	var rank := {}
+	for square in _queue:
+		# Something everywhere first, then detail from the nearest outwards.
+		rank[square] = _distance(square.key, order) + (0.0 if square.shown == 0 or square.wanted == 1 else 60.0)
+	_queue.sort_custom(func(a, b): return rank[a] > rank[b])
+
+
+func _start() -> void:
+	while _busy.size() < JOBS and not _queue.is_empty():
+		_launch(_queue.pop_back())
+
+
+func _launch(square: Square) -> void:
+	square.level = square.wanted
+	square.builder = Chunk.new(square.key, square.level == 2, self)
+	square.step = 0
+	square.task = WorkerThreadPool.add_task(square.builder.run, false, "map square")
+	_busy.append(square)
+
+
+func _collect(budget: int) -> void:
+	var began := Time.get_ticks_usec()
+	for square: Square in _busy.duplicate():
+		if square.task >= 0:
+			if not WorkerThreadPool.is_task_completed(square.task):
+				continue
+			WorkerThreadPool.wait_for_task_completion(square.task)
+			square.task = -1
+		while square.builder != null:
+			var from := Time.get_ticks_usec()
+			_upload(square)
+			longest_upload = maxi(longest_upload, Time.get_ticks_usec() - from)
+			if Time.get_ticks_usec() - began > budget:
+				return
+
+
+## One surface or instance group per call; the finished square then replaces the old one.
+func _upload(square: Square) -> void:
+	var made := square.builder
+	if square.next == null:
+		square.next = Node3D.new()
+		square.next.name = "Map_%d_%d" % [square.key.x, square.key.y]
+		square.next.visible = false
+		add_child(square.next)
+	var step := square.step
+	square.step += 1
+	if step < made.surfaces.size():
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made.surfaces[step][0])
+		mesh.surface_set_material(0, _materials[made.surfaces[step][1]])
+		_show(square.next, mesh, made.surfaces[step][1])
+		return
+	step -= made.surfaces.size()
+	if step < made.instances.size():
+		var kind: String = made.instances.keys()[step]
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = _models[kind]
+		many.instance_count = made.instances[kind].size() / 12
+		many.buffer = made.instances[kind]
+		var node := MultiMeshInstance3D.new()
+		node.name = kind
+		node.multimesh = many
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		square.next.add_child(node)
+		return
+	var lights: MeshInstance3D = null
+	if not made.lenses.is_empty():
+		var mesh := ArrayMesh.new()
+		for arrays: Array in made.lenses:
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			mesh.surface_set_material(mesh.get_surface_count() - 1, game.roads._signal_off)
+		lights = _show(square.next, mesh, "signals")
+	_clear(square)
+	if lights:
+		square.lights = lights
+		game.roads.add_signals(lights)
+	square.node = square.next
+	square.node.visible = true
+	square.next = null
+	square.shown = square.level
+	square.builder = null
+	_busy.erase(square)
+
+
+func _show(parent: Node3D, mesh: Mesh, label: String) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.name = label
+	node.mesh = mesh
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
+	return node
+
+
+func _clear(square: Square) -> void:
+	if square.lights:
+		game.roads.remove_signals(square.lights)
+		square.lights = null
+	if square.node:
+		square.node.queue_free()
+		square.node = null
+	square.shown = 0
+
+
+func _exit_tree() -> void:
+	# The pool must not outlive the data its tasks read.
+	for square in _busy:
+		if square.task >= 0:
+			WorkerThreadPool.wait_for_task_completion(square.task)
+			square.task = -1
+	_busy.clear()
+	_queue.clear()
