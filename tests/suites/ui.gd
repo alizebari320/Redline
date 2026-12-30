@@ -197,7 +197,10 @@ func _layout() -> void:
 		key(KEY_E)
 	game.command("back")
 	game.command("settings")
-	for i in 7:
+	var about: Dictionary = ui.custom().ABOUT
+	for setting: String in ui.Settings.TABLE:
+		t._check(about.has(setting), "the settings page explains " + setting)
+	for i in ui.Settings.PAGES.size():
 		await each_row("settings %d" % i)
 		key(KEY_E)
 	game.command("back")
