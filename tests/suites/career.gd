@@ -191,20 +191,21 @@ func _records() -> void:
 	t._check(game.result.record and career.best("highway:").value == 5000.0, "higher scores beat lower ones")
 
 
+## Results never bill for damage. In full damage the car keeps it until a shop,
+## paid once, puts it right (tests/suites/condition.gd covers the shop).
 func _repairs() -> void:
 	game.change_setting("damage", 1)
 	game.start_mode("sprint")
-	game.player.sim.damage = 0.5
-	career.drive_step(1.0 / 60.0)
 	game.profile.credits = 10000
 	settle(false)
-	t._check(career.summary.repair > 500 and career.summary.repair <= 2000 and game.profile.credits == 10000 - career.summary.repair, "full damage costs a fair repair (%d)" % career.summary.repair)
-	game.change_setting("damage", -1)
-	game.start_mode("sprint")
+	t._check(game.profile.credits == 10000 + career.summary.extras, "a lost event costs nothing by itself")
+	game.start_mode("free")
 	game.player.sim.damage = 0.5
-	career.drive_step(1.0 / 60.0)
-	settle(false)
-	t._check(career.summary.repair == 0, "arcade damage is free")
+	game.module("condition").remember()
+	var wear: Dictionary = game.profile.cars[game.player.car_id].wear
+	t._check(wear.damage == 0.5 and game.profile.credits == 10000 + career.summary.get("extras", 0), "full damage stays with the car, unpaid")
+	game.change_setting("damage", -1)
+	game.profile.cars[game.player.car_id].wear = {}
 
 
 func _tasks() -> void:

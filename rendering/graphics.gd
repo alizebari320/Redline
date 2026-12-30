@@ -15,7 +15,6 @@ var _lens := ShaderMaterial.new()
 var _sheen := ShaderMaterial.new()
 var _probe := ReflectionProbe.new()
 var _blades: Array[Node3D] = []
-var _wiper_mode := -1 # -1 automatic, 0 off, 1 on
 var _wipe := 9.0
 var _wiped := 0.0
 var _on_glass := 0.0
@@ -88,13 +87,6 @@ func state_changed(state: String) -> void:
 	if state == "menu": game.climate.calm()
 
 
-func action(key: String) -> bool:
-	if key != "wipers": return false
-	_wiper_mode = posmod(_wiper_mode + 2, 3) - 1
-	game.toast("Wipers: " + ["auto", "off", "on"][_wiper_mode + 1])
-	return true
-
-
 func frame(dt: float) -> void:
 	if _drawn < 120:
 		_drawn += 1
@@ -103,11 +95,6 @@ func frame(dt: float) -> void:
 	if state in ["menu", "garage", "events", "career"]: game.climate.drift(dt)
 	_reflect()
 	var climate = game.climate
-	# The lamp has to win against street lighting, and less so against the sun.
-	game.headlights.light_energy = lerpf(6.0, 15.0, climate.night)
-	game.headlights.spot_range = 72.0
-	game.headlights.spot_attenuation = 0.75
-	game.headlights.rotation.x = -0.075
 	game.brake_light.light_energy *= 0.8
 	if _probe.visible: _move_probe()
 	var driving: bool = state == "drive"
@@ -143,7 +130,7 @@ func _reflect() -> void:
 
 
 func _wipers(dt: float, cockpit: bool, rain: float) -> void:
-	var on := _wiper_mode == 1 or (_wiper_mode == -1 and rain > 0.02)
+	var on: bool = game.module("lights").wiping
 	var period := lerpf(WIPE_SLOW, WIPE_FAST, rain)
 	_wipe += dt
 	if on and _wipe >= period: _wipe = 0.0

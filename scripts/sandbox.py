@@ -30,5 +30,9 @@ def isolated_env(folder):
         path = Path(folder) / key
         path.mkdir(mode=0o700, exist_ok=True)
         env[key] = str(path)
+    # An existing file stops the editor from generating an Android key with Java on every import.
+    keys = Path(folder) / 'XDG_DATA_HOME/godot/keystores'
+    keys.mkdir(parents=True, exist_ok=True)
+    (keys / 'debug.keystore').touch()
     env.update(GIO_USE_VFS='local', NO_AT_BRIDGE='1')
     return env

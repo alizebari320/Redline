@@ -75,7 +75,6 @@ func draw() -> void:
 	var lines: Array = [["Prize", r.payout]]
 	if r.bonus: lines.append(["Career bonus", r.bonus])
 	if summary.get("extras", 0): lines.append(["Bonuses", summary.extras])
-	if summary.get("repair", 0): lines.append(["Repairs", -summary.repair])
 	var notes: Array = summary.get("notes", []).slice(0, 5)
 	var table: Array = summary.get("cup", [])
 	var height := 118 + lines.size() * 32 + notes.size() * 27 + (50 + mini(table.size(), 6) * 28 if not table.is_empty() else 0)
