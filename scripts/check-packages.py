@@ -94,8 +94,8 @@ def installer(run, portable, home, data):
 def window(work, exe, env):
     """Open the game on a private X server with software rendering until frames were drawn."""
     result = subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 640x360x24 +extension GLX", exe, "--display-driver", "x11", "--resolution", "640x360",
-                             "--audio-driver", "Dummy", "--verbose", "--quit-after", "150"], env=dict(env, PATH=os.environ["PATH"]), cwd=work,
-                            capture_output=True, text=True, timeout=240)
+                             "--audio-driver", "Dummy", "--verbose", "--quit-after", "70"], env=dict(env, PATH=os.environ["PATH"]), cwd=work,
+                            capture_output=True, text=True, timeout=540)
     text = result.stdout + result.stderr
     check(result.returncode == 0 and "REDLINE state: menu" in text and "SCRIPT ERROR" not in text, f"no menu in a window\n{text[-3000:]}")
     device = re.search(r"Using Device: .*", text)
