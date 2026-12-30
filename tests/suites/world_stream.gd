@@ -96,7 +96,9 @@ func _plots(lots) -> void:
 		if not Buildings.known(lot.kind): unknown[lot.kind] = true
 		if lot.kind in OVER_ROADS: continue
 		for p in Lots.outline(lot.pos, lot.half, lot.yaw):
-			if net.clearance(p) < 2.9 or roads.clearance(p) < 2.9: blocked = "%s at %s" % [lot.kind, lot.pos]
+			if net.clearance(p) < 2.9 or roads.clearance(p) < 2.9: blocked += "%s at %s, " % [lot.kind, lot.pos]
+			else: continue
+			break
 	t._check(blocked == "", "no building stands on a road " + blocked)
 	t._check(unknown.is_empty(), "every kind of plot has a builder %s" % [unknown.keys()])
 

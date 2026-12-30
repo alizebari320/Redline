@@ -24,7 +24,7 @@ const PLACES := [
 	{"kind": "fuel", "title": "Market Fuel", "road": Vector2(0, 860), "side": Vector2(1, 0)},
 	{"kind": "fuel", "title": "Airport Fuel", "road": Vector2(300, 1580), "side": Vector2(0, 1)},
 	{"kind": "fuel", "title": "Sands Fuel", "road": Vector2(-700, 2200), "side": Vector2(0, 1), "kerb": 7.0},
-	{"kind": "repair", "title": "Northgate Garage", "road": Vector2(820, -320), "side": Vector2(0, -1)},
+	{"kind": "repair", "title": "Northgate Garage", "road": Vector2(990, -320), "side": Vector2(0, -1)},
 	{"kind": "repair", "title": "Airport Garage", "road": Vector2(620, 1580), "side": Vector2(0, 1)},
 	{"kind": "repair", "title": "Sands Garage", "road": Vector2(-540, 2262), "side": Vector2(1, 0), "kerb": 7.0},
 ]
