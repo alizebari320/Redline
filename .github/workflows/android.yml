@@ -47,9 +47,9 @@ jobs:
           echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
           # The runner has two cores, little disk space and no graphics card: a small phone.
           sed -i -E '/^(disk.dataPartition.size|hw.lcd.width|hw.lcd.height|hw.lcd.density|skin.name|skin.path|showDeviceFrame)=/d' "$ANDROID_AVD_HOME/phone.avd/config.ini"
-          printf '%s\n' disk.dataPartition.size=6G hw.lcd.width=720 hw.lcd.height=1560 hw.lcd.density=280 skin.name=720x1560 >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          printf '%s\n' disk.dataPartition.size=6G hw.lcd.width=540 hw.lcd.height=1170 hw.lcd.density=210 skin.name=540x1170 >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
-            -gpu swiftshader_indirect -memory 3072 -cores 2 > emulator.log 2>&1 &
+            -gpu swangle_indirect -memory 3072 -cores 2 > emulator.log 2>&1 &
           emulator=$!
           for i in $(seq 150); do
             kill -0 $emulator 2> /dev/null || break

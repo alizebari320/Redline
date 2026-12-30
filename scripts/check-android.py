@@ -74,13 +74,14 @@ class Phone:
     # Fingers, through the touch screen's own event device (multitouch protocol B).
     def find_screen(self):
         listing = shell("getevent -pl")
-        for block in re.split(r"(?=add device \d+: )", listing):
-            if "ABS_MT_POSITION_X" in block:
-                self.device = re.search(r"/dev/input/event\d+", block)[0]
-                self.top = [int(re.search(rf"{axis}.*max (\d+)", block)[1]) for axis in ("ABS_MT_POSITION_X", "ABS_MT_POSITION_Y")]
-                break
-        else:
+        screens = [block for block in re.split(r"(?=add device \d+: )", listing) if "ABS_MT_POSITION_X" in block]
+        if not screens:
             raise SystemExit("No touch screen found.\n" + listing)
+        # The emulator has one for each display it could have; the first display is the phone's.
+        block = next((block for block in screens if re.search(r'name: .*multi_touch_1"', block)), screens[-1])
+        self.device = re.search(r"/dev/input/event\d+", block)[0]
+        self.top = [int(re.search(rf"{axis}.*max (\d+)", block)[1]) for axis in ("ABS_MT_POSITION_X", "ABS_MT_POSITION_Y")]
+        print("     ", len(screens), "touch screens, using", re.search(r'name: *"(.*)"', block)[1], self.top, flush=True)
         size = re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1]
         self.natural = sorted(map(int, size))
         self.fingers = {}
@@ -127,8 +128,23 @@ class Phone:
     def launch(self):
         shell("logcat -c")
         activity = shell(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {APP}").split()[-1]
-        shell(f"am start -W -n {activity}")
-        return self.until(lambda state: state["state"] == "menu", 60)
+        for attempt in range(3):
+            shell(f"am start -W -n {activity}")
+            end = time.monotonic() + 60 * SLOW
+            while time.monotonic() < end:
+                state = self.probe()
+                if state and state["state"] == "menu":
+                    return state
+                time.sleep(1)
+                if not self.alive():
+                    break
+            else:
+                return None
+            # A phone that has only just booted may close what it opened first.
+            print(f"      the game ended while it was loading, start {attempt + 1}", flush=True)
+            print(*[line for line in adb("logcat", "-d").splitlines() if APP in line or "godot" in line][-25:], sep="\n", flush=True)
+            time.sleep(5)
+        return None
 
     def row(self, key, wanted, text):
         state = self.fresh()
@@ -238,6 +254,11 @@ if __name__ == "__main__":
     time.sleep(3)
     adb("wait-for-device")
     shell("logcat -G 8M")
+    # Let the phone finish its own start.
+    for _ in range(30):
+        if float(shell("cat /proc/loadavg").split()[0]) < 4:
+            break
+        time.sleep(2)
     adb("install", "-r", "-g", apk, timeout=300)
     phone = Phone(folder)
     phone.find_screen()
