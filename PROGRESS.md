@@ -14,8 +14,8 @@
 - `AiDriver` drives any car with the player's physics. Race and drag rivals use it.
 - Results are identical at 30, 60 and 144 updates per second. Braking, slopes, rain, collisions and driver aids are tested for all original cars.
 
-**Phase 8 and 10, first parts**
-- 20 modes run on the current map, with career chapters, cups, levels, reputation, achievements and daily challenges in code. The new menus for them are not built yet.
+**Phase 8 and 10**
+- 20 modes, with career chapters, cups, levels, reputation, achievements and daily challenges in code.
 - Replay recorder, viewer, saved replays and ghost laps.
 
 **Merged since, each with its own test suite**
@@ -34,11 +34,8 @@
 - Route guidance, speed-limit sign, colour-blind palettes, dynamic resolution, screen modes that revert by themselves.
 - Traffic of cars, vans, lorries, buses and taxis on the whole network; people on pavements and crossings; Redrock Canyon.
 - Train, ships, boats, airliners, a working crane and flags. Tunnel echo and traffic horns.
+- A multi-storey car park, stop signs, speed cameras, roadworks, breakdowns and small crashes, ambulances and fire engines.
 - Installation, controls, multiplayer, server, performance and troubleshooting guides. Tests on GitHub Actions.
-
-## In progress on agent branches, not merged
-
-A multi-storey car park, stop signs, ambulances and fire engines; speed cameras, roadworks and roadside events; last effects polish.
 
 ## Known gaps
 
@@ -47,6 +44,8 @@ A multi-storey car park, stop signs, ambulances and fire engines; speed cameras,
 - Frame rates on a real graphics card are unknown.
 - Damaged cars bend, crack and scratch, but parts do not fall off.
 - Body kits are cosmetic; only the wing changes the car's grip.
+- Police at heat 4 and 5 were balanced with scripted drivers and may be too hard for people.
+- The same three engine swaps fit every car, and the supercharger has no sound of its own.
 - Nobody has listened to the audio yet; it is checked by measurement only.
 
 See `DEVELOPMENT_PLAN.md` for the phases and `BUG_TRACKER.md` for known problems.

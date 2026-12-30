@@ -6,18 +6,18 @@ Phases follow the V1.1 to V2.0 specification. A phase is done only when its test
 |---|---|---|
 | 0 | Audit, baseline, shared architecture | Done |
 | 1 | Vehicle physics and collisions | Done |
-| 2 | Interiors, damage, transmission, cameras | Done; last polish on an agent branch |
+| 2 | Interiors, damage, transmission, cameras | Done |
 | 3 | Renderer, materials, weather, lighting | Done; Forward+ still to be judged on a real card |
 | 4 | World expansion, road segments with height, streaming | Done |
-| 5 | Traffic AI, pedestrians, city activity | Traffic done; pedestrians and city activity on an agent branch |
+| 5 | Traffic AI, pedestrians, city activity | Done |
 | 6 | Police, five heat levels | Done |
 | 7 | 15+ vehicles, customisation, dealerships | Done, 18 cars |
 | 8 | Career (40+ events), economy, 20 modes | Done, 49 events |
 | 9 | Interface, HUD, controls, audio | Done; audio never heard, only analysed |
-| 10 | GPS, replay, photo mode | Replay and photo done; route options and map extras on an agent branch |
+| 10 | GPS, replay, photo mode | Done; no spoken navigation |
 | 11 | Multiplayer and dedicated server | Done; tested on one machine only |
-| 12 | Optimisation and stress testing | Tools done; long run and real-card benchmark open |
-| 13 | Linux packages and guides | Built and checked automatically; not released |
+| 12 | Optimisation and stress testing | Stress run passed; benchmark on a real card open |
+| 13 | Linux packages and guides | Test build 1.9.0 built and checked; not released |
 
 ## Order constraints
 

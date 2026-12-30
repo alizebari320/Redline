@@ -78,6 +78,14 @@ The new road network is not merged yet: its roads have no visible surface.
 - Two faults were found by these runs before that and fixed: taxi medals depended on the length of the trips, and an almost empty HUD bar raised an engine error.
 - Night rain, the beach, the airfield and Linden Park were rendered with Compatibility on Xvfb and inspected.
 
+## Integration 8 (living world, version 1.9.0)
+
+- 64-minute stress run on GitHub Actions (`19e1ef3`): 152 modes, 69 restarts, 7 pursuits, 21 connections, 441 impacts. Memory 152.2 to 154.1 MB, trend +0.11 MB per round of 8 minutes, no orphans, no engine errors.
+- An earlier 32-minute run failed because of a single 4 MB step in the last of four readings. The run was doubled and memory is now judged by the median slope over all rounds; the limit of 1.5 MB per round is unchanged.
+- 16 players for ten minutes on a simulated bad network: passed. Packages: built, started, updated and removed on GitHub; the packaged server starts since its log is flushed.
+- Inspected renders: Redrock Canyon, pedestrians, train, station, boats, crane, car park, roadworks, smoke and dust, workshop, six of the new cars. Hay bales floated above slopes: fixed.
+- Settings pages overflowed the screen with the new rows (found by `core`): rows moved to other pages.
+
 ## Never verified here
 
 - Frame rate, frame time or VRAM on the RTX 4060 laptop, or on any real GPU.

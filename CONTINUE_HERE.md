@@ -2,15 +2,15 @@
 
 - **Branch:** `development/redline-next-generation` (from `8347aa5`, the head of the unmerged PR #1). Draft pull request #2.
 - **Verified state:** the newest commit with a green "Tests" run on GitHub Actions. `TEST_RESULTS.md` records what else was checked.
-- **Phase:** 5, 10, 12 and 13 are being finished; see the table in `DEVELOPMENT_PLAN.md`.
+- **Phase:** every phase has been built. What is left needs a real computer; see below and the table in `DEVELOPMENT_PLAN.md`.
 - **Dependencies:** Godot 4.8 stable only. Xvfb and Mesa for render checks. No addons.
 
 ## Next steps, in order
 
-1. Merge open work from the local `agent/*` branches, if this container still has them (`git branch --list 'agent/*'`). They are not on GitHub until merged.
-2. Close the gaps listed at the end of `PROGRESS.md`.
-3. Put the label `long-run` on the pull request for the 64-minute stress run and the package check, and fix what they find.
-4. Set the version in `project.godot` once the owner agrees to a release.
+1. The owner plays test build 1.9.0 on the Fedora laptop: frame rates (`python3 scripts/benchmark.py`), Wayland, controller, sound, and a game between two computers.
+2. Fix what that finds. Likely candidates are listed under "Known gaps" in `PROGRESS.md`: balance of heat 4 and 5, volumes, quality presets.
+3. After every larger change, put the label `long-run` on the pull request for the 64-minute stress run and the package check.
+4. Set version 2.0.0 in `project.godot` and publish only when the owner approves. A licence for the game itself still has to be chosen.
 
 ## Instructions for the next session
 
