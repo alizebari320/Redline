@@ -3,7 +3,7 @@ extends RefCounted
 ## fades again, so one mistake never starts a pursuit on its own unless a
 ## police car was hit.
 
-const SPEEDING := 135.0 # km/h, tolerated anywhere
+const SPEEDING := 135.0 # km/h, tolerated anywhere; faster roads allow more
 const PUBLIC_SPEEDING := 200.0 # reported by telephone when no patrol is near
 const WRONG_WAY := 65.0
 
@@ -32,12 +32,14 @@ func step(dt: float, player, roads, streets, signal_axis: int, witnessed: bool, 
 		return true
 	var kph: float = player.speed
 	var gain := 0.0
-	if witnessed and kph > SPEEDING:
-		gain += 0.10 + clampf((kph - SPEEDING) / 75.0, 0.0, 1.0) * 0.62
+	var segment: int = player.sim.segment
+	var spare := maxf(0.0, roads.speed_limit(segment) - 80.0) if segment >= 0 else 0.0
+	if witnessed and kph > SPEEDING + spare:
+		gain += 0.10 + clampf((kph - SPEEDING - spare) / 75.0, 0.0, 1.0) * 0.62
 		latest = "speeding"
-	elif public and kph > PUBLIC_SPEEDING:
+	elif public and kph > PUBLIC_SPEEDING + spare:
 		# About nine seconds at 230 km/h.
-		gain += clampf((kph - PUBLIC_SPEEDING) / 255.0, 0.0, 0.16)
+		gain += clampf((kph - PUBLIC_SPEEDING - spare) / 255.0, 0.0, 0.16)
 		latest = "speeding"
 	if kph > 30.0:
 		gain += _position(dt, player, roads, streets, signal_axis, witnessed, rate)
@@ -54,7 +56,7 @@ func _position(dt: float, player, roads, streets, signal_axis: int, witnessed: b
 	var p: Vector2 = player.pos
 	var motion: Vector2 = player.velocity
 	var junction := -1
-	for i: int in streets.junctions:
+	for i: int in streets.signals:
 		if p.distance_squared_to(streets.nodes[i]) < 19.0 * 19.0:
 			junction = i
 			break
@@ -68,11 +70,14 @@ func _position(dt: float, player, roads, streets, signal_axis: int, witnessed: b
 		_junction = junction
 		return 0.0
 	_junction = -1
-	var center: Vector2 = roads.closest(p)
+	var segment: int = player.sim.segment
+	var center: Vector2 = roads.closest(p, segment)
 	var out := p - center
 	# Positive when the car is on the right-hand side for its direction of travel.
 	var side := motion.normalized().cross(out)
 	var astray: bool = out.length() > 2.2 and side < -2.0 and absf(motion.normalized().dot(out)) < 1.5
+	if segment >= 0 and roads.is_one_way(segment):
+		astray = motion.normalized().dot(roads.direction_of(segment)) < -0.6
 	_wrong = _wrong + dt if astray and player.speed > WRONG_WAY else 0.0
 	if witnessed and _wrong > 0.9:
 		latest = "wrong way"
