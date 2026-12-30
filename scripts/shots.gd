@@ -923,7 +923,8 @@ func shot_rescue() -> void:
 	place(Vector2(1300, 3.4), -PI * 0.5)
 	traffic.set_density(4.0 / 32.0)
 	var lane = traffic._network.sites_near(Vector2(1300, 3.4), 12.0).filter(func(site): return site.lane.entry.x > 0.9)[0].lane
-	for shot in 2:
+	var warm := false
+	for shot in [0, 0, 1]: # the first round only loads what the scene needs
 		var k := 0
 		for car in traffic.civilians():
 			traffic._plan(car, lane)
@@ -940,7 +941,8 @@ func shot_rescue() -> void:
 			k += 1
 		traffic.steady = true
 		await frames(4)
-		await snap(["rescue-ambulance", "rescue-fire"][shot])
+		if warm: await snap(["rescue-ambulance", "rescue-fire"][shot])
+		warm = true
 
 func shot_canyon() -> void:
 	await roam(1)
