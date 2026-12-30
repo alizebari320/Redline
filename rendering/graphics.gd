@@ -127,6 +127,7 @@ func frame(dt: float) -> void:
 
 ## No rain falls in a tunnel. Looking five times a second is enough at any speed.
 func _shelter(dt: float) -> void:
+	if game.game_state == "drive": game.climate.shelter(_covered, dt)
 	_look -= dt
 	if _look > 0.0: return
 	_look = 0.2

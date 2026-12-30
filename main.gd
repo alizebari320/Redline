@@ -666,7 +666,7 @@ func _update_hud() -> void:
 func _process(dt: float) -> void:
 	if not world_ready: return
 	message_time = maxf(0.0,message_time-dt)
-	var lights = (climate.night>.05 or climate.wet>0 or game_state in ["menu","garage"]) if lights_override<0 else lights_override==1
+	var lights = (climate.night>.05 or climate.wet>0 or climate.covered>.3 or game_state in ["menu","garage"]) if lights_override<0 else lights_override==1
 	headlights.visible = lights
 	brake_light.visible = player.braking or climate.night>.20
 	brake_light.light_energy = 1.6 if player.braking else .6

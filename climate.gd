@@ -69,6 +69,7 @@ var flashes = true
 var roads
 var city
 
+var covered := 0.0 # 0 under the sky .. 1 in a tunnel, eased by shelter()
 var mist := 0.0 # extra haze of high ground, from set_altitude()
 var _now := PackedFloat32Array([0.2, 0.0, 0.0009, 0.0, 0.2, 0.0])
 var _rate := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
@@ -84,6 +85,7 @@ var _rng := RandomNumberGenerator.new()
 var _streak := MeshInstance3D.new()
 var _looks: Array[Array] = []
 var _volumetric := false
+var _exposure := 1.0
 
 
 func setup(road_network, downtown) -> void:
@@ -327,6 +329,17 @@ func set_volumetric(on: bool) -> void:
 	if weather_mode >= 0: _refresh(false)
 
 
+## Eyes adapt inside a tunnel: by day the picture brightens there within a second.
+func shelter(inside: bool, dt: float) -> void:
+	var before := covered
+	covered = move_toward(covered, 1.0 if inside else 0.0, dt * 1.4)
+	if covered != before: atmosphere.tonemap_exposure = _exposure * _adapted()
+
+
+func _adapted() -> float:
+	return 1.0 + 1.1 * covered * (1.0 - night)
+
+
 ## Hills gather mist: a trace in fine weather, thick cloud when it is overcast or early.
 func set_altitude(height: float) -> void:
 	var dawn := maxf(0.0, 1.0 - absf(hour - 6.6) / 2.6)
@@ -403,7 +416,8 @@ func _refresh(rebuild_sky: bool) -> void:
 	atmosphere.ambient_light_sky_contribution = 1.0 - 0.13 * night
 	# Low cloud over a lit city throws its light back down.
 	atmosphere.ambient_light_energy = ambient * (1.0 + 0.12 * over + 0.9 * over * night)
-	atmosphere.tonemap_exposure = lerpf(a[7], b[7], t) * brightness * (1.0 + 0.16 * over * (1.0 - night))
+	_exposure = lerpf(a[7], b[7], t) * brightness * (1.0 + 0.16 * over * (1.0 - night))
+	atmosphere.tonemap_exposure = _exposure * _adapted()
 	var air := horizon.lerp(zenith, 0.30 + 0.25 * over)
 	air = air.lerp(Color(1, 1, 1) * air.get_luminance(), 0.55 * over) * (1.0 - 0.18 * over)
 	atmosphere.fog_light_color = air.linear_to_srgb()
