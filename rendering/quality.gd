@@ -85,6 +85,7 @@ static func apply(q: Dictionary, settings: Dictionary, viewport: Viewport, clima
 	# occlusion and glow come as one. Low skips the pass and is tone mapped directly.
 	var post: bool = advanced or bloom > 0 or q.occlusion > 0
 	env.adjustment_enabled = post
+	env.tonemap_agx_contrast = 1.45 if post else 1.62
 	env.glow_enabled = bloom > 0 or (post and not advanced)
 	env.glow_intensity = [0.02, 0.42, 0.9][bloom] if advanced else [0.0, 0.16, 0.34][bloom]
 	env.glow_bloom = 0.0

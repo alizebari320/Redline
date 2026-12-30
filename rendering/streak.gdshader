@@ -19,7 +19,7 @@ void vertex() {
     side /= max(length(side), .0001);
     float pixel = far * 1.25 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
     float wide = max(width, pixel);
-    strength = clamp(width / wide * 1.6, .25, 1.0) * smoothstep(1.0, 3.6, far);
+    strength = clamp(width / wide * 1.6, .42, 1.0) * smoothstep(1.0, 3.6, far);
     vec3 world = at + axis * VERTEX.y + side * VERTEX.x * wide;
     VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
     light = mix((sky_horizon + sky_zenith) * .9 + vec3(.05, .06, .08) + LAMP_TINT * lamp_light(at) * .30, vec3(1.0), glow);

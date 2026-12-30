@@ -281,7 +281,7 @@ func shot_midday() -> void: await shot_hours([13.0])
 
 func shot_weathers() -> void:
 	await roam(0)
-	for hour in [18.1, 13.0, 23.0]:
+	for hour in [13.0, 23.0]:
 		for kind in game.Climate.WEATHER.size():
 			game.climate.hour = hour
 			game.climate.set_weather(kind)
@@ -951,3 +951,95 @@ func shot_compare() -> void:
 		await still(Vector2(-476.5, 265), 0)
 		await snap("compare-%d" % level)
 
+func shot_joins() -> void:
+	await roam(1)
+	for stop in [["east-gate", Vector2(470, -320), -PI / 2], ["east-road", Vector2(620, -320), -PI / 2]]:
+		place(stop[1], stop[2])
+		await frames(4)
+		await snap("join-" + stop[0])
+
+func road(label: String, p: Vector2, yaw: float, wait := 6) -> void:
+	# Halfway along the nearest road, facing the way asked for.
+	place(game.roads.closest(p), yaw)
+	var world = game.module("streamer")
+	for i in 600:
+		await process_frame
+		if world.settled(): break
+	await frames(wait)
+	await snap(label)
+
+func shot_stops() -> void:
+	setting("damage", 2)
+	setting("fuel", 1)
+	for time in [1, 2]:
+		await roam(time)
+		for i in [0, 5, 1, 7]:
+			var stop = game.module("condition").Stops.PLACES[i]
+			var side: Vector2 = stop.side
+			var way = Vector2(-side.y, side.x)
+			game.player.sim.fuel = 0.4
+			game.player.sim.zones[0] = 0.5
+			place(stop.road + side * 6.0 - way * (22.0 if time == 2 else 0.0), atan2(-way.x, -way.y) + (0.5 if way.cross(side) > 0 else -0.5) * (-1.0 if time == 2 else 0.0))
+			await frames(12)
+			if time == 1:
+				game.camera.orbit = 0.0
+				game.camera.look_at_from_position(Vector3(stop.road.x - side.x * 9 + way.x * 9, 3.2, stop.road.y - side.y * 9 + way.y * 9), Vector3(stop.road.x + side.x * 16, 1.9, stop.road.y + side.y * 16))
+				game.set_process(false)
+			await snap("stop-%d-%d" % [time, i])
+			game.set_process(true)
+
+func _pursuit(level: int, time: int, seconds: float) -> void:
+	await roam(time)
+	game.traffic.police.random.seed = 40 + level
+	place(Vector2(3.5, 400), 0)
+	game.traffic.start_pursuit(level)
+	var driver = load("res://vehicles/ai_driver.gd").new()
+	driver.setup(game.roads, game.player.sim.spec, {}, 0.5)
+	driver.sim = game.player.sim
+	driver.swing = 2.0
+	driver.speed_limit = 34.0
+	driver.follow(PackedVector2Array([Vector2(0, 400), Vector2(0, -320), Vector2(320, -320), Vector2(320, 320), Vector2(-320, 320)]))
+	var label = "police%d-%s" % [level, "night" if time == 2 else "day"]
+	for i in int(seconds * 60.0):
+		driver.controls = driver._drive(1.0 / 60.0, game.traffic.civilians())
+		driver._find(false)
+		for pair in [["throttle", "gas"], ["brake", "brake"]]:
+			Input.action_press(pair[0], driver.controls[pair[1]])
+		Input.action_press("steer_right" if driver.controls.steer > 0 else "steer_left", absf(driver.controls.steer))
+		Input.action_release("steer_left" if driver.controls.steer > 0 else "steer_right")
+		await process_frame
+		if game.traffic.heat == 0: break
+		var wall = game.traffic.police.blocks[0]
+		if wall.active and not wall.passed and not has_meta(label) and game.player.pos.distance_to(wall.center) < 62.0:
+			set_meta(label, true)
+			await snap(label + "-roadblock")
+		if i % 300 == 299:
+			Input.action_press("look_back")
+			await snap("%s-%d" % [label, i / 60 + 1])
+			Input.action_release("look_back")
+	for action in ["throttle", "brake", "steer_left", "steer_right"]: Input.action_release(action)
+
+func shot_smoke() -> void:
+	await roam(1)
+	place(Vector2(3.5, 300), 0)
+	await frames(4)
+	game.player.sim.velocity = Vector2(0, -27)
+	key(KEY_W, true)
+	key(KEY_A, true)
+	key(KEY_SPACE, true)
+	await frames(48)
+	await snap("smoke-slide")
+	print("NOTE drift ", game.player.drift, " wheelspin ", game.player.sim.wheelspin)
+	key(KEY_SPACE, false)
+	key(KEY_A, false)
+	for link in game.roads.net.links:
+		if link.kind != load("res://world/plan.gd").DIRT: continue
+		var i: int = link.first + link.count / 2 if "count" in link else link.first + 3
+		var way: Vector2 = game.roads.net.dirs[i]
+		await road("smoke-dirt-still", game.roads.net.points[i], atan2(-way.x, -way.y), 2)
+		game.player.sim.velocity = way * 24.0
+		await frames(40)
+		await snap("smoke-dust")
+		print("NOTE surface ", game.player.sim.surface, " speed ", game.player.speed)
+		break
+	key(KEY_W, false)

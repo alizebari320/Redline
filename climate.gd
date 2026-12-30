@@ -419,7 +419,7 @@ func _refresh(rebuild_sky: bool) -> void:
 	# Compatibility adds a light with shadows as a second pass on encoded colours, where
 	# a sum comes out brighter and paler than in linear light. These factors undo that.
 	var doubled: bool = key.shadow_enabled and RenderingServer.get_current_rendering_method() == "gl_compatibility"
-	key.light_energy = energy * (0.45 if doubled else 1.0)
+	key.light_energy = energy * (0.5 if doubled else 1.0)
 	if doubled: atmosphere.ambient_light_energy *= 0.88
 	key.light_specular = 1.0 - over
 	key.visible = energy > 0.012
