@@ -104,6 +104,8 @@ The new road network is not merged yet: its roads have no visible surface.
 - `core` "every setting is reachable" now switches the touch controls on first, because a desktop without a touch screen no longer shows the page about them. It still requires every setting, and also checks that the page is hidden.
 
 - First real crash report (owner's phone, 1.10.0): the app closed when free drive began. The emulator showed the same on its audio thread: Godot plays the sample at `loop_end`, and every repeating sound set that to one past its last sample. Fixed in `audio/synth.gd`; suite `device` checks every loop. The owner then played the fixed package (sha256 `c2f5512f…`) on their phone and reported that it works. Model, frame rate and individual features were not recorded.
+- Emulator run 52726777583 (Android 14, 1170x540, graphics in software at about 1 fps): the ARM64 package passed 4 of 4 checks of the first drive: menu, tap on free drive, gas by touch, still running after 40 seconds, no script, shader or system errors. Colours and layout are right in the pictures. The x86-64 test build did the same without a crash, but Android showed "isn't responding" once at that frame rate, so its run counts as failed.
+- The whole tour (label `android`: menus, three fingers, background, restore after being killed) has not passed on an emulator yet. The same things are covered on Linux by the suites `touch`, `touch_ui` and `device`.
 
 ## Never verified here
 
