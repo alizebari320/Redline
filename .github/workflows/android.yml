@@ -1,0 +1,65 @@
+name: Android
+
+# Builds the Android version with a throwaway key and plays it on an emulator by touch.
+# Runs when the label "android" is put on a pull request, or by hand. Nothing is published.
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'android'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      IMAGE: system-images;android-34;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/godot
+      - name: Build
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends zipalign aapt
+          python3 scripts/build-android.py --test-key
+          python3 scripts/build-android.py --test-key --verbose-log --abi x86_64
+          python3 scripts/build-android.py --test-key --verbose-log
+      - name: Start the emulator
+        run: |
+          sudo chmod 666 /dev/kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Play by touch
+        run: |
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell getprop ro.product.cpu.abilist
+          python3 scripts/check-android.py dist/*-android-x86_64-verbose.apk pictures
+      - name: Start the ARM64 package through the emulator's translation
+        if: always()
+        continue-on-error: true
+        run: |
+          adb uninstall io.redline.midnightrush || true
+          adb logcat -c
+          adb install dist/*-android-arm64-verbose.apk
+          adb shell monkey -p io.redline.midnightrush -c android.intent.category.LAUNCHER 1
+          timeout 400 sh -c 'until adb logcat -d -s godot:* | grep -q "REDLINE state: menu"; do sleep 5; done'
+          adb exec-out screencap -p > pictures/arm64-menu.png
+          echo "The ARM64 package reached the menu."
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: android
+          path: |
+            pictures
+            emulator.log

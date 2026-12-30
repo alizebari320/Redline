@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Play the Android build on an emulator by touch alone and take pictures.
+
+  check-android.py APK FOLDER
+
+Needs a running emulator (adb, "adb root" allowed) and an APK from
+"build-android.py --test-key --verbose-log --abi x86_64". No key and no mouse event
+is sent; the Back gesture and the Home button are the only buttons used.
+"""
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+APP = "io.redline.midnightrush"
+SLOW = 6 # software rendering: everything waits this many times longer than on a phone
+
+
+def adb(*args, binary=False, check=True, timeout=120):
+    result = subprocess.run(["adb", *args], capture_output=True, timeout=timeout)
+    if check and result.returncode:
+        raise SystemExit(f"adb {' '.join(args)}\n{result.stdout.decode()}{result.stderr.decode()}")
+    return result.stdout if binary else result.stdout.decode(errors="replace")
+
+
+def shell(command, check=True):
+    return adb("shell", command, check=check)
+
+
+class Phone:
+    def __init__(self, folder):
+        self.folder = Path(folder)
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.failures = []
+        self.count = 0
+
+    # What the game says about itself, from mobile/probe.gd.
+    def log(self):
+        return adb("logcat", "-d", "-v", "raw", "-s", "godot:*")
+
+    def probe(self):
+        lines = [line for line in self.log().splitlines() if line.startswith("REDLINE probe ")]
+        return json.loads(lines[-1][14:]) if lines else None
+
+    def fresh(self):
+        """A report made after this call."""
+        shell("logcat -c")
+        return self.until(lambda state: True, 20)
+
+    def until(self, wanted, seconds):
+        end = time.monotonic() + seconds * SLOW
+        state = None
+        while time.monotonic() < end:
+            state = self.probe()
+            if state and wanted(state):
+                return state
+            time.sleep(0.5)
+        return None
+
+    def check(self, good, text):
+        self.count += 1
+        print(("ok    " if good else "FAIL  ") + text, flush=True)
+        if not good:
+            self.failures.append(text)
+            print("      last report:", self.probe(), flush=True)
+            self.picture(f"failed-{self.count}")
+        return good
+
+    def picture(self, name):
+        (self.folder / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+
+    # Fingers, through the touch screen's own event device (multitouch protocol B).
+    def find_screen(self):
+        listing = shell("getevent -pl")
+        for block in re.split(r"(?=add device \d+: )", listing):
+            if "ABS_MT_POSITION_X" in block:
+                self.device = re.search(r"/dev/input/event\d+", block)[0]
+                self.top = [int(re.search(rf"{axis}.*max (\d+)", block)[1]) for axis in ("ABS_MT_POSITION_X", "ABS_MT_POSITION_Y")]
+                break
+        else:
+            raise SystemExit("No touch screen found.\n" + listing)
+        size = re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1]
+        self.natural = sorted(map(int, size))
+        self.fingers = {}
+        self.tracking = 100
+
+    def rotation(self):
+        return int(re.search(r"mCurrentRotation=(?:ROTATION_)?(\d+)|mRotation=(?:ROTATION_)?(\d+)", shell("dumpsys window displays"))[0].split("=")[1].replace("ROTATION_", ""))
+
+    def raw(self, spot):
+        x, y = spot
+        short, long = self.natural
+        turned = self.rotation()
+        px, py = (short - 1 - y, x) if turned in (1, 90) else (y, long - 1 - x)
+        return round(px * self.top[0] / (short - 1)), round(py * self.top[1] / (long - 1))
+
+    def send(self, events):
+        command = " && ".join(f"sendevent {self.device} {a} {b} {c}" for a, b, c in [*events, (0, 0, 0)])
+        shell(command)
+
+    def down(self, slot, spot):
+        x, y = self.raw(spot)
+        self.tracking += 1
+        events = [(3, 47, slot), (3, 57, self.tracking), (3, 53, x), (3, 54, y), (3, 58, 50), (3, 48, 5)]
+        if not self.fingers:
+            events.append((1, 330, 1))
+        self.fingers[slot] = spot
+        self.send(events)
+
+    def move(self, slot, spot):
+        x, y = self.raw(spot)
+        self.fingers[slot] = spot
+        self.send([(3, 47, slot), (3, 53, x), (3, 54, y)])
+
+    def up(self, slot):
+        del self.fingers[slot]
+        self.send([(3, 47, slot), (3, 57, 4294967295)] + ([] if self.fingers else [(1, 330, 0)]))
+
+    def tap(self, spot):
+        self.down(0, spot)
+        time.sleep(0.4)
+        self.up(0)
+        time.sleep(0.6)
+
+    def launch(self):
+        shell("logcat -c")
+        activity = shell(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {APP}").split()[-1]
+        shell(f"am start -W -n {activity}")
+        return self.until(lambda state: state["state"] == "menu", 60)
+
+    def row(self, key, wanted, text):
+        state = self.fresh()
+        if not state or key not in state["rows"]:
+            return self.check(False, f"{text} (no row {key})")
+        self.tap(state["rows"][key])
+        return self.check(self.until(lambda now: now["state"] == wanted, 10) is not None, text)
+
+    def back(self, wanted, text):
+        shell("input keyevent KEYCODE_BACK")
+        return self.check(self.until(lambda now: now["state"] == wanted, 10) is not None, text)
+
+    def alive(self):
+        return shell(f"pidof {APP}", check=False).strip()
+
+
+def play(phone):
+    state = phone.launch()
+    if not phone.check(state is not None, "the game starts and shows its menu"):
+        return
+    print("     ", state["renderer"], state["size"], f"{state['fps']} fps in software, {state['memory']} MB", flush=True)
+    phone.check(state["size"][0] > state["size"][1], "landscape")
+    phone.picture("menu")
+    for key, page in (("events", "events"), ("career", "career"), ("garage", "garage"), ("settings", "settings")):
+        if key in state["rows"] and phone.row(key, page, f"a tap opens {page}"):
+            phone.picture(page)
+            phone.back("menu", f"Back leaves {page}")
+
+    if not phone.row("free", "drive", "a tap starts free drive"):
+        return
+    state = phone.until(lambda now: now["spots"], 10)
+    if not phone.check(state is not None, "touch controls are on the screen"):
+        return
+    phone.picture("drive")
+    spots = state["spots"]
+    for name in ("throttle", "brake", "steer_left", "steer_right", "handbrake", "nitro", "camera", "look_back", "pause", "reset"):
+        phone.check(name in spots, f"button {name}")
+    begin = phone.fresh()
+    phone.down(0, spots["throttle"])
+    phone.check(phone.until(lambda now: now["speed"] > 35, 12) is not None, "gas")
+    phone.down(1, spots["steer_right"])
+    phone.down(2, spots["nitro"])
+    turned = phone.until(lambda now: abs(now["yaw"] - begin["yaw"]) > 0.12 and now["nitro"] < 0.97, 12)
+    phone.picture("three-fingers")
+    phone.check(turned is not None, "gas, steering and nitro with three fingers at once")
+    for finger in (2, 1, 0):
+        phone.up(finger)
+    phone.down(0, spots["brake"])
+    phone.check(phone.until(lambda now: now["speed"] < 3, 15) is not None, "brake")
+    still = phone.fresh()
+    phone.check(phone.until(lambda now: abs(now["x"] - still["x"]) + abs(now["z"] - still["z"]) > 2, 12) is not None, "reverse")
+    phone.up(0)
+    view = phone.fresh()["camera"]
+    phone.tap(spots["camera"])
+    phone.check(phone.until(lambda now: now["camera"] != view, 8) is not None, "camera button")
+    phone.tap(spots["pause"])
+    phone.check(phone.until(lambda now: now["state"] == "pause", 8) is not None, "pause button")
+    phone.picture("pause")
+    phone.row("resume", "drive", "a tap resumes")
+
+    # Another app comes to the front, then the system removes the game from memory.
+    before = phone.fresh()
+    process = phone.alive()
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(6)
+    activity = shell(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {APP}").split()[-1]
+    shell("logcat -c")
+    shell(f"am start -W -n {activity}")
+    phone.check(phone.until(lambda now: now["state"] == "pause", 15) is not None and phone.alive() == process, "back from the background, paused")
+    phone.picture("returned")
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(3)
+    shell(f"am kill {APP}")
+    shell(f"am force-stop {APP}")
+    phone.check(phone.launch() is not None, "starts again after being killed")
+    if phone.row("free", "drive", "free drive again"):
+        after = phone.fresh()
+        phone.check(abs(after["x"] - before["x"]) + abs(after["z"] - before["z"]) < 25, "the car stands where it was")
+        phone.picture("restored")
+
+
+if __name__ == "__main__":
+    apk, folder = sys.argv[1:]
+    adb("wait-for-device")
+    adb("root", check=False)
+    time.sleep(3)
+    adb("wait-for-device")
+    shell("logcat -G 8M")
+    adb("install", "-r", "-g", apk, timeout=300)
+    phone = Phone(folder)
+    phone.find_screen()
+    everything = ""
+    try:
+        play(phone)
+    finally:
+        everything = adb("logcat", "-d")
+        (phone.folder / "logcat.txt").write_text(everything)
+    bad = [line for line in everything.splitlines() if re.search(r"SCRIPT ERROR|FATAL EXCEPTION|ANR in " + re.escape(APP) + r"|SHADER ERROR|Fatal signal", line)]
+    phone.check(not bad, "no script, shader or system errors")
+    print(*bad[:20], sep="\n")
+    print(f"{phone.count - len(phone.failures)} of {phone.count} checks passed")
+    sys.exit(bool(phone.failures))

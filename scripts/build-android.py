@@ -85,13 +85,13 @@ def signing(work, java, test_key):
     return path, password, "redline"
 
 
-def build(abi, test_key):
+def build(abi, test_key, verbose):
     obtain_template()
     sdk, java = find_sdk(), find_java()
     editor = shutil.which(os.environ.get("GODOT", "godot"))
     if not editor or subprocess.check_output([editor, "--version"], text=True).strip() != GODOT_VERSION:
         raise SystemExit(f"Set GODOT to the path of Godot {GODOT_VERSION}.")
-    name = f"redline-midnight-rush-{VERSION}-android-{'arm64' if abi == 'arm64-v8a' else abi}.apk"
+    name = f"redline-midnight-rush-{VERSION}-android-{'arm64' if abi == 'arm64-v8a' else abi}{'-verbose' if verbose else ''}.apk"
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="redline-android-") as temp:
@@ -109,6 +109,8 @@ def build(abi, test_key):
             android = re.sub(rf"(?m)^architectures/{option}=.*$", f"architectures/{option}={str(option == abi).lower()}", android)
         android = re.sub(r"(?m)^version/code=.*$", f"version/code={CODE}", android)
         android = re.sub(r"(?m)^version/name=.*$", f'version/name="{VERSION}"', android)
+        if verbose:
+            android += 'command_line/extra_args="--verbose"\n'
         presets.write_text(head + "[preset.2]" + android)
         # Godot insists on one version of the build tools; any recent apksigner signs just as well.
         tools = sorted(sdk.glob("build-tools/*/apksigner"))[-1].parent
@@ -175,5 +177,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--abi", choices=("arm64-v8a", "x86_64"), default="arm64-v8a")
     parser.add_argument("--test-key", action="store_true")
+    parser.add_argument("--verbose-log", action="store_true", help="for scripts/check-android.py")
     options = parser.parse_args()
-    build(options.abi, options.test_key)
+    build(options.abi, options.test_key, options.verbose_log)
