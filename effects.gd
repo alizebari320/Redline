@@ -260,11 +260,11 @@ func _build_particles() -> void:
 	_spray.scale_amount_max = 2.6
 	_grow(_spray, [Vector2(0.0, 0.22), Vector2(0.5, 0.8), Vector2.ONE])
 
-	_rain = _emitter(420, 0.54, _ribbon(1.0), Streak)
-	_look(_rain, {"width": 0.009})
+	_rain = _emitter(680, 0.54, _ribbon(1.0), Streak)
+	_look(_rain, {"width": 0.011})
 	_rain.local_coords = true
 	_rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_rain.emission_box_extents = Vector3(12.0, 0.4, 12.0)
+	_rain.emission_box_extents = Vector3(10.0, 0.4, 10.5)
 	_rain.preprocess = 0.43
 	_rain.particle_flag_align_y = true
 	_rain.spread = 2.0
@@ -365,7 +365,7 @@ func _update_particles(dt: float, body: Transform3D, speed: float, slip: float, 
 	_spray.global_transform = body
 	_run(_spray, thrown > 0.04, dt)
 	if _spray.emitting:
-		_spray.color = Color(0.86, 0.92, 1.0, 0.07 + thrown * 0.24)
+		_spray.color = Color(0.86, 0.92, 1.0, 0.10 + thrown * 0.42)
 		# Carried along behind the car, falling back at about half its speed.
 		_spray.initial_velocity_min = speed * 0.06
 		_spray.initial_velocity_max = speed * 0.06 + 2.6
@@ -379,7 +379,7 @@ func _update_particles(dt: float, body: Transform3D, speed: float, slip: float, 
 		_rain.direction = Vector3(0.03 + 0.16 * _wind, -1.0, slant).normalized()
 		_rain.initial_velocity_min = 26.0 * sqrt(1.0 + slant * slant)
 		_rain.initial_velocity_max = _rain.initial_velocity_min * 1.09
-		_rain.color = Color(0.86, 0.93, 1.0, 0.34 + 0.40 * _downpour)
+		_rain.color = Color(0.86, 0.93, 1.0, 0.45 + 0.40 * _downpour)
 	_run(_splashes, _downpour > 0.2 and speed < 150.0, dt)
 	if _splashes.emitting:
 		_splashes.global_transform = Transform3D(body.basis, body.origin + ahead * 0.10 - body.basis.z * 3.0 + body.basis.y * 0.05)
