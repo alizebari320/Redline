@@ -875,7 +875,7 @@ func shot_people() -> void:
 		person.i = 1 if person.forth else 0
 		person.pause = 0.0
 		person.pos = Vector3(15.7, 0.16, 164.0 - i * 2.6)
-		person.drift = -0.8 + i * 0.3
+		person.drift = -0.7 + i * 0.23
 	await frames(8)
 	await snap("people-close")
 	eye.free()

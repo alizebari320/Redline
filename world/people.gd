@@ -13,6 +13,8 @@ const FAR := 175.0
 const GONE := 200.0
 const WALKING := 1.45
 const RUNNING := 6.2
+const DRIFT := 0.7 # how far to one side of the pavement people walk
+const KERB_GAP := 0.2 # nobody on a pavement stands closer to the road than this
 const MARGIN := 1.75 # sideways from the middle of a car, always kept
 
 class Walker:
@@ -163,7 +165,7 @@ func _enter(person: Walker, here: Vector2, fresh: bool) -> bool:
 		person.forth = _random.randf() < 0.5
 		person.i = i if person.forth else i - 1
 		person.pos = at
-		person.drift = _random.randf_range(-0.9, 1.0)
+		person.drift = _random.randf_range(-DRIFT, DRIFT)
 		person.pace = WALKING * _random.randf_range(0.8, 1.25)
 		person.aside = Vector2.ZERO
 		person.fright = 0.0
@@ -275,6 +277,8 @@ func _dodge(person: Walker, at: Vector2, dt: float) -> float:
 			var wall := _outward(person)
 			if absf(wall.dot(out)) > 0.3:
 				out *= signf(wall.dot(out))
+			elif wall.dot(out) < 0.0:
+				out = (out - wall * wall.dot(out)).normalized()
 		if pace > 2.5:
 			if person.fright <= 0.0:
 				dodged += 1
@@ -300,6 +304,12 @@ func _dodge(person: Walker, at: Vector2, dt: float) -> float:
 		if clear:
 			person.aside = back
 			moved = maxf(moved, 1.6)
+	if person.aside != Vector2.ZERO and not person.leg.crossing:
+		# A sidestep, or a turn of the path under it, must not end in the gutter.
+		var stand := own + person.aside
+		var gap: float = game.roads.clearance(stand)
+		if gap < KERB_GAP and absf(game.roads.altitude(stand) - person.pos.y) < 3.0:
+			person.aside += game.roads.closest(stand).direction_to(stand) * (KERB_GAP - gap)
 	return moved
 
 
