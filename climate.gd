@@ -116,7 +116,7 @@ func setup(road_network, downtown) -> void:
 	env.environment = atmosphere
 	add_child(env)
 	dome_material.shader = preload("res://rendering/dome.gdshader")
-	dome_material.render_priority = -100
+	dome_material.render_priority = 100 # last of the opaque, so only visible sky is shaded
 	var dome := MeshInstance3D.new()
 	dome.name = "Dome"
 	var ball := SphereMesh.new()
@@ -386,7 +386,7 @@ func _refresh(rebuild_sky: bool) -> void:
 	globals.global_shader_parameter_set("world_wind", wind)
 	# Street lights come on together at dusk, windows one by one in the city shader.
 	lamps = smoothstep(0.05, 0.13, maxf(night, over * 0.10))
-	globals.global_shader_parameter_set("lamp_power", 5.2 * lamps)
+	globals.global_shader_parameter_set("lamp_power", 4.4 * lamps)
 	dome_material.set_shader_parameter("cover", _now[COVER])
 	dome_material.set_shader_parameter("density", 0.35 + 0.65 * over)
 	var ground := horizon.lerp(Color(0.10, 0.10, 0.11) * maxf(0.06, energy * 0.8), 0.72) * 0.6
@@ -416,14 +416,18 @@ func _refresh(rebuild_sky: bool) -> void:
 		atmosphere.volumetric_fog_length = 180.0
 		atmosphere.volumetric_fog_ambient_inject = 0.7
 	key.light_color = light.linear_to_srgb()
-	key.light_energy = energy
+	# Compatibility adds a light with shadows as a second pass on encoded colours, where
+	# a sum comes out brighter and paler than in linear light. These factors undo that.
+	var doubled: bool = key.shadow_enabled and RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	key.light_energy = energy * (0.45 if doubled else 1.0)
+	if doubled: atmosphere.ambient_light_energy *= 0.88
 	key.light_specular = 1.0 - over
 	key.visible = energy > 0.012
 	key.shadow_opacity = 1.0 - 0.7 * over
 	var from := moon if moonlit else sun
 	key.look_at_from_position(Vector3(from.x, maxf(from.y, 0.27), from.z) * 110.0, Vector3.ZERO)
 	fill.light_color = air.lerp(Color(1, 1, 1) * air.get_luminance(), 0.3).linear_to_srgb()
-	fill.light_energy = lerpf(0.42, 0.07, night)
+	fill.light_energy = lerpf(0.42, 0.07, night) * (0.88 if doubled else 1.0)
 	fill.look_at_from_position(Vector3(-from.x, 0.75, 0.9) * 90.0, Vector3.ZERO)
 	_publish_wet()
 	roads.set_night(night)
