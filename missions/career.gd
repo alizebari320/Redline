@@ -351,6 +351,8 @@ func _settle() -> void:
 	_review()
 	# Damage stays on the car (vehicles/condition.gd) and is paid for once, at a garage.
 	var condition = game.module("condition")
+	if condition:
+		condition.remember() # before the page below asks what a repair costs
 	if condition and profile.settings.damage == 2 and condition.current_price() > 0:
 		summary.notes.append("Car damaged   /   repairs %s" % profile.money(condition.current_price()))
 	# Level, chapter, achievement and challenge money, itemised in the notes.

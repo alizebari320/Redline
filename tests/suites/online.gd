@@ -40,7 +40,7 @@ func run(harness) -> void:
 	game = await t.launch()
 	if game == null: return
 	online = game.module("online")
-	var children: int = game.get_tree().get_node_count()
+	var children: int = _nodes()
 	await _pages()
 	await _roam()
 	await _race()
@@ -185,4 +185,10 @@ func _leaving(children: int) -> void:
 	t._check(game.mode == "free" and game.game_state == "drive" and game.activity == null and not online._preview.active, "free drive works afterwards")
 	game.back_to_menu()
 	await until(Callable(), 3)
-	t._check(game.get_tree().get_node_count() < children + 60, "no nodes are left behind (%d, %d before)" % [game.get_tree().get_node_count(), children])
+	t._check(_nodes() < children + 60, "no nodes are left behind (%d, %d before)" % [_nodes(), children])
+
+
+## Every node except the streamed map, which loads at its own pace.
+func _nodes() -> int:
+	var streamer = game.module("streamer")
+	return game.get_tree().get_node_count() - (streamer.find_children("*", "", true, false).size() if streamer else 0)
