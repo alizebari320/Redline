@@ -144,6 +144,8 @@ func segment(i: int) -> void:
 		_edge(i, link, side, t0, t1, deck)
 	if deck == Network.BRIDGE:
 		_deck(i, link, t0, t1)
+	elif deck == Network.FRAME:
+		_under(i, link, t0, t1)
 	elif deck == Network.TUNNEL:
 		_tube(i, link)
 	if deck != Network.TUNNEL and link.kind == Plan.HIGHWAY or link.kind == Plan.RAMP:
@@ -206,7 +208,7 @@ func _side(i: int, link: Network.Link, side: float, u: float, v: float, deck: in
 	var h := link.half * side
 	if deck == Network.TUNNEL:
 		return
-	if deck == Network.BRIDGE:
+	if deck == Network.BRIDGE or deck == Network.FRAME:
 		_wall(i, u, v, side, link.half + 0.02, 0.34, 0.0, 0.92, CONCRETE)
 		_strip(lamps, i, u, v, side * (link.half + 0.08), side * (link.half + 0.26), 0.935, Color("9fd8e8"))
 		return
@@ -607,6 +609,83 @@ func lot(link: Network.Link) -> void:
 		posts.append([mid + f * straight * 0.8 * ex - s * (w - 0.4) - U * 0.1, atan2(s.x, s.z)])
 
 
+## The thin underside of a ramp in a building.
+func _under(i: int, link: Network.Link, t0: float, t1: float) -> void:
+	var w := link.half + 0.36
+	stone.quad(_p(i, t0, -w, -0.4), _p(i, t1, -w, -0.4), _p(i, t1, w, -0.4), _p(i, t0, w, -0.4), Color("8f9499"))
+	for side: float in [-1.0, 1.0]:
+		stone.quad(_p(i, t0, side * w, 0.0), _p(i, t1, side * w, 0.0), _p(i, t1, side * w, -0.4), _p(i, t0, side * w, -0.4), CONCRETE)
+
+
+## One floor of a multi-storey car park: slab, parapets, bays, columns and lights.
+func storey(link: Network.Link) -> void:
+	var a := net.points[link.first]
+	var b := net.points[link.first + link.count - 1]
+	var h := net.heights[link.first]
+	var f2 := a.direction_to(b)
+	var f := Vector3(f2.x, 0, f2.y)
+	var s := Vector3(-f.z, 0, f.x)
+	var straight := a.distance_to(b) * 0.5
+	var w := link.half
+	var long := straight + w
+	var mid := Vector3((a.x + b.x) * 0.5, h, (a.y + b.y) * 0.5)
+	var rise: float = Plan.GARAGES[0].rise
+	var code: Color = [GOLD, Color("48c7b8"), Color("e8674a"), Color("5b9be0")][link.garage % 4]
+	for k in 8:
+		var u := lerpf(-long, long, k / 8.0)
+		var v := lerpf(-long, long, (k + 1) / 8.0)
+		asphalt.top(mid + f * u - s * w - U * 0.03, mid + f * u + s * w - U * 0.03, mid + f * v + s * w - U * 0.03, mid + f * v - s * w - U * 0.03, TAR if k % 2 == 0 else Color("545b6c"))
+		if link.garage > 0:
+			stone.quad(mid + f * u - s * w - U * 0.45, mid + f * v - s * w - U * 0.45, mid + f * v + s * w - U * 0.45, mid + f * u + s * w - U * 0.45, Color("8f9499"))
+	for side: float in [-1.0, 1.0]:
+		# Long parapets, with the colour of the floor on their inside.
+		var near := mid + s * side * (w + 0.02)
+		stone.box(near + s * side * 0.17 + U * 0.27, Vector3(absf(s.x) * 0.34 + absf(f.x) * long * 2.0, 1.44, absf(s.z) * 0.34 + absf(f.z) * long * 2.0), CONCRETE)
+		paint.quad(near - f * straight - s * side * 0.03 + U * 0.62, near + f * straight - s * side * 0.03 + U * 0.62, near + f * straight - s * side * 0.03 + U * 0.86, near - f * straight - s * side * 0.03 + U * 0.86, code)
+		for k in 7:
+			var foot := mid + f * (k - 3) * (straight / 3.0 + 4.0) + s * side * (w + 0.7)
+			if link.roofed:
+				stone.beam(foot + U * rise * 0.5, foot + U * rise * 0.5 + f * 0.01, 0.8, rise + 0.2, CONCRETE)
+				if side > 0.0:
+					# The outer row carries the ramps.
+					var outer := foot + s * (Network.RAMP_HALF * 2.0 + 2.9)
+					stone.beam(outer + U * rise * 0.5, outer + U * rise * 0.5 + f * 0.01, 0.7, rise + 0.2, CONCRETE)
+		# Bays along both sides, leaving a wide aisle.
+		var bays := int(straight * 2.0 / 2.8)
+		for k in bays + 1:
+			_bar(mid + f * (k - bays * 0.5) * 2.8 + s * side * (w - 2.9) + U * 0.03, f, s, 0.12, 5.2, WHITE)
+	for ex: float in [-1.0, 1.0]:
+		var hub := mid + f * straight * ex
+		# The street comes in below, ramps above; the last floor has no way up.
+		var open := 5.2 if ex > 0.0 and link.garage < Plan.GARAGES[0].levels - 1 or ex < 0.0 and link.garage > 0 else (7.4 if ex < 0.0 else 0.0)
+		var limit := acos(open / w)
+		for ez: float in [-1.0, 1.0]:
+			var corner := mid + f * long * ex + s * w * ez
+			var last := hub + s * w * ez
+			for k in 6:
+				var angle := limit * (k + 1) / 6.0
+				var next := hub + s * (w * cos(angle) * ez) + f * (w * sin(angle) * ex)
+				_up(stone, corner + U, last + U, next + U, CONCRETE.lightened(0.06))
+				stone.quad(last - U * 0.1, next - U * 0.1, next + U, last + U, CONCRETE)
+				last = next
+			var end := hub + f * w * ex + s * open * ez
+			_up(stone, corner + U, last + U, end + U, CONCRETE.lightened(0.06))
+			stone.quad(last - U * 0.1, end - U * 0.1, end + U, last + U, CONCRETE)
+			stone.quad(corner - U * 0.45, end - U * 0.45, end + U, corner + U, CONCRETE.darkened(0.06))
+	# Arrows to the way up, and light from the floor above.
+	for k in 3:
+		var tip := mid + f * (k - 1) * straight * 0.6 + s * 3.0 + U * 0.03
+		paint.triangle(tip + f * 1.6, tip - f * 0.6 + s * 0.8, tip - f * 0.6 - s * 0.8, code)
+		_bar(tip - f * 1.8, f, s, 2.4, 0.3, code)
+	if link.roofed:
+		for k in 5:
+			for side: float in [-1.0, 1.0]:
+				lamps.box(mid + f * (k - 2) * straight * 0.5 + s * side * 6.5 + U * (rise - 0.55), Vector3(absf(f.x) * 3.0 + 0.3, 0.1, absf(f.z) * 3.0 + 0.3), Color("ffe9c4"))
+	else:
+		for ex: float in [-0.7, 0.7]:
+			posts.append([mid + f * straight * ex + s * (w - 0.1) - U * 0.1, atan2(-s.x, -s.z)])
+
+
 ## One plain ribbon per segment, for chunks in the distance.
 func far(i: int) -> void:
 	var link := net.links[net.owner[i]]
@@ -618,10 +697,10 @@ func far(i: int) -> void:
 	if link.kind in [Plan.STREET, Plan.AVENUE]:
 		for side: float in [-1.0, 1.0]:
 			_strip(stone, i, 0, 1, side * w, side * (w + WALK), 0.16, STONE)
-	if net.decks[i] == Network.BRIDGE:
+	if net.decks[i] in [Network.BRIDGE, Network.FRAME]:
 		for side: float in [-1.0, 1.0]:
 			stone.quad(_p(i, 0, side * w, 1.0), _p(i, 1, side * w, 1.0), _p(i, 1, side * w, -1.7), _p(i, 0, side * w, -1.7), CONCRETE)
-		if i % 2 == 0:
+		if i % 2 == 0 and net.decks[i] == Network.BRIDGE:
 			var p := _p(i, 0, 0)
 			var ground := terrain.height(Vector2(p.x, p.z))
 			if p.y - ground > 5.0 and net.clearance(Vector2(p.x, p.z), link.id) > 3.0:

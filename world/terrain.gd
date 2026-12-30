@@ -216,6 +216,8 @@ func height(p: Vector2, low := false) -> float:
 			continue
 		var h := net.height_at(i, p)
 		var deck := net.decks[i]
+		if deck == Network.FRAME:
+			continue # stands on the ground of its building
 		if deck == Network.GROUND:
 			gap = minf(gap, e)
 			if e < 1.0:

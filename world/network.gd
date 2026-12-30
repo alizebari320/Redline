@@ -5,9 +5,10 @@ extends RefCounted
 
 const Plan = preload("res://world/plan.gd")
 const GRID := 32.0
+const RAMP_HALF := 5.0
 const REACH := 72.0 # the grid lists every segment this close to a cell
 
-enum { GROUND, BRIDGE, TUNNEL }
+enum { GROUND, BRIDGE, TUNNEL, FRAME } # FRAME: a floor or ramp inside a building
 ## Joint kinds: how the arms at a node meet.
 enum { PLAIN, CROSSING, MERGE, GATE, CIRCLE }
 
@@ -28,6 +29,8 @@ class Link:
 	var box: Rect2
 	var lanes: int # each way
 	var priority: int
+	var garage := -1 # storey of a multi-storey car park
+	var roofed := false # another storey above
 	var side_path := -1 # carriageway number for the ring
 
 class Joint:
@@ -66,6 +69,8 @@ func build() -> void:
 	for road: Array in Plan.ROADS:
 		_road(road[0], road[1], road[2], road[3])
 	_highway()
+	for data: Dictionary in Plan.GARAGES:
+		_garage(data)
 	for key: String in _arms:
 		_circle(key)
 	for link in links:
@@ -349,6 +354,39 @@ func _store(kind: int, label: String, line: PackedVector2Array, level: PackedFlo
 	link.length = station
 	links.append(link)
 	return link
+
+
+## Floors one above the other, and a ramp from the far end of each back to the near
+## end of the next. Ramps leave and arrive level, inside the ends of the floors.
+func _garage(data: Dictionary) -> void:
+	var near: Vector3 = data.at
+	var way: Vector2 = data.way
+	var right := Vector2(-way.y, way.x)
+	var far := Vector2(near.x, near.z) + way * float(data.long)
+	var turn: float = data.half + 11.0 # from the end of a floor to the bend of its ramp
+	var out: float = data.half + RAMP_HALF + 2.0 # from the floor's middle to the ramp's
+	var here := _add_joint(Vector2(near.x, near.z), near.y, PLAIN)
+	_link(Plan.STREET, data.name, [Plan.NODES[data.from], near], _joint(data.from), here, {})
+	for level: int in data.levels:
+		var h := near.y + level * float(data.rise)
+		var there := _add_joint(far, h, PLAIN)
+		var parts := [_link(Plan.LOT, data.name, [Vector3(near.x, h, near.z), Vector3(far.x, h, far.y)], here, there, {"half": data.half})]
+		if level < data.levels - 1:
+			var up: float = h + float(data.rise)
+			here = _add_joint(Vector2(near.x, near.z), up, PLAIN)
+			var a := far + way * turn
+			var b := a + right * out
+			var d := Vector2(near.x, near.z) - way * turn
+			var c := d + right * out
+			parts.append(_link(Plan.SERVICE, data.name, [Vector3(far.x, h, far.y), Vector3(a.x, h, a.y), Vector3(b.x, h, b.y),
+				Vector3(c.x, up, c.y), Vector3(d.x, up, d.y), Vector3(near.x, up, near.z)], there, here, {"half": RAMP_HALF, "r": 11.5}))
+		for link: Link in parts:
+			link.garage = level
+			link.roofed = level < data.levels - 1 and (link.kind == Plan.LOT or level < data.levels - 2)
+			link.limit = 20.0
+			if level > 0 or link.kind != Plan.LOT:
+				for i in range(link.first, link.first + link.count):
+					decks[i] = FRAME
 
 
 # --- The ring highway -----------------------------------------------------

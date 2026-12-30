@@ -38,7 +38,7 @@ const NODES := {
 	"p1": Vector3(1120, 0, 320), "p2": Vector3(1400, 0, 320), "p3": Vector3(1700, 1, 320),
 	"o1": Vector3(1250, 2, 620), "o2": Vector3(1290, 3, 1000),
 	# South: Market Quarter and the harbour
-	"mk": Vector3(0, 0, 760), "mk2": Vector3(320, 0, 760),
+	"pk": Vector3(-160, 0, 760), "mk": Vector3(0, 0, 760), "mk2": Vector3(320, 0, 760),
 	"sn": Vector3(0, 1, 1030), "ss": Vector3(0, 1, 1270), "ax": Vector3(0, 1, 1420),
 	"h1": Vector3(-320, 0, 760), "h2": Vector3(-320, 1, 1420), "h5": Vector3(-660, 0, 760),
 	"h6": Vector3(-660, 0, 1000), "h7": Vector3(-660, 1, 1420), "h8": Vector3(-320, 0, 1000),
@@ -86,7 +86,7 @@ const ROADS := [
 	[AVENUE, "South Avenue", ["city_s", "mk", "sn", "ss", "ax", "av1"], {}],
 	[AVENUE, "Harbour Way", ["city_sw", "h1"], {}],
 	[STREET, "Harbour Way", ["h1", "h8", Vector3(-320, 0, 1150), "h2"], {}],
-	[AVENUE, "Market Street", ["h1", "mk", "mk2"], {}],
+	[AVENUE, "Market Street", ["h1", "pk", "mk", "mk2"], {}],
 	[AVENUE, "Commerce Street", ["city_ss", "mk2"], {}],
 	[STREET, "Market Street", ["mk2", Vector3(560, 0, 760), Vector3(640, 0, 640), "m1"], {"r": 80.0}],
 	[STREET, "Commerce Street", ["mk2", Vector3(320, 0, 1000), Vector3(330, 0, 1250), Vector3(430, 2, 1430), "a1"], {"r": 90.0}],
@@ -143,6 +143,13 @@ const ROADS := [
 		Vector3(4080, 22, 520), Vector3(3900, 20, 770), Vector3(3620, 18, 700), Vector3(3440, 16, 600), "c3"], {"r": 85.0}],
 	[COUNTRY, "Cape Road", ["nws", Vector3(-580, 12, -1200), "cape"], {}],
 	[LOT, "Cape Lookout", ["cape", Vector3(-760, 16, -1175), Vector3(-790, 16, -1170)], {"half": 22.0}],
+]
+
+## Multi-storey car parks: identical floors joined by ramps that climb beside them, so
+## every road here lies a full "rise" above the one below. "at" is the near end of the
+## ground floor, "way" the direction from there to its far end.
+const GARAGES := [
+	{"name": "Market Garage", "from": "pk", "at": Vector3(-160, 0, 700), "way": Vector2(0, -1), "long": 64.0, "half": 17.0, "levels": 4, "rise": 6.0},
 ]
 
 ## The dual carriageway. Traffic on the right of this direction follows it.

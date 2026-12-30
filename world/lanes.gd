@@ -15,7 +15,7 @@ static func extend(web: Lanes, roads) -> void:
 	var arriving := {} # joint -> lanes
 	var leaving := {}
 	for link in net.links:
-		if link.kind in [Plan.LOT, Plan.CIRCUIT]:
+		if link.kind in [Plan.LOT, Plan.CIRCUIT] or link.garage >= 0:
 			continue
 		var offsets := _offsets(link)
 		for back in ([false] if link.one_way else [false, true]):
