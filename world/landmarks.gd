@@ -1,0 +1,107 @@
+extends RefCounted
+## One-off places: where they stand, and how they are built.
+## [kind, position, half size, heading in degrees (0 faces +Z), optional height]
+
+const Kit = preload("res://world/kit.gd")
+const U := Vector3.UP
+
+const PLACES := [
+	# Linden Park and Eastgate
+	["mall", Vector2(1010, 208), Vector2(52, 26), 180.0],
+	["school", Vector2(1552, 80), Vector2(58, 27), 0.0],
+	["sports_field", Vector2(1262, 80), Vector2(62, 27), 0.0],
+	["pond_park", Vector2(1262, -80), Vector2(62, 26), 0.0],
+	["water_tower", Vector2(1552, -82), Vector2(16, 16), 0.0],
+	["church", Vector2(1552, -240), Vector2(24, 24), 0.0],
+	["pond_park", Vector2(1262, -240), Vector2(54, 24), 0.0],
+	["sports_field", Vector2(1262, 240), Vector2(60, 26), 0.0],
+	["pond_park", Vector2(1552, 240), Vector2(56, 24), 0.0],
+	["dealer", Vector2(1160, -33), Vector2(22, 15), 0.0],
+	["dealer", Vector2(715, -352), Vector2(22, 14), 0.0],
+	["dealer", Vector2(-274, 2250), Vector2(22, 15), -90.0],
+	["arena", Vector2(592, -160), Vector2(62, 62), 90.0],
+	["monument", Vector2(592, 160), Vector2(58, 58), 0.0],
+	# Market Quarter
+	["monument", Vector2(160, 620), Vector2(58, 58), 0.0],
+	["pond_park", Vector2(160, 905), Vector2(62, 27), 0.0],
+	["pond_park", Vector2(-229, 620), Vector2(38, 27), 0.0],
+	["parking_sign", Vector2(-147.5, 739.5), Vector2(1.6, 1.0), 0.0],
+	["sports_field", Vector2(560, 920), Vector2(62, 27), 0.0],
+	["pond_park", Vector2(-160, 905), Vector2(62, 27), 0.0],
+	["crane_site", Vector2(438, 704), Vector2(26, 20), 0.0],
+	# The station and the end of the railway in the woods, see skyline.gd.
+	["railhead", Vector2(-1075, -1185), Vector2(10, 62), 0.0],
+	# Harbour Works: the quays, the terminal and two ships.
+	["crane", Vector2(-1221, 1010), Vector2(9, 13), 90.0],
+	["crane", Vector2(-1221, 1090), Vector2(9, 13), 90.0],
+	["crane", Vector2(-1221, 1240), Vector2(9, 13), 90.0],
+	["crane", Vector2(-1221, 1330), Vector2(9, 13), 90.0],
+	["ship", Vector2(-1275, 1050), Vector2(13, 92), 180.0, -1.6],
+	["ship", Vector2(-1275, 1290), Vector2(12, 84), 0.0, -1.6],
+	["crane", Vector2(-760, 622), Vector2(9, 13), 0.0],
+	["crane", Vector2(-660, 622), Vector2(9, 13), 0.0],
+	["ship", Vector2(-730, 562), Vector2(11, 74), 90.0, -1.6],
+	["yard", Vector2(-1095, 1290), Vector2(52, 62), 0.0],
+	["yard", Vector2(-880, 1290), Vector2(56, 60), 0.0],
+	["yard", Vector2(-860, 930), Vector2(62, 62), 0.0],
+	["yard", Vector2(-490, 880), Vector2(70, 38), 0.0],
+	# Coral Sands
+	["pier", Vector2(-1120, 2300), Vector2(11, 92), 90.0, 2.2],
+	["beach", Vector2(-1040, 2060), Vector2(38, 24), 90.0],
+	["beach", Vector2(-1040, 2150), Vector2(38, 24), 90.0],
+	["beach", Vector2(-1040, 2390), Vector2(38, 24), 90.0],
+	["beach", Vector2(-1040, 2480), Vector2(38, 24), 90.0],
+	["beach", Vector2(-700, 2664), Vector2(40, 24), 180.0],
+	["beach", Vector2(-600, 2664), Vector2(40, 24), 180.0],
+	["beach", Vector2(-440, 2664), Vector2(40, 24), 180.0],
+	["lighthouse", Vector2(-1034, 2656), Vector2(8, 8), 0.0],
+	["marina", Vector2(-880, 2770), Vector2(56, 40), 0.0, -1.6],
+	# Azure Airfield
+	["terminal", Vector2(1110, 1768), Vector2(150, 24), 180.0],
+	["gates", Vector2(1024, 1836), Vector2(86, 40), 0.0, 3.0],
+	["gates", Vector2(1196, 1836), Vector2(86, 40), 0.0, 3.0],
+	["control_tower", Vector2(890, 1790), Vector2(12, 12), 180.0],
+	["apron", Vector2(1410, 1836), Vector2(128, 40), 0.0, 3.0],
+	["apron", Vector2(1666, 1836), Vector2(128, 40), 0.0, 3.0],
+	["taxiway", Vector2(1024, 2006), Vector2(11, 130), 0.0, 3.0],
+	["taxiway", Vector2(1666, 2006), Vector2(11, 130), 0.0, 3.0],
+	["hangar", Vector2(1420, 1764), Vector2(28, 26), 0.0],
+	["hangar", Vector2(1500, 1764), Vector2(28, 26), 0.0],
+	["hangar", Vector2(1580, 1764), Vector2(28, 26), 0.0],
+	["hangar", Vector2(1680, 1764), Vector2(28, 26), 0.0],
+	["radar", Vector2(2260, 1800), Vector2(7, 7), 0.0],
+	["runway_end", Vector2(700, 2160), Vector2(100, 24), 0.0, 3.0],
+	["runway", Vector2(900, 2160), Vector2(100, 24), 0.0, 3.0],
+	["runway", Vector2(1100, 2160), Vector2(100, 24), 0.0, 3.0],
+	["runway", Vector2(1300, 2160), Vector2(100, 24), 0.0, 3.0],
+	["runway", Vector2(1500, 2160), Vector2(100, 24), 0.0, 3.0],
+	["runway", Vector2(1700, 2160), Vector2(100, 24), 0.0, 3.0],
+	["runway", Vector2(1900, 2160), Vector2(100, 24), 0.0, 3.0],
+	["runway_end", Vector2(2100, 2160), Vector2(100, 24), 180.0, 3.0],
+	# Vale Circuit
+	["pit_building", Vector2(1530, 1100), Vector2(68, 11), 90.0],
+	["grandstand", Vector2(1588, 1110), Vector2(66, 10), -90.0],
+	["grandstand", Vector2(1588, 900), Vector2(50, 10), -90.0],
+	["start_gantry", Vector2(1560, 1030), Vector2(9.6, 1), 0.0],
+	# Greenfield Vale
+	["windmill", Vector2(2400, 430), Vector2(8, 8), 200.0],
+	["turbine", Vector2(2860, -690), Vector2(4, 4), 40.0],
+	["turbine", Vector2(3000, -590), Vector2(4, 4), 40.0],
+	["turbine", Vector2(3150, -470), Vector2(4, 4), 40.0],
+	["turbine", Vector2(2680, -720), Vector2(4, 4), 40.0],
+	["turbine", Vector2(2930, -420), Vector2(4, 4), 40.0],
+	["turbine", Vector2(2760, -500), Vector2(4, 4), 40.0],
+	# Redrock Canyon: two natural arches over the road
+	["rock_arch", Vector2(3482.6, -32.6), Vector2(20, 5), -45.0, 20.0],
+	["rock_arch", Vector2(3997.3, 309.4), Vector2(20, 6), -159.0, 23.3],
+	# Mount Corvus and Northwood
+	["observatory", Vector2(1914, -1930), Vector2(15, 13), -90.0],
+	["mast", Vector2(1930, -2090), Vector2(4, 4), 0.0],
+	["lodge", Vector2(1090, -1010), Vector2(17, 14), 0.0],
+	["lookout", Vector2(-828, -1160), Vector2(7, 7), 0.0],
+	["lookout", Vector2(430, -2090), Vector2(7, 7), 0.0],
+	# Bay Bridge
+	["pylon", Vector2(-1000, 100), Vector2(22, 3), 0.0, -1.6],
+	["pylon", Vector2(-1000, -250), Vector2(22, 3), 0.0, -1.6],
+	["pylon", Vector2(-1000, -600), Vector2(22, 3), 0.0, -1.6],
+]

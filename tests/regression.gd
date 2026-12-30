@@ -19,7 +19,7 @@ func _initialize() -> void:
 func _run() -> void:
 	# Refuse accidental direct invocation against a real profile.
 	var sandbox = ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir()
-	if not sandbox.get_file().begins_with("redline-check.") or OS.get_user_data_dir().get_base_dir() != sandbox.path_join("data"):
+	if not sandbox.get_file().begins_with("redline-check.") or not OS.get_user_data_dir().begins_with(sandbox.path_join("suite-")):
 		printerr("Use tests/run.sh to isolate the game and its save data.")
 		quit(2)
 		return
@@ -27,8 +27,8 @@ func _run() -> void:
 	if selected.is_empty():
 		selected = SUITES
 	for name in selected:
-		if name not in SUITES:
-			printerr("Unknown suite '%s'. Choices: %s" % [name, ", ".join(SUITES)])
+		if name not in SUITES and not ResourceLoader.exists("res://tests/suites/%s.gd" % name):
+			printerr("Unknown suite '%s'. Built in: %s" % [name, ", ".join(SUITES)])
 			quit(2)
 			return
 	for name in selected:
@@ -53,6 +53,11 @@ func _run() -> void:
 			"events": _test_events()
 			"hud": await _test_hud()
 			"main": await _test_main()
+			_:
+				# Suites in tests/suites/ extend RefCounted and define run(t), where t is this harness.
+				var extra = load("res://tests/suites/%s.gd" % suite)
+				if extra and extra.can_instantiate(): await extra.new().run(self)
+				else: _check(false, "suite does not compile")
 		if checks == before:
 			_check(false, "suite exited without checking anything")
 	if is_instance_valid(roads):
@@ -63,6 +68,29 @@ func _run() -> void:
 	else:
 		printerr("FAIL: %d of %d checks failed" % [failures.size(), checks])
 	quit(0 if failures.is_empty() else 1)
+
+
+## Start the whole game for a suite. Returns null after recording a failure.
+func launch():
+	var game = load("res://main.tscn").instantiate()
+	root.add_child(game)
+	for i in 600:
+		if game.world_ready: break
+		await process_frame
+	_check(game.world_ready, "the game loads")
+	if game.world_ready: return game
+	game.free()
+	return null
+
+
+func close(game) -> void:
+	game.back_to_menu()
+	game.effects.set_volume(0.0)
+	game.free()
+	# The mixer retires stopped playbacks on real time, not on fixed frames.
+	for i in 5:
+		OS.delay_msec(40)
+		await process_frame
 
 
 func _check(ok: bool, description: String) -> void:
@@ -256,6 +284,19 @@ func _test_drive() -> void:
 	_drive(player, 120, 0.0, 1.0)
 	_check(player.gear == -1 and player.pos.x > 220, "reverse facing west")
 	_check(Vector2(player.position.x, player.position.z).distance_to(player.pos) < 0.01 and absf(angle_difference(player.rotation.y, player.yaw)) < 0.01, "simulation and visible pose match")
+	# Hit a barrier with the nose and then the tail. Steering must still free us.
+	for direction in [1.0, -1.0]:
+		player.teleport(Vector2(0, 80), -PI / 2)
+		_drive(player, 180, maxf(direction, 0), maxf(-direction, 0))
+		_check(absf(player.pos.x) + 2.3 < 14.0, "both bumpers stay clear of the barrier")
+		_drive(player, 180, 1.0, 0.0, direction)
+		_check(player.pos.distance_to(Vector2(direction * 11.65, 80)) > 5.0, "steer away from a wall")
+	var previous = 0.0
+	for response in [0.7, 0.85, 1.0, 1.15, 1.3]:
+		player.teleport(SPAWN, 0.0)
+		player.step(DT, {"steer":1.0, "response":response})
+		_check(absf(player.steer_angle) > previous, "distinct keyboard response at %s" % response)
+		previous = absf(player.steer_angle)
 	player.free()
 
 
@@ -290,6 +331,21 @@ func _test_traffic() -> void:
 	_check(traffic.heat == 0 and traffic.cop_positions.is_empty() and not traffic.escaped and not traffic.busted, "pursuit cleanup")
 	traffic.set_density(0.0)
 	_check(traffic.traffic_positions.is_empty(), "traffic disabled")
+	# Head-on at 180 km/h. The patrol must remain in front during hit cooldown.
+	player.teleport(SPAWN, 0.0)
+	player.velocity = Vector2.UP * 50.0
+	traffic.start_pursuit()
+	var unit = traffic._police[0]
+	unit.pos = SPAWN + Vector2.UP * 7.0
+	unit.heading = Vector2.DOWN
+	unit.speed = 32.0
+	var closest = INF
+	for i in 24:
+		_drive(player, 1, 1.0, 0.0)
+		traffic.step(DT, 0.0)
+		closest = minf(closest, player.pos.y - unit.pos.y)
+	_check(closest > 4.3 and player.damage > 0, "solid patrol collision throughout cooldown")
+	_check(player.position.is_equal_approx(Vector3(player.pos.x, 0, player.pos.y)), "collision updates the visual car immediately")
 	traffic.free()
 	player.free()
 
@@ -340,8 +396,66 @@ func _test_events() -> void:
 		_check(events.finished and events.won and events.reward > 0 and not events.result_text.is_empty(), mode + " win and payout")
 		events.cancel()
 		_check(events.rivals.is_empty() and events.route.is_empty(), mode + " cleanup")
+	events.start("drag")
+	var gate = events.target
+	player.teleport(gate + Vector2.RIGHT, PI / 2)
+	events.step(DT, 0.0)
+	_check(events.target == gate, "stopping one metre short cannot score")
+	events._last_pos = gate + Vector2.LEFT
+	player.teleport(gate + Vector2.RIGHT, -PI / 2)
+	events.step(DT, 0.0)
+	_check(events.target == gate, "wrong-way crossing cannot score")
+	player.teleport(gate + Vector2.LEFT * 6.0, -PI / 2)
+	_check(events.recover(), "race recovery finds an open lane")
+	events.step(DT, 0.0)
+	_check(events.target == gate and player.pos.x >= gate.x + 11.9 and is_equal_approx(player.yaw, PI / 2), "reset leaves room for the next gate")
+	player.teleport(gate + Vector2.LEFT, PI / 2)
+	events.step(DT, 0.0)
+	_check(events._next == 1, "correct crossing after reset advances once")
+	events.start("drag")
+	var rival = events._opponents[0]
+	rival.speed = 45.0
+	rival.reaction = 0.0
+	player.teleport(events.rivals[0] + Vector2.LEFT * 5.0, PI / 2)
+	var smallest_gap = INF
+	for frame in 40:
+		player.step(DT, {})
+		events.step(DT, 0.0)
+		smallest_gap = minf(smallest_gap, events.rivals[0].x - player.pos.x)
+	_check(smallest_gap > 4.4 and player.speed < 20, "rear-ending rival yields instead of passing through or pushing indefinitely")
+	events.start("drift")
+	events.clock = events.DRIFT_SECONDS - DT * 0.5
+	events._score = events.DRIFT_GOAL - 1.0
+	player.speed = 100.0
+	player.drift = 0.8
+	events.step(DT, 0.0)
+	_check(events.won and events.clock == events.DRIFT_SECONDS, "slide inside final partial frame counts")
+	for mode in ["race", "time"]:
+		_lap(events, player, mode)
 	events.free()
 	player.free()
+
+
+# Exercise the physics and checkpoint systems together, without teleporting.
+func _lap(events, player, mode: String) -> void:
+	player.setup(roads, 0, {})
+	events.start(mode)
+	for frame in range(60 * 150):
+		if events.finished:
+			break
+		var s = events._progress
+		var speed = player.speed / 3.6
+		var aim = events._at(minf(s + clampf(speed * 0.51, 10, 22), events._length))
+		var error = Vector2.UP.rotated(-player.yaw).angle_to(aim - player.pos)
+		var ideal = 29.0 if mode == "time" else 55.0
+		if mode == "race":
+			var corner = events._near_turn(s)
+			if corner > 0:
+				ideal = minf(ideal, sqrt(196.0 + 26.0 * maxf(0, events._meters[corner] - s - 18)))
+		player.step(DT, {"gas":float(speed < ideal), "brake":float(speed > ideal + 1.0),
+			"steer":clampf(2.0 * error, -1, 1), "wet":float(mode == "time")})
+		events.step(DT, 0.0)
+	_check(events.finished and events.won and events._next == events._gates.size(), mode + " full lap under steering and throttle")
 
 
 func _test_hud() -> void:
@@ -402,7 +516,18 @@ func _test_main() -> void:
 	if game.game_state != "menu":
 		game.free()
 		return
-	_pad(game, JOY_BUTTON_DPAD_DOWN)
+	var move = InputEventJoypadMotion.new()
+	move.axis = JOY_AXIS_LEFT_Y
+	move.axis_value = 0.9
+	game._input(move)
+	var neutral = InputEventJoypadMotion.new()
+	neutral.axis = JOY_AXIS_LEFT_X
+	neutral.axis_value = 0.1
+	game._input(neutral)
+	game._input(move)
+	_check(game.interface.focus == 1, "orthogonal stick noise does not skip menu rows")
+	move.axis_value = 0
+	game._input(move)
 	_pad(game, JOY_BUTTON_A)
 	_check(game.game_state == "events" and game.using_pad, "gamepad selects Events")
 	_pad(game, JOY_BUTTON_B)
@@ -461,6 +586,8 @@ func _test_main() -> void:
 			_check(game.traffic.heat > 0, "main starts pursuit")
 		else:
 			game.command("map")
+			game.interface._activate("place2")
+			_check(game.roads.district(game.nav.target) == "Skyline Bridge", "North pass reaches the bridge")
 			game.set_destination(Vector2(320, -160))
 			_check(game.nav.route.size() > 1 and game.nav.distance > 0, "map previews route immediately")
 			await process_frame
@@ -477,6 +604,23 @@ func _test_main() -> void:
 			game.back_to_menu()
 			game.start_mode("free")
 			_check(game.nav.route.size() > 1 and game.nav.distance > 0, "continue restores GPS before first driving frame")
+			game.player.teleport(Vector2(320, -160), 0.0)
+			game._physics_process(DT)
+			var saved = load("res://profile.gd").new()
+			saved.restore()
+			_check(not saved.waypoint.is_finite(), "arrival clears saved GPS immediately")
+			game.player.teleport(Vector2(3.5, 80), 0.0)
+			game.traffic.traffic_positions = PackedVector2Array([game.player.pos])
+			game._reset_position()
+			_check(game.player.pos.distance_to(Vector2(3.5, 80)) >= 7, "reset avoids occupied lane")
+			game.player.teleport(Vector2(11.5, 80), PI / 2)
+			game.camera.orbit = 0
+			game.camera.zoom = 13.5
+			game.camera.photo()
+			_check(game.camera.position.x <= 17.51 and game.camera.position.x > 16, "photo orbit stays in front of buildings")
+			game.command("restart")
+			saved.restore()
+			_check(saved.saved_pos == SPAWN, "return to harbor persists immediately")
 			game.set_destination(Vector2.INF)
 			_check(game.nav.route.is_empty() and game.nav.distance == 0.0, "clearing GPS removes the remaining distance")
 		if mode == "drag":
@@ -489,7 +633,8 @@ func _test_main() -> void:
 			await process_frame
 			_check(game.game_state == "result" and game.events.won, "drag result screen")
 			_check(game.result.record and game.profile.best.get("drag") == game.result.time, "first winning time is a personal best")
-			_check(game.events.reward > 0 and game.profile.credits == balance + game.events.reward, "award paid exactly once")
+			_check(game.events.reward > 0 and game.profile.credits == balance + game.events.reward + game.module("career").summary.extras, "award paid exactly once")
+			_check(game.module("career").summary.notes.size() > 0 or game.module("career").summary.extras == 0, "extra income is itemised")
 		game.back_to_menu()
 		await process_frame
 		_check(game.game_state == "menu" and game.traffic.heat == 0 and game.events.mode.is_empty(), mode + " returns to menu and clears objectives")

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.redline.MidnightRush</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>REDLINE: Midnight Rush</name>
+  <summary>Arcade street racing in Port Azure</summary>
+  <url type="homepage">https://github.com/alizebari320/Redline</url>
+  <developer id="io.redline">
+    <name>REDLINE Team</name>
+  </developer>
+  <description>
+    <p>Race, drift and escape the police on the streets of a coastal city, its harbor and a mountain pass.</p>
+    <ul>
+      <li>Free roam, races, time trials, drifting, deliveries, taxi shifts and pursuits</li>
+      <li>A career, a garage with upgrades, replays and a photo studio</li>
+      <li>Online play over a local network or a direct connection, without any account</li>
+      <li>Keyboard, mouse and gamepads</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.redline.MidnightRush.desktop</launchable>
+  <icon type="stock">io.redline.MidnightRush</icon>
+  <provides>
+    <binary>redline</binary>
+  </provides>
+  <categories>
+    <category>Game</category>
+    <category>ArcadeGame</category>
+  </categories>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>gamepad</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-cartoon">mild</content_attribute>
+    <content_attribute id="social-chat">intense</content_attribute>
+  </content_rating>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

@@ -1,13 +1,16 @@
 extends Node
-## All samples are created once. AudioServer handles looping, resampling and mixing.
+## The car's own voice and short cues. Samples are created once per engine type;
+## AudioServer handles looping, resampling and mixing.
 
+const Synth = preload("res://audio/synth.gd")
 const RATE := 24000
-const PERIOD := 7680 # 0.32 s; an even number of crank turns closes a four-stroke cycle.
-const BASE_RPM := [1500.0, 3750.0, 7500.0]
+const BASE_RPM := Synth.BANDS
 const CUES := {
 	"select": 0.088, "tick": 0.054, "go": 0.26, "cash": 0.32,
 	"win": 0.66, "lose": 0.48, "crash": 0.56, "shift": 0.17, "vent": 0.26,
+	"bump": 0.30, "crackle": 0.34, "notice": 0.42, "left": 0.5, "right": 0.5,
 }
+const ENGINE_LAYERS := [0, 1, 2, 8] # three speed bands and open throttle
 
 var _loops: Array[AudioStreamPlayer] = []
 var _voices: Array[AudioStreamPlayer] = []
@@ -18,27 +21,115 @@ var _master := 0.8
 var _revs := 900.0
 var _load := 0.0
 var _cut := 0.0
+var _blip := 0.0
+var _hot := false # one lift-off per sustained pull, even with a smoothed pedal
+var _clock := 0.0
 var _spool := 0.0
 var _slip := 0.0
 var _running := false
+var _cylinders := 4
+var _pitch := 1.0
+var _redline := 8000.0
+var _shift_time := 0.13
+var _stage := 0
+var _turbo := 0 # induction stages, including factory boost
+var _supercharged := false
+var _whistle := 0.0
+var _kits := {} # "cylinders pitch": loops
+var _kit := ""
+var _task := -1
+var _made: Array = []
+## Loose ground under the tires, 0..1.
+var rough := 0.0
 
 
 func setup() -> void:
 	_rng.seed = 4181
+	_kit = "4 1.00"
+	_kits[_kit] = _engine_kit(4, 1.0)
 	for band in 3:
-		_add_loop(_engine(band))
+		_add_loop(_kits[_kit][band], "Engine")
 	for layer in ["wind", "rubber", "turbo", "rain", "siren"]:
-		_add_loop(_texture(layer))
+		_add_loop(_texture(layer), {"turbo": "Engine", "rubber": "Effects"}.get(layer, "Ambient"))
+	_add_loop(_kits[_kit][3], "Engine")
+	_add_loop(_texture("road"), "Effects")
+	_add_loop(_texture("gravel"), "Effects")
 	for kind in CUES:
 		_samples[kind] = _transient(kind, CUES[kind])
 	for i in 6:
 		var voice := AudioStreamPlayer.new()
+		voice.bus = "UI"
 		add_child(voice)
 		_voices.append(voice)
 
 
-func _add_loop(sample: AudioStreamWAV) -> void:
+static func _engine_kit(cylinders: int, pitch: float) -> Array:
+	return range(ENGINE_LAYERS.size()).map(func(band): return Synth.engine(cylinders, pitch, band))
+
+
+## A new selection owns the mixer immediately. Never play the outgoing samples
+## with the new car's revs while the worker renders a missing kit.
+func set_car(spec, upgrades: Dictionary = {}) -> void:
+	stop_drive()
+	_cylinders = spec.cylinders
+	_pitch = spec.voice_pitch
+	_redline = spec.redline
+	_shift_time = clampf(spec.shift_time + 0.025, 0.07, 0.22)
+	_stage = clampi(int(upgrades.get("engine", 0)), 0, 3)
+	_turbo = clampi(int(upgrades.get("turbo", 0)), 0, 3) if _cylinders > 0 else 0
+	var tuning: Variant = upgrades.get("tuning")
+	_supercharged = _turbo > 0 and tuning is Dictionary and tuning.get("induction") == 1
+	if _cylinders == 16: _turbo += 2 # the W16's four turbos are present even in stock trim
+	_kit = "%d %.2f" % [_cylinders, _pitch]
+	if engine_ready():
+		_fit()
+	elif _task < 0:
+		_render()
+
+
+func engine_ready() -> bool:
+	return _kits.has(_kit)
+
+
+func _render() -> void:
+	var made := _made
+	var key := _kit
+	var cylinders := _cylinders
+	var pitch := _pitch
+	_task = WorkerThreadPool.add_task(func(): made.append([key, _engine_kit(cylinders, pitch)]), true, "engine")
+
+
+func _process(_dt: float) -> void:
+	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+		_collect()
+
+
+func _collect() -> void:
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	for item: Array in _made:
+		_kits[item[0]] = item[1]
+	_made.clear()
+	if engine_ready(): _fit()
+	else: _render() # a newer selection arrived while this kit was rendering
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+func _fit() -> void:
+	for i in ENGINE_LAYERS.size():
+		var layer := _loops[ENGINE_LAYERS[i]]
+		if layer.stream != _kits[_kit][i]:
+			layer.stream = _kits[_kit][i]
+
+
+func _add_loop(sample: AudioStreamWAV, bus: String) -> void:
 	var player := AudioStreamPlayer.new()
+	player.bus = bus
 	player.stream = sample
 	player.volume_db = -80.0
 	add_child(player)
@@ -59,10 +150,15 @@ func stop_drive() -> void:
 	if not _running:
 		return
 	_running = false
+	_whistle = 0.0
+	_spool = 0.0
+	_hot = false
+	_cut = 0.0
+	_blip = 0.0
 	for layer in _loops:
 		layer.stop()
 	for voice in _voices:
-		if voice.stream == _samples.shift or voice.stream == _samples.vent:
+		if voice.stream in [_samples.shift, _samples.vent, _samples.crackle]:
 			voice.stop()
 
 
@@ -72,54 +168,99 @@ func cue(kind: String, gain: float = 1.0) -> void:
 	var voice := _voices[_voice_index]
 	_voice_index = (_voice_index + 1) % _voices.size()
 	voice.stream = _samples[kind]
+	voice.bus = {"crash": "Effects", "bump": "Effects", "shift": "Engine", "vent": "Engine", "crackle": "Engine", "left": "Voice", "right": "Voice"}.get(kind, "UI")
 	voice.volume_linear = _master * gain
-	voice.pitch_scale = _rng.randf_range(0.94, 1.06) if kind in ["crash", "shift", "select"] else 1.0
+	voice.pitch_scale = _rng.randf_range(0.94, 1.06) if kind in ["crash", "bump", "crackle", "shift", "select"] else 1.0
+	if kind == "crackle": voice.pitch_scale *= _pitch
 	voice.play()
 
 
 func _mix(index: int, gain: float, pitch: float) -> void:
 	var layer := _loops[index]
-	layer.pitch_scale = clampf(pitch, 0.5, 2.0)
+	layer.pitch_scale = clampf(pitch, 0.24, 2.05)
 	layer.volume_linear = _master * maxf(0.0001, gain)
 
 
-func drive(dt: float, rpm: float, kph: float, load_hint: float, slip: float,
-		boost: bool, wet: float, shifted: bool, patrol: float = 0.0) -> void:
-	if _master <= 0.0:
-		return
+## Both the showroom and the road feed physical RPM and throttle into this mix.
+## Motion gates the EV motor, which can spin up on the stand without road noise.
+func _engine(dt: float, rpm: float, throttle: float, shift: int, boost: bool, motion: float) -> void:
+	_clock += dt
+	_cut = move_toward(_cut, 0.0, dt / _shift_time)
+	_blip = move_toward(_blip, 0.0, dt * 7.5)
 	if not _running:
 		_revs = rpm
-		_load = load_hint
-		_cut = 0.0
-		_spool = 0.0
-		_slip = slip
-	elif shifted:
-		_cut = 1.0
-		cue("shift", 0.52)
-	elif (_spool > 0.78 and not boost) or (_load > 0.84 and load_hint < 0.12 and rpm > 4200.0):
-		cue("vent", 0.18 + _spool * 0.32)
-		_spool = minf(0.7, _spool)
-		_load = 0.75
-	_cut = move_toward(_cut, 0.0, dt * 6.5)
-	_revs = lerpf(_revs, rpm, 1.0 - exp(-dt * (30.0 if _cut > 0.0 else 17.0)))
-	_load = lerpf(_load, load_hint, 1.0 - exp(-dt * 10.0))
-	_spool = move_toward(_spool, 1.0 if boost else 0.0, dt * 5.5)
-	_slip = move_toward(_slip, slip, dt * 6.0)
-	var rev := _revs * (1.0 - _cut * 0.075)
+		_load = throttle
+	elif shift != 0 and _cylinders > 0:
+		_cut = float(shift > 0)
+		_blip = float(shift < 0)
+		cue("shift", 0.24 + 0.32 * _load)
+		if shift > 0 and _spool > 0.5 and not _supercharged: cue("vent", 0.23 * _spool)
+	_revs = lerpf(_revs, rpm, 1.0 - exp(-dt * (32.0 if _cut + _blip > 0.0 else 19.0)))
+	_load = lerpf(_load, throttle, 1.0 - exp(-dt * 19.0))
+	var fraction := _revs / _redline
+	if throttle < 0.28:
+		if _hot:
+			if _spool > 0.20 and not _supercharged: cue("vent", 0.16 + _spool * 0.42)
+			if fraction > 0.42: cue("crackle", 0.13 + 0.015 * _cylinders + 0.04 * _turbo)
+			_hot = false
+	elif _cylinders > 0 and _load > 0.72 and fraction > 0.48:
+		_hot = true
+	# A soft wandering idle, an ignition cut on the upshift and repeated fuel
+	# cuts at the limiter. The pitch factor never moves the real redline.
+	var cut := _cut
+	var rev := _revs * _pitch
+	if _cylinders > 0:
+		var idle := 1.0 - smoothstep(900.0, 1800.0, _revs)
+		rev *= 1.0 + idle * (0.014 * sin(_clock * 9.0) + 0.008 * sin(_clock * 21.0))
+		if fraction > 0.985 and _load > 0.7:
+			cut = maxf(cut, 0.62 * smoothstep(-0.3, 0.7, sin(_clock * TAU * 11.0)))
+		rev *= 1.0 + 0.085 * _blip - 0.046 * cut
 	var mid := smoothstep(1910.0, 2830.0, rev)
 	var high := smoothstep(4320.0, 6360.0, rev)
-	var running := smoothstep(900.0, 3750.0, rev)
-	var speed := clampf(kph / 245.0, 0.0, 1.0)
-	var power := (0.28 + 0.09 * running + 0.29 * _load) * (1.0 - _cut * 0.57)
+	var running := smoothstep(0.12, 0.68, fraction)
+	var demand := maxf(_load, 0.85 * _blip)
+	var power := (0.24 + 0.09 * running + 0.36 * demand) * (1.0 - cut * 0.68)
+	var intake := demand * (0.38 + 0.38 * running + 0.05 * _stage) * smoothstep(1050.0, 2300.0, rev)
+	if _cylinders == 0:
+		power *= 0.68 * motion
+		intake *= 0.45
 	# Equal-power crossfades keep the exhaust present between RPM bands.
 	_mix(0, power * sqrt(1.0 - mid), rev / BASE_RPM[0])
 	_mix(1, power * sqrt(mid - high), rev / BASE_RPM[1])
 	_mix(2, power * sqrt(high), rev / BASE_RPM[2])
+	_mix(8, power * intake * (1.0 - cut), rev / BASE_RPM[3])
+	# Turbo pressure lags the pedal; a belt-driven blower follows the crank.
+	# Nitrous adds air rush independently and never opens the wastegate.
+	var target := _load * smoothstep(0.18, 0.66, fraction) if _turbo > 0 else 0.0
+	_spool = lerpf(_spool, target, 1.0 - exp(-dt * (4.5 if target > _spool else 9.0)))
+	if _supercharged: _spool = demand * fraction
+	_whistle = _spool * (0.105 + 0.056 * _turbo)
+	var rush := 0.40 if boost and _cylinders > 0 else 0.0
+	_mix(5, maxf(rush, _whistle), 0.63 + 0.38 * fraction + 0.53 * _spool)
+
+
+func preview(dt: float, rpm: float, throttle: float) -> void:
+	if _master <= 0.0 or not engine_ready(): return
+	_engine(dt, rpm, throttle, 0, false, smoothstep(0.0, 1800.0, rpm))
+	if not _running:
+		for i in ENGINE_LAYERS: _loops[i].play()
+		if _turbo > 0: _loops[5].play()
+		_running = true
+
+
+func drive(dt: float, rpm: float, kph: float, load_hint: float, slip: float,
+		boost: bool, wet: float, shifted: bool, patrol: float = 0.0, downshift := false) -> void:
+	if _master <= 0.0 or not engine_ready(): return
+	var shift := (-1 if downshift else 1) if shifted else 0
+	_engine(dt, rpm, load_hint, shift, boost, smoothstep(0.0, 40.0, kph))
+	_slip = move_toward(_slip, slip, dt * 6.0) if _running else slip
+	var speed := clampf(kph / 245.0, 0.0, 1.0)
 	_mix(3, speed * (0.25 + 0.17 * (1.0 - _load)), 0.62 + 0.78 * speed)
 	_mix(4, _slip * (0.47 - 0.12 * wet), 0.77 + 0.26 * speed + 0.12 * _slip)
-	_mix(5, _spool * 0.46, 0.78 + _spool * 0.28 + speed * 0.36)
 	_mix(6, wet * (0.13 + 0.18 * speed), 0.84 + 0.42 * speed)
 	_mix(7, patrol * 0.22, 1.0)
+	_mix(9, pow(speed, 1.3) * 0.20 * (1.0 - 0.5 * wet), 0.62 + 0.75 * speed)
+	_mix(10, rough * smoothstep(4.0, 70.0, kph) * 0.42, 0.7 + 0.6 * speed)
 	if not _running:
 		for layer in _loops:
 			layer.play()
@@ -131,29 +272,7 @@ func _wav(data: PackedByteArray, loop: bool = false) -> AudioStreamWAV:
 	sound.format = AudioStreamWAV.FORMAT_16_BITS
 	sound.mix_rate = RATE
 	sound.data = data
-	if loop:
-		sound.loop_end = data.size() >> 1
-		sound.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	return sound
-
-
-func _engine(band: int) -> AudioStreamWAV:
-	var data := PackedByteArray()
-	data.resize(PERIOD * 2)
-	var turns: float = BASE_RPM[band] * PERIOD / (RATE * 60.0)
-	var grit := 0.0
-	for i in PERIOD:
-		var phase := TAU * i / PERIOD
-		var crank := turns * phase + (0.085 - 0.026 * band) * sin(phase * 3.0)
-		# Two pulses per revolution, with slightly unequal firing and an intake rasp.
-		var fire := 2.0 * crank + 0.15 * sin(crank * 0.5) + 0.09 * sin(phase)
-		var body := 0.16 * sin(crank) + 0.34 * sin(fire) + 0.15 * sin(fire * 2.0 + 0.6)
-		var edge := 0.11 * sin(fire * 3.0) + 0.08 * sin(fire * 5.0 + 1.2) + 0.04 * sin(fire * 9.0)
-		grit = lerpf(grit, _rng.randf_range(-1.0, 1.0), 0.24)
-		var exhaust := (body + edge * (0.63 + 0.28 * band)) * (0.91 + 0.09 * cos(crank * 0.5))
-		exhaust += grit * (0.15 + 0.095 * band) * (1.0 + sin(fire))
-		data.encode_s16(2 * i, int(30000.0 * clampf(exhaust, -1.0, 1.0)))
-	return _wav(data, true)
+	return Synth.endless(sound) if loop else sound
 
 
 func _texture(kind: String) -> AudioStreamWAV:
@@ -176,7 +295,12 @@ func _texture(kind: String) -> AudioStreamWAV:
 				sample = 0.22 * sin(squeal) + 0.13 * sin(613.0 * phase + 1.2 * sin(31.0 * phase))
 				sample += 0.51 * (mid - low) + 0.08 * sin(2.0 * squeal)
 			"turbo":
-				sample = 0.65 * mid + 0.57 * low + 0.105 * sin(573.0 * phase + 0.35 * sin(phase * 9.0))
+				var air := (0.66 * mid - 0.35 * low) * minf(1.0, minf(i, length - i) / 60.0)
+				sample = air + 0.15 * sin(513.0 * phase + 0.42 * sin(phase * 9.0)) + 0.065 * sin(529.0 * phase)
+			"road":
+				sample = low * 1.9 + 0.12 * mid + 0.05 * sin(phase * 47.0) * (1.0 + sin(phase * 3.0))
+			"gravel":
+				sample = low * 1.2 + (noise * 0.8 if _rng.randf() < 0.045 else 0.0) + 0.3 * (mid - low)
 			"rain":
 				sample = 0.34 * (noise - low) + 0.21 * mid
 			"siren":
@@ -210,13 +334,33 @@ func _transient(kind: String, duration: float) -> AudioStreamWAV:
 				sample = sin(PI * u) * (0.54 * filtered + 0.13 * sin(TAU * t * (260.0 + 510.0 * u)))
 			"lose":
 				sample = (1.0 - u) * (0.19 * sin(TAU * t * (238.0 - 97.0 * u)) + 0.34 * filtered)
-			"crash", "shift":
+			"shift":
+				# A short transmission clack over the deeper clutch engagement.
+				var thud := sin(TAU * (78.0 * t + 1.3 * (1.0 - exp(-73.0 * t))))
+				sample = (0.65 * thud + 0.42 * filtered) * exp(-5.2 * u) + 0.45 * noise * exp(-24.0 * u)
+			"crash":
 				var hit := sin(TAU * (51.0 * t + 2.7 * (1.0 - exp(-44.0 * t))))
 				sample = (0.48 * hit + filtered * 1.1 + 0.38 * noise) * exp(-5.7 * u)
-				if kind == "crash":
-					sample += (0.33 * noise + 0.12 * sin(1770.0 * TAU * t)) * exp(-3.8 * u) * absf(sin(t * 74.0))
+				sample += (0.33 * noise + 0.12 * sin(1770.0 * TAU * t)) * exp(-3.8 * u) * absf(sin(t * 74.0))
+			"bump":
+				sample = 0.75 * sin(TAU * (74.0 * t + 1.1 * (1.0 - exp(-t * 30.0)))) * exp(-9.0 * u) + filtered * 0.8 * exp(-14.0 * u)
+			"crackle":
+				# Four pops at uneven moments.
+				for k in 4:
+					var late: float = t - [0.0, 0.07, 0.115, 0.21][k]
+					if late > 0.0:
+						sample += (0.55 * noise + 0.6 * sin(TAU * 170.0 * late)) * exp(-late * 95.0) * [1.0, 0.6, 0.85, 0.5][k]
+			"left", "right":
+				var second: float = maxf(0.0, t - 0.17)
+				var low_first := kind == "right"
+				sample = 0.4 * sin(TAU * (523.0 if low_first else 784.0) * t) * exp(-t * 16.0)
+				sample += 0.4 * sin(TAU * (784.0 if low_first else 523.0) * second) * exp(-second * 13.0)
+			"notice":
+				sample = 0.26 * sin(TAU * 784.0 * t) * exp(-6.0 * u) + (0.26 * sin(TAU * 1175.0 * (t - 0.09)) * exp(-5.0 * u) if t > 0.09 else 0.0)
 			"vent":
-				sample = (noise * 0.29 + filtered * 0.85) * exp(-3.2 * u)
+				var flutter := 0.80 + 0.20 * sin(TAU * t * (33.0 - 12.0 * u))
+				var turbine := sin(TAU * t * (1520.0 - 510.0 * u))
+				sample = (noise * 0.36 + filtered * 0.54 + 0.15 * turbine) * flutter * exp(-3.2 * u)
 		var envelope := minf(1.0, t * 700.0) * minf(1.0, (duration - t) * 80.0)
 		data.encode_s16(2 * i, int(31000.0 * envelope * clampf(sample, -1.0, 1.0)))
 	return _wav(data)

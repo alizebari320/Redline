@@ -1,0 +1,67 @@
+# Changelog
+
+## 2.0.0 — Garage and mobile update
+
+- Browse 18 car pictures horizontally in the Garage and Dealership. Dragging scrolls through the lineup. Selecting a picture previews the car without buying or equipping it.
+- Listen to the selected engine with the Engine button, V or right stick press. Engine sound now follows throttle, load, gear changes and lift-off.
+- Choose presets directly and adjust seven live audio sliders. Each setting has its own reset.
+- Fit the preview camera to the car and the available screen space, including display cutouts. Cancel interrupted gestures and audio previews on focus loss.
+- Adjust resolution during sustained slow frames, respect the display refresh rate and apply battery saver immediately on mobile.
+
+The public game includes the original 18-car catalog. Optional local vehicle trials use a separate build and do not count towards parking or collection rewards.
+
+## 1.10.0, test build for 2.0
+
+### Added
+- Android version for 64-bit ARM phones and tablets, from the same project as the Linux version.
+- Touch controls with any number of fingers: steering, gas, brake and reverse, drift, nitro, look back, camera, map, reset, pause and a panel with everything else. Each button can be moved, resized and faded.
+- Steering by tilting the phone, with calibration and sensitivity; automatic accelerator.
+- Every menu, the map, garage, dealership, photo mode, replays and online play by touch, with dragging, pinching and the phone's own keyboard.
+- Instruments and menus that keep clear of camera cutouts and the driving buttons.
+- Graphics presets for phones, 30 or 60 frames per second, battery saver.
+- The game pauses, saves and goes quiet when it leaves the screen, and continues where it was even if Android has removed it from memory.
+- After a crash, the next start says where the game stopped and drives on with light graphics.
+
+### Fixed
+- Android closed the game when a drive began: repeating sounds were played one sample past the end of their data.
+
+## 1.9.0, test build (not released)
+
+### Added
+- Deterministic 120 Hz vehicle simulation: torque curves, six gears, load transfer, tyre slip, drag, slope gravity, body roll.
+- Automatic, manual and manual-with-clutch transmissions; damage off, arcade or full; optional fuel use.
+- Anti-lock brakes, traction control, stability control and steering assist, each switchable.
+- Rebindable keyboard and gamepad controls, stick dead zone.
+- Settings grouped into categories; separate volumes for engine, effects, environment, music, interface and voice.
+- Instrument size and mph options.
+- Four driver profiles with a menu to switch between them.
+- Visible damage in stages, fuel stations, repair shops, roadside help, wear that stays with each car.
+- Headlights, high beams, signals, hazards, horn, wipers; seven cameras, free look and a measured cockpit for every car.
+- 13 new cars, 18 in total, with paint finishes, liveries, body parts, wheels, tuning, a dealership and test drives.
+- 60 km of new roads around the original city: motorway ring, interchanges, bridges, a tunnel, a mountain pass, a circuit, gravel tracks and ten districts, streamed while driving.
+- Traffic on the whole network with vans, lorries, buses and taxis.
+- Redrock Canyon, a desert district with cliffs and rock arches.
+- People on pavements and crossings who step away from cars.
+- A train across the bay, ships, sailing boats, airliners that land and take off, a working crane and flags.
+- A multi-storey car park with four floors and ramps.
+- Ambulances and fire engines on call; drivers make way for every siren. Stop signs.
+- Speed cameras with personal records, roadworks with a closed lane, breakdowns and small crashes at the roadside.
+- Tunnel echo and other drivers' horns.
+- Garages, businesses, sights, districts and hidden tags to find.
+- Career of 49 events in eight chapters, 20 modes, medals, levels, reputation, achievements, daily and weekly challenges.
+- Police with five heat levels, roadblocks, spike strips, a helicopter and search areas. They drive by the same physics as the player.
+- Weather from clear to storms, a full day cycle, wet reflections, street lighting, four quality presets with single overrides, and a choice of renderer.
+- Engine voices for each car, surroundings, and four radio stations with generated music.
+- Watch the last drive from the pause and result screens.
+- Replays with six cameras and files, ghosts, and a photo studio.
+- Online play over a local network or direct connection for 2 to 16 players, and a dedicated server.
+- Route guidance, speed limits, colour-blind palettes, reduced motion and flashing, captions.
+
+### Changed
+- Save format 2. A 1.0 save is converted automatically and the original is kept as `driver.json.v1`.
+- Car ratings come from measured simulation runs.
+- Photo mode opens with P while driving as well as from the pause menu.
+
+### Development
+- Test suites run in parallel, each with its own isolated profile. Any file in `tests/suites/` is a suite.
+- Render checks and the benchmark can run on Xvfb and include project subfolders.

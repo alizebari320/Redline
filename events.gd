@@ -1,7 +1,12 @@
 extends Node3D
 
 ## Port Azure events. The game owns the countdown and calls step only while driving.
+const Glide = preload("res://vehicles/glide.gd")
 const Cars = preload("res://cars.gd")
+const AiDriver = preload("res://vehicles/ai_driver.gd")
+const Catalog = preload("res://vehicles/catalog.gd")
+const Drive = preload("res://drive.gd")
+const Sim = preload("res://vehicles/vehicle_sim.gd")
 const Markers = preload("res://event_markers.gd")
 const PAYOUT = {"race": 2400, "drag": 1400, "time": 2000, "drift": 1800}
 const DRIFT_GOAL = 4000
@@ -9,7 +14,6 @@ const DRIFT_SECONDS = 60.0
 const DRIFT_BONUS = 300
 const TURN_RADIUS = 22.0
 const GATE_LEAD = 26.0
-const FINISH_EPSILON = 0.025
 
 class Gate:
 	var distance: float
@@ -19,16 +23,17 @@ class Gate:
 
 class Rival:
 	var car: Node3D
+	var ai: AiDriver
+	var sim: Sim
 	var lane: float
 	var line: float
-	var accel: float
 	var top: float
 	var reaction: float
 	var distance = 0.0
-	var speed = 0.0
-	var spin = 0.0
 	var finish = INF
-	var contact = 0.0
+	var speed: float: # m/s along the nose
+		get: return sim.velocity.dot(sim.forward())
+		set(v): sim.velocity = sim.forward() * v
 
 var mode = ""
 var finished = false
@@ -45,8 +50,10 @@ var total = 1
 
 var _roads
 var _player
+var wet = 0.0 # set by the game before every step
 var _markers: Markers
 var _opponents: Array[Rival] = []
+var _field: Array = [] # simulations of everyone on the course
 var _course = PackedVector2Array()
 var _meters = PackedFloat32Array()
 var _gates: Array[Gate] = []
@@ -73,6 +80,7 @@ func cancel() -> void:
 	for ai in _opponents:
 		ai.car.free()
 	_opponents.clear()
+	_field.clear()
 	if _markers:
 		_markers.clear()
 	mode = ""
@@ -155,6 +163,40 @@ func start(event_mode: String) -> void:
 	_guide(_last_pos)
 	_update_info()
 
+# Recover on the current sector, facing along the racing line. Leave enough
+# approach to cross the next gate and never count a respawn as travel.
+func recover() -> bool:
+	if mode.is_empty() or finished:
+		return false
+	var s = _project(_player.pos)
+	if not (mode == "drift" and _next == 0 and s >= _gates[-1].distance):
+		s = minf(s, _gates[_next].distance - 12.0)
+	# Keep the car off the apex, where the tangent changes in one frame.
+	if mode in ["race", "drift"]:
+		for i in range(1, _meters.size() - 1):
+			if absf(s - _meters[i]) < 10.0:
+				s = _meters[i] - 10.0
+	var forward = _at(s - 2.0).direction_to(_at(s + 2.0))
+	var right = Vector2(-forward.y, forward.x)
+	for lane in [3.5, -3.5, 10.5, -10.5]:
+		var point = _at(s) + right * lane
+		var occupied = false
+		for rival in rivals:
+			if point.distance_squared_to(rival) < 5.0 * 5.0:
+				occupied = true
+				break
+		if occupied:
+			continue
+		_player.teleport(point, atan2(-forward.x, -forward.y))
+		_last_pos = _player.pos
+		_progress = s
+		_chain = 0.0
+		_bonus_until = -1.0
+		_guide(_last_pos)
+		_update_info()
+		return true
+	return false
+
 func _point(p: Vector2) -> void:
 	if not _course.is_empty():
 		var gap = _course[-1].distance_to(p)
@@ -199,12 +241,11 @@ func _show_target() -> void:
 func _crossing(g: Gate, p: Vector2) -> float:
 	var before = (_last_pos - g.center).dot(g.forward)
 	var after = (p - g.center).dot(g.forward)
-	var final_gate = mode != "drift" and _next == _gates.size() - 1
-	var fraction = 1.0
-	if before < 0.0 and after >= 0.0:
-		fraction = before / (before - after)
-	elif absf(after) > (FINISH_EPSILON if final_gate else 2.5):
+	# Merely approaching the plane, parking on it, or reversing across it
+	# must not score. Count a forward crossing at its actual sub-frame time.
+	if before >= 0.0 or after < 0.0:
 		return INF
+	var fraction = before / (before - after)
 	var lateral = (_last_pos.lerp(p, fraction) - g.center).cross(g.forward)
 	return fraction if absf(lateral) <= 15.5 else INF
 
@@ -212,6 +253,9 @@ func step(dt: float, night: float) -> void:
 	if mode.is_empty() or finished or dt <= 0.0:
 		return
 	var p: Vector2 = _player.pos
+	# Score only the portion of a slide inside the challenge window.
+	if mode == "drift":
+		dt = minf(dt, _limit - clock)
 	clock += dt
 	var crossed_finish = false
 	# Several gates can be crossed in one physics step at high speed.
@@ -233,10 +277,10 @@ func step(dt: float, night: float) -> void:
 		_show_target()
 	_progress = _length if crossed_finish else _project(p)
 	if not _opponents.is_empty():
-		_step_rivals(dt, night, p)
+		_step_rivals(dt, night)
 	if mode == "drift":
 		_slide(dt)
-	if clock > _limit or (clock >= _limit and not crossed_finish and _score < DRIFT_GOAL):
+	if clock > _limit + 0.000001 or (clock >= _limit - 0.000001 and not crossed_finish and _score < DRIFT_GOAL):
 		clock = _limit
 		var detail = "%d / %d PTS" % [int(_score), DRIFT_GOAL] if mode == "drift" else "%d / %d GATES" % [_next, _gates.size()]
 		_end(false, "TIME UP   •   " + detail)
@@ -354,74 +398,87 @@ func _guide(p: Vector2) -> void:
 
 func _spawn_rivals() -> void:
 	var drag = mode == "drag"
+	var forward = _course[0].direction_to(_course[1])
+	var right = Vector2(-forward.y, forward.x)
+	_field.append(_player.sim)
 	for i in 3:
-		var ai = Rival.new()
-		ai.lane = [-3.5, 10.5, -10.5][i]
-		ai.line = ai.lane if drag else [-1.8, 6.4, -6.8][i]
-		ai.accel = [9.1, 9.55, 8.3][i] if drag else [7.6, 7.1, 6.65][i]
-		ai.top = [59.8, 56.0, 57.5][i] if drag else [45.0, 42.5, 40.0][i]
-		ai.reaction = [0.21, 0.11, 0.29][i]
+		var rival = Rival.new()
+		rival.lane = [-3.5, 10.5, -10.5][i]
+		rival.line = rival.lane if drag else [-0.6, 1.8, -1.8][i]
+		# Top speeds in m/s leave the starter car a fair chance.
+		rival.top = [59.8, 56.0, 57.5][i] if drag else [36.8, 36.0, 35.2][i]
+		rival.reaction = [0.21, 0.11, 0.29][i]
+		var ai = AiDriver.new()
+		ai.setup(_roads, Catalog.spec([1, 2, 3][i]), {}, [0.45, 0.3, 0.15][i])
+		ai.swing = 0.0 if drag else 6.0
+		ai.lane = rival.lane
+		ai.nitro = drag
+		ai.pace = 1.0 if drag else [0.82, 0.80, 0.78][i]
+		var ahead = 0.0 if drag else [7.0, 3.5, 10.5][i]
+		ai.follow(_course)
+		ai.place(_course[0] + forward * ahead + right * rival.lane, atan2(-forward.x, -forward.y))
+		rival.ai = ai
+		rival.sim = ai.sim
+		rival.distance = ahead
 		if not drag:
-			ai.distance = [7.0, 3.5, 10.5][i]
 			rank += 1
-		ai.car = Cars.build([1, 2, 3][i], [Color("2583f4"), Color("ffb022"), Color("9851eb")][i], i, i != 1, true)
-		add_child(ai.car)
-		_opponents.append(ai)
-		rivals.append(Vector2.ZERO)
-		_place(ai, i, 0.0, false, 0.0)
+		rival.car = Cars.build([1, 2, 3][i], [Color("2583f4"), Color("ffb022"), Color("9851eb")][i], i, i != 1, true)
+		Glide.start(rival.car)
+		add_child(rival.car)
+		_opponents.append(rival)
+		_field.append(ai.sim)
+		rivals.append(ai.sim.pos)
+		_place(rival, 0.0)
+		rival.car.reset_physics_interpolation()
 	total = _opponents.size() + 1
 
-func _step_rivals(dt: float, night: float, p: Vector2) -> void:
+func _step_rivals(dt: float, night: float) -> void:
 	rank = 1
-	for index in _opponents.size():
-		var ai = _opponents[index]
-		var elapsed = clampf(clock - ai.reaction, 0.0, dt)
-		var target_speed = ai.top
-		var travel_scale = 1.0
+	for rival in _opponents:
+		if clock < rival.reaction:
+			continue
+		var ai = rival.ai
+		# Spread out from the grid, then settle onto the racing line.
+		ai.lane = lerpf(rival.lane, rival.line, smoothstep(55.0, 155.0, rival.distance))
+		ai.speed_limit = rival.top
 		if mode == "race":
 			# Easy to catch after a spin, but quicker when the player pulls clear.
-			target_speed += clampf((_progress - ai.distance) * 0.028, -6.5, 4.5)
-			var turn = _near_turn(ai.distance)
-			if turn >= 0:
-				var remaining = _meters[turn] - TURN_RADIUS - ai.distance
-				var radius = TURN_RADIUS - ai.line * _turn_side(turn)
-				var apex_speed = sqrt(12.0 * radius)
-				target_speed = minf(target_speed, sqrt(apex_speed * apex_speed + 23.0 * maxf(0.0, remaining)))
-				if remaining <= 0.0:
-					travel_scale = 4.0 * TURN_RADIUS / (PI * radius)
-		if ai.distance >= _length:
-			target_speed = 0.0
-		ai.contact -= dt
-		if ai.contact <= 0.0 and p.distance_squared_to(rivals[index]) < 16.0:
-			_contact(ai, p - rivals[index])
-		var braking = ai.speed > target_speed + 0.2
-		# Both sprints have limited run-out between the stripe and the bay.
-		var accel = 32.0 if ai.distance >= _length else (15.0 if braking else ai.accel)
-		var speed = move_toward(ai.speed, target_speed, accel * elapsed)
-		var traveled = (ai.speed + speed) * 0.5 * elapsed
-		ai.speed = speed
-		ai.spin = fmod(ai.spin + traveled / 0.335, TAU)
-		ai.distance += traveled * travel_scale
-		if ai.distance >= _length and ai.finish == INF:
-			ai.finish = clock - elapsed * (ai.distance - _length) / maxf(0.001, traveled)
-		ai.distance = minf(ai.distance, _length + 64.0)
-		if ai.distance > _progress and (_progress < _length or ai.finish < clock - 0.0001):
+			ai.speed_limit += clampf((_progress - rival.distance) * 0.028, -4.0, 5.0)
+		ai.wet = wet
+		var before = rival.distance
+		ai.step(dt, _field)
+		rival.distance = minf(ai.progress, _length + 64.0)
+		if rival.distance >= _length and rival.finish == INF:
+			rival.finish = clock - dt * (rival.distance - _length) / maxf(0.001, rival.distance - before)
+	for i in _opponents.size():
+		var rival = _opponents[i]
+		if _next < _gates.size() and rival.finish == INF:
+			_contact(rival)
+		for j in range(i + 1, _opponents.size()):
+			rival.sim.collide(_opponents[j].sim)
+	for i in _opponents.size():
+		var rival = _opponents[i]
+		var ahead = rival.distance > _progress
+		if _next == _gates.size():
+			ahead = rival.finish < clock - 0.0001
+		if ahead:
 			rank += 1
-		_place(ai, index, night, braking, elapsed)
+		rivals[i] = rival.sim.pos
+		_place(rival, night)
 
-func _contact(ai: Rival, offset: Vector2) -> void:
-	var yaw = ai.car.rotation.y
-	var forward = Vector2(-sin(yaw), -cos(yaw))
-	if absf(forward.cross(offset)) > 1.92:
+func _contact(rival: Rival) -> void:
+	var correction: Vector2 = _player.overlap(rival.sim.pos, rival.sim.forward())
+	if correction.is_zero_approx():
 		return
-	var n = offset.normalized()
-	var relative: Vector2 = forward * ai.speed - _player.velocity
-	var closing = relative.dot(n)
-	if closing > 1.5:
-		_player.impact(n, minf(12.0, closing * 0.45))
-		if n.dot(forward) > 0.0:
-			ai.speed = maxf(0.0, ai.speed - closing * 0.7)
-		ai.contact = 0.45
+	# A rival arriving from behind takes the blow itself instead of launching
+	# the player down the course.
+	var n = correction.normalized()
+	if n.dot(rival.sim.forward()) > 0.5:
+		var excess: float = (rival.sim.velocity - _player.velocity).dot(n) - 2.0
+		if excess > 0.0:
+			rival.sim.velocity -= n * excess
+	_player.sim.collide(rival.sim)
+	_player.refresh()
 
 func _near_turn(s: float) -> int:
 	for i in range(1, _course.size() - 1):
@@ -429,31 +486,8 @@ func _near_turn(s: float) -> int:
 			return i
 	return -1
 
-func _turn_side(i: int) -> float:
-	return signf((_course[i] - _course[i - 1]).cross(_course[i + 1] - _course[i]))
-
-func _place(ai: Rival, index: int, night: float, braking: bool, dt: float) -> void:
-	var s = ai.distance
-	var edge = _segment(s)
-	var forward = _course[edge].direction_to(_course[edge + 1])
-	var lane = lerpf(ai.lane, ai.line, smoothstep(55.0, 155.0, s))
-	var pos = _course[edge] + forward * (s - _meters[edge])
-	var steer = 0.0
-	# Concentric, lane-specific quarter-circles, tangent to each approach/exit.
-	var corner = _near_turn(s)
-	if corner >= 0 and s > _meters[corner] - TURN_RADIUS:
-		var side = _turn_side(corner)
-		var incoming = _course[corner - 1].direction_to(_course[corner])
-		var outgoing = _course[corner].direction_to(_course[corner + 1])
-		var center = _course[corner] + (outgoing - incoming) * TURN_RADIUS
-		var t = (s - _meters[corner] + TURN_RADIUS) / (2.0 * TURN_RADIUS)
-		var rotation_angle = side * t * PI * 0.5
-		pos = center - outgoing.rotated(rotation_angle) * TURN_RADIUS
-		forward = incoming.rotated(rotation_angle)
-		steer = -side * 0.20
-	pos += Vector2(-forward.y, forward.x) * lane
-	rivals[index] = pos
-	ai.car.position = Vector3(pos.x, 0.0, pos.y)
-	ai.car.rotation.y = atan2(-forward.x, -forward.y)
-	var boost = mode == "drag" and dt > 0.0 and s > 70.0 and s < 230.0
-	Cars.animate(ai.car, ai.spin, steer, braking, night > 0.28, -1.0, boost)
+func _place(rival: Rival, night: float) -> void:
+	var sim = rival.sim
+	Drive.pose(rival.car, sim, _roads)
+	Cars.suspend(rival.car, sim.pitch, sim.roll, sim.heave)
+	Cars.animate(rival.car, sim.spin, sim.steer_angle, sim.braking, night > 0.28, -1.0, sim.boosting)

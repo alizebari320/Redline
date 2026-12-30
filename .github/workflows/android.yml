@@ -1,0 +1,94 @@
+name: Android
+
+# Builds the Android version with a throwaway key and plays it on an emulator by touch.
+# Runs when the label "android" is put on a pull request, or by hand. Nothing is published.
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.label.name, 'android')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      IMAGE: system-images;android-34;google_apis;x86_64
+      # The label "android-drive" checks only the start and the first drive.
+      FIRST: ${{ github.event.label.name == 'android-drive' && '--first-drive' || '' }}
+      ANDROID_AVD_HOME: ${{ github.workspace }}/.cache/avd
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/godot
+      - name: Build
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends zipalign aapt
+          python3 scripts/build-android.py --test-key
+          python3 scripts/build-android.py --test-key --verbose-log --abi x86_64
+          python3 scripts/build-android.py --test-key --verbose-log
+      - name: Start the emulator
+        id: phone
+        run: |
+          # The phone wants more disk than the runner has free; these tools are not used here.
+          sudo rm -rf "$ANDROID_HOME/ndk" /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+          df -h . | tail -1
+          sudo chmod 666 /dev/kvm
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
+          # The runner has two cores, little disk space and no graphics card: a small phone.
+          sed -i -E '/^(disk.dataPartition.size|hw.lcd.width|hw.lcd.height|hw.lcd.density|skin.name|skin.path|showDeviceFrame)=/d' "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          printf '%s\n' disk.dataPartition.size=6G hw.lcd.width=540 hw.lcd.height=1170 hw.lcd.density=210 skin.name=540x1170 >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
+            -gpu swangle_indirect -memory 3072 -cores 2 > emulator.log 2>&1 &
+          emulator=$!
+          for i in $(seq 150); do
+            kill -0 $emulator 2> /dev/null || break
+            [ "$(timeout 5 adb shell getprop sys.boot_completed 2> /dev/null)" = 1 ] && exit 0
+            sleep 2
+          done
+          tail -40 emulator.log
+          exit 1
+      - name: Play by touch
+        run: |
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell getprop ro.product.cpu.abilist
+          python3 scripts/check-android.py dist/*-android-x86_64-verbose.apk pictures $FIRST
+      - name: Start the ARM64 package through the emulator's translation
+        if: steps.phone.outcome == 'success' && !cancelled()
+        continue-on-error: true
+        run: |
+          adb uninstall io.redline.midnightrush || true
+          python3 scripts/check-android.py dist/*-android-arm64-verbose.apk pictures/arm64 --first-drive
+      - name: Small pictures in the log
+        if: always()
+        run: |
+          pip install --quiet pillow
+          python3 - <<'END'
+          import base64, glob, io
+          from PIL import Image
+          for path in sorted(glob.glob("pictures/**/*.png", recursive=True)):
+              picture = Image.open(path).convert("RGB")
+              picture.thumbnail((720, 720))
+              data = io.BytesIO()
+              picture.save(data, "JPEG", quality=55)
+              print("PICTURE", path[9:-4].replace("/", "-"), base64.b64encode(data.getvalue()).decode())
+          END
+          grep -E "SCRIPT ERROR|SHADER ERROR|FATAL|Fatal signal|ANR in|E godot|W godot" pictures/logcat.txt | head -60 || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: android
+          path: |
+            pictures
+            emulator.log

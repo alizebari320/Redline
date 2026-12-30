@@ -5,13 +5,16 @@ var dest: String
 var captures = 0
 
 func _initialize() -> void:
-	var sandbox = OS.get_user_data_dir().get_base_dir()
-	if not sandbox.get_base_dir().get_file().begins_with("redline-render-") or sandbox.get_file() != "XDG_DATA_HOME":
+	if not isolated():
 		printerr("Run scripts/check-render.py to isolate profile and photo writes.")
 		quit(2)
 		return
 	dest = OS.get_cmdline_user_args()[0]
 	_run.call_deferred()
+
+static func isolated() -> bool:
+	var data = OS.get_user_data_dir().get_base_dir()
+	return data.get_file() == "XDG_DATA_HOME" and data.get_base_dir().get_file().begins_with("redline-render-")
 
 func frames(count: int) -> void:
 	for i in count: await process_frame
@@ -28,14 +31,22 @@ func tap(code: int) -> void:
 	key(code,true)
 	key(code,false)
 
+# Skip drawing frames nobody saves; software rendering is slow. This relies on --fixed-fps to keep
+# game time correct, and must go if the game gains GPU particles. Leave Vulkan alone: its temporal
+# effects need consecutive drawn frames.
+func drawing(on: bool) -> void:
+	RenderingServer.render_loop_enabled = on or RenderingServer.get_current_rendering_method() != "gl_compatibility"
+
 func snap(label: String) -> void:
-	await frames(4)
+	drawing(true)
+	await frames(2)
 	await RenderingServer.frame_post_draw
 	var image = root.get_texture().get_image()
 	assert(image.get_width()>0)
 	assert(image.save_png(dest+"/"+label+".png")==OK)
-	print(label," ",image.get_size()," / ",game.game_state," / ",game.mode," / ",roundi(game.player.speed)," km/h; draws ",int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))," primitives ", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+	print("SHOT ",label," ",image.get_size()," / ",game.game_state," / ",game.mode," / ",roundi(game.player.speed)," km/h; draws ",int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))," primitives ", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 	captures += 1
+	drawing(false)
 
 func _run() -> void:
 	var capture = AudioEffectCapture.new()
@@ -136,6 +147,7 @@ func _run() -> void:
 	key(KEY_W,false)
 	tap(KEY_P)
 	await snap("photo")
+	drawing(true)
 	tap(KEY_ENTER)
 	await frames(4)
 	var files = DirAccess.get_files_at("user://photos")

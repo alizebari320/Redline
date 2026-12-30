@@ -18,113 +18,9 @@ const GLASS = [Color("416080"), Color("365678"), Color("386376"), Color("58678b"
 const STUCCO = [Color("e9ba96"), Color("dfe2de"), Color("db907a"), Color("a0c3c3"), Color("d5bbac"), Color("d4abc1")]
 const CARGO = [Color("b84c46"), Color("347682"), Color("e3994d"), Color("6782a2"), Color("bfcec9")]
 
-# UV2.x: negative = luminous paint, 0 = opaque, 1..5 = curtain wall,
-# balconies, masonry, street-level glazing, corrugated steel. UV2.y seeds bays.
-const CITY_SHADER = """
-shader_type spatial;
-render_mode diffuse_lambert, specular_disabled;
-uniform float night = 0.42;
-varying vec3 pos;
-varying vec3 outward;
-
-void vertex() {
-    pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-    outward = mat3(MODEL_MATRIX) * NORMAL;
-}
-
-float tile_hash(vec2 p) {
-    vec3 s = fract(p.xyx * vec3(.1031, .1030, .0973));
-    s += dot(s, s.yzx + 33.33);
-    return fract((s.x + s.y) * s.z);
-}
-
-void fragment() {
-    vec3 base = COLOR.rgb;
-    vec3 emit = vec3(0.0);
-    float kind = UV2.x;
-    float dusk = smoothstep(.0, .11, night) * (1.0 - smoothstep(.35, .97, night));
-    float occupancy = night + dusk * .4 * (1.0 - night);
-    if (kind < -0.1) {
-        emit = base * -kind * (.77 + night * .38);
-        base *= .30;
-    } else if (kind > .5) {
-        vec2 cell = floor(UV);
-        vec2 p = fract(UV);
-        float seed = UV2.y;
-        float bay = tile_hash(cell + seed);
-        float floor_id = tile_hash(vec2(seed, cell.y));
-        vec2 fw = clamp(fwidth(UV), vec2(.001), vec2(.47));
-        vec2 edge = min(p, 1.0 - p);
-        if (kind > 4.5) {
-            base *= .81 + .19 * smoothstep(.03, .16, edge.x);
-        } else {
-            bool shop = kind > 3.5;
-            bool stucco = kind > 2.5 && !shop;
-            bool balcony = kind > 1.5 && kind < 2.5;
-            float trim = stucco ? .16 : (balcony ? .075 : .026);
-            float lintel = stucco ? .20 : (balcony ? .16 : .068);
-            vec2 inner = smoothstep(vec2(trim, lintel) - fw * .44,
-                                    vec2(trim, lintel) + fw * .44, edge);
-            float glass = inner.x * inner.y;
-            float horizon = clamp(pos.y / 90.0, 0.0, 1.0);
-            vec3 r = reflect(normalize(pos - CAMERA_POSITION_WORLD), normalize(outward));
-            float sunset = max(0.0, dot(r, vec3(-.384, .14, -.912)));
-            sunset = sunset * sunset * dusk;
-            vec3 sky = mix(vec3(.13, .23, .37), vec3(.52, .69, .85), horizon);
-            sky += sunset * vec3(.61,.25,.12) * (.42 + horizon * .58);
-            vec3 pane = mix(sky, base, stucco ? .14 : .42);
-            pane *= .64 + bay * .16 + floor_id * .25 + p.y * .08;
-            float lit = smoothstep(.96 - occupancy * .54, .98 - occupancy * .54, bay * .78 + floor_id * .22);
-            if (shop) {
-                lit = .32 + bay * .63;
-                pane *= .56;
-                lit *= .6 + .4 * step(.32, p.y);
-            }
-            vec3 lamp = mix(vec3(1.,.69,.36),vec3(1.,.91,.72),floor_id);
-            if (floor_id < .26 || bay < .19) { lamp = vec3(.42,.83,1.); }
-            float blinds = 1.0 - .48 * step(.84, p.y);
-            emit = glass * (pane * (.23 + .12 * dusk) + lamp * lit * (.22 + occupancy * .66) * blinds);
-            if (balcony) {
-                base *= .63 + .37 * step(.10,p.y);
-                float rail = step(.18,p.y) * (1.0 - step(.25,p.y));
-                glass *= 1.0 - rail;
-                emit *= 1.0 - rail;
-            }
-            base = mix(base * (stucco || balcony ? .98 : .58), pane, glass);
-        }
-    }
-    ALBEDO = base * .88;
-    EMISSION = emit + base * (.135 - .035 * night);
-    ROUGHNESS = .88;
-}
-"""
-
-const OCEAN_SHADER = """
-shader_type spatial;
-render_mode unshaded;
-uniform float night = 0.42;
-varying vec3 pos;
-void vertex() { pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-    vec3 dir = normalize(pos - CAMERA_POSITION_WORLD);
-    float dusk = smoothstep(.0, .11, night) * (1.0 - smoothstep(.35, .97, night));
-    float t = TIME * 1.17;
-    vec2 p = pos.xz;
-    float a = sin(p.x * .43 + sin(p.y * .18 + t * .6) + t);
-    float b = sin(p.y * 1.43 - p.x * .81 + a * 2.3 - t);
-    float c = sin(p.x * 2.24 + p.y * 3.8 + b + t * 1.28);
-    float ripple = (a + b + c) * .333;
-    float reflection = clamp(1.0 - abs(dir.y) * 10.0 + ripple * .21, 0., 1.);
-    vec3 water = mix(vec3(.055,.345,.49),vec3(.46,.63,.80), reflection * .78);
-    water += vec3(.23,.016,.023) * reflection * dusk;
-    water *= 1.0 - night * vec3(.83,.76,.59);
-    float streak = max(0., dot(dir.xz, vec2(-.387,-.922)));
-    streak = pow(streak, 16.) * dusk;
-    float glint = smoothstep(.49, .86, ripple) * (1.0 - smoothstep(85.,320.,distance(CAMERA_POSITION_WORLD,pos)));
-    water += vec3(.98,.56,.18) * streak * (.24 + glint);
-    ALBEDO = water + vec3(.48,.71,.93) * glint * (.47 - night * .33);
-}
-"""
+# Shaders live in rendering/; UV2.x picks the surface kind, see city.gdshader.
+const CITY_SHADER = preload("res://rendering/city.gdshader")
+const OCEAN_SHADER = preload("res://rendering/sea.gdshader")
 
 var _rng = RandomNumberGenerator.new()
 var _city = ShaderMaterial.new()
@@ -145,17 +41,14 @@ func setup() -> void:
 	if _city.shader != null:
 		return
 	_rng.seed = 712393
-	_city.shader = Shader.new()
-	_city.shader.code = CITY_SHADER
-	_sea.shader = Shader.new()
-	_sea.shader.code = OCEAN_SHADER
+	_city.shader = CITY_SHADER
+	_sea.shader = OCEAN_SHADER
 	set_night(_night)
 	for i in 6:
 		for j in 6:
 			_block(i, j)
 			_flush("Block_%d_%d" % [i, j])
 	_coast()
-	_hills()
 	_lamp_model()
 	_scatter("BoulevardLights", _lamps)
 	_palm_model()
@@ -166,8 +59,7 @@ func setup() -> void:
 
 func set_night(factor: float) -> void:
 	_night = clampf(factor, 0.0, 1.0)
-	_city.set_shader_parameter("night", _night)
-	_sea.set_shader_parameter("night", _night)
+	RenderingServer.global_shader_parameter_set("world_night", _night)
 
 
 # Faces use Godot's clockwise winding. All materials, including neon trim,
@@ -250,6 +142,8 @@ func _scatter(title: String, placements: Array[Transform3D]) -> void:
 	batch.name = title
 	batch.multimesh = mm
 	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# rendering/graphics.gd reads this; asking the renderer would wait for the GPU.
+	batch.set_meta("places", placements.duplicate())
 	add_child(batch)
 	placements.clear()
 
@@ -621,7 +515,8 @@ func _tree_model() -> void:
 
 
 func _coast() -> void:
-	_plane(Vector3(-1552, -1.62, 552), 2100, 2100, Color.WHITE)
+	# One sheet under the whole map; the land rises above it.
+	_plane(Vector3(300, -1.62, -200), 11000, 11000, Color.WHITE)
 	_flush("Pacific", true)
 	_box(Vector3(-500, -1.24, 0), Vector3(4, 2.3, 996), Color("9da3ab"))
 	_box(Vector3(-501.76, .15, 0), Vector3(.48, .54, 996), STEEL)
@@ -730,37 +625,3 @@ func _crane(p: Vector3) -> void:
 		var end = top - SOUTH * 42 + EAST * offset
 		_beam(end + UP * 2, end - UP * 12, .16, INK)
 	_box(top - SOUTH * 42 - UP * 12, Vector3(4.1, 1.17, 2.4), GOLD, -.44, true)
-
-
-func _hills() -> void:
-	# The road mesh owns everything north of the grid, including the ridge.
-	_plane(Vector3(998, -.1, 500), 1000, 1996, Color("5e816f"))
-	_plane(Vector3(-2, -.1, 998), 1000, 1000, Color("637f72"))
-	for n in [EAST, SOUTH]:
-		var along = UP.cross(n)
-		for k in range(-464, 470, 26):
-			var point = n * 502 + along * k - UP * .1
-			_plant(point, k % 3 == 0)
-			if k % 4 == 0:
-				_place_lamp(point - n * 1.7 - along * 9, -n)
-		for row in 3:
-			var normal = n * (536 + 144 * row)
-			var lateral = SOUTH if n == EAST else EAST
-			var shade = [Color("567469"), Color("526587"), Color("596593")][row]
-			var step_size = 64 + 24 * row
-			for k in range(-498, 1000, step_size):
-				var start = normal + lateral * k
-				var end = start + lateral * step_size
-				var peak = start + lateral * _rng.randf_range(12, step_size - 9) + n * _rng.randf_range(35, 91)
-				peak.y = _rng.randf_range(19, 45) * (1.0 + row * 1.48)
-				var ridge = end + n * 48 + UP * (16 + 32 * row)
-				var base = start + n * 48 + UP * (16 + 32 * row)
-				if n == EAST:
-					_tri(start, base, peak, shade)
-					_tri(start, peak, end, shade.darkened(.14))
-					_tri(end, peak, ridge, shade.lightened(.06))
-				else:
-					_tri(start, peak, base, shade)
-					_tri(start, end, peak, shade.darkened(.14))
-					_tri(end, ridge, peak, shade.lightened(.06))
-	_flush("Foothills")
