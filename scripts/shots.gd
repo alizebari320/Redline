@@ -128,8 +128,6 @@ func shot_replay() -> void:
 
 
 ## Joins between areas built by different systems.
-## Look along a road of the wider map from the driver's seat.
-## The same spot from high above.
 ## Damage stages on each car, from the outside.
 func shot_damage() -> void:
 	setting("damage", 2)
@@ -632,6 +630,15 @@ func _fleet(time: int) -> void:
 
 ## Joins between areas built by different systems.
 ## Look along a road of the wider map from the driver's seat.
+func road(label: String, p: Vector2, yaw: float, wait := 6) -> void:
+	place(game.roads.closest(p), yaw)
+	var world = game.module("streamer")
+	for i in 600:
+		await process_frame
+		if world.settled(): break
+	await frames(wait)
+	await snap(label)
+
 ## The same spot from high above.
 func above(label: String, p: Vector2, height: float, tilt := 0.0) -> void:
 	place(p, 0.0)
