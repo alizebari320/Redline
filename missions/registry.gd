@@ -8,6 +8,7 @@ const TABLE := {
 	"time": {"title": "Time trial", "about": "Cross Azure Ridge in under 115 seconds.", "payout": 2000, "script": "", "traffic": false, "police": false},
 	"drift": {"title": "Drift challenge", "about": "Score 4,000 points in 60 seconds. Slide past gates for a bonus.", "payout": 1800, "script": "", "traffic": false, "police": false},
 	"pursuit": {"title": "Police pursuit", "about": "Pull away from the patrols to fill the escape bar.", "payout": 4100, "script": "", "traffic": true, "police": true},
+	"online": {"title": "Online", "about": "Drive and race with others. Opens from the online menu.", "payout": 0, "script": "res://net/online_mode.gd", "traffic": false, "police": false, "hidden": true},
 }
 
 
