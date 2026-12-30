@@ -781,6 +781,7 @@ func shot_online() -> void:
 		var look: Dictionary = P.default_look()
 		look.car = i + 1
 		look.paint = [Color("e8b13a"), Color("2f7fd8")][i]
+		look.custom = P.Dress.clean(look.car, [{"finish": 3, "vinyl": 1, "number": 7, "spoiler": 3}, {"finish": 5, "glow": "20c0ff"}][i])
 		guest.open("127.0.0.1", online.server.port, ["Mika", "Noor"][i], look)
 		guests.append(guest)
 	await step.call(60)
