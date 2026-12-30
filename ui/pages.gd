@@ -19,6 +19,7 @@ const TABLE := {
 	"online": "res://ui/pages/online.gd",
 	"online_host": "res://ui/pages/online_host.gd",
 	"lobby": "res://ui/pages/lobby.gd",
+	"estate": "res://ui/pages/estate.gd",
 }
 ## Pages by other systems that the main menu offers once they exist: [name, title].
-const EXTRAS := [["dealership", "Dealership"], ["multiplayer", "Multiplayer"], ["replays", "Replays"]]
+const EXTRAS := [["dealership", "Dealership"], ["online", "Multiplayer"], ["replays", "Replays"]]

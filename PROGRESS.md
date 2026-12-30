@@ -22,9 +22,12 @@
 - Visible damage in stages, wear per car, fuel, stations, repair shops, roadside help; signals, high beams, horn, wipers.
 - New lighting model, weather states, quality presets with overrides, wet roads, lens effects.
 - Rebuilt menus: event browser, career, slots, statistics, achievements, dialogs.
-- Police: five heat levels with real physics, roadblocks, spikes, air unit, offences. Its own test suite is still being written.
+- Police: five heat levels with real physics, roadblocks, spikes, air unit, offences.
 - 60 km of new roads with bridges and a tunnel, streamed around the player. Districts have basic scenery only.
-- Network core: authoritative room, prediction, LAN discovery. No menu yet.
+- Network core: authoritative room, prediction, LAN discovery.
+
+- Cockpits for every car, race HUD, online pages, dedicated server, police suite, synthesised audio and four radio stations.
+- Property: five garages with parking spaces, three businesses with working perks, 14 sights, 16 districts and 36 hidden tags.
 
 ## In progress on agent branches, not merged
 

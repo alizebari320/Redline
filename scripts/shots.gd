@@ -660,3 +660,27 @@ func shot_online() -> void:
 	for guest in guests: guest.close()
 	online.leave()
 	await frames(3)
+
+
+## Property signs, a hidden tag and the property page.
+func shot_estate() -> void:
+	await roam(1)
+	var estate = game.module("estate")
+	for id: String in ["eastgate"]:
+		var spot: Dictionary = estate._spots[id]
+		var way: Vector2 = Vector2(spot.out.y, -spot.out.x)
+		place(spot.road + spot.out * (spot.half - 4.0) - way * 13.0, atan2(-way.x, -way.y))
+		await frames(40)
+		await snap("estate-" + id)
+	var at := Vector2(estate._tags[1].x, estate._tags[1].z)
+	var way: Vector2 = game.roads.direction_of(game.roads.segment_at(at))
+	place(at - way * 14.0, atan2(-way.x, -way.y))
+	await frames(40)
+	await snap("estate-tag")
+	game.back_to_menu()
+	game.command("page:estate")
+	for i in 3:
+		await frames(12)
+		await snap("estate-page-%d" % i)
+		game.interface.custom().tab(1)
+		game.interface._build()
