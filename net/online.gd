@@ -12,6 +12,7 @@ const Discovery = preload("res://net/discovery.gd")
 const Preview = preload("res://replay/preview.gd")
 const Cars = preload("res://cars.gd")
 const Dress = preload("res://vehicles/customization.gd")
+const Glide = preload("res://vehicles/glide.gd")
 const ID := "online"
 
 class Other:
@@ -298,6 +299,7 @@ func _build(entry: Dictionary) -> Other:
 	other.label.position.y = 2.1
 	other.label.visibility_range_end = 160.0
 	other.node.add_child(other.label)
+	Glide.start(other.node)
 	return other
 
 
@@ -306,9 +308,10 @@ func _pose(other: Other, remote: Client.Remote, dt: float, night: float) -> void
 	var half := Vector2(-sin(remote.yaw), -cos(remote.yaw)) * 1.32
 	var front: float = roads.altitude(remote.pos + half)
 	var rear: float = roads.altitude(remote.pos - half)
+	var hidden := not other.node.visible
 	other.node.visible = true
-	other.node.position = Vector3(remote.pos.x, maxf(roads.altitude(remote.pos), (front + rear) * 0.5), remote.pos.y)
-	other.node.rotation = Vector3(atan2(front - rear, 2.64), remote.yaw, 0.0)
+	Glide.move(other.node, Vector3(remote.pos.x, maxf(roads.altitude(remote.pos), (front + rear) * 0.5), remote.pos.y), Vector3(atan2(front - rear, 2.64), remote.yaw, 0.0))
+	if hidden: other.node.reset_physics_interpolation()
 	other.spin = fmod(other.spin + remote.speed * dt / 0.335 * (-1.0 if remote.flags & P.REVERSING else 1.0), TAU)
 	Cars.suspend(other.node, 0.0, remote.roll, 0.0)
 	Cars.animate(other.node, other.spin, remote.steer, remote.flags & P.BRAKING != 0, night > 0.05 or game.climate.wet > 0.0, -1.0, remote.flags & P.BOOSTING != 0)
