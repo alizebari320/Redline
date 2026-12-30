@@ -24,6 +24,7 @@ func run(harness) -> void:
 	game = await t.launch()
 	if game:
 		_defaults()
+		_budgets()
 		await _rates()
 		await _battery()
 		await _background()
@@ -82,6 +83,27 @@ func _defaults() -> void:
 	for key: String in Core.TABLE:
 		t._check(s[key] == first.get(key, Core.TABLE[key][2]), "a new phone profile has the right %s" % key)
 	t._check(Engine.max_fps == 30, "menus run at 30")
+
+
+func _budgets() -> void:
+	var s: Dictionary = game.profile.settings.duplicate()
+	var screen := Vector2(3200, 1440)
+	for level in 4:
+		s.graphics = level
+		var q := Quality.resolve(s)
+		t._check(roundi(Quality.render_scale(q, screen) * 1440.0) == Quality.PHONE_LINES[level], "preset %d draws at most %d lines" % [level, Quality.PHONE_LINES[level]])
+		t._check(level == 3 or q.reflections == 0 and q.occlusion == 0 and q.motion_blur == 0, "preset %d reads no picture back" % level)
+		t._check(level > 1 or not q.rain_lens and q.bloom == 0, "preset %d has no lens or glow pass" % level)
+	t._check(Quality.render_scale(Quality.resolve(s), Vector2(1280, 590)) == 1.0, "a small screen is drawn in full")
+	s.scale = 2
+	t._check(is_equal_approx(Quality.render_scale(Quality.resolve(s), screen), 0.67), "a chosen render scale counts")
+	Platform.forced = 0
+	for level in 4:
+		s = Core.defaults()
+		s.graphics = level
+		var q := Quality.resolve(s)
+		t._check(Quality.PRESETS.keys().all(func(key): return key == "particles" or q[key] == Quality.PRESETS[key][level]) and q.lines == 0, "desktop preset %d is unchanged" % level)
+	Platform.forced = 1
 
 
 func _rates() -> void:

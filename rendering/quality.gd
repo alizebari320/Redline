@@ -21,6 +21,23 @@ const PRESETS := {
 	"detail": [0, 1, 1, 1], # texture layers, normal maps, rooms behind windows
 	"motion_blur": [0, 0, 1, 1],
 }
+## The same four names on a phone, for tile-based graphics chips in Compatibility. Passes
+## that read the picture back (wet-road mirror, speed blur, occlusion) wait for Ultra.
+const PHONE := {
+	"shadows": [0, 1, 2, 2],
+	"reflections": [0, 0, 0, 1],
+	"occlusion": [0, 0, 0, 1],
+	"antialias": [0, 3, 3, 4],
+	"scale": [4, 4, 4, 4], # PHONE_LINES decides
+	"distance": [0, 0, 1, 2],
+	"volumetric": [0, 0, 0, 0],
+	"bloom": [0, 0, 1, 1],
+	"particles": [0, 0, 1, 2],
+	"detail": [0, 1, 1, 1],
+	"motion_blur": [0, 0, 0, 1],
+}
+## Most lines the city is drawn with on a phone, whatever its screen has.
+const PHONE_LINES := [720, 900, 1080, 1440]
 const SCALES := [0.5, 0.67, 0.8, 0.9, 1.0, 1.25]
 const PARTICLES := [0.4, 0.7, 1.0]
 const FRAME_LIMITS := [0, 30, 60, 75, 90, 120, 144, 165, 240]
@@ -38,19 +55,36 @@ static var saver := false
 static func resolve(settings: Dictionary) -> Dictionary:
 	var out := {}
 	var preset: int = clampi(settings.graphics, 0, 3)
-	for key: String in PRESETS:
+	var phone := Platform.mobile()
+	var table := PHONE if phone else PRESETS
+	for key: String in table:
 		var own: int = settings.get(key, 0)
-		out[key] = PRESETS[key][preset] if own <= 0 else own - 1
+		out[key] = table[key][preset] if own <= 0 else own - 1
 	out.preset = preset
+	# 0 leaves the render scale to the percentage alone.
+	out.lines = PHONE_LINES[preset] if phone and settings.get("scale", 0) <= 0 else 0
+	out.rain_lens = not phone or preset > 1
+	if phone and saver:
+		out.lines = PHONE_LINES[0] if out.lines == 0 else mini(out.lines, PHONE_LINES[0])
+		out.rain_lens = false
+		for key in ["reflections", "occlusion", "bloom", "particles", "motion_blur"]: out[key] = 0
+		out.shadows = mini(out.shadows, 1)
 	out.particles = PARTICLES[out.particles]
 	return out
+
+
+## Share of the screen's own pixels that the 3D picture is drawn with.
+static func render_scale(q: Dictionary, screen: Vector2) -> float:
+	var scale: float = SCALES[q.scale]
+	var lines := minf(screen.x, screen.y)
+	return minf(scale, q.lines / lines) if q.lines > 0 and lines > 0.0 else scale
 
 
 static func apply(q: Dictionary, settings: Dictionary, viewport: Viewport, climate) -> void:
 	var advanced := Renderer.advanced()
 	var env: Environment = climate.atmosphere
 	_antialias(q.antialias, viewport, advanced)
-	var scale: float = SCALES[q.scale]
+	var scale := render_scale(q, viewport.get_visible_rect().size if not viewport is Window else Vector2(viewport.size))
 	viewport.scaling_3d_scale = scale
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if advanced and scale < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 	viewport.positional_shadow_atlas_size = [0, 0, 1024, 2048, 4096][q.shadows]
