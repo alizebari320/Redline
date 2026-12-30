@@ -522,69 +522,70 @@ func examples(from: int, to: int, time: int) -> void:
 	await cars_only(part.map(func(e): return e[0]), {"front": AROUND.front}, part.map(func(e): return e.slice(1)), time)
 
 ## The dealership, workshop and customisation pages, and a test drive.
-func shot_showroom() -> void:
-	setting("graphics", 2)
-	setting("time", 1)
-	game.profile.credits = 90000
-	game.command("page:dealership")
-	var page = game.interface.custom()
-	await frames(4)
-	await snap("dealer-first")
-	page.activate("filter", 1)
-	page.activate("filter", 1)
+func shot_dealer() -> void:
+	var page = _shop("dealership")
 	while page.filter != "muscle": page.activate("filter", 1)
-	page.activate("car", 1)
 	game.interface._refresh_page()
-	game.module("showroom").next_mood()
-	await frames(30)
-	await snap("dealer-muscle")
+	await _settled("dealer")
+	game.profile.cars[6].custom = {"paint": "17307a", "vinyl": 1}
 	page._pay(game.garage_id)
-	game.command("page:customize")
-	page = game.interface.custom()
-	await frames(6)
-	await snap("custom-stock")
-	for step in [["finish", 1], ["vinyl", 1], ["vinyl_paint", 4]]: page._step(step[0], step[1])
-	page.draft.paint = "17307a"
+	game.interface._refresh_page()
+	game.module("showroom").mood = 2
+	game.module("showroom")._light()
+	await _settled("dealer-owned")
+
+
+## The lighting moods, on a pale car at night.
+func shot_moods() -> void:
+	_shop("dealership")
+	setting("time", 2)
+	game.interface.hide()
+	var room = game.module("showroom")
+	room.show_car(11)
+	setting("graphics", 0)
+	for i in 3:
+		room.next_mood()
+		await _settled("mood-%d" % room.mood)
+
+
+func shot_customize() -> void:
+	var page = _shop("customize")
+	page.draft.merge({"paint": "17307a", "vinyl": 1, "vinyl_paint": "ff7a1a", "front": 2, "skirts": 1, "spoiler": 3, "wide": 1}, true)
 	page._show()
 	game.interface._refresh_page()
-	await frames(30)
-	await snap("custom-paint")
+	await _settled("custom-paint")
 	page.section = "Body"
-	for key in ["front", "skirts", "bonnet", "spoiler", "wide"]: page._step(key, 2)
 	game.interface._refresh_page()
 	game.interface.focus = 5
-	await frames(40)
-	await snap("custom-body")
+	await _settled("custom-body")
 	page.section = "Paint"
 	page._begin_mix("paint")
-	await frames(10)
-	await snap("custom-mixer")
-	page.activate("keep", 1)
-	page._fit()
-	game.command("page:tuning")
-	page = game.interface.custom()
-	game.interface.focus = 0
-	await frames(20)
-	await snap("tuning-parts")
-	page.sheet_open = true
-	page.preset = 0
+	await _settled("custom-mixer")
+
+
+func shot_workshop() -> void:
+	var page = _shop("tuning")
+	await _settled("workshop-parts")
+	game.interface._tab(1)
 	page.activate("preset", 1)
 	game.interface._refresh_page()
-	game.module("showroom").next_mood()
-	await frames(20)
-	await snap("tuning-setup")
-	game.module("showroom").begin_test(16)
-	await frames(200)
-	key(KEY_W, true)
-	await frames(120)
-	await snap("test-drive")
-	key(KEY_W, false)
-	game.pause_drive()
-	await frames(3)
-	await snap("test-pause")
-	game.interface.custom().activate("return", 1)
-	await frames(30)
-	await snap("test-return")
+	await _settled("workshop-setup")
+
+
+func _shop(name: String):
+	setting("graphics", 1)
+	setting("time", 1)
+	game.profile.credits = 90000
+	game.command("page:" + name)
+	return game.interface.custom()
+
+
+## The camera glides to its place without drawing every step.
+func _settled(name: String) -> void:
+	for i in 60: game.module("showroom")._process(1.0 / 30.0)
+	if game.interface.visible: await frames(12) # the workshop measures once the selection rests
+	await snap(name)
+
 
 func shot_presets() -> void:
 	for level in 4:
