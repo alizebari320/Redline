@@ -96,6 +96,9 @@ func _game(t) -> void:
 	game.modules.probe = probe
 	probe.setup(game)
 	game.command("settings")
+	t._check(not game.interface.custom().shown().has("touch"), "no touch settings on a desktop without touch")
+	game.profile.settings.touch_controls = 1 # shows the page about touch as well
+	game.interface._refresh_page()
 	var seen := {}
 	for i in Settings.PAGES.size():
 		for row in game.interface.panel:
@@ -103,6 +106,7 @@ func _game(t) -> void:
 			t._check(row.rect.end.y <= 650, "settings row fits: " + row.key)
 		game.interface._activate("category", 1)
 	t._check(Settings.TABLE.keys().all(func(key): return seen.has(key)), "every setting is reachable")
+	game.profile.settings.touch_controls = 0
 	game.command("back")
 	game.command("controls")
 	game.interface._activate("page:bindings")

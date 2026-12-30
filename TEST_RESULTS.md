@@ -99,6 +99,10 @@ The new road network is not merged yet: its roads have no visible surface.
 - Inspected renders: emergency vehicles with drivers making way, dealership, cars 12 to 18, every district at night, car park on all floors.
 - Smoke, dust and sparks were inspected in Compatibility only; the Forward+ capture did not finish within two minutes on the software renderer.
 
+## Android
+
+- `core` "every setting is reachable" now switches the touch controls on first, because a desktop without a touch screen no longer shows the page about them. It still requires every setting, and also checks that the page is hidden.
+
 ## Never verified here
 
 - Frame rate, frame time or VRAM on the RTX 4060 laptop, or on any real GPU.
