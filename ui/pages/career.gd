@@ -6,8 +6,7 @@ const Registry = preload("res://missions/registry.gd")
 const Routes = preload("res://missions/routes.gd")
 const Drivers = preload("res://missions/drivers.gd")
 const Portrait = preload("res://ui/portrait.gd")
-const SKIES := ["Sunset", "Day", "Midnight", "Dawn", "Day cycle"]
-const WEATHER := ["Clear", "Rain", "Fog"]
+const Settings = preload("res://core/settings.gd")
 
 var _chapter := 0
 
@@ -144,8 +143,8 @@ func draw() -> void:
 	var options: Dictionary = event.get("options", {})
 	if options.has("route"): facts.append(Routes.title(options.route))
 	if options.has("laps"): facts.append("%d laps" % options.laps)
-	if event.has("time"): facts.append(SKIES[event.time])
-	if event.has("weather"): facts.append(WEATHER[event.weather])
+	if event.has("time"): facts.append(Settings.text("time", event.time))
+	if event.has("weather"): facts.append(Settings.text("weather", event.weather))
 	if not facts.is_empty():
 		ui._text(ui.bold, "   /   ".join(facts), 712, y + 4, 15, ui.tone("ice"), HORIZONTAL_ALIGNMENT_LEFT, 464)
 		y += 25

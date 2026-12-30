@@ -369,7 +369,7 @@ static func read_car(r: Reader, c: Car) -> void:
 
 ## key: [lowest, highest, default]. The order is the wire format.
 const RULES := {
-	"mode": [0, 4, 0], "track": [0, 15, 0], "laps": [1, 9, 2], "minutes": [1, 30, 3], "weather": [0, 7, 0], "time": [0, 4, 0],
+	"mode": [0, 4, 0], "track": [0, 15, 0], "laps": [1, 9, 2], "minutes": [1, 30, 3], "weather": [0, 7, 0], "time": [0, 8, 0],
 	"contact": [0, 1, 1], "upgrades": [0, 1, 0], "max_players": [2, 16, 8],
 }
 
@@ -396,6 +396,9 @@ static func read_rules(r: Reader) -> Dictionary:
 	return out
 
 
-## Wetness of the road for a weather setting. The server decides it, never a client's sky.
+## Wetness of the road for each weather setting, as climate.gd leaves it after a while.
+## The server decides it, never a client's sky.
+const WET := [0.0, 1.0, 0.0, 0.0, 0.0, 0.532, 1.0, 1.0]
+
 static func wetness(weather: int) -> float:
-	return 1.0 if Settings.text("weather", weather).to_lower().contains("rain") else 0.0
+	return WET[clampi(weather, 0, WET.size() - 1)]

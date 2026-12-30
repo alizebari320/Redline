@@ -34,15 +34,15 @@ const ORDER := ["patrol", "interceptor", "unmarked", "heavy", "helicopter"]
 ## fine and bounty in credits. fine includes towing and repairs.
 const HEAT := [
 	{},
-	{"units": ["patrol"], "skill": 0.15, "engine": 0, "escalate": 38.0, "search": 8.0, "radius": 90.0, "spread": 3.0,
+	{"units": ["patrol"], "skill": 0.15, "engine": 0, "escalate": 38.0, "search": 7.0, "radius": 90.0, "spread": 3.0,
 		"block": 0.0, "cars": 0, "spikes": false, "box": 0, "cut": 0, "reply": 11.0, "air": [], "fine": 300, "bounty": 700},
-	{"units": ["patrol", "interceptor", "patrol"], "skill": 0.22, "engine": 0, "escalate": 50.0, "search": 10.0, "radius": 110.0, "spread": 4.0,
+	{"units": ["patrol", "interceptor", "patrol"], "skill": 0.22, "engine": 0, "escalate": 50.0, "search": 8.5, "radius": 110.0, "spread": 4.0,
 		"block": 0.0, "cars": 0, "spikes": false, "box": 0, "cut": 1, "reply": 9.0, "air": [], "fine": 700, "bounty": 1800},
-	{"units": ["interceptor", "patrol", "interceptor"], "skill": 0.28, "engine": 0, "escalate": 60.0, "search": 11.0, "radius": 130.0, "spread": 5.0,
+	{"units": ["interceptor", "patrol", "interceptor"], "skill": 0.28, "engine": 0, "escalate": 60.0, "search": 10.0, "radius": 130.0, "spread": 5.0,
 		"block": 21.0, "cars": 2, "spikes": false, "box": 3, "cut": 1, "reply": 7.5, "air": [], "fine": 1400, "bounty": 3400},
-	{"units": ["interceptor", "heavy", "interceptor", "patrol"], "skill": 0.42, "engine": 1, "escalate": 65.0, "search": 13.5, "radius": 150.0, "spread": 6.0,
+	{"units": ["interceptor", "heavy", "interceptor", "patrol"], "skill": 0.42, "engine": 1, "escalate": 65.0, "search": 12.5, "radius": 150.0, "spread": 6.0,
 		"block": 17.0, "cars": 2, "spikes": true, "box": 4, "cut": 2, "reply": 6.5, "air": [30.0, 24.0, 40.0], "fine": 2600, "bounty": 5800},
-	{"units": ["unmarked", "interceptor", "heavy", "unmarked", "interceptor"], "skill": 0.60, "engine": 2, "escalate": INF, "search": 16.0, "radius": 170.0, "spread": 7.0,
+	{"units": ["unmarked", "interceptor", "heavy", "unmarked", "interceptor"], "skill": 0.60, "engine": 2, "escalate": INF, "search": 15.5, "radius": 170.0, "spread": 7.0,
 		"block": 14.0, "cars": 3, "spikes": true, "box": 4, "cut": 3, "reply": 5.5, "air": [4.0, 40.0, 26.0], "fine": 4200, "bounty": 9000},
 ]
 

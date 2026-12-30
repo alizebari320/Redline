@@ -97,6 +97,73 @@ func shot_views() -> void:
 	key(KEY_W, false)
 	key(KEY_A, false)
 
+func shot_pages() -> void:
+	setting("graphics", 0)
+	game.profile.credits = 184500
+	game.profile.xp = 9400
+	for page in ["menu", "events", "career", "garage", "map", "controls", "page:driver"]:
+		if page != "menu": game.command(page)
+		await frames(14)
+		await snap("page-" + page.replace("page:", ""))
+		if page in ["events", "career", "page:driver"]:
+			for i in 5 if page == "page:driver" else 3:
+				game.interface._tab(1)
+				await frames(2)
+				await snap("page-%s-%d" % [page.replace("page:", ""), i + 1])
+		if page != "menu": game.command("back")
+
+func shot_flow() -> void:
+	setting("graphics", 0)
+	game.command("career")
+	await frames(4)
+	key(KEY_X, true)
+	await frames(200)
+	await snap("flow-story")
+	key(KEY_ESCAPE, true)
+	await frames(2)
+	game.command("back")
+	key(KEY_UP, true)
+	key(KEY_ENTER, true)
+	await frames(2)
+	await snap("flow-confirm")
+	key(KEY_ESCAPE, true)
+	game.start_mode("circuit")
+	await frames(6)
+	await snap("flow-countdown")
+	game.pause_drive()
+	await frames(14)
+	await snap("flow-pause")
+	game.command("map")
+	await frames(14)
+	await snap("flow-map")
+	game.command("back")
+	game.command("resume")
+	var career = game.module("career")
+	career.launch("coast1")
+	game.events.clock = 18.4
+	game.events._end(true, "Won by 1.2 seconds")
+	game._finish(true, 1400, "Won by 1.2 seconds", 18.4)
+	await frames(14)
+	await snap("flow-result")
+
+func shot_portraits() -> void:
+	setting("graphics", 0)
+	game.command("career")
+	await frames(14)
+	var art = load("res://ui/portrait.gd")
+	var sheet := Control.new()
+	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+	game.interface.add_child(sheet)
+	sheet.draw.connect(func():
+		var i := 0
+		for id: String in art.LOOKS:
+			art.draw(sheet, id, Rect2(20 + (i % 5) * 250, 60 + i / 5 * 290, 236, 270))
+			i += 1)
+	sheet.queue_redraw()
+	await frames(2)
+	await snap("portraits")
+	sheet.queue_free()
+
 func shot_replay() -> void:
 	setting("traffic", 3)
 	await roam(1)
@@ -446,13 +513,21 @@ func _pursuit(level: int, time: int, seconds: float) -> void:
 	var label = "police%d-%s" % [level, "night" if time == 2 else "day"]
 	for i in int(seconds * 60.0):
 		driver.controls = driver._drive(1.0 / 60.0, game.traffic.civilians())
+		driver._find(false)
 		for pair in [["throttle", "gas"], ["brake", "brake"]]:
 			Input.action_press(pair[0], driver.controls[pair[1]])
 		Input.action_press("steer_right" if driver.controls.steer > 0 else "steer_left", absf(driver.controls.steer))
 		Input.action_release("steer_left" if driver.controls.steer > 0 else "steer_right")
 		await process_frame
 		if game.traffic.heat == 0: break
-		if i % 300 == 299: await snap("%s-%d" % [label, i / 60 + 1])
+		var wall = game.traffic.police.blocks[0]
+		if wall.active and not wall.passed and not has_meta(label) and game.player.pos.distance_to(wall.center) < 62.0:
+			set_meta(label, true)
+			await snap(label + "-roadblock")
+		if i % 300 == 299:
+			Input.action_press("look_back")
+			await snap("%s-%d" % [label, i / 60 + 1])
+			Input.action_release("look_back")
 	for action in ["throttle", "brake", "steer_left", "steer_right"]: Input.action_release(action)
 
 func shot_police1() -> void:
@@ -561,3 +636,94 @@ func shot_ring() -> void:
 	await road("ring-inside", Vector2(100, -1409), -PI / 2)
 	await road("ring-bay", Vector2(-989, 300), 0)
 	await above("ring-interchange", Vector2(800, 0), 420, 0.6)
+
+func shot_hud() -> void:
+	setting("graphics", 0)
+	setting("fuel", 1)
+	setting("damage", 2)
+	setting("hud_detail", 2)
+	game.profile.record("tips")["drive"] = true
+	game.start_mode("circuit")
+	await frames(200)
+	key(KEY_W, true)
+	await frames(260)
+	game.module("career").speak("tomas", "You brake where I accelerate. Keep doing that.")
+	game.module("career").notify("ACHIEVEMENT", "Off the Line   +500 CR", "gold")
+	await frames(30)
+	await snap("hud-race")
+	key(KEY_W, false)
+	game.start_mode("highway")
+	await frames(230)
+	key(KEY_W, true)
+	await frames(200)
+	await snap("hud-highway")
+	key(KEY_W, false)
+	game.start_mode("free")
+	game.player.sim.tires[1] = 0.2
+	game.player.sim.fuel = 0.1
+	game.player.sim.engine_temp = 121.0
+	game.module("lights").signals = 2
+	game.module("coach").reset_drive()
+	game.module("coach")._rest = 0.0
+	game.traffic.start_pursuit(3)
+	await frames(24)
+	await snap("hud-free")
+	game.start_mode("parking")
+	await frames(220)
+	await snap("hud-parking")
+
+## Two extra drivers join a game hosted by this process on 127.0.0.1.
+func shot_online() -> void:
+	const P = preload("res://net/protocol.gd")
+	var guests := []
+	var step := func(count: int) -> void:
+		for i in count:
+			await frames(1)
+			for guest in guests:
+				guest.poll(1.0 / 60.0)
+				guest.drive({"gas": 0.6 if guest.sim and guest.sim.speed < 60.0 else 0.0})
+	game.command("page:online")
+	await frames(2)
+	await snap("online-menu")
+	game.command("page:online_host")
+	await frames(2)
+	await snap("online-host")
+	var online = game.module("online")
+	online.host("Harbor night", "", 8, false, 0)
+	await step.call(40)
+	for i in 2:
+		var guest = load("res://net/client.gd").new(game.roads, load("res://net/enet_client.gd").new())
+		var look: Dictionary = P.default_look()
+		look.car = i + 1
+		look.paint = [Color("e8b13a"), Color("2f7fd8")][i]
+		guest.open("127.0.0.1", online.server.port, ["Mika", "Noor"][i], look)
+		guests.append(guest)
+	await step.call(60)
+	key(KEY_W, true)
+	await step.call(60)
+	key(KEY_W, false)
+	var ahead = online.room.find(online.client.id).sim
+	for i in 2:
+		var sim = online.room.find(guests[i].id).sim
+		sim.place(ahead.pos + ahead.forward() * (14.0 + i * 12.0), ahead.yaw)
+	await step.call(40)
+	await snap("online-roam")
+	guests[0].say("Race to the ridge?")
+	game.command("page:lobby")
+	await step.call(20)
+	await snap("online-lobby-roam")
+	game.interface._activate("mode")
+	await step.call(30)
+	guests[0].set_ready(true)
+	await step.call(20)
+	await snap("online-lobby")
+	game.interface._activate("start")
+	await step.call(70)
+	await snap("online-countdown")
+	key(KEY_W, true)
+	await step.call(300)
+	key(KEY_W, false)
+	await snap("online-race")
+	for guest in guests: guest.close()
+	online.leave()
+	await frames(3)

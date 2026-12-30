@@ -13,6 +13,8 @@ var radio := Radio.new()
 var record: Dictionary = {}
 var _open := false # a pursuit is being recorded
 var _driving := false
+var _glow: Array[OmniLight3D] = [] # strobes of the nearest units on the street
+var _time := 0.0
 
 
 func setup(owner) -> void:
@@ -20,6 +22,14 @@ func setup(owner) -> void:
 	force = game.traffic.police
 	add_child(radio)
 	radio.setup()
+	for i in 2:
+		var light := OmniLight3D.new()
+		light.omni_range = 15.0
+		light.omni_attenuation = 1.3
+		light.shadow_enabled = false
+		light.visible = false
+		add_child(light)
+		_glow.append(light)
 	force.reported.connect(_on_report)
 	_load()
 
@@ -42,6 +52,8 @@ func state_changed(state: String) -> void:
 	_driving = state == "drive"
 	if not _driving:
 		radio.stop()
+		for light in _glow:
+			light.visible = false
 
 
 func settings_changed(settings: Dictionary) -> void:
@@ -61,15 +73,46 @@ func drive_step(dt: float) -> void:
 		record.top_heat = maxi(int(record.top_heat), force.heat)
 
 
-func frame(_dt: float) -> void:
+func frame(dt: float) -> void:
 	if not _driving:
 		return
+	_time += dt
+	_light_up()
 	var air = force.helicopter if force.helicopter.active else null
 	if force.heat == 0 and air == null:
 		radio.stop()
 		return
 	# A search is silent: the player has to look out for the lights.
 	radio.mix(force.units if force.state == "chase" else [], air, game.roads.altitude(game.player.pos), game.player.pos)
+
+
+## Two lamps are enough: the nearest strobes wash over the road and the walls at night.
+func _light_up() -> void:
+	var night: float = game.climate.night
+	var used := 0
+	if force.heat > 0 and night > 0.1:
+		var here: Vector2 = game.player.pos
+		var first = null
+		var second = null
+		for unit in force.units:
+			if not unit.lights or unit.job == Job.WRECK or unit.pos.distance_squared_to(here) > 90.0 * 90.0:
+				continue
+			if first == null or unit.pos.distance_squared_to(here) < first.pos.distance_squared_to(here):
+				second = first
+				first = unit
+			elif second == null or unit.pos.distance_squared_to(here) < second.pos.distance_squared_to(here):
+				second = unit
+		for unit in [first, second]:
+			if unit == null:
+				continue
+			var light := _glow[used]
+			used += 1
+			var beat := fposmod(_time * 2.3 + unit.number * 0.31, 1.0)
+			light.position = unit.model.position + Vector3.UP * 2.1
+			light.light_color = Color("2f6bff") if beat < 0.5 else Color("ff3326")
+			light.light_energy = night * 5.0 * absf(sin(beat * TAU))
+	for i in _glow.size():
+		_glow[i].visible = i < used
 
 
 func _on_report(kind: String, detail: Dictionary) -> void:
