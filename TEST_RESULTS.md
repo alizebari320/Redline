@@ -40,6 +40,16 @@ Grip is deliberately above real tyres so that the cars stay catchable on a keybo
 
 The new road network is not merged yet: its roads have no visible surface.
 
+## Integration 2 (damage, fuel, lights, new lighting model, photo studio)
+
+| Check | Result |
+|---|---|
+| `./tests/run.sh` | 1,222 of 1,222 passed, 18 suites |
+| Day, night, rain and service stops rendered with Compatibility on Xvfb and inspected | Correct |
+
+- "A smashed front has weak light" compares with the normal beam instead of a fixed number, because headlights are stronger on the new, darker asphalt.
+- The computer driver checks are split into two suites; the full set of car and route combinations is kept.
+
 ## Never verified here
 
 - Frame rate, frame time or VRAM on the RTX 4060 laptop, or on any real GPU.
