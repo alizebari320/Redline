@@ -142,6 +142,19 @@ func _closed(text: String) -> void:
 		_show.call_deferred("multiplayer")
 
 
+## The app is about to stop running, without another frame. Menus change when it returns.
+func background() -> void:
+	if not connected():
+		return
+	var driving: bool = game.activity != null and game.mode == ID
+	client.close()
+	if driving or game.game_state == "lobby":
+		_closed("The online game ended while the app was in the background")
+	else:
+		leave()
+		game.toast("The online game ended while the app was in the background", 6.0)
+
+
 func _raced(results: Array) -> void:
 	var m := memory()
 	for i in results.size():

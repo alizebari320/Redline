@@ -10,6 +10,7 @@ const LIST := [
 	"res://missions/estate.gd",
 	"res://replay/photo.gd",
 	"res://rendering/graphics.gd",
+	"res://mobile/device.gd", # after graphics.gd, whose frame limit it refines
 	"res://vehicles/lights.gd",
 	"res://vehicles/cabin.gd",
 	"res://police/police.gd",

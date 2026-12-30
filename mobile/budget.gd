@@ -1,0 +1,72 @@
+extends RefCounted
+## What a phone can afford: its class, the settings a new driver starts with there and
+## the state of the battery. Saved choices are never changed by any of this.
+##
+## The rule: "Low" for less than 5.5 GB of memory, fewer than eight processor cores or a
+## graphics chip of an entry-level series; "Medium" for everything else. High and Ultra
+## are left to the player.
+
+const LOW := 0
+const MEDIUM := 1
+const GB := 1073741824.0
+
+## Stands in for the battery in tests: percent, or -2 to ask the device.
+static var forced_charge := -2
+
+
+static func device_class() -> int:
+	return classify(OS.get_memory_info().get("physical", -1), OS.get_processor_count(), RenderingServer.get_video_adapter_name())
+
+
+static func classify(memory: int, cores: int, chip: String) -> int:
+	# A phone sold with 6 GB reports a little less.
+	if memory > 0 and memory < 5.5 * GB or cores < 8 or _entry_level(chip.to_lower()):
+		return LOW
+	return MEDIUM
+
+
+## Series by name. An unknown chip is judged by memory and cores alone.
+static func _entry_level(chip: String) -> bool:
+	var number := 0
+	for word in chip.replace("-", " ").split(" ", false):
+		var digits := word.trim_prefix("g").trim_prefix("t")
+		if digits.is_valid_int():
+			number = digits.to_int()
+			break
+	if chip.contains("adreno"):
+		return number > 0 and number < 640 # 8xx and 7xx are current, 640 was the best of 2019
+	if chip.contains("mali"):
+		# Two digits: G31 to G57 are the small ones. Three digits: G310 and G510 are.
+		return chip.contains("mali-t") or number in [31, 51, 52, 57, 310, 510]
+	return chip.contains("powervr") or chip.contains("videocore")
+
+
+## Where a new profile on a phone differs from core/settings.gd.
+static func first_settings(level: int) -> Dictionary:
+	return {
+		"graphics": level,
+		"frame_limit": 2, # 60, with 30 one step to the left
+		"dynamic": 1,
+		"battery": 2,
+		"traffic": 1 if level == LOW else 2,
+		"pedestrians": 1,
+		"mirrors": 0, # each mirror draws the city once more
+	}
+
+
+## Percent left, or -1 when unknown. Charging counts as full.
+static func charge() -> int:
+	if forced_charge > -2:
+		return forced_charge
+	if not OS.has_feature("android") or not Engine.has_singleton("AndroidRuntime"):
+		return -1
+	var context: Variant = Engine.get_singleton("AndroidRuntime").getApplicationContext()
+	if context == null:
+		return -1
+	var battery: Variant = context.getSystemService("batterymanager")
+	if battery == null:
+		return -1
+	if battery.isCharging():
+		return 100
+	var percent: Variant = battery.getIntProperty(4) # BATTERY_PROPERTY_CAPACITY
+	return percent if percent is int and percent >= 0 and percent <= 100 else -1

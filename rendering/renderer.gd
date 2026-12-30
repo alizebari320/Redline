@@ -6,6 +6,7 @@ extends RefCounted
 ## driver that starts and then dies while the city loads is caught here: after two such
 ## starts in a row the game switches itself to Compatibility and restarts.
 
+const Platform = preload("res://mobile/platform.gd")
 const OVERRIDE := "user://renderer.cfg" # project setting application/config/project_settings_override
 const TRIAL := "user://forward-plus.trial"
 const METHODS := ["forward_plus", "gl_compatibility"]
@@ -29,8 +30,8 @@ static func chosen() -> int:
 
 
 static func choose(index: int) -> void:
-	if index == chosen():
-		return
+	if Platform.mobile() or index == chosen():
+		return # a phone always runs Compatibility, see project.godot
 	var file := ConfigFile.new()
 	file.set_value("rendering", "renderer/rendering_method", METHODS[index])
 	file.save(OVERRIDE)
@@ -38,7 +39,7 @@ static func choose(index: int) -> void:
 
 ## Call first thing. Returns true if the game is about to restart in Compatibility.
 static func guard(tree: SceneTree) -> bool:
-	if not advanced():
+	if Platform.mobile() or not advanced():
 		return false
 	var failures := 0
 	if FileAccess.file_exists(TRIAL):
