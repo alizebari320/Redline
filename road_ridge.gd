@@ -1,5 +1,6 @@
 extends RefCounted
-## The two climbing approaches, Skyline Bridge and its rocky river valley.
+## The two climbing approaches and Skyline Bridge. world/terrain.gd shapes the
+## rocky valley around them.
 
 const Batch = preload("res://road_mesh.gd")
 const X := Vector3.RIGHT
@@ -17,7 +18,6 @@ var _r
 var _stone: Batch
 var _lamps: Batch
 var _paint: Batch
-var _rng := RandomNumberGenerator.new()
 
 
 func _batch() -> void:
@@ -28,7 +28,6 @@ func _batch() -> void:
 
 func build(roads) -> void:
 	_r = roads
-	_rng.seed = 23017
 	_batch()
 	var section := 0
 	var section_start := 0.0
@@ -41,9 +40,6 @@ func build(roads) -> void:
 			_batch()
 	_bridge()
 	_r.submit_sector("SkylineBridge")
-	_batch()
-	_landscape()
-	_r.submit_sector("AzureRidge")
 
 
 func _point(i: int) -> Vector3:
@@ -177,79 +173,3 @@ func _cables(origin: Vector3) -> void:
 			_stone.box(attach - U * 0.6, Vector3(0.5, 1.6, 2.2), STEEL)
 			_lamps.box(attach + U * 0.53, Vector3(0.32, 0.65, 0.32), BLUE)
 		prev = point
-
-
-func _landscape() -> void:
-	# Dense around the pass; widely spaced silhouettes beyond it. One mesh
-	# replaces thousands of individual rock and tree instances.
-	var previous := PackedVector3Array()
-	for row in 42:
-		var current := PackedVector3Array()
-		var z := -498.0 - row * 13.0 - maxi(row - 35, 0) * 76.0
-		for col in 92:
-			var x := -502.0 + col * 13.0 + maxi(col - 85, 0) * 73.0
-			var point := Vector2(x, z)
-			if col > 0 and row > 0:
-				point.x += _rng.randf_range(-2.3, 2.3)
-				point.y += _rng.randf_range(-2.3, 2.3)
-			var v := _terrain_vertex(point)
-			current.append(v)
-			if row == 0:
-				continue
-			if col == 0:
-				var a := previous[0]
-				_stone.quad(a, v, v - U * 180.0, a - U * 180.0, DARK)
-				continue
-			var nw := current[col - 1]
-			var sw := previous[col - 1]
-			var se := previous[col]
-			_rock_face(sw, se, nw)
-			_rock_face(nw, se, v)
-		previous = current
-	_stone.top(Vector3(-110, -4, -508), Vector3(110, -4, -508),
-		Vector3(110, -4, -973), Vector3(-110, -4, -973), Color("336580"))
-
-
-func _terrain_vertex(p: Vector2) -> Vector3:
-	var i: int = _r.ridge_segment(p)
-	var q := Geometry2D.get_closest_point_to_segment(p, _r.mountain[i], _r.mountain[i + 1])
-	var d := p.distance_to(q)
-	var level: float = _r.ridge_height(q, i)
-	var relief := 30.0 + sin(p.x * 0.039 + p.y * 0.021) * 16.0 + cos(p.y * 0.042) * 9.0
-	var coast := smoothstep(0.0, 95.0, -498.0 - p.y)
-	var rough := _rng.randf_range(-1.0, 1.0)
-	var h := level - 3.1 + 0.82 * rough
-	h += (relief + 3.6 * rough) * smoothstep(30.0, 91.0, d)
-	h += smoothstep(890.0, 1160.0, -p.y) * (77.0 + rough * 27.0)
-	# Open the valley toward the city so the bridge silhouette is visible below.
-	var valley := (1.0 - smoothstep(52.0, 152.0, absf(p.x))) * smoothstep(-965.0, -846.0, p.y)
-	h = lerpf(h, -13.0 + rough * 4.0, valley)
-	h = lerpf(-0.14, h, coast)
-	var vertex := Vector3(p.x, h, p.y)
-	if d > 28.0 and h > 0.8 and h < 95.0 and _rng.randf() < 0.21:
-		_tree(vertex, _rng.randf_range(4.3, 13.5))
-	return vertex
-
-
-func _rock_face(a: Vector3, b: Vector3, c: Vector3) -> void:
-	var normal := (b - a).cross(c - a).normalized()
-	var color := Color("39495c") if normal.y < 0.74 else Color("435d65")
-	if a.y > 87.0:
-		color = Color("586687")
-	color = color.lightened(_rng.randf_range(0.0, 0.057))
-	_stone.triangle(a, b, c, color)
-
-
-func _tree(p: Vector3, height: float) -> void:
-	var bark := Color("313a4c")
-	var shade := Color("203c48").lightened(_rng.randf_range(0.0, 0.065))
-	_stone.box(p + U * (height * 0.05), Vector3(0.37, height * 0.64, 0.37), bark)
-	for layer in 2:
-		var base := p + U * (height * (0.17 + 0.32 * layer))
-		var tip := p + U * (height * (0.73 + 0.27 * layer))
-		var radius := height * (0.24 - 0.06 * layer)
-		var tint := shade if layer == 0 else shade.lightened(0.038)
-		for edge in 5:
-			var left := X.rotated(U, -TAU * edge / 5.0) * radius
-			var right := X.rotated(U, -TAU * (edge + 1) / 5.0) * radius
-			_stone.triangle(base + left, tip, base + right, tint)
