@@ -818,16 +818,16 @@ func shot_traffic() -> void:
 	await snap("traffic-ring-later")
 
 ## Dealerships and service stops outside the original city, and the map page.
-func shot_stops() -> void:
+func shot_services() -> void:
 	await roam(1)
 	game.traffic.set_density(0.0)
-	await road("stops-dealer", Vector2(1090, 6), -PI / 2 + 0.5)
-	await road("stops-fuel", Vector2(1225, 3), -PI / 2 - 0.4)
-	await road("stops-sands", Vector2(-790, 2200), -PI / 2 - 0.35)
+	await road("services-dealer", Vector2(1128, 6), -PI / 2 + 0.6)
+	await road("services-fuel", Vector2(1225, 3), -PI / 2 - 0.4)
+	await road("services-sands", Vector2(-790, 2200), -PI / 2 - 0.35)
 	game.set_destination(Vector2(-545, 2190))
 	game.command("map")
 	await frames(3)
-	await snap("stops-map")
+	await snap("services-map")
 
 ## Property signs, a hidden tag and the property page.
 func shot_estate() -> void:
