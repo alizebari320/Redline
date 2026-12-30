@@ -45,6 +45,7 @@ const TABLE := {
 	"police": ["world", "Police", 2, ["Off", "Relaxed", "Standard", "Strict"]],
 	"voice_volume": ["audio", "Radio and navigation", 7, 10],
 	"difficulty": ["driving", "Opponents", 1, ["Beginner", "Normal", "Hard", "Expert"]],
+	"gps_route": ["world", "GPS route", 0, ["Fastest", "Shortest"]],
 	"guidance": ["audio", "Route guidance", 2, ["Off", "Tones", "Tones and text"]],
 	"radio": ["audio", "Car radio", 1, ["Off", "Neon Tide", "Harbor Dub", "Redline Radio", "Late Glass"]],
 	"hud_detail": ["camera", "Instruments", 1, ["Essential", "Standard", "Full"]],

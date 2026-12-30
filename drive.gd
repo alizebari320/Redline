@@ -2,6 +2,7 @@ extends Node3D
 ## The player's car: places vehicles/vehicle_sim.gd in the scene and exposes its
 ## state. World X/Z in metres. Local -Z is forward, so positive yaw steers left.
 
+const Glide = preload("res://vehicles/glide.gd")
 const Catalog = preload("res://vehicles/catalog.gd")
 const Sim = preload("res://vehicles/vehicle_sim.gd")
 const BODY_ARM = Sim.BODY_ARM
@@ -45,11 +46,18 @@ var braking: bool:
 	get: return sim.braking
 
 var _roads
+var _before := Transform3D.IDENTITY
+var _tick := -1
 
 
 ## Showroom figures. Acceleration and grip are measured, see vehicles/performance.gd.
 static func specs(id: int) -> Dictionary:
 	return load("res://vehicles/performance.gd").rating(id)
+
+
+func _ready() -> void:
+	Glide.start(self)
+	child_entered_tree.connect(func(part: Node): part.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF)
 
 
 func setup(roads, id: int, upgrades: Dictionary) -> void:
@@ -62,6 +70,7 @@ func setup(roads, id: int, upgrades: Dictionary) -> void:
 func teleport(p: Vector2, heading: float) -> void:
 	sim.place(p, heading)
 	_update_pose()
+	_before = transform
 	if is_inside_tree():
 		reset_physics_interpolation()
 
@@ -89,7 +98,21 @@ func refresh() -> void:
 
 
 func _update_pose() -> void:
+	var tick := Engine.get_physics_frames()
+	if tick != _tick:
+		_tick = tick
+		_before = transform
 	pose(self, sim, _roads)
+	if _before.origin.distance_squared_to(position) > 25.0:
+		_before = transform
+
+
+## Where the car is drawn in this frame, between its last two steps. The engine's own
+## get_global_transform_interpolated() still answers with the old place after a jump.
+func drawn() -> Transform3D:
+	if Engine.get_physics_frames() - _tick > 1:
+		return transform # standing still, or paused
+	return _before.interpolate_with(transform, Engine.get_physics_interpolation_fraction())
 
 
 ## Stand any car node on the road where its simulation says it is.
@@ -98,5 +121,4 @@ static func pose(node: Node3D, car: Sim, roads) -> void:
 	var front: float = car.ground_at(car.pos + half)
 	var rear: float = car.ground_at(car.pos - half)
 	var ground: float = car.ground_at(car.pos)
-	node.position = Vector3(car.pos.x, maxf(ground, (front + rear) * 0.5), car.pos.y)
-	node.rotation = Vector3(atan2(front - rear, car.spec.wheelbase), car.yaw, 0.0)
+	Glide.move(node, Vector3(car.pos.x, maxf(ground, (front + rear) * 0.5), car.pos.y), Vector3(atan2(front - rear, car.spec.wheelbase), car.yaw, 0.0))

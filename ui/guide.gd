@@ -82,16 +82,18 @@ func far(metres: float) -> String:
 
 
 func instruction() -> String:
-	return "Turn %s in %s onto %s." % ["right" if turn > 0 else "left", far(distance), street]
+	return "Turn %s in %s%s." % ["right" if turn > 0 else "left", far(distance), " onto " + street if street else ""]
 
 
 func hud(state: Dictionary) -> void:
 	var segment: int = game.player.sim.segment
-	if segment >= 0 and game.activity == null:
+	if segment >= 0 and game.activity == null and game.roads.road_class(segment) != "circuit":
 		var limit: float = game.roads.speed_limit(segment)
 		state.limit = roundi(limit / 1.609 / 5.0) * 5 if state.mph else roundi(limit)
 		state.speeding = game.player.speed > limit * 1.08
 	if active():
-		var ahead := "Turn around" if turn == 2 else (street if turn != 0 else "Straight on")
+		var ahead := "Turn around" if turn == 2 else "Straight on"
+		if turn in [-1, 1]:
+			ahead = street if street else ["Left turn", "", "Right turn"][turn + 1]
 		state.guide = "%s   /   %s   /   %d min" % [ahead, far(game.nav.distance), maxi(1, roundi(eta / 60.0))]
 		state.info = ""

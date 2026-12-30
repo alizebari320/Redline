@@ -16,7 +16,13 @@ There are no physics bodies: cars run a custom simulation against the road netwo
 | `drive.gd` | The player's car node: wraps `VehicleSim`, places it in the world |
 | `roads.gd`, `road_grid.gd`, `road_ridge.gd`, `road_mesh.gd` | Network queries (`closest`, `confine`, `altitude`, `route`) and geometry |
 | `city.gd`, `climate.gd`, `effects.gd`, `fx_audio.gd`, `cars.gd`, `car_*.gd` | Scenery, sky and weather, particles, synthesised sound, car meshes |
-| `traffic.gd`, `traffic_lanes.gd` | Civilian traffic and police |
+| `world/` | The map outside the original city as data (`plan`), road network (`network`), streamed squares (`streamer`, `chunk`), buildings, traffic lanes and manners |
+| `traffic.gd`, `traffic_lanes.gd` | Civilian traffic. `police/` holds patrols, heat, roadblocks, helicopter, offences and radio |
+| `rendering/` | Quality presets, renderer choice, shaders, paint, street lamps, wet reflections |
+| `vehicles/bodies/`, `customization`, `tuning`, `dealership`, `showroom` | The 13 newer bodies, body parts, liveries, set-up, buying and selling |
+| `audio/` | Engine voices, soundscape and the composer behind the radio stations |
+| `replay/` | Recorder, viewer, ghosts, photo studio |
+| `net/`, `server/` | Optional online play: `room` decides everything, `client` predicts, `server.tscn` runs it headless |
 | `scripts/`, `tests/`, `linux/` | Development tools, checks, packaging. Never shipped in the PCK |
 
 Positions are `Vector2(x, z)` in metres. Yaw 0 faces -Z. Speeds are km/h in the public API and m/s inside the simulation.

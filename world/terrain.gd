@@ -260,7 +260,7 @@ func height(p: Vector2, low := false) -> float:
 	if inland < 60.0:
 		var sea := -9.0
 		if hard:
-			land = lerpf(sea, land, smoothstep(-4.0, 4.0, inland))
+			land = lerpf(sea, maxf(land, -0.5), smoothstep(-4.0, 4.0, inland)) # quays stay dry
 		else:
 			land = lerpf(sea, land, smoothstep(-70.0, 26.0, inland + _fine.get_noise_2dv(p) * 9.0))
 	land = minf(maxf(minf(maxf(land, floors), under), must), caps)

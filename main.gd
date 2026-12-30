@@ -17,6 +17,8 @@ var profile = Profile.new()
 var camera = Camera.new()
 var climate = Climate.new()
 var nav = Navigator.new()
+var navigation:
+	get: return nav
 var game_state = "loading"
 var mode = "free"
 var career_mode = false
@@ -67,6 +69,8 @@ func _stage(amount: float, description: String) -> void:
 	if DisplayServer.get_name() != "headless": await get_tree().process_frame
 
 func _ready() -> void:
+	# Only cars are drawn between physics steps, see vehicles/glide.gd.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if Renderer.guard(get_tree()): return
 	get_tree().auto_accept_quit = false
 	profile.select_slot(profile.last_slot())
@@ -358,6 +362,10 @@ func garage_action(key: String, direction: int) -> void:
 		return
 	if key == "buy":
 		var owned = choice.owned
+		var crowded: String = "" if owned else module("showroom").crowded()
+		if not crowded.is_empty():
+			toast(crowded)
+			return
 		if not profile.buy_or_select(garage_id):
 			toast("Earn more credits in Events or Career")
 			return

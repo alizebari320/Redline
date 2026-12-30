@@ -226,12 +226,17 @@ func _highway() -> void:
 
 
 func _taxi() -> void:
-	var mode = start("taxi")
-	for leg in 6:
-		game.player.teleport(mode.target, 0.0)
-		mode._speed_before = 0.0
-		step(mode, 1.4)
-	t._check(mode.finished and mode.won and mode.medal == 3 and mode.reward > 1000, "three quick fares win gold")
+	# Whoever calls and wherever they go, a perfect shift is worth gold.
+	var mode
+	for shift in 6:
+		mode = start("taxi")
+		mode._random.seed = 100 + shift
+		mode._next_fare()
+		for leg in 6:
+			game.player.teleport(mode.target, 0.0)
+			mode._speed_before = 0.0
+			step(mode, 1.4)
+		t._check(mode.finished and mode.won and mode.medal == 3 and mode.reward > 1000, "three quick fares win gold (shift %d, %d CR)" % [shift, roundi(mode._earned)])
 	mode = start("taxi")
 	for fare in 3:
 		step(mode, mode._patience + 0.1)

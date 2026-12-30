@@ -46,26 +46,55 @@ var _materials: Dictionary[String, Material] = {}
 var _center := Vector2.INF
 var _last := Vector2.INF
 var _wait := 0.0
+var _planning := -1 # task id while the map is being planned
 
 
 func setup(owner) -> void:
 	super(owner)
 	net = game.roads.net
-	terrain.build(game.roads)
 	Buildings.prepare()
-	lots.build(net, terrain)
 	for link in net.links:
 		Pavement.bands(link.kind, link.half) # fill the shared cache before threads read it
 	_models = Props.models(game.city)
 	_materials = {"ground": game.roads._ground, "stone": game.roads._stone, "asphalt": game.roads._asphalt,
 		"paint": game.roads._paint, "lamps": game.roads._lamps, "city": game.city._city}
 	game.nav.player = game.player
+	# Planning takes a moment. The menu shows the original city meanwhile.
+	_planning = WorkerThreadPool.add_task(_survey, true, "map plan")
+
+
+func _survey() -> void:
+	terrain.build(game.roads)
+	lots.build(net, terrain)
+
+
+## Block until the plan of the map exists.
+func ready_now() -> void:
+	if _planning >= 0:
+		WorkerThreadPool.wait_for_task_completion(_planning)
+		_planning = -1
+
+
+func reset_drive() -> void:
 	arrive()
+
+
+func settings_changed(settings: Dictionary) -> void:
+	game.nav.set_mode(settings.gps_route, game.player.pos)
+
+
+func state_changed(state: String) -> void:
+	if state in ["countdown", "drive"] and _planning >= 0:
+		arrive()
 
 
 func frame(dt: float) -> void:
 	if not active:
 		return
+	if _planning >= 0:
+		if not WorkerThreadPool.is_task_completed(_planning):
+			return
+		ready_now()
 	var p: Vector2 = game.player.pos
 	if _last.is_finite() and p.distance_squared_to(_last) > JUMP * JUMP:
 		arrive()
@@ -85,6 +114,7 @@ func frame(dt: float) -> void:
 
 ## Build the squares next to the player before the next frame is drawn.
 func arrive() -> void:
+	ready_now()
 	var p: Vector2 = game.player.pos
 	_last = p
 	_plan(p, Vector2.ZERO)
@@ -126,7 +156,7 @@ func _finish(p: Vector2, radius: float) -> void:
 
 ## Nothing left to load at the present position.
 func settled() -> bool:
-	return _queue.is_empty() and _busy.is_empty()
+	return _planning < 0 and _queue.is_empty() and _busy.is_empty()
 
 
 func counts() -> Vector2i:
@@ -302,6 +332,7 @@ func _clear(square: Square) -> void:
 
 func _exit_tree() -> void:
 	# The pool must not outlive the data its tasks read.
+	ready_now()
 	for square in _busy:
 		if square.task >= 0:
 			WorkerThreadPool.wait_for_task_completion(square.task)
