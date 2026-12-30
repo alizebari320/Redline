@@ -27,6 +27,9 @@ const PLACES := [
 	["pond_park", Vector2(-160, 620), Vector2(62, 27), 0.0],
 	["sports_field", Vector2(560, 920), Vector2(62, 27), 0.0],
 	["pond_park", Vector2(-160, 905), Vector2(62, 27), 0.0],
+	["crane_site", Vector2(438, 704), Vector2(26, 20), 0.0],
+	# The station and the end of the railway in the woods, see skyline.gd.
+	["railhead", Vector2(-1075, -1185), Vector2(10, 62), 0.0],
 	# Harbour Works: the quays, the terminal and two ships.
 	["crane", Vector2(-1221, 1010), Vector2(9, 13), 90.0],
 	["crane", Vector2(-1221, 1090), Vector2(9, 13), 90.0],

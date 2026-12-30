@@ -1044,3 +1044,25 @@ func shot_smoke() -> void:
 		print("NOTE surface ", game.player.sim.surface, " speed ", game.player.speed)
 		break
 	key(KEY_W, false)
+
+
+## The train on its bridge, an airliner on the runway, boats in the bay, the crane.
+func shot_skyline() -> void:
+	await roam(1)
+	var sky = game.module("skyline")
+	for view: Array in [["train", 60.0, Vector2(-1000, 100), Vector3(-1150, 34, 60), Vector3(-1075, 20, 180)],
+			["station", 5.0, Vector2(-1000, 420), Vector3(-1130, 27, 415), Vector3(-1075, 15, 470)],
+			["takeoff", 186.0, Vector2(1000, 1900), Vector3(960, 12, 2050), Vector3(700, 22, 2160)],
+			["boats", 100.0, Vector2(-490, 0), Vector3(-560, 9, -60), Vector3(-760, 2, -40)],
+			["crane", 30.0, Vector2(440, 640), Vector3(385, 14, 640), Vector3(438, 18, 704)]]:
+		place(view[2], 0.0)
+		game.module("streamer").arrive()
+		await frames(6)
+		sky.clock = view[1]
+		sky._pose()
+		game.set_process(false)
+		game.camera.look_at_from_position(view[3], view[4])
+		for node in game.find_children("*", "CanvasLayer", true, false): node.hide()
+		await frames(3)
+		await snap("skyline-" + view[0])
+		game.set_process(true)

@@ -59,7 +59,7 @@ const TABLE := {
 	"reflections": ["graphics", "Reflections", 0, ["Preset", "Sky only", "Wet roads", "Screen space", "Screen space + probe"]],
 	"occlusion": ["graphics", "Ambient occlusion", 0, ["Preset", "Off", "Low", "High", "High + bounce light"]],
 	"antialias": ["graphics", "Anti-aliasing", 0, ["Preset", "Off", "FXAA", "SMAA", "MSAA 2x", "MSAA 4x", "MSAA 4x + SMAA", "Temporal"]],
-	"scale": ["graphics", "Render scale", 0, ["Preset", "50%", "67%", "80%", "90%", "100%", "125%"]],
+	"scale": ["display", "Render scale", 0, ["Preset", "50%", "67%", "80%", "90%", "100%", "125%"]],
 	"distance": ["graphics", "Draw distance", 0, ["Preset", "Near", "Medium", "Far", "Full"]],
 	"volumetric": ["graphics", "Volumetric fog", 0, ["Preset", "Off", "On", "High"]],
 	"bloom": ["graphics", "Bloom", 0, ["Preset", "Off", "Subtle", "Strong"]],
