@@ -44,8 +44,8 @@ func build() -> void:
 	row("car", "Vehicle", 190, true, 48)
 	var label: String = "Buy     /     " + p.money(Catalog.DATA[id].price)
 	if car().owned: label = "Your current car" if p.active == id else "Drive this car"
-	elif sure == "buy": label = "Press again to pay " + p.money(Catalog.DATA[id].price)
-	row("buy", label, 250, false, 46)
+	elif sure == "deal": label = "Press again to pay " + p.money(Catalog.DATA[id].price)
+	row("deal", label, 250, false, 46)
 	row("test", "Test drive     /     free", 304, false, 40)
 	if car().owned:
 		var refusal := Trade.refusal(p, id)
@@ -72,7 +72,7 @@ func activate(key: String, direction: int) -> bool:
 	match key:
 		"filter": _filter(direction)
 		"car": _browse(direction)
-		"buy": _buy()
+		"deal": _buy()
 		"test": room().begin_test(id)
 		"sell": _sell()
 		"compare":
@@ -119,7 +119,7 @@ func _buy() -> void:
 			game.toast(Catalog.DATA[id].title + " is ready to drive")
 		return
 	if p.credits < Catalog.DATA[id].price: return reject(p.money(Catalog.DATA[id].price - p.credits) + " short")
-	if not confirm("buy"): return
+	if not confirm("deal"): return
 	var problem := Trade.buy(p, id)
 	if not problem.is_empty(): return reject(problem)
 	game.effects.cue("cash")
@@ -145,7 +145,7 @@ func draw() -> void:
 	var spec = Catalog.spec(id)
 	var against := other()
 	ui._stripe(700, 398, 502, 254, Color("081223ec"), 12)
-	ui._text(ui.condensed, entry.title.to_upper(), 730, 432, 34, ui.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 280)
+	ui._text(ui.condensed, entry.title.to_upper(), 730, 432, 34, ui.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 215)
 	ui._right(ui.bold, Catalog.CLASSES[Catalog.class_of(id)].to_upper(), 1184, 420, 14, ui.ICE, 190)
 	var drive := "FRONT DRIVE" if spec.front_drive > 0.9 else "REAR DRIVE" if spec.front_drive < 0.02 else "ALL-WHEEL DRIVE"
 	var engine := "ELECTRIC" if spec.electric else "%d CYLINDERS" % spec.cylinders

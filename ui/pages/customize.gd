@@ -65,7 +65,7 @@ func build() -> void:
 	row("section", "Section", 146, true, 38)
 	var y := 192
 	for key in Dress.keys_in(section, game.garage_id):
-		row(key, Dress.OPTIONS[key][1], y, true)
+		row("look_" + key, Dress.OPTIONS[key][1], y, true)
 		y += 38
 	var changes := list()
 	var cost := Dress.total(changes)
@@ -76,7 +76,7 @@ func build() -> void:
 	row("pay", label, 502, false, 38)
 	row("undo", "Undo all", 546, false, 32, 1)
 	row("stock", "Factory look", 546, false, 32, 2)
-	row("slot", "Look", 582, true, 32, 1)
+	row("slot", "Look", 582, false, 32, 1)
 	row("store", "Save look", 582, false, 32, 2)
 	row("page:tuning", "Workshop", 618, false, 32, 1)
 	row("back", "Back", 618, false, 32, 2)
@@ -89,6 +89,7 @@ func value(key: String) -> String:
 		"sat": return "%d%%" % roundi(mix.y * 100)
 		"val": return "%d%%" % roundi(mix.z * 100)
 		"slot": return "%d %s" % [slot + 1, "saved" if not _stored(slot).is_empty() else "empty"]
+	key = key.trim_prefix("look_")
 	if not Dress.OPTIONS.has(key) or draft.is_empty(): return ""
 	if key == "plate" and typing: return typed + "_"
 	return Dress.text(key, draft[key])
@@ -121,8 +122,8 @@ func activate(key: String, direction: int) -> bool:
 			if not mixing.is_empty(): _cancel_mix()
 			else: return false
 		_:
-			if not Dress.OPTIONS.has(key): return link(key)
-			_step(key, direction)
+			if not key.begins_with("look_"): return link(key)
+			_step(key.trim_prefix("look_"), direction)
 	return true
 
 
@@ -156,7 +157,7 @@ func input(event: InputEvent) -> bool:
 				return true
 	if event is InputEventKey and event.pressed and not event.echo or event is InputEventJoypadButton and event.pressed:
 		var code: int = event.keycode if event is InputEventKey else {JOY_BUTTON_A: KEY_ENTER, JOY_BUTTON_LEFT_SHOULDER: KEY_Q, JOY_BUTTON_RIGHT_SHOULDER: KEY_E, JOY_BUTTON_RIGHT_STICK: KEY_B}.get(event.button_index, 0)
-		var key: String = ui.panel[ui.focus].key if ui.focus < ui.panel.size() else ""
+		var key := _focus()
 		if code in [KEY_Q, KEY_E] and mixing.is_empty():
 			_turn_section(-1 if code == KEY_Q else 1)
 			ui.focus = 0
@@ -258,11 +259,16 @@ func _store() -> void:
 	game.toast("Saved as look %d" % (slot + 1))
 
 
+## The option of the selected row, or "" on the buttons below.
+func _focus() -> String:
+	return ui.panel[ui.focus].key.trim_prefix("look_") if ui.focus < ui.panel.size() and ui.panel[ui.focus].key.begins_with("look_") else ""
+
+
 func draw() -> void:
-	var key: String = ui.panel[ui.focus].key if ui.focus < ui.panel.size() else ""
+	var key := _focus()
 	if key != _focused:
 		_focused = key
-		if LOOK.has(key): room().look(LOOK[key][0], LOOK[key][1], LOOK[key][2])
+		if LOOK.has(key): room().look(LOOK[key][0], LOOK[key][1], LOOK[key][2] * 1.18)
 	if not mixing.is_empty():
 		ui._text(ui.bold, Dress.OPTIONS[mixing][1].to_upper(), LEFT, 180, 22, ui.ICE)
 		ui._stripe(LEFT + 250, 160, 220, 34, Color(draft[mixing]))
@@ -275,9 +281,10 @@ func draw() -> void:
 			ui.draw_rect(Rect2(LEFT + mix[i] * WIDE - 3, 271 + i * 60, 6, 15), ui.WHITE)
 		return
 	for item in ui.panel:
-		if Dress.OPTIONS.has(item.key) and Dress.OPTIONS[item.key][2] == "colour":
-			var stock: Color = game.profile.paint(game.garage_id) if item.key == "paint" else Color("55606c")
-			swatch(Vector2(LEFT + 238, item.rect.position.y + 17), draft[item.key], stock)
+		var option: String = item.key.trim_prefix("look_")
+		if Dress.OPTIONS.has(option) and Dress.OPTIONS[option][2] == "colour":
+			var stock: Color = Color(game.profile.SWATCHES[car().paint]) if option == "paint" else Color("55606c")
+			swatch(Vector2(LEFT + WIDE + 24, item.rect.position.y + 17), draft[option], stock)
 	_bill()
 
 
@@ -286,9 +293,6 @@ func _bill() -> void:
 	var changes := list()
 	var rows := mini(changes.size(), 9)
 	var top := 604.0 - rows * 22.0
-	if Dress.OPTIONS.has(_focused) and changes.is_empty():
-		var next := Dress.price_of(_focused, draft[_focused])
-		if next == 0: return
 	if changes.is_empty(): return
 	ui._stripe(812, top - 34, 392, rows * 22 + 66, Color("081223e6"), 8)
 	ui._text(ui.bold, "YOUR CHANGES" if not compare else "SHOWING THE CAR AS IT IS", 836, top - 12, 15, ui.ICE)

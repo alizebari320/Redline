@@ -10,21 +10,21 @@ const PAGES := ["customize", "dealership", "tuning"]
 ## Lamps around the car: colour, energy, and position in car space.
 const MOODS := [
 	["Street", []],
-	["Studio", [[Color("ffffff"), 5.0, Vector3(-3.2, 3.6, -3.0)], [Color("e8f1ff"), 4.0, Vector3(3.6, 3.0, -1.0)], [Color("fff4e6"), 4.0, Vector3(0.0, 3.4, 4.2)]]],
-	["Neon", [[Color("ff2f9c"), 7.0, Vector3(-3.0, 1.4, -2.2)], [Color("18d8ff"), 7.0, Vector3(3.2, 1.6, -1.4)], [Color("7a3cff"), 6.0, Vector3(0.0, 2.6, 4.0)]]],
-	["Golden hour", [[Color("ffab57"), 8.0, Vector3(-4.0, 1.7, 0.5)], [Color("ff7d3c"), 3.0, Vector3(1.0, 2.0, 4.4)], [Color("7fa6ff"), 2.0, Vector3(3.8, 3.2, -2.0)]]],
+	["Studio", [[Color("ffffff"), 1.8, Vector3(-3.2, 3.6, -3.0)], [Color("e8f1ff"), 1.5, Vector3(3.6, 3.0, -1.0)], [Color("fff4e6"), 1.5, Vector3(0.0, 3.4, 4.2)]]],
+	["Neon", [[Color("ff2f9c"), 4.0, Vector3(-3.0, 1.4, -2.2)], [Color("18d8ff"), 4.0, Vector3(3.2, 1.6, -1.4)], [Color("7a3cff"), 3.5, Vector3(0.0, 2.6, 4.0)]]],
+	["Golden hour", [[Color("ffab57"), 4.0, Vector3(-4.0, 1.7, 0.5)], [Color("ff7d3c"), 3.0, Vector3(1.0, 2.0, 4.4)], [Color("7fa6ff"), 2.0, Vector3(3.8, 3.2, -2.0)]]],
 ]
 const REV_TIME := 3.6
 
 var mood := 0
 var turn := 2.6 # angle of the camera around the car
 var lift := 0.16
-var reach := 6.6
+var reach := 8.0
 ## Page state that survives a test drive.
 var demo := -1
 
 var _open := false
-var _aim := Vector3(2.6, 0.16, 6.6)
+var _aim := Vector3(2.6, 0.16, 8.0)
 var _lamps: Array[OmniLight3D] = []
 var _rev := -1.0
 var _bare := false
@@ -46,7 +46,7 @@ func state_changed(state: String) -> void:
 		# Leave the city's own showroom sweep where it was standing.
 		turn = 2.6
 		lift = 0.16
-		reach = 6.6
+		reach = 8.0
 		_aim = Vector3(turn, lift, reach)
 	if _open and not on:
 		silence()
@@ -113,7 +113,7 @@ func orbit(by: Vector2) -> void:
 
 
 func zoom(by: float) -> void:
-	reach = clampf(reach + by, 4.4, 9.5)
+	reach = clampf(reach + by, 4.6, 11.0)
 
 
 func next_mood() -> String:
@@ -158,8 +158,9 @@ func stand() -> void:
 	var angle: float = player.yaw + _aim.x
 	var out := Vector3(sin(angle) * cos(_aim.y), sin(_aim.y), cos(angle) * cos(_aim.y))
 	var centre := player.global_position + Vector3.UP * 0.72
-	# The menu covers the left side, so the car stands right of the middle.
-	var shift := Vector3(out.z, 0, -out.x).normalized() * -0.215 * _aim.z
+	# Menus cover the left side and figures the bottom: the car stands up and to the right.
+	var shift := (Vector3(out.z, 0, -out.x).normalized() * -0.225 - Vector3.UP * 0.095) * _aim.z
+	shift.y = maxf(shift.y, 0.22 - 0.72 - out.y * _aim.z)
 	camera.fov = 39.0
 	camera.look_at_from_position(centre + out * _aim.z + shift, centre + shift)
 	for i in _lamps.size():
@@ -204,6 +205,10 @@ func end_test() -> void:
 	game._opened_from.assign(["menu"])
 	show_car(id)
 	game._screen("dealership")
+
+
+func hud(state: Dictionary) -> void:
+	if testing(): state.mode = "test drive"
 
 
 func before_save() -> void:
