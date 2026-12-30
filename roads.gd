@@ -77,6 +77,11 @@ func setup() -> void:
 	set_night(0.0)
 
 
+## Streets of the original city: seven run east, listed north to south, and seven run south, west to east.
+const ROWS: Array[String] = ["Summit Avenue", "Glass Avenue", "Lantern Avenue", "Central Avenue", "Meridian Avenue", "Tidewater Avenue", "Quayside Avenue"]
+const COLUMNS: Array[String] = ["Marina Street", "Copper Street", "Orchard Street", "Crown Street", "Beacon Street", "Station Street", "Signal Street"]
+
+
 func _build_graph() -> void:
 	for row in 7:
 		for col in 7:
@@ -438,7 +443,9 @@ func road_class(id: int) -> String:
 func road_name(id: int) -> String:
 	if id >= _legacy:
 		return net.links[net.owner[id - _legacy]].name
-	return "Azure Ridge" if id >= _mountain_start else "Port Azure"
+	if id >= _mountain_start:
+		return "Azure Ridge"
+	return ROWS[id / 6] if id < 42 else COLUMNS[(id - 42) / 6]
 
 
 ## km/h

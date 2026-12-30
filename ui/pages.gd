@@ -26,4 +26,4 @@ const TABLE := {
 	"estate": "res://ui/pages/estate.gd",
 }
 ## Pages by other systems that the main menu offers once they exist: [name, title].
-const EXTRAS := [["dealership", "Dealership"], ["online", "Online"], ["replays", "Replays"]]
+const EXTRAS := [["dealership", "Dealership"], ["multiplayer", "Online"], ["replays", "Replays"]]
