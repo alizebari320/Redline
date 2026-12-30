@@ -122,6 +122,8 @@ func _other(slot: int, car: Node3D) -> void:
 func _find() -> void:
 	_nodes.clear()
 	_collect(game.traffic)
+	if game.traffic.get("police") is Node:
+		_collect(game.traffic.police)
 	if game.activity:
 		_collect(game.activity)
 	for module in game.modules.values():
