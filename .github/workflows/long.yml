@@ -1,7 +1,10 @@
 name: Long run and packages
 
-# Started by hand. Results are kept as artifacts of the run; nothing is published.
+# Started by hand, or by putting the label "long-run" on a pull request.
+# Packages are built and tested, then thrown away: nothing is published.
 on:
+  pull_request:
+    types: [labeled]
   workflow_dispatch:
     inputs:
       minutes:
@@ -14,6 +17,7 @@ permissions:
 
 jobs:
   stress:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'long-run'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -23,7 +27,7 @@ jobs:
       - uses: ./.github/actions/godot
       - name: Accelerated play
         env:
-          MINUTES: ${{ inputs.minutes }}
+          MINUTES: ${{ inputs.minutes || 32 }}
         run: |
           set -o pipefail
           python3 scripts/stress.py --minutes "$MINUTES" | tee stress.txt
@@ -40,6 +44,7 @@ jobs:
           if-no-files-found: ignore
 
   packages:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'long-run'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -55,8 +60,5 @@ jobs:
         run: python3 scripts/build-linux.py --check-reproducible
       - name: Start, install, update and remove
         run: python3 scripts/check-packages.py --xvfb
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: packages-unreleased
-          path: dist/
-          retention-days: 7
+      - name: Checksums
+        run: cat dist/SHA256SUMS
