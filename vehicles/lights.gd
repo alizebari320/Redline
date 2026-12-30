@@ -167,7 +167,8 @@ func frame(_dt: float) -> void:
 	var bright := (high and lit) or _flash > 0.0
 	if _flash > 0.0:
 		beam.visible = true
-	beam.position.z = -sim.spec.half_length + 0.1
+	# Ahead of the bumper: with shadows on, the nose would swallow the beam.
+	beam.position.z = -sim.spec.half_length - 0.35
 	beam.spot_range = (125.0 if bright else 72.0) * lerpf(0.45, 1.0, lamps_left)
 	beam.light_energy = (HIGH_BEAM if bright else LOW_BEAM) * lerpf(0.12, 1.0, game.climate.night) * lerpf(0.25, 1.0, lamps_left)
 	beam.rotation.x = -0.045 if bright else -0.075
