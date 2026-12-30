@@ -853,6 +853,35 @@ func shot_estate() -> void:
 		await snap("estate-page-%d" % i)
 		game.interface.custom().tab(1)
 		game.interface._build()
+## People on the pavements and a crossing, by day and at night.
+func shot_people() -> void:
+	setting("pedestrians", 3)
+	await roam(1)
+	var people = game.module("people")
+	await road("people-street", Vector2(3.5, 185), 0)
+	var eye := Camera3D.new()
+	game.add_child(eye)
+	eye.look_at_from_position(Vector3(12, 1.9, 172), Vector3(17, 1.0, 150))
+	eye.fov = 50
+	eye.current = true
+	# Bring a few of them into the picture.
+	var leg = null
+	for id in people.ways.near(Vector2(15.7, 150), 20.0):
+		var l = people.ways.legs[id]
+		if not l.crossing and absf(l.line[0].x - 15.7) < 0.2 and absf(l.line[-1].x - 15.7) < 0.2: leg = l
+	for i in 7:
+		var person = people.walkers[i]
+		person.leg = leg
+		person.forth = i % 2 == 0
+		person.i = 1 if person.forth else 0
+		person.pause = 0.0
+		person.pos = Vector3(15.7, 0.16, 164.0 - i * 2.6)
+		person.drift = -0.8 + i * 0.3
+	await frames(8)
+	await snap("people-close")
+	eye.free()
+	game.camera.current = true
+
 func shot_linden() -> void:
 	await roam(1)
 	await road("linden-avenue", Vector2(1010, 3.5), -PI / 2)
