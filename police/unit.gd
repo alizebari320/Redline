@@ -82,10 +82,10 @@ func show(roads, eye: Vector2, clock: float, night: float) -> void:
 	if not model.visible:
 		return
 	var way := sim.forward()
-	var height: float = roads.altitude(sim.pos)
+	var height: float = roads.altitude(sim.pos, sim.segment)
 	var lean := 0.0
-	if height > 0.0:
-		lean = atan2(roads.altitude(sim.pos + way * 1.4) - roads.altitude(sim.pos - way * 1.4), 2.8)
+	if height != 0.0:
+		lean = atan2(roads.altitude(sim.pos + way * 1.4, sim.segment) - roads.altitude(sim.pos - way * 1.4, sim.segment), 2.8)
 	model.position = Vector3(sim.pos.x, height, sim.pos.y)
 	model.rotation = Vector3(lean + sim.pitch, sim.yaw, sim.roll)
 	Models.animate(model, sim.braking, night > 0.35 or lights, clock + number * 0.13 if lights else -1.0)

@@ -188,9 +188,9 @@ func start(level: int) -> void:
 	_open(level)
 	var crew: Array = Units.HEAT[heat].units
 	for i in mini(2, crew.size()):
-		var back := streets.ahead(_player.pos, -_forward(), 53.0 + 37.0 * i)
+		var back := streets.ahead(_player.pos, -_forward(), 53.0 + 37.0 * i, 0, _player.sim.segment)
 		var toward: Vector2 = -back[1]
-		var at: Vector2 = back[0] + Vector2(-toward.y, toward.x) * 3.5
+		var at: Vector2 = streets.lane_at(back[0], toward)
 		for attempt in 4:
 			if _room(at, 7.0):
 				break
@@ -308,7 +308,7 @@ func _send_off(unit: Unit) -> void:
 	var from: Vector2 = unit.pos
 	var choices := streets.around(_player.pos if unit.job == Job.CRUISE else from, 90.0, 330.0)
 	for i in mini(8, choices.size()):
-		var path: PackedVector2Array = _roads.route(from, streets.nodes[choices[random.randi_range(0, choices.size() - 1)]])
+		var path: PackedVector2Array = _roads.route(from, streets.nodes[choices[random.randi_range(0, choices.size() - 1)]], unit.ai.sim.segment)
 		if path.size() < 2:
 			continue
 		var fit: float = unit.heading.dot(path[0].direction_to(path[1])) + minf(path.size(), 5) * 0.1
@@ -317,7 +317,7 @@ func _send_off(unit: Unit) -> void:
 			best = path
 	if best.is_empty():
 		return
-	unit.ai.lane = 3.5
+	unit.ai.lane = streets.lane_offset(unit.ai.sim.segment)
 	unit.ai.pace = 1.0
 	unit.ai.speed_limit = 13.0
 	unit.ai.follow(best)
@@ -399,7 +399,7 @@ func _observe(dt: float) -> void:
 		player_seen = player_seen or unit.sees
 	if helicopter.active:
 		var reach := Helicopter.REACH if state == "chase" else 38.0
-		helicopter.sees = not hideouts.covers(_player.pos) and helicopter.spots(_player.pos) \
+		helicopter.sees = not hideouts.covers(_player.pos) and not _roads.in_tunnel(_player.sim.segment) and helicopter.spots(_player.pos) \
 			and (state == "chase" or helicopter.aim.distance_to(_player.pos) < reach)
 		player_seen = player_seen or helicopter.sees
 	if player_seen:
@@ -437,12 +437,18 @@ func _can_see(unit: Unit) -> bool:
 	var eye := unit.pos
 	var gap: Vector2 = _player.pos - eye
 	var d := gap.length()
+	if absf(unit.ai.sim._ground - _player.sim._ground) > 7.0 and d < 120.0:
+		return false # on another level of a crossing
 	if d < 9.0:
 		return true
+	if d > 25.0 and _roads.in_tunnel(unit.ai.sim.segment) != _roads.in_tunnel(_player.sim.segment):
+		return false
 	var reach: float = unit.data.sight * (1.0 - 0.15 * _night) * (1.0 - 0.35 * murk)
 	if hidden:
 		reach = COVERED_SIGHT
-	elif unit.job == Job.CRUISE and gap.dot(unit.heading) < 0.0:
+	elif absf(eye.x) > 500.0 or absf(eye.y) > 500.0:
+		reach *= 1.3 # open country
+	if unit.job == Job.CRUISE and gap.dot(unit.heading) < 0.0:
 		reach *= 0.45 # mirrors
 	return d < reach and streets.visible(eye, _player.pos)
 
@@ -474,7 +480,7 @@ func _pull_over(dt: float) -> bool:
 ## Hand out roles: one follows, some cut off the way ahead, the rest box in.
 func _plan(level: Dictionary) -> void:
 	if not player_seen and state == "chase":
-		_believed = streets.ahead(last_known, _way, _pace * minf(_unseen, LOSE_CONTACT))[0]
+		_believed = streets.ahead(last_known, _way, _pace * minf(_unseen, LOSE_CONTACT), 0, _player.sim.segment)[0]
 	var crews: Array[Unit] = []
 	for unit in units:
 		if unit.job in [Job.CHASE, Job.CUT, Job.BOX, Job.SEARCH]:
@@ -496,7 +502,7 @@ func _plan(level: Dictionary) -> void:
 			unit.job = Job.CUT
 			# The first waits on the way ahead, the others at the side turnings.
 			unit.bend = [0, 1, -1][(level.cut - cuts) % 3]
-			unit.goal = streets.ahead(_believed, _way, clampf(_pace * 4.6, 90.0, 260.0), unit.bend)[0]
+			unit.goal = streets.ahead(_believed, _way, clampf(_pace * 4.6, 90.0, 260.0), unit.bend, _player.sim.segment)[0]
 			cuts -= 1
 		elif level.box > 0 and close >= level.box and d < 42.0 and _pace < 46.0 and boxed < 4:
 			unit.job = Job.BOX
@@ -561,7 +567,7 @@ func _arrival(near: float, far: float, center: Vector2 = _player.pos) -> Vector2
 	for attempt in mini(10, options.size()):
 		var node := streets.nodes[options[random.randi_range(0, options.size() - 1)]]
 		var course := streets.along(node, _player.pos)
-		var p: Vector2 = _roads.confine(node + Vector2(-course.y, course.x) * 3.5)
+		var p: Vector2 = streets.lane_at(node, course)
 		if not _unnoticed(p) or not _room(p, 12.0) or p.distance_squared_to(START) < 30.0 * 30.0:
 			continue
 		# Ahead of the player rather than behind, and not too far.
@@ -695,6 +701,7 @@ func _look_around(unit: Unit) -> void:
 			unit.near.append(other)
 	if unit.job == Job.CRUISE or unit.job == Job.LEAVE:
 		unit.near.append(_player)
+		unit.ai.lane = streets.lane_offset(unit.ai.sim.segment)
 
 
 ## Routine patrols obey the traffic lights.
@@ -702,7 +709,7 @@ func _wait_at_signal(unit: Unit) -> void:
 	var limit := 13.0
 	var axis := 1 if absf(unit.heading.x) > absf(unit.heading.y) else 0
 	if _traffic.signal_axis() != axis:
-		for i in streets.junctions:
+		for i in streets.signals:
 			var gap := streets.nodes[i] - unit.pos
 			if gap.length_squared() < 60.0 * 60.0 and gap.normalized().dot(unit.heading) > 0.93:
 				var room := gap.length() - 25.0
@@ -781,29 +788,30 @@ func _set_block(block: Roadblock, level: Dictionary) -> bool:
 	var lead := clampf(_pace * 5.2, 165.0, 270.0) - 24.0
 	while lead < 350.0:
 		lead += 24.0
-		var spot := streets.ahead(_player.pos, _way, lead)
+		var spot := streets.ahead(_player.pos, _way, lead, 0, _player.sim.segment)
 		var at: Vector2 = spot[0]
 		var course: Vector2 = spot[1]
 		if spot[2] < 34.0 or at.distance_to(_player.pos) < 130.0 or at.distance_squared_to(START) < 60.0 * 60.0 or not _unnoticed(at):
 			continue
 		# At the top level a closure is either more cars or spikes, never both.
 		var spikes: bool = level.spikes and (level.cars < 3 or random.randf() < 0.5)
-		var layout := Roadblock.plan(level.cars - int(spikes and level.cars > 2), spikes, random)
+		var layout := Roadblock.plan(level.cars - int(spikes and level.cars > 2), spikes, random, _roads.half_width(spot[3]))
 		var right := Vector2(-course.y, course.x)
 		var free := true
 		for lane: float in layout.cars:
 			free = free and _room(at + right * lane, 6.5)
 		if not free:
 			continue
-		block.place(at, course, layout, _roads)
+		block.place(at, course, layout, _roads, spot[3])
 		for i in layout.cars.size():
 			var type := "heavy" if heat >= 4 and i == 0 else "patrol"
 			var unit := _deploy(type, at + right * layout.cars[i], right.rotated(random.randf_range(-0.3, 0.3)))
+			unit.ai.sim.segment = spot[3]
 			unit.job = Job.BLOCK
 			unit.lights = true
 			units.append(unit)
 			block.units.append(unit)
-		reported.emit("block", {"pos": at, "spikes": spikes})
+		reported.emit("block", {"pos": at, "spikes": layout.strip != INF})
 		return true
 	return false
 
@@ -888,11 +896,11 @@ func _contacts() -> void:
 	for i in bodies.size():
 		var unit := bodies[i]
 		var sim := unit.ai.sim
-		if sim.pos.distance_squared_to(_player.pos) < 7.0 * 7.0:
+		if sim.pos.distance_squared_to(_player.pos) < 7.0 * 7.0 and absf(sim._ground - _player.sim._ground) < 3.0:
 			_hit_player(unit)
 		for j in range(i + 1, bodies.size()):
 			var other := bodies[j].ai.sim
-			if sim.pos.distance_squared_to(other.pos) < 25.0:
+			if sim.pos.distance_squared_to(other.pos) < 25.0 and absf(sim._ground - other._ground) < 3.0:
 				sim.collide(other)
 		for car in unit.near:
 			if not (car is Unit) and car != _player and car.pos.distance_squared_to(sim.pos) < 25.0:
