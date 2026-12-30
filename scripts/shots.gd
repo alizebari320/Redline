@@ -742,6 +742,17 @@ func shot_hud() -> void:
 	game.traffic.start_pursuit(3)
 	await frames(24)
 	await snap("hud-free")
+	setting("colors", 1)
+	setting("contrast", 1)
+	game.start_mode("free")
+	game.nav.navigate(game.player.pos + Vector2(260, -330))
+	await frames(40)
+	game.module("guide").distance = 120.0
+	game.module("career").speak("gps", "Turn right in 120 m onto Port Azure.")
+	await frames(6)
+	await snap("hud-guide")
+	setting("colors", 0)
+	setting("contrast", 0)
 	game.start_mode("parking")
 	await frames(220)
 	await snap("hud-parking")
@@ -860,3 +871,54 @@ func shot_corvus() -> void:
 	await above("corvus-above", Vector2(1550, -1500), 760, 0.7)
 	await above("northwood-above", Vector2(-300, -1600), 700, 0.7)
 	await above("bay-above", Vector2(-1000, -150), 420, 0.9)
+## The wider map in one light: suburb, market, forest, hills, farmland and coast.
+func _regions(time: int, weather: int, label: String) -> void:
+	await roam(time, weather)
+	await road(label + "-suburb", Vector2(1260, -320), -PI / 2, 2)
+	await road(label + "-market", Vector2(3.5, 900), PI, 2)
+	await road(label + "-farm", Vector2(2700, 25), -PI / 2, 2)
+	await road(label + "-hills", Vector2(1100, -960), -PI / 2, 2)
+	await road(label + "-beach", Vector2(-660, 2200), PI / 2, 2)
+	await road(label + "-highway", Vector2(810.8, 330), 0, 2)
+
+func shot_regionsday() -> void: await _regions(1, 0, "day")
+func shot_regionsnight() -> void: await _regions(2, 0, "night")
+
+## Everything that flies: smoke, spray, rain, flames and sparks, by day and night.
+func shot_effects() -> void:
+	for time in [1, 2]:
+		var hour := "day" if time == 1 else "night"
+		await roam(time)
+		place(Vector2(3.5, 300), 0)
+		await frames(4)
+		game.player.sim.velocity = Vector2(6, -16)
+		key(KEY_W, true)
+		key(KEY_SPACE, true)
+		await frames(26)
+		await snap("fx-smoke-" + hour)
+		key(KEY_SPACE, false)
+		place(Vector2(3.5, 300), 0)
+		game.player.sim.velocity = Vector2(0, -40)
+		key(KEY_SHIFT, true)
+		await frames(40)
+		await snap("fx-nitro-" + hour)
+		game.effects.cue("crash")
+		await frames(5)
+		await snap("fx-sparks-" + hour)
+		key(KEY_SHIFT, false)
+		setting("weather", 6)
+		place(Vector2(3.5, 300), 0)
+		game.player.sim.velocity = Vector2(0, -36)
+		await frames(50)
+		await snap("fx-rain-" + hour)
+		setting("camera", 1)
+		await frames(40)
+		await snap("fx-cockpit-" + hour)
+		setting("camera", 0)
+		key(KEY_W, false)
+
+func shot_compare() -> void:
+	for level in [0, 2]:
+		await roam(1, 0, level)
+		await still(Vector2(-476.5, 265), 0)
+		await snap("compare-%d" % level)

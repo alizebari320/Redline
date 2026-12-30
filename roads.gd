@@ -54,6 +54,7 @@ var _H: PackedFloat32Array
 var _direction := Vector2.UP
 var _asphalt: Surface
 var _stone: Surface
+var _ground: Surface
 var _paint: Surface
 var _lamps: StandardMaterial3D
 var _signals: Array[MeshInstance3D] = []
@@ -642,6 +643,7 @@ func _material(roughness: float, emissive: bool = false) -> StandardMaterial3D:
 func _materials() -> void:
 	_asphalt = Surface.new("asphalt", 0.88)
 	_stone = Surface.new("stone")
+	_ground = Surface.new("ground")
 	_paint = Surface.new("marking")
 	_lamps = _material(0.45, true)
 

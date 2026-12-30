@@ -2,6 +2,7 @@ extends Node3D
 
 ## All panels use vertex color and share one unlit material. No light nodes,
 ## collision bodies or transparent layers, even on the illuminated gate rims.
+const Palette = preload("res://ui/palette.gd")
 const INK = Color("101c35")
 const STEEL = Color("2a4465")
 const ICE = Color("72f7fa")
@@ -66,7 +67,7 @@ func gate(p: Vector2, forward: Vector2, turn: int, finish: bool, drift: bool) ->
 		_previous.transform = _board.transform
 		_previous.visible = true
 		_board.visible = false
-	var key = 10 if finish else (5 + turn if drift else turn)
+	var key = Palette.choice * 100 + (10 if finish else (5 + turn if drift else turn))
 	if not _models.has(key):
 		_models[key] = _arch_mesh(turn, finish, drift)
 	_arch.mesh = _models[key]
@@ -74,7 +75,7 @@ func gate(p: Vector2, forward: Vector2, turn: int, finish: bool, drift: bool) ->
 	_arch.rotation.y = atan2(-forward.x, -forward.y)
 
 func turn_board(corner: Vector2, forward: Vector2, side: int) -> void:
-	var key = 20 + side
+	var key = Palette.choice * 100 + 20 + side
 	if not _models.has(key):
 		_models[key] = _board_mesh(side)
 	var p = corner + forward * 12.7
@@ -150,7 +151,7 @@ func _chevron(x: float, y: float, side: int, size: float, z: float, tint: Color)
 		_face(tip, tail, tail - width, tip - width, z, tint)
 
 func _arch_mesh(turn: int, finish: bool, drift: bool) -> ArrayMesh:
-	var accent = RED if finish else (AMBER if drift else ICE)
+	var accent = Palette.tint("red", RED) if finish else (Palette.tint("gold", AMBER) if drift else Palette.tint("ice", ICE))
 	for side in [-1.0, 1.0]:
 		var foot = Vector2(side * 13.95, -1.8)
 		var knee = Vector2(side * 13.95, 4.45)
@@ -192,10 +193,10 @@ func _arch_mesh(turn: int, finish: bool, drift: bool) -> ArrayMesh:
 
 func _board_mesh(side: int) -> ArrayMesh:
 	_rect(-8.4, 0.48, 16.8, 3.45, 0, INK)
-	_rect(-8.4, 3.72, 16.8, 0.21, 0.03, RED)
-	_rect(-8.4, 0.48, 16.8, 0.15, 0.03, ICE)
+	_rect(-8.4, 3.72, 16.8, 0.21, 0.03, Palette.tint("red", RED))
+	_rect(-8.4, 0.48, 16.8, 0.15, 0.03, Palette.tint("ice", ICE))
 	for x in range(-2, 3):
-		_chevron(x * 3.30, 2.16, side, 1.32, 0.05, WHITE if abs(x) < 2 else RED)
+		_chevron(x * 3.30, 2.16, side, 1.32, 0.05, WHITE if abs(x) < 2 else Palette.tint("red", RED))
 	return _mesh()
 
 func _arrow_mesh() -> ArrayMesh:
@@ -204,5 +205,5 @@ func _arrow_mesh() -> ArrayMesh:
 			var tip = Vector3(0, 0, -1.76 + j * 1.12)
 			var tail = tip + Vector3(side * 1.52, 0, 1.65)
 			var width = Vector3.BACK * (0.78 if j == 0 else 0.34)
-			_quad(tip, tail, tail + width, tip + width, ICE if j == 0 else EDGE)
+			_quad(tip, tail, tail + width, tip + width, Palette.tint("ice", ICE) if j == 0 else Palette.tint("edge", EDGE))
 	return _mesh()

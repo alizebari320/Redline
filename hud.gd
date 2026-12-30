@@ -132,8 +132,12 @@ func _draw() -> void:
 	if target.is_finite():
 		_navigation(pos, target, route)
 		_center_y += 48.0
+		if _state.get("guide", ""):
+			_pill_line(_state.guide)
 	_center()
 	_radar(pos, target, route)
+	if _state.has("limit") and _detail > 0:
+		_limit_sign()
 	_meters()
 	_instruments()
 	_announcement()
@@ -542,6 +546,24 @@ func _navigation(pos: Vector2, target: Vector2, route: PackedVector2Array) -> vo
 	if distance < 4.0 and absf(turn) > 0.65:
 		distance_text = "NOW"
 	_text(distance_text, x - 19, 53, 19, WHITE, true, 78, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _pill_line(line: String) -> void:
+	var width := clampf(_bold.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 32.0, 180.0, 460.0)
+	_bar(_view.x * 0.5 - width * 0.5, _center_y - 4.0, width, 27, 8, shade)
+	_text(line, _view.x * 0.5 - width * 0.5 + 8.0, _center_y + 15.0, 16, WHITE, false, width - 16.0, HORIZONTAL_ALIGNMENT_CENTER)
+	_center_y += 32.0
+
+
+# The limit of this road. Too fast adds a bar under the sign, not only a color.
+func _limit_sign() -> void:
+	var fast: bool = _state.get("speeding", false)
+	_origin(Vector2(MARGIN + RADIUS * 2.0 + 40.0, _view.y - 74.0))
+	draw_circle(Vector2.ZERO, 21.0, Color("f4f9ff"), true, -1.0, true)
+	draw_arc(Vector2.ZERO, 18.5, 0.0, TAU, 40, red, 5.0, true)
+	_text(str(int(_state.limit)), -17, 7, 19, Color("101c35"), true, 34, HORIZONTAL_ALIGNMENT_CENTER)
+	if fast:
+		_bar(-21, 26, 42, 5, 2, red)
 
 
 func _radar(pos: Vector2, target: Vector2, route: PackedVector2Array) -> void:

@@ -2,6 +2,7 @@ extends "res://core/module.gd"
 ## Gives the drive overlay its display options and teaches the controls: one short
 ## tip the first time a situation comes up, remembered per driver.
 
+const Palette = preload("res://ui/palette.gd")
 const Actions = preload("res://core/input_actions.gd")
 
 ## id: [text with {action} placeholders, seconds on screen]
@@ -26,6 +27,15 @@ var _left := 0.0
 var _rest := 3.0
 var _still := 0.0
 var _moving := 0.0
+
+
+func setup(owner) -> void:
+	super(owner)
+	settings_changed(game.profile.settings)
+
+
+func settings_changed(settings: Dictionary) -> void:
+	Palette.choice = settings.colors
 
 
 func _seen() -> Dictionary:
