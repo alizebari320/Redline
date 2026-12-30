@@ -500,7 +500,7 @@ func shot_online() -> void:
 			for guest in guests:
 				guest.poll(1.0 / 60.0)
 				guest.drive({"gas": 0.6 if guest.sim and guest.sim.speed < 60.0 else 0.0})
-	game.command("page:online")
+	game.command("page:multiplayer")
 	await frames(2)
 	await snap("online-menu")
 	game.command("page:online_host")
