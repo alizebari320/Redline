@@ -1,6 +1,6 @@
 # REDLINE: Midnight Rush
 
-An arcade racer for Linux, for one player or for friends on a network. Take the Kairo S1 from Sunset Bay into downtown Port Azure, follow the switchbacks of Azure Ridge, or see how long you can keep a lead over the patrols. The roads, city, vehicles, and sound effects are generated in Godot.
+An arcade racer for Linux and Android, for one player or for friends on a network. Take the Kairo S1 from Sunset Bay into downtown Port Azure, follow the switchbacks of Azure Ridge, or see how long you can keep a lead over the patrols. The roads, city, vehicles, and sound effects are generated in Godot.
 
 ![Street race on the coast of Port Azure](docs/race.png)
 
@@ -8,9 +8,16 @@ An arcade racer for Linux, for one player or for friends on a network. Take the 
 
 Get a build from [Releases](https://github.com/alizebari320/Redline/releases/latest): `.rpm` for Fedora, `.deb` for Debian and Ubuntu, an AppImage or a portable archive for everything else. You need an x86-64 Linux desktop with glibc 2.34 or later and OpenGL 3.3 or Vulkan.
 
+## Play on Android
+
+The same releases hold an `.apk` for 64-bit ARM phones with Android 7 or newer. Everything works by touch, with buttons you can move and resize, or by tilting the phone. See [Android](ANDROID.md).
+
+## Guides
+
 | Guide | |
 |---|---|
 | [Installation](INSTALL.md) | Every format, NVIDIA hybrid laptops, Wayland and X11, updates, removal, building |
+| [Android](ANDROID.md) | Installation, building, automatic checks |
 | [Controls](CONTROLS.md) | Keyboard, gamepad, photo mode, replays |
 | [Multiplayer](MULTIPLAYER.md) | Hosting, joining, modes |
 | [Dedicated server](SERVER.md) | Options, firewall, systemd |

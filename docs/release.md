@@ -1,5 +1,9 @@
 Test build on the way to 2.0. It passed the automatic tests, but nobody has played it on a real graphics card yet.
 
+### Android
+
+Download the `.apk` on the phone, open it and allow your browser to install apps. Needs Android 7 or newer on a 64-bit ARM phone; everything is played by touch. The app is not from the Play Store, so Play Protect may ask once more. `ANDROID.md` has the details.
+
 ### Fedora
 
 Download the `.rpm`, then in the download folder:

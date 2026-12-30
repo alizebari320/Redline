@@ -7,9 +7,10 @@
 
 ## Next steps, in order
 
-1. The owner plays test build 1.9.0 on the Fedora laptop: frame rates (`python3 scripts/benchmark.py`), Wayland, controller, sound, and a game between two computers.
-2. Fix what that finds. Likely candidates are listed under "Known gaps" in `PROGRESS.md`: balance of heat 4 and 5, volumes, quality presets.
-3. After every larger change, put the label `long-run` on the pull request for the 64-minute stress run and the package check.
+1. The owner plays test build 1.10.0 on an Android phone. Look first at the first drive, missing surfaces, frame rate, tilt direction and the on-screen keyboard. `mobile/blackbox.gd` reports where a crashed game stopped.
+1. The owner plays the same build on the Fedora laptop: frame rates (`python3 scripts/benchmark.py`), Wayland, controller, sound, and a game between two computers.
+3. Fix what that finds. Likely candidates are listed under "Known gaps" in `PROGRESS.md`: balance of heat 4 and 5, volumes, quality presets.
+3. After every change to the Android version, put the label `android-drive` (first drive) or `android` (whole tour by touch) on the pull request. After every larger change, put the label `long-run` on the pull request for the 64-minute stress run and the package check.
 4. Set version 2.0.0 in `project.godot` and publish only when the owner approves. A licence for the game itself still has to be chosen.
 
 ## Instructions for the next session

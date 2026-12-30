@@ -14,6 +14,10 @@
 - `AiDriver` drives any car with the player's physics. Race and drag rivals use it.
 - Results are identical at 30, 60 and 144 updates per second. Braking, slopes, rain, collisions and driver aids are tested for all original cars.
 
+**Android (1.10.0)**
+- One project for both platforms; `mobile/` holds everything only a phone needs.
+- Touch driving with movable buttons, tilt steering, touch in every menu, instruments clear of cutouts, phone graphics presets, battery saver, background and restore, signed ARM64 package.
+
 **Phase 8 and 10**
 - 20 modes, with career chapters, cups, levels, reputation, achievements and daily challenges in code.
 - Replay recorder, viewer, saved replays and ghost laps.

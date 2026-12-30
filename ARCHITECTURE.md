@@ -23,6 +23,7 @@ There are no physics bodies: cars run a custom simulation against the road netwo
 | `audio/` | Engine voices, soundscape and the composer behind the radio stations |
 | `replay/` | Recorder, viewer, ghosts, photo studio |
 | `net/`, `server/` | Optional online play: `room` decides everything, `client` predicts, `server.tscn` runs it headless |
+| `mobile/` | Phones: `platform` (which kind of device, cutouts), `touch` + `layout` (buttons), `tilt`, `device` (background, battery, frame rate), `budget` (first settings), `blackbox` (crash record) |
 | `scripts/`, `tests/`, `linux/` | Development tools, checks, packaging. Never shipped in the PCK |
 
 Positions are `Vector2(x, z)` in metres. Yaw 0 faces -Z. Speeds are km/h in the public API and m/s inside the simulation.
@@ -40,6 +41,7 @@ Positions are `Vector2(x, z)` in metres. Yaw 0 faces -Z. Speeds are km/h in the 
 7. **Saves:** bump `CURRENT` in `persistence/migrations.gd` and add a step and a fixture. New per-feature
    data goes in `profile.record("<feature>")`, which needs no migration.
 8. Sound goes to a bus from `core/audio_buses.gd`, never to Master.
+   Repeating sounds are made by `Synth.endless()` only: a loop that ends behind its data closes the app on Android.
 9. Scripts are loaded by path (`preload`), without `class_name`, so parallel work cannot collide on global names.
 
 ## Step order while driving (60 Hz)

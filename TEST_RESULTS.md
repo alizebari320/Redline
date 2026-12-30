@@ -103,6 +103,8 @@ The new road network is not merged yet: its roads have no visible surface.
 
 - `core` "every setting is reachable" now switches the touch controls on first, because a desktop without a touch screen no longer shows the page about them. It still requires every setting, and also checks that the page is hidden.
 
+- First real crash report (owner's phone, 1.10.0): the app closed when free drive began. The emulator showed the same on its audio thread: Godot plays the sample at `loop_end`, and every repeating sound set that to one past its last sample. Fixed in `audio/synth.gd`; suite `device` checks every loop.
+
 ## Never verified here
 
 - Frame rate, frame time or VRAM on the RTX 4060 laptop, or on any real GPU.
