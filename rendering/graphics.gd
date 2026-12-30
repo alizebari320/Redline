@@ -111,6 +111,7 @@ func frame(dt: float) -> void:
 	var rush := smoothstep(110.0, 290.0, speed) + (0.35 if game.player.boosting else 0.0)
 	_blur = lerpf(_blur, strength * rush, 1.0 - exp(-6.0 * dt))
 	# Inside the car the rain is on the windscreen instead, see vehicles/cockpit.gd.
+	# A chase camera is nobody's lens, so only the mounted ones collect drops.
 	var exposed: float = [0.0, 0.0, 0.75, 0.8, 0.0, 0.6, 0.0][view]
 	var falling: float = 0.0 if _covered else climate.rain * exposed
 	_on_glass = move_toward(_on_glass, falling, dt * (0.5 if falling > _on_glass else 0.12))
@@ -156,11 +157,10 @@ func _move_probe() -> void:
 func _chunk(world: Node) -> void:
 	for whole: MultiMeshInstance3D in world.find_children("*", "MultiMeshInstance3D", true, false):
 		var source := whole.multimesh
-		if source == null or source.instance_count < 64 or source.use_colors or source.use_custom_data or whole.is_in_group("scatter"):
+		if source == null or source.instance_count < 64 or not whole.has_meta("places"):
 			continue
 		var cells: Dictionary[Vector2i, Array] = {}
-		for i in source.instance_count:
-			var place := source.get_instance_transform(i)
+		for place: Transform3D in whole.get_meta("places"):
 			var cell := Vector2i((Vector2(place.origin.x, place.origin.z) / CHUNK).floor())
 			if not cells.has(cell): cells[cell] = []
 			cells[cell].append(place)

@@ -711,6 +711,8 @@ func shot_harbour() -> void:
 	await road("ring-bay", Vector2(-989, 300), 0)
 	await above("ring-interchange", Vector2(800, 0), 420, 0.6)
 
+## The wider map in one light: suburb, market, forest, hills, farmland and coast.
+## Everything that flies: smoke, spray, rain, flames and sparks, by day and night.
 func shot_hud() -> void:
 	setting("graphics", 0)
 	setting("fuel", 1)
