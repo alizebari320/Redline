@@ -333,23 +333,47 @@ func _stream() -> void:
 		if step % 10 == 0 and not _complete(game, world): holes += 1
 		peak = maxi(peak, world.get_child_count())
 	t._check(holes == 0, "no hole or coarse ground near a car at 342 km/h (%d of 84)" % holes)
+	print("NOTE the loader was late %d times in 840 frames; longest upload %d us" % [world.late, world.longest_upload])
+	holes = 0
 	t._check(peak < 190, "squares behind are dropped (%d at most)" % peak)
-	var before := 0
+	var stray := ""
 	for turn in 3:
 		for p: Vector2 in [Vector2(-600, 1300), Vector2(1800, -1500), Vector2(0, 0), Vector2(-990, 300), Vector2(1500, 1200)]:
 			game.player.teleport(p, 0.0)
 			await t.process_frame
 			await t.process_frame
 			if not _complete(game, world): holes += 1
-		for i in 3000:
+		# A square that was being built when the car left is dropped by the next
+		# plan, half a second later, so wait for one after loading has ended.
+		var calm := 0
+		for i in 4000:
 			await t.process_frame
-			if world.settled(): break
+			calm = calm + 1 if world.settled() else 0
+			if calm > 40: break
 			OS.delay_msec(1) # the workers need real time, not frames
-		if turn == 0: before = world.get_child_count()
+		stray += _strays(game, world)
 	t._check(holes == 0, "teleports land on finished ground (%d of 15 did not)" % holes)
 	t._check(world.settled(), "loading comes to rest")
-	t._check(world.get_child_count() == before, "teleports leave nothing behind (%d, %d squares)" % [before, world.get_child_count()])
+	t._check(stray == "", "teleports leave nothing behind " + stray)
 	await t.close(game)
+
+
+## Nodes without a square, squares out of range and lights of dropped squares.
+## The number of squares itself varies: a loaded one is kept a little longer.
+static func _strays(game, world) -> String:
+	var nodes := {}
+	var lights := 0
+	for key: Vector2i in world._squares:
+		var square = world._squares[key]
+		if square.node: nodes[square.node] = true
+		if square.next: nodes[square.next] = true
+		if square.lights: lights += 1
+		if world._distance(key, game.player.pos) > world.FAR + world.KEEP: return "square %s is out of range; " % key
+	for child in world.get_children():
+		if not nodes.has(child): return "%s has no square; " % child.name
+	if nodes.size() != world.get_child_count(): return "a square lost its node; "
+	if game.roads._signals.size() != lights + 1: return "%d signal sets for %d squares; " % [game.roads._signals.size(), lights]
+	return ""
 
 
 static func _complete(game, world) -> bool:
