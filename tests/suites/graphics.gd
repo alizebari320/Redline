@@ -233,6 +233,8 @@ func _effects() -> void:
 		game._physics_process(DT)
 		game._process(DT)
 	t._check(graphics._covered and not fx._rain.emitting, "no rain inside the tunnel")
+	climate.apply({"time": 1, "weather": 0})
+	t._check(climate.covered > 0.9 and climate.atmosphere.tonemap_exposure > climate._exposure * 1.5 and game.headlights.visible, "eyes adapt and the headlights come on")
 	climate.set_weather(0)
 	game.start_mode("free")
 	for i in 60:
@@ -240,6 +242,7 @@ func _effects() -> void:
 		game._process(DT)
 	var busy := 0
 	for emitter: CPUParticles3D in fx._amounts: busy += int(emitter.visible)
+	t._check(climate.covered == 0.0 and is_equal_approx(climate.atmosphere.tonemap_exposure, climate._exposure), "and return to normal outside")
 	t._check(busy == 0 and not fx._flames[0].visible, "nothing is drawn when nothing flies")
 	fx.cue("crash")
 	t._check(fx._sparks.visible and fx._debris.visible, "a crash throws sparks and debris")
