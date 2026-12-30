@@ -31,16 +31,28 @@ jobs:
           python3 scripts/build-android.py --test-key --verbose-log --abi x86_64
           python3 scripts/build-android.py --test-key --verbose-log
       - name: Start the emulator
+        id: phone
         run: |
           sudo chmod 666 /dev/kvm
           mkdir -p "$ANDROID_AVD_HOME"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
           echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
-          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
-          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
+          # The runner has two cores, little disk space and no graphics card: a small phone.
+          sed -i -E '/^(disk.dataPartition.size|hw.lcd.width|hw.lcd.height|hw.lcd.density|skin.name|skin.path|showDeviceFrame)=/d' "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          printf '%s\n' disk.dataPartition.size=2G hw.lcd.width=720 hw.lcd.height=1560 hw.lcd.density=280 skin.name=720x1560 >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
+            -gpu swiftshader_indirect -memory 3072 -cores 2 > emulator.log 2>&1 &
+          emulator=$!
+          for i in $(seq 150); do
+            kill -0 $emulator 2> /dev/null || break
+            [ "$(timeout 5 adb shell getprop sys.boot_completed 2> /dev/null)" = 1 ] && exit 0
+            sleep 2
+          done
+          tail -40 emulator.log
+          exit 1
       - name: Play by touch
         run: |
           adb shell settings put global window_animation_scale 0
@@ -48,7 +60,7 @@ jobs:
           adb shell getprop ro.product.cpu.abilist
           python3 scripts/check-android.py dist/*-android-x86_64-verbose.apk pictures
       - name: Start the ARM64 package through the emulator's translation
-        if: success() || failure()
+        if: steps.phone.outcome == 'success' && !cancelled()
         continue-on-error: true
         run: |
           adb uninstall io.redline.midnightrush || true
