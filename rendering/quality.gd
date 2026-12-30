@@ -34,7 +34,7 @@ static func resolve(settings: Dictionary) -> Dictionary:
 		var own: int = settings.get(key, 0)
 		out[key] = PRESETS[key][preset] if own <= 0 else own - 1
 	out.preset = preset
-	out.particles = [0.0, 0.7, 1.0, 1.0][preset]
+	out.particles = [0.4, 0.7, 1.0, 1.0][preset]
 	return out
 
 

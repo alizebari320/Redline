@@ -30,22 +30,28 @@ vec4 detail(vec2 p) {
     return mix(texture(detail_noise, p), texture(detail_noise, mat2(vec2(.8, .6), vec2(-.6, .8)) * p * .37 + .31), .45);
 }
 
-// Street lights reach every surface through one top-down map, so the whole city
-// is lit to the horizon without a single real-time light.
-float lamp_light(vec3 p) {
-    vec2 uv = (p.xz - lamp_rect.xy) * lamp_rect.zw;
+// Street lights reach every surface through one top-down map, see street_lamps.gd.
+// Returns the light and the height of the ground under the nearest lamp.
+vec2 lamp_at(vec2 xz) {
+    vec2 uv = (xz - lamp_rect.xy) * lamp_rect.zw;
     vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
-    return texture(lamp_map, uv).r * inside.x * inside.y * lamp_power * falloff(5.5, 8.6, p.y);
+    vec2 found = texture(lamp_map, uv).rg;
+    return vec2(found.r * inside.x * inside.y * lamp_power, found.g * 255.0 - 8.0);
+}
+
+float lamp_light(vec3 p) {
+    vec2 lamp = lamp_at(p.xz);
+    float above = p.y - lamp.y;
+    return lamp.x * falloff(5.5, 8.6, above) * smoothstep(-7.0, -3.5, above);
 }
 
 // What a reflected ray sees of the lamps overhead. This is why wet roads and car
 // roofs carry moving points of light on every quality level and both renderers.
 float lamp_mirror(vec3 p, vec3 ray, float tightness) {
+    if (lamp_power < .01) { return 0.0; }
     float rise = max(ray.y, .015);
-    vec3 at = p + ray * min((8.4 - p.y) / rise, 140.0);
-    vec2 uv = (at.xz - lamp_rect.xy) * lamp_rect.zw;
-    vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
-    return pow(texture(lamp_map, uv).r * 1.32, tightness) * inside.x * inside.y * lamp_power * step(.0, ray.y);
+    vec3 at = p + ray * clamp((8.4 + lamp_at(p.xz).y - p.y) / rise, 0.0, 140.0);
+    return pow(lamp_at(at.xz).x / lamp_power * 1.28, tightness) * lamp_power * step(.0, ray.y);
 }
 
 // Expanding rings from rain drops, as a slope to add to an upward normal.
