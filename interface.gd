@@ -289,6 +289,8 @@ func _tab_rects() -> Array:
 func _draw_tabs() -> void:
 	if _tabs.is_empty(): return
 	var rects = _tab_rects()
+	# The sky behind can be as bright as the letters.
+	draw_rect(Rect2(70,_tabs[2],rects[-1].end.x-70,34),Color("0b182a9c"))
 	draw_line(Vector2(70,_tabs[2]+34),Vector2(70+_tabs[3],_tabs[2]+34),Color("718ea64a"),1)
 	for i in rects.size():
 		var area: Rect2 = rects[i]

@@ -407,11 +407,11 @@ func shot_pages() -> void:
 	setting("graphics", 0)
 	game.profile.credits = 184500
 	game.profile.xp = 9400
-	for page in ["menu", "events", "career", "garage", "map", "controls", "page:driver"]:
+	for page in ["menu", "events", "career", "garage", "map", "controls", "settings", "page:driver"]:
 		if page != "menu": game.command(page)
 		await frames(14)
 		await snap("page-" + page.replace("page:", ""))
-		if page in ["events", "career", "page:driver"]:
+		if page in ["events", "career", "settings", "page:driver"]:
 			for i in 5 if page == "page:driver" else 3:
 				game.interface._tab(1)
 				await frames(2)
@@ -711,6 +711,16 @@ func shot_harbour() -> void:
 	await road("ring-bay", Vector2(-989, 300), 0)
 	await above("ring-interchange", Vector2(800, 0), 420, 0.6)
 
+## One look at the high-contrast overlay under pursuit.
+func shot_contrast() -> void:
+	setting("graphics", 0)
+	setting("contrast", 1)
+	setting("colors", 1)
+	game.start_mode("free")
+	game.traffic.start_pursuit(3)
+	await frames(24)
+	await snap("hud-contrast")
+
 func shot_hud() -> void:
 	setting("graphics", 0)
 	setting("fuel", 1)
@@ -756,6 +766,11 @@ func shot_hud() -> void:
 	game.start_mode("parking")
 	await frames(220)
 	await snap("hud-parking")
+	game.back_to_menu()
+	game.command("settings")
+	setting("fullscreen", 1)
+	await frames(8)
+	await snap("flow-keep-screen")
 
 ## Two extra drivers join a game hosted by this process on 127.0.0.1.
 func shot_online() -> void:
