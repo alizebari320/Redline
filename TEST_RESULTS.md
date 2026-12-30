@@ -91,6 +91,13 @@ The new road network is not merged yet: its roads have no visible surface.
 - `roadside` failed once at Southgate Road because no car chose that street within 70 seconds. The check now drives on until three cars have passed (before: one was enough), for at most five minutes. Nothing else about it changed.
 - Two cars turning against each other could block one another for over 20 seconds. Fixed; `world_traffic` was repeated with eight random seeds. The two that showed the tangle now pass. One of the eight counts a short overlap (18 of 1800 frames, limit 7) in Market Quarter, so a brief touch at a junction is still possible.
 
+## Test build 1.9.0
+
+- GitHub Actions on `5005299`: all 56 suites, 3788 checks, the server check and the short stress run passed.
+- 64-minute stress run on `59a1c93` (before the emergency vehicles): memory 157.3 to 160.6 MB, trend -0.28 MB per round, 453 impacts, no orphans. 16 players for ten minutes: passed. Packages: passed.
+- Inspected renders: emergency vehicles with drivers making way, dealership, cars 12 to 18, every district at night, car park on all floors.
+- Smoke, dust and sparks were inspected in Compatibility only; the Forward+ capture did not finish within two minutes on the software renderer.
+
 ## Never verified here
 
 - Frame rate, frame time or VRAM on the RTX 4060 laptop, or on any real GPU.
