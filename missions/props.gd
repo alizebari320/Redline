@@ -2,6 +2,7 @@ extends Node3D
 ## Reusable flat-shaded markers for missions: rings, painted bays and cones.
 ## Everything is built once and hidden between events, so restarts leak nothing.
 
+const Palette = preload("res://ui/palette.gd")
 const TINTS := {"ice": Color("72f7fa"), "gold": Color("ffc355"), "red": Color("ff4839"), "green": Color("5fe39a"), "white": Color("f4f9ff")}
 const MAX_CONES := 24
 
@@ -20,7 +21,7 @@ func setup(roads) -> void:
 	for tint: String in TINTS:
 		var paint := StandardMaterial3D.new()
 		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		paint.albedo_color = TINTS[tint]
+		paint.albedo_color = Palette.tint(tint, TINTS[tint])
 		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_paints[tint] = paint
 

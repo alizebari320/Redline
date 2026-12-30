@@ -273,8 +273,11 @@ func shot_cockpit_detail() -> void:
 	await snap("cockpit-turn")
 	key(KEY_D, false)
 	key(KEY_W, false)
-	setting("weather", 0)
-	setting("time", 1)
+
+func shot_cockpit_look() -> void:
+	await roam(1)
+	setting("camera", 1)
+	place(Vector2(3.5, 200), 0)
 	for look in [["left", KEY_KP_4], ["right", KEY_KP_6], ["down", KEY_KP_2], ["up", KEY_KP_8]]:
 		key(look[1], true)
 		await frames(50)
@@ -739,6 +742,17 @@ func shot_hud() -> void:
 	game.traffic.start_pursuit(3)
 	await frames(24)
 	await snap("hud-free")
+	setting("colors", 1)
+	setting("contrast", 1)
+	game.start_mode("free")
+	game.nav.navigate(game.player.pos + Vector2(260, -330))
+	await frames(40)
+	game.module("guide").distance = 120.0
+	game.module("career").speak("gps", "Turn right in 120 m onto Port Azure.")
+	await frames(6)
+	await snap("hud-guide")
+	setting("colors", 0)
+	setting("contrast", 0)
 	game.start_mode("parking")
 	await frames(220)
 	await snap("hud-parking")

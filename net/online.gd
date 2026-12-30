@@ -11,7 +11,7 @@ const Link = preload("res://net/enet_client.gd")
 const Discovery = preload("res://net/discovery.gd")
 const Preview = preload("res://replay/preview.gd")
 const Cars = preload("res://cars.gd")
-const Sim = preload("res://vehicles/vehicle_sim.gd")
+const Dress = preload("res://vehicles/customization.gd")
 const ID := "online"
 
 class Other:
@@ -283,7 +283,9 @@ func show_others(dt: float, night: float) -> void:
 func _build(entry: Dictionary) -> Other:
 	var other := Other.new()
 	other.look = entry.look
-	other.node = Cars.build(entry.look.car, entry.look.paint, entry.look.wheel, entry.look.wing, true)
+	var look: Dictionary = entry.look
+	other.node = Dress.build(look.car, look, look.paint)
+	other.node.set_meta("look", {"car": look.car, "paint": look.paint, "wheel": look.wheel, "wing": look.wing, "custom": look.custom}) # for replays
 	add_child(other.node)
 	other.label = Label3D.new()
 	other.label.text = entry.name
