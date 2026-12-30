@@ -132,12 +132,13 @@ func _init(roads) -> void:
 					_cells[cell].append(i)
 
 
-## A pavement that runs into another road or a car park is no way to walk.
+## A pavement that runs into another road or a car park is no way to walk. The margin
+## leaves room for people who keep to one side, see DRIFT in world/people.gd.
 static func _open(net: Net, line: Array) -> bool:
 	for k in range(1, line.size()):
 		for step in ceili(line[k].distance_to(line[k - 1]) / 2.0) + 1:
 			var p: Vector3 = line[k - 1].move_toward(line[k], step * 2.0)
-			if net.clearance(Vector2(p.x, p.z), -1, p.y) < 0.55:
+			if net.clearance(Vector2(p.x, p.z), -1, p.y) < 0.95:
 				return false
 	return true
 
