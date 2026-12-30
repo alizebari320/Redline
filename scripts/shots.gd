@@ -882,6 +882,21 @@ func shot_people() -> void:
 	eye.free()
 	game.camera.current = true
 
+## The multi-storey car park from the street, on a ramp, on a middle floor and on the roof.
+func shot_garage() -> void:
+	await roam(1)
+	game.traffic.set_density(0.0)
+	await road("garage-street", Vector2(-172, 757), deg_to_rad(-20))
+	var net = game.roads.net
+	for stop in [["floor", 1, 20.0], ["ramp", 1, 70.0], ["roof", 3, 15.0]]:
+		for link in net.links:
+			if link.garage == stop[1] and (link.kind == 8) == (stop[0] == "ramp"):
+				var at: Array = net.along(link, stop[2])
+				place(Vector2(at[0].x, at[0].z), atan2(-at[1].x, -at[1].y))
+				game.player.sim.segment = game.roads._legacy + int(at[2])
+				await frames(6)
+				await snap("garage-" + stop[0])
+
 func shot_canyon() -> void:
 	await roam(1)
 	game.traffic.set_density(0.0)

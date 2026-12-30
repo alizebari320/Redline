@@ -184,3 +184,11 @@ static func _forecourt_car(kit: Kit, at: Vector3, tint: Color) -> void:
 	for s: float in [-1.0, 1.0]:
 		for z: float in [-1.35, 1.35]:
 			kit.box(at + Vector3(s * 0.88, 0.33, z), Vector3(0.24, 0.66, 0.66), Color("16191d"))
+
+
+static func make_parking_sign(kit: Kit, _w: float, _d: float, chunk) -> void:
+	kit.box(Vector3(0, 2.6, 0), Vector3(0.3, 5.2, 0.3), Kit.INK, 0.0, true)
+	kit.box(Vector3(0, 5.9, 0), Vector3(2.6, 2.6, 0.3), Color("1f5fae"))
+	if chunk.detailed:
+		kit.text(Vector3(0, 5.95, 0.17), F, 1.6, "P", Color("ffffff"))
+		kit.sign_board(Vector3(0, 4.05, 0.1), F, 3.0, 0.8, "240", Kit.ICE)

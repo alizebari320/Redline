@@ -148,6 +148,8 @@ func _build_network() -> void:
 			for j in i:
 				_everywhere.connect_points(ids[i], ids[j])
 	for link in net.links:
+		if link.garage > 0 or link.garage == 0 and link.kind != Plan.LOT:
+			continue # a map shows only the ground floor of a car park
 		var line := PackedVector2Array()
 		var last := link.first + link.count - 1
 		for i in range(link.first, last + 1):
@@ -435,6 +437,8 @@ func road_class(id: int) -> String:
 		var b := mountain[id - _mountain_start + 1]
 		return "bridge" if absf(a.x + b.x) * 0.5 < BRIDGE_END and a.y == bridge_z else "mountain"
 	var i := id - _legacy
+	if net.links[net.owner[i]].garage >= 0:
+		return "lot"
 	if net.decks[i] != Network.GROUND:
 		return "bridge" if net.decks[i] == Network.BRIDGE else "tunnel"
 	return Plan.CLASS_NAMES[net.links[net.owner[i]].kind]
@@ -466,7 +470,7 @@ func surface_at(p: Vector2, hint := -1) -> Vector2:
 
 ## Inside a tunnel, for lights, rain and sound.
 func in_tunnel(id: int) -> bool:
-	return id >= _legacy and net.decks[id - _legacy] == Network.TUNNEL
+	return id >= _legacy and (net.decks[id - _legacy] == Network.TUNNEL or net.links[net.owner[id - _legacy]].roofed)
 
 
 # At a junction, choose the connected street best aligned with the car.

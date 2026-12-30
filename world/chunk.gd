@@ -62,7 +62,8 @@ func run() -> void:
 				road.circle(circle)
 		for link in net.links:
 			if link.kind == Plan.LOT and area.has_point(net.points[link.first]):
-				road.lot(link)
+				if link.garage >= 0: road.storey(link)
+				else: road.lot(link)
 	for lot: Lots.Lot in lots.in_chunk(key):
 		kit.rng.seed = lot.mark
 		kit.place(Vector3(lot.pos.x, lot.height, lot.pos.y), lot.yaw)

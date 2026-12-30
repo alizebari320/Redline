@@ -347,7 +347,9 @@ func _pursuit(dt: float) -> void:
 	var nearest := INF
 	for unit in units:
 		if unit.job != Job.WRECK and unit.job != Job.BLOCK:
-			nearest = minf(nearest, unit.pos.distance_to(_player.pos))
+			var level_gap := absf(unit.ai.sim._ground - _player.sim._ground)
+			# Nobody is arrested through the floor of a car park.
+			nearest = minf(nearest, maxf(unit.pos.distance_to(_player.pos), 10.0 if level_gap > 3.5 else 0.0))
 	var pinned: bool = nearest < 8.5 and _player.speed < 15.0 and not _asked and not hidden
 	_pinned = maxf(0.0, _pinned + dt * (1.0 if pinned else -2.0))
 	if capture_progress >= 1.0:
