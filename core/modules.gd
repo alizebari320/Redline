@@ -11,4 +11,6 @@ const LIST := [
 	"res://vehicles/lights.gd",
 	"res://vehicles/cabin.gd",
 	"res://police/police.gd",
+	"res://ui/coach.gd",
+	"res://missions/career.gd", # last: settles results after the car has stored its wear
 ]
