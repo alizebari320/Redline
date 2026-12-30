@@ -227,8 +227,8 @@ func _measure(spec, data: Dictionary) -> void:
 			_cowl = line[0][0]
 			_hood = line[0][1]
 			_rail_f = design.glass[0]
-			_rail_r = maxf(design.glass[1], _rail_f + 0.6)
-			_deck = minf(line[-1][0], _length - 0.1)
+			_rail_r = clampf(design.glass[1], _rail_f + 0.6, _rail_f + 1.5)
+			_deck = clampf(line[-1][0], _rail_r + 0.35, minf(_length - 0.1, _rail_r + 1.0))
 			_roof = minf(_along(line, _rail_f), _along(line, _rail_f + 0.36))
 			share = _along(design.cant, _rail_f) / _w
 		bonnet = Vector3(0, design.hood[1], design.hood[0])
@@ -462,7 +462,7 @@ func _frame(p: Panels) -> void:
 			p.box(Vector3(s * (_half_roof - 0.03), (roof_y + 0.35) * 0.5, _eye.z + 0.24), Vector3(0.042, roof_y - 0.35, 0.042), Color("c8ced6"), METAL)
 			p.strip(Vector3(s * (_half_roof - 0.05), roof_y - 0.03, _eye.z + 0.24), Vector3(-s * _half_roof * 0.8, 0.45, _eye.z + 0.42), 0.042, -Z, Color("c8ced6"), METAL)
 	# Header above the glass and the lining itself.
-	p.box(head + Z * 0.005, Vector3(_half_roof * 2.0, 0.024, 0.06), lining.darkened(0.12))
+	p.box(head + Z * 0.005, Vector3(_half_roof * 2.0 + 0.05, 0.03, 0.08), lining.darkened(0.12))
 	p.quad(Vector3(-_half_roof, roof_y, _rail_f + 0.02), Vector3(_half_roof, roof_y, _rail_f + 0.02), Vector3(_half_roof, roof_y - 0.006, _rail_r + 0.05), Vector3(-_half_roof, roof_y - 0.006, _rail_r + 0.05), -Y, lining)
 	p.box(Vector3(0, roof_y - 0.012, _rail_f + 0.16), Vector3(0.16, 0.020, 0.09), look.trim)
 
@@ -482,6 +482,7 @@ func _hoop(p: Panels) -> void:
 
 func _seats(p: Panels) -> void:
 	var hide: Color = look.hide
+	var base := minf(0.44, _roof - 0.74)
 	for s: float in [-1.0, 1.0]:
 		var x := absf(_eye.x) * s
 		var z := _eye.z + 0.16
@@ -489,7 +490,7 @@ func _seats(p: Panels) -> void:
 		# Cushion and back as lofted buckets, bolsters raised at the sides. The
 		# driver's own backrest would only fill the view over a shoulder.
 		var driver := s < 0.0
-		for part: Array in [[Vector3(x, 0.40, z - 0.22), Basis(X, PI * 0.5 + 0.10), 0.27, hide], [Vector3(x, 0.44, z), lean, 0.52, hide.lightened(0.03)]].slice(0, 1 if driver else 2):
+		for part: Array in [[Vector3(x, base - 0.04, z - 0.22), Basis(X, PI * 0.5 + 0.10), 0.27, hide], [Vector3(x, base, z), lean, 0.52, hide.lightened(0.03)]].slice(0, 1 if driver else 2):
 			var rows := []
 			for t: float in [-0.02, 0.25, 0.75, 1.0]:
 				var row := PackedVector3Array()
@@ -504,9 +505,9 @@ func _seats(p: Panels) -> void:
 				var b: Vector3 = part[0] + part[1] * Vector3(u * 0.86, part[2] * 0.95, -0.018)
 				p.strip(a, b, 0.006, toward, look.accent)
 		if driver: continue
-		var rest := Vector3(x, 0.44, z) + lean * Vector3(0, 0.62, -0.005)
+		var rest := Vector3(x, base, z) + lean * Vector3(0, 0.62, -0.005)
 		p.box(rest, Vector3(0.24, 0.17, 0.075), hide.darkened(0.1), MATTE, lean)
-		p.quad(Vector3(x, 0.44, z) + lean * Vector3(-0.24, 0, 0.05), Vector3(x, 0.44, z) + lean * Vector3(0.24, 0, 0.05), Vector3(x, 0.44, z) + lean * Vector3(0.2, 0.54, 0.05), Vector3(x, 0.44, z) + lean * Vector3(-0.2, 0.54, 0.05), Z, look.trim)
+		p.quad(Vector3(x, base, z) + lean * Vector3(-0.24, 0, 0.05), Vector3(x, base, z) + lean * Vector3(0.24, 0, 0.05), Vector3(x, base, z) + lean * Vector3(0.2, 0.54, 0.05), Vector3(x, base, z) + lean * Vector3(-0.2, 0.54, 0.05), Z, look.trim)
 		p.strip(Vector3(s * _w * 0.83, _belt + 0.17, _eye.z + 0.19), Vector3(x + s * 0.17, 0.42, z - 0.02), 0.045, -X * s - Z, Color("15171c"))
 
 

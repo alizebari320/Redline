@@ -34,13 +34,23 @@ func until(ready: Callable, frames: int = 400) -> bool:
 	return not ready.is_valid()
 
 
+## Everything but the streamed scenery, which depends on where the car has been.
+func nodes() -> int:
+	return game.find_children("*", "", true, false).size() - game.module("streamer").find_children("*", "", true, false).size()
+
+
 func run(harness) -> void:
 	t = harness
 	_text()
 	game = await t.launch()
 	if game == null: return
 	online = game.module("online")
-	var children: int = _nodes()
+	# Streets and patrols appear with the first drive; count after that.
+	game.command("free")
+	await until(Callable(), 10)
+	game.back_to_menu()
+	await until(Callable(), 3)
+	var children: int = nodes()
 	await _pages()
 	await _roam()
 	await _race()
@@ -185,10 +195,4 @@ func _leaving(children: int) -> void:
 	t._check(game.mode == "free" and game.game_state == "drive" and game.activity == null and not online._preview.active, "free drive works afterwards")
 	game.back_to_menu()
 	await until(Callable(), 3)
-	t._check(_nodes() < children + 60, "no nodes are left behind (%d, %d before)" % [_nodes(), children])
-
-
-## Every node except the streamed map, which loads at its own pace.
-func _nodes() -> int:
-	var streamer = game.module("streamer")
-	return game.get_tree().get_node_count() - (streamer.find_children("*", "", true, false).size() if streamer else 0)
+	t._check(nodes() < children + 60, "no nodes are left behind (%d, %d before)" % [nodes(), children])
