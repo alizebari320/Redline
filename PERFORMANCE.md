@@ -52,3 +52,7 @@ python3 scripts/stress.py --minutes 30
 plays unattended in accelerated game time: every mode with restarts, traffic, all weather, cameras, maximum police heat, garage, menus, saves, online sessions and replays. It prints memory and object counts after each round and fails on engine errors, impossible positions or steady growth. Results of the last runs are in [TEST_RESULTS.md](TEST_RESULTS.md).
 
 `benchmark.py --xvfb` and `stress.py --xvfb` work without a graphics card, but use a software renderer. Their frame rates say nothing about real hardware.
+
+## Measured without a graphics card
+
+Game code only (physics, traffic, people, police, HUD data, sound mixing decisions), averaged over 300 steps on a shared 4-core cloud machine that was busy with other work: 3.0 ms per frame in the old city with traffic and pedestrians, 2.2 ms in Linden Park, 1.7 ms in the mountains. A frame at 60 frames per second has 16.7 ms. Traffic and pedestrians are the largest parts, and both have a density setting. This says nothing about drawing the picture.
