@@ -346,7 +346,7 @@ func shot_midday() -> void: await shot_hours([13.0])
 
 func shot_weathers() -> void:
 	await roam(0)
-	for hour in [18.1, 13.0, 23.0]:
+	for hour in [13.0, 23.0]:
 		for kind in game.Climate.WEATHER.size():
 			game.climate.hour = hour
 			game.climate.set_weather(kind)
@@ -922,3 +922,29 @@ func shot_corvus() -> void:
 	await above("corvus-above", Vector2(1550, -1500), 760, 0.7)
 	await above("northwood-above", Vector2(-300, -1600), 700, 0.7)
 	await above("bay-above", Vector2(-1000, -150), 420, 0.9)
+
+## A handbrake slide on asphalt and the same speed on a dirt road.
+func shot_smoke() -> void:
+	await roam(1)
+	place(Vector2(3.5, 300), 0)
+	await frames(4)
+	game.player.sim.velocity = Vector2(0, -27)
+	key(KEY_W, true)
+	key(KEY_A, true)
+	key(KEY_SPACE, true)
+	await frames(48)
+	await snap("smoke-slide")
+	print("NOTE drift ", game.player.drift, " wheelspin ", game.player.sim.wheelspin)
+	key(KEY_SPACE, false)
+	key(KEY_A, false)
+	for link in game.roads.net.links:
+		if link.kind != load("res://world/plan.gd").DIRT: continue
+		var i: int = link.first + link.count / 2 if "count" in link else link.first + 3
+		var way: Vector2 = game.roads.net.dirs[i]
+		await road("smoke-dirt-still", game.roads.net.points[i], atan2(-way.x, -way.y), 2)
+		game.player.sim.velocity = way * 24.0
+		await frames(40)
+		await snap("smoke-dust")
+		print("NOTE surface ", game.player.sim.surface, " speed ", game.player.speed)
+		break
+	key(KEY_W, false)
