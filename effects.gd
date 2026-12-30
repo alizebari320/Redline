@@ -131,7 +131,7 @@ func step(dt: float, wet: float, volume: float, patrol: float = 0.0) -> void:
 		load_hint = 1.0
 	_sound.drive(dt, _driver.rpm * _driver.sim.spec.voice_pitch, speed, load_hint, slip, boost, wet, shifted, patrol)
 	if _particles_on:
-		_update_particles(body, speed, slip, wet, boost)
+		_update_particles(_driver.drawn(), speed, slip, wet, boost)
 		_update_tracks(dt, body.origin, travel, slip * (1.0 - 0.47 * wet))
 	_previous_position = body.origin
 	_previous_velocity = _driver.velocity

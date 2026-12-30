@@ -1,6 +1,7 @@
 extends Node3D
 ## The game owns the simulation clock. All positions here are ground-plane (x,z).
 
+const Glide = preload("res://vehicles/glide.gd")
 const Cars = preload("res://cars.gd")
 const Network = preload("res://traffic_lanes.gd")
 const Force = preload("res://police/force.gd")
@@ -150,6 +151,7 @@ func _new_car() -> Driver:
 	var id: int = MODELS[_random.randi_range(0, MODELS.size() - 1)]
 	var paint := Color.hex(PAINT[_random.randi_range(0, PAINT.size() - 1)])
 	car.model = Cars.build(id, paint, 0, false, false)
+	Glide.start(car.model)
 	add_child(car.model)
 	return car
 
@@ -375,6 +377,5 @@ func _show_car(car: Driver) -> void:
 	if car.pos.y < -478.0:
 		height = _roads.altitude(car.pos)
 		pitch = atan2(_roads.altitude(car.pos + car.heading * 2.0) - _roads.altitude(car.pos - car.heading * 2.0), 4.0)
-	car.model.position = Vector3(car.pos.x, height, car.pos.y)
-	car.model.rotation = Vector3(pitch, atan2(-car.heading.x, -car.heading.y) - car.slide * 0.11, 0.0)
+	Glide.move(car.model, Vector3(car.pos.x, height, car.pos.y), Vector3(pitch, atan2(-car.heading.x, -car.heading.y) - car.slide * 0.11, 0.0))
 	Cars.animate(car.model, car.spin, car.steer, car.braking, _night > 0.35, -1.0, false)
