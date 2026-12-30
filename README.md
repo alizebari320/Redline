@@ -34,7 +34,7 @@ The gearbox shifts automatically unless you choose otherwise. Release nitro to r
 - **Garage** is where you buy cars, tune them and change paint, wheels and body parts.
 - **Property** (from the garage) lists garages with parking spaces, businesses that make fuel and repairs cheaper, and what you have found: sights, districts and red tags hidden above the roads.
 - **Replays** keeps the last five minutes of driving, with six cameras, slow motion and files you can save.
-- **Multiplayer** opens free roam, races, time trials, drag races and drift battles for 2 to 16 players. No account is needed.
+- **Online** opens free roam, races, time trials, drag races and drift battles for 2 to 16 players. No account is needed.
 
 ![Garage customization and performance upgrades](docs/upgrades.png)
 

@@ -5,7 +5,7 @@ Start the game from a terminal with `redline --verbose` to see what happens. The
 ## The window does not open, or the game closes at once
 
 - Try the other display system: `redline --display-driver x11` or `redline --display-driver wayland`.
-- Try the other renderer: `redline --rendering-method gl_compatibility` needs OpenGL 3.3, `--rendering-method forward_plus` needs Vulkan. **Settings > Display > Renderer** makes the choice permanent after a restart.
+- Try the other renderer: `redline --rendering-method gl_compatibility` needs OpenGL 3.3, `--rendering-method forward_plus` needs Vulkan. Forward+ is the default. Without Vulkan the engine uses OpenGL by itself, and after two starts that failed while loading the game switches to Compatibility. **Settings > Display > Renderer** makes the choice permanent after a restart.
 - If a renderer chosen in the settings no longer starts, delete `~/.local/share/redline-midnight-rush/renderer.cfg`.
 - Check the graphics driver: `glxinfo -B` (package `glx-utils` on Fedora) and `vulkaninfo --summary` (`vulkan-tools`) should name your card, not `llvmpipe`. `llvmpipe` means that no driver is active and everything is drawn by the processor.
 - On Fedora, a missing library in the terminal output is fixed by installing the .rpm with `dnf`, which brings the libraries along.

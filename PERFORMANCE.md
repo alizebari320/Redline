@@ -34,11 +34,12 @@ Start with a preset under **Settings > Graphics**: Low, Medium, High or Ultra. E
 
 | If this is the limit | Try |
 |---|---|
-| Graphics card | Render scale, Shadows, Anti-aliasing, Reflections, Ambient occlusion, Volumetric fog |
+| Graphics card | Render scale, Dynamic resolution, Shadows, Anti-aliasing, Reflections, Ambient occlusion, Volumetric fog |
 | Processor | Traffic, Draw distance |
 | Video memory | Shadows, Window size |
 
-- **Renderer** (under Display) chooses Forward+ (Vulkan), which offers all effects, or Compatibility (OpenGL 3.3), which is lighter. It changes at the next start.
+- **Renderer** (under Display) chooses Forward+ (Vulkan, the default), which offers all effects, or Compatibility (OpenGL 3.3), which is lighter. It changes at the next start.
+- **Dynamic resolution** (under Display) adjusts the render scale while you drive. **Particles** and **Surface detail** (under Graphics) can be lowered on their own.
 - **V-Sync** avoids tearing. **Frame limit** keeps the laptop cool and quiet; choose a value below your screen's rate for a variable-rate screen.
 - The driving simulation always runs at 60 steps per second, whatever the frame rate.
 
