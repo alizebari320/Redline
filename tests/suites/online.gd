@@ -105,7 +105,10 @@ func _pages() -> void:
 func _roam() -> void:
 	t._check(await until(func(): return online.client.sim != null and game.game_state == "drive"), "free roam starts by itself")
 	guest = Client.new(game.roads, Link.new())
-	guest.open("127.0.0.1", online.server.port, "Guest", P.default_look())
+	var look := P.default_look()
+	look.car = 6
+	look.custom = P.Dress.clean(6, {"finish": 2, "spoiler": 1, "number": 12})
+	guest.open("127.0.0.1", online.server.port, "Guest", look)
 	t._check(await until(func(): return guest.sim != null and online._others.size() == 1), "a guest appears on the road")
 	t._check(online.client.manages() and not guest.manages(), "the host manages the game")
 	Input.action_press("throttle")
@@ -116,7 +119,7 @@ func _roam() -> void:
 	t._check(game.player.pos.distance_to(from) > 15.0 and game.player.pos.distance_to(truth.pos) < 8.0, "the car drives where the server says (%.1f m apart)" % game.player.pos.distance_to(truth.pos))
 	var other = online._others.values()[0]
 	t._check(other.node.visible and Vector2(other.node.position.x, other.node.position.z).distance_to(online.room.find(guest.id).sim.pos) < 12.0, "the other car is drawn near its place")
-	t._check(other.label.text == "Guest", "with its name")
+	t._check(other.label.text == "Guest" and other.look.car == 6 and other.look.custom.number == 12, "with its name, body and parts")
 	t._check(game.activity.rivals.size() == 1, "and on the minimap")
 	guest.say("hello there")
 	t._check(await until(func(): return "Guest: hello there" in online.client.chat), "chat arrives")
