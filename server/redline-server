@@ -1,0 +1,39 @@
+#!/bin/bash
+# Starts the dedicated server and turns Ctrl+C or SIGTERM into a clean shutdown.
+# Works from a source checkout (needs Godot 4.8 as "godot" or $GODOT) and from a package.
+set -u
+here=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+export REDLINE_CWD=$PWD
+
+# Everything the engine writes goes into a private folder that is removed afterwards.
+run=$(mktemp -d "${RUNTIME_DIRECTORY:-${TMPDIR:-/tmp}}/redline-server.XXXXXX") || exit 1
+trap 'rm -rf -- "$run"' EXIT
+export XDG_DATA_HOME=$run/data XDG_CONFIG_HOME=$run/config XDG_CACHE_HOME=$run/cache
+
+if [ -x "$here/redline-server.bin" ]; then
+	command=("$here/redline-server.bin" --headless)
+else
+	project=$(dirname "$here")
+	godot=${GODOT:-godot}
+	command -v "$godot" >/dev/null || { echo "redline-server: Godot 4.8 was not found; set GODOT" >&2; exit 1; }
+	[ -d "$project/.godot/imported" ] || "$godot" --headless --path "$project" --import >/dev/null 2>&1
+	command=("$godot" --headless --path "$project" res://server/server.tscn)
+fi
+
+"${command[@]}" -- "$@" --stop-file "$run/stop" &
+server=$!
+ask() {
+	: >"$run/stop"
+	# A server that does not answer within five seconds is ended.
+	( sleep 5; kill "$server" ) 2>/dev/null &
+	timer=$!
+}
+trap ask INT TERM HUP
+timer=
+while :; do
+	wait "$server"
+	code=$?
+	kill -0 "$server" 2>/dev/null || break
+done
+[ -n "$timer" ] && kill "$timer" 2>/dev/null
+exit "$code"

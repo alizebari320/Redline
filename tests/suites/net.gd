@@ -45,6 +45,8 @@ func _wire(t) -> void:
 	for raw: Array in [[0xc3], [0xff], [0xc0, 0x80], [0xed, 0xa0, 0x80], [0xf4, 0x90, 0x80, 0x80], [0x41, 0x00]]:
 		t._check(not P.Text.valid_utf8(PackedByteArray(raw)), "invalid UTF-8 refused %s" % [raw])
 	t._check(P.same(P.proof("a", bytes), P.proof("a", bytes)) and not P.same(P.proof("a", bytes), P.proof("b", bytes)), "password proof")
+	var climate = load("res://climate.gd")
+	t._check(P.RULES.weather[1] + 1 == climate.WEATHER.size() and range(climate.WEATHER.size()).all(func(i): return absf(P.wetness(i) - clampf(climate.WEATHER[i][climate.RAIN] * 1.9, 0.0, 1.0)) < 0.001), "server and sky agree on wet roads")
 	t._check(P.fingerprint(roads) == P.fingerprint(roads), "the version fingerprint is stable")
 
 
