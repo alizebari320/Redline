@@ -43,6 +43,17 @@ void fragment() {
     // Dust gathers where tyres never pass.
     albedo = mix(albedo, vec3(.115, .10, .082), (1.0 - track) * smoothstep(.45, 1.0, mid.r) * .16 + gutter * .22 * mid.a);
 
+    // Farm and forest tracks: packed earth with gravel, darker in the ruts.
+    float earth = smoothstep(.07, .15, COLOR.r - COLOR.b);
+    if (earth > 0.0) {
+        float stones = smoothstep(.62, .80, texture(detail_noise, p / .55).r) * falloff(.03, .16, width);
+        vec3 soil = mix(vec3(.128, .086, .050), vec3(.215, .158, .100), mid.r * .6 + broad.r * .4) * (.72 + .56 * fine.g);
+        soil *= mix(.70, 1.0, smoothstep(.12, .16, tone));
+        soil = mix(soil, vec3(.24, .22, .19) * (.7 + .5 * fine.g), stones * .38);
+        albedo = mix(albedo, soil, earth);
+        crack *= 1.0 - earth;
+    }
+
     float shine = roughness + speckle * .10 - .07 * track + .05 * crack;
     vec3 grain = texture(detail_normal, p / 1.9).xyz * 2.0 - 1.0;
     vec2 slope = grain.xy * .42;
