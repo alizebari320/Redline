@@ -651,6 +651,18 @@ func above(label: String, p: Vector2, height: float, tilt := 0.0) -> void:
 	game.camera.current = true
 	eye.free()
 
+## Look along a road of the wider map from the driver's seat.
+func road(label: String, p: Vector2, yaw: float, wait := 6) -> void:
+	place(p, yaw)
+	var world = game.module("streamer")
+	for i in 600:
+		await process_frame
+		if world.settled(): break
+	await frames(wait)
+	await snap(label)
+
+## The same spot from high above.
+
 func shot_ring() -> void:
 	await roam(1)
 	await road("ring-east-gate", Vector2(470, 3.5), -PI / 2)
