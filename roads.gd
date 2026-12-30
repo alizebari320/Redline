@@ -332,6 +332,11 @@ func set_wet(factor: float) -> void:
 	_asphalt.roughness = lerpf(0.88, 0.62, wet)
 
 
+## A second pass over wet asphalt, or null; see rendering/sheen.gdshader.
+func set_sheen(pass_material: Material) -> void:
+	_asphalt.next_pass = pass_material
+
+
 func submit_signals(lenses: Array[Batch]) -> void:
 	# All junctions follow a common phase. Each axis has a red and a green
 	# surface, so changing the phase never rebuilds geometry or visits each light.
