@@ -22,6 +22,7 @@ var mood := 0
 var turn := 2.6 # angle of the camera around the car
 var lift := 0.16
 var reach := 8.0
+var aside := 1.0 # 0 puts the car in the middle of the picture
 var test := TestDrive.new()
 
 var _open := false
@@ -161,7 +162,7 @@ func stand() -> void:
 	var out := Vector3(sin(angle) * cos(_aim.y), sin(_aim.y), cos(angle) * cos(_aim.y))
 	var centre := player.global_position + Vector3.UP * 0.72
 	# Menus cover the left side and figures the bottom: the car stands up and to the right.
-	var shift := (Vector3(out.z, 0, -out.x).normalized() * -0.225 - Vector3.UP * 0.095) * _aim.z
+	var shift := (Vector3(out.z, 0, -out.x).normalized() * -0.225 - Vector3.UP * 0.095) * _aim.z * aside
 	shift.y = maxf(shift.y, 0.22 - 0.72 - out.y * _aim.z)
 	camera.fov = 39.0
 	camera.look_at_from_position(centre + out * _aim.z + shift, centre + shift)

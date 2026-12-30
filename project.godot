@@ -7,6 +7,7 @@ config/icon="res://icon.svg"
 config/description="A coastal arcade racer with street races, drift zones, pursuits and a five-car garage."
 config/version="1.0.0"
 run/main_scene="res://main.tscn"
+config/project_settings_override="user://renderer.cfg"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/use_custom_user_dir=true
 config/custom_user_dir_name="redline-midnight-rush"

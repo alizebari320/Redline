@@ -1,15 +1,11 @@
-// Paint choices as uniforms, so a preview never rebuilds a mesh. cars.gd includes
-// this in the coachwork shader. All defaults leave a car exactly as it was modelled.
+// Paint choices as uniforms, so a preview never rebuilds a mesh. rendering/car.gdshader
+// includes this file. Colours are sRGB, like the swatches. All defaults leave a car exactly as it was modelled.
 // UV.y marks a zone: 1 second colour, 2 interior, 3 rims, 4 calipers, 5 lamps.
 
-uniform vec4 zone_tint[6] : source_color; // alpha is the strength of the change
+uniform vec4 zone_tint[6]; // alpha is the strength of the change
 uniform int vinyl = 0;
-uniform vec4 vinyl_tint : source_color = vec4(0.05, 0.06, 0.08, 1.0);
-uniform vec4 pearl : source_color = vec4(0.0); // alpha: how strongly the edge colour shifts
-uniform vec4 coat = vec4(0.19, 0.26, 1.0, 0.0); // metallic, roughness, reflections, flakes
+uniform vec4 vinyl_tint = vec4(0.05, 0.06, 0.08, 1.0);
 uniform vec4 shape = vec4(1.0, 2.2, 0.8, 1.3); // half width, half length, waist, roof
-
-varying vec3 livery_at;
 
 float livery_hash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -33,7 +29,8 @@ float livery_band(float value, float low, float high) {
 // Vertex tints of re-coloured zones keep their light and shade.
 vec3 livery_zone(vec3 base, vec2 tag) {
     int zone = int(tag.y + 0.5);
-    if (zone == 1 || zone > 5 || zone_tint[zone].a <= 0.0) return base;
+    if (zone > 5 || zone_tint[zone].a <= 0.0) return base;
+    if (zone == 1) return vec3(0.96); // livery_paint supplies the colour
     if (zone == 0 && tag.x > 0.5) return base; // slot 0 recolours the matt parts of a dashboard
     float light = dot(base, vec3(0.30, 0.59, 0.11));
     vec3 tinted = zone_tint[zone].rgb * (zone == 0 ? 0.12 + 2.4 * light : zone == 2 ? 0.55 + 2.2 * light : 0.25 + 0.95 * light);
@@ -76,19 +73,8 @@ float livery_pattern(vec3 p) {
     return 0.0;
 }
 
-// Final colour of painted metal. tint is the baked shade of the panel.
-vec3 livery_coat(vec3 paint_rgb, vec3 tint, float tag, float facing) {
-    vec3 colour = paint_rgb * tint;
-    if (tag > 0.5 && tag < 1.5) return zone_tint[1].a > 0.0 ? zone_tint[1].rgb * 0.96 : tint;
-    float edge = 1.0 - clamp(facing, 0.0, 1.0);
-    colour = mix(colour, pearl.rgb * tint, pearl.a * smoothstep(0.30, 1.0, edge));
-    if (vinyl > 0) colour = mix(colour, vinyl_tint.rgb * tint, livery_pattern(livery_at) * vinyl_tint.a);
-    if (coat.w > 0.0) {
-        vec3 cell = floor(livery_at * 420.0);
-        float spark = livery_hash(cell.xy + cell.z * 17.0);
-        // Flakes smaller than a pixel would only be noise.
-        float near = 1.0 - smoothstep(0.35, 1.0, length(fwidth(livery_at)) * 420.0);
-        colour *= 1.0 + coat.w * near * (spark - 0.42) * (0.35 + 0.65 * facing);
-    }
-    return colour;
+// Colour of a painted panel at a point of the car, before its finish.
+vec3 livery_paint(vec3 body, float tag, vec3 p) {
+    if (tag > 0.5 && tag < 1.5) return zone_tint[1].a > 0.0 ? zone_tint[1].rgb : vec3(1.0);
+    return vinyl > 0 ? mix(body, vinyl_tint.rgb, livery_pattern(p) * vinyl_tint.a) : body;
 }

@@ -10,6 +10,7 @@ const Buses = preload("res://core/audio_buses.gd")
 const Modules = preload("res://core/modules.gd")
 const Dress = preload("res://vehicles/customization.gd")
 const Registry = preload("res://missions/registry.gd")
+const Renderer = preload("res://rendering/renderer.gd")
 const SPAWN = Vector2(-476.5,265)
 const ROUTE_EVENTS = ["race", "drift", "drag", "time"]
 var profile = Profile.new()
@@ -66,6 +67,7 @@ func _stage(amount: float, description: String) -> void:
 	if DisplayServer.get_name() != "headless": await get_tree().process_frame
 
 func _ready() -> void:
+	if Renderer.guard(get_tree()): return
 	get_tree().auto_accept_quit = false
 	profile.select_slot(profile.last_slot())
 	profile.restore()
@@ -78,7 +80,7 @@ func _ready() -> void:
 	interface = load("res://interface.gd").new()
 	layer.add_child(interface)
 	interface.setup(self)
-	if profile.settings.fullscreen: _fullscreen(true)
+	if profile.settings.fullscreen: _fullscreen(profile.settings.fullscreen)
 	await _stage(.08,"Opening Port Azure")
 	device = Input.get_connected_joypads()[0] if not Input.get_connected_joypads().is_empty() else -1
 	using_pad = device >= 0
@@ -183,19 +185,16 @@ func _model(id: int) -> void:
 	camera.set_model(body,Dress.cockpit(id,custom))
 	headlights.light_color = Dress.lamp_light(id,custom)
 
-func _fullscreen(enabled: bool) -> void:
+func _fullscreen(mode_index: int) -> void:
 	if DisplayServer.get_name() == "headless": return
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if enabled else DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_mode([DisplayServer.WINDOW_MODE_WINDOWED,DisplayServer.WINDOW_MODE_FULLSCREEN,DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][mode_index])
 
 func _apply_settings() -> void:
 	var s = profile.settings
 	climate.apply(s)
-	get_viewport().scaling_3d_scale = [0.65,0.86,1.0,1.15][s.graphics]
-	get_viewport().msaa_3d = [Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][s.graphics]
 	Buses.apply(s)
 	_drive_rules()
 	effects.set_volume(1.0 if s.sound else 0.0)
-	effects.set_particles(s.graphics != 0)
 	_density()
 	for module in modules.values(): module.settings_changed(s)
 
@@ -342,7 +341,7 @@ func _finish(won: bool, payout: int, detail: String, seconds: float) -> void:
 func change_setting(key: String, delta: int) -> void:
 	var s = profile.settings
 	s[key] = posmod(s[key]+delta,Settings.limit(key)+1)
-	if key=="fullscreen": _fullscreen(s.fullscreen==1)
+	if key=="fullscreen": _fullscreen(s.fullscreen)
 	if key == "deadzone": _bind_controls()
 	elif key not in ["camera","shake","fps","fullscreen","steering"]: _apply_settings()
 	if key == "camera" and last_page == "pause": camera.drive(0,s.camera,false,false)
@@ -489,8 +488,8 @@ func _controls() -> Dictionary:
 		"clutch":Input.get_action_strength("clutch"), "shift":shift, "wet":climate.wet}
 
 func _recover_free_drive() -> bool:
-	var point: Vector2 = roads.closest(player.pos)
-	var forward: Vector2 = roads.recovery_direction(point, Vector2.UP.rotated(-player.yaw))
+	var point: Vector2 = roads.closest(player.pos, player.sim.segment)
+	var forward: Vector2 = roads.recovery_direction(point, Vector2.UP.rotated(-player.yaw), player.sim.segment)
 	var right = Vector2(-forward.y, forward.x)
 	var vehicles = traffic.traffic_positions + traffic.cop_positions
 	for lane in [3.5, 10.5, -3.5, -10.5]:
@@ -530,7 +529,7 @@ func _input(event: InputEvent) -> void:
 		code = {JOY_BUTTON_START:KEY_ESCAPE, JOY_BUTTON_BACK:KEY_M, JOY_BUTTON_Y:KEY_C,
 			JOY_BUTTON_RIGHT_SHOULDER:KEY_R, JOY_BUTTON_B:KEY_ESCAPE}.get(event.button_index,0)
 	if code == KEY_F11:
-		change_setting("fullscreen",1)
+		change_setting("fullscreen",2 if profile.settings.fullscreen == 1 else 1)
 		return
 	if interface.page_input(event): return
 	if game_state == "photo":
@@ -622,14 +621,15 @@ func _physics_process(dt: float) -> void:
 				return
 			traffic.clear_pursuit()
 			if escaped:
-				profile.credits += 1800
-				toast("Escaped   /   +1,800 CR")
+				profile.credits += traffic.police.bounty
+				toast("Escaped   /   +"+Profile.money(traffic.police.bounty))
 			else:
 				player.teleport(SPAWN,0.0)
 				traffic.reset()
 				nav.refresh(player.pos)
 				camera.snap()
-				toast("Busted   /   Released at the harbor")
+				profile.credits = maxi(0,profile.credits-traffic.police.fine)
+				toast("Busted   /   -"+Profile.money(traffic.police.fine)+"   /   Released at the harbor",3.2)
 	save_in -= dt
 	if save_in <= 0: _save()
 
@@ -669,9 +669,7 @@ func _process(dt: float) -> void:
 	elif game_state in ["drive","countdown"]:
 		camera.drive(dt,profile.settings.camera,Input.is_action_pressed("look_back"),profile.settings.shake==1)
 		if game_state == "drive":
-			var distance = 200.0
-			for cop in traffic.cop_positions: distance = minf(distance,player.pos.distance_to(cop))
-			effects.step(minf(dt,.05),climate.wet,1.0 if profile.settings.sound else 0.0,1.0 - smoothstep(8,185,distance))
+			effects.step(minf(dt,.05),climate.wet,1.0 if profile.settings.sound else 0.0)
 		if hud_enabled or game_state=="countdown": _update_hud()
 	elif game_state == "photo":
 		camera.zoom = clampf(camera.zoom + (_controller_axis(JOY_AXIS_TRIGGER_LEFT)-_controller_axis(JOY_AXIS_TRIGGER_RIGHT))*dt*6.0,3.4,13.5)

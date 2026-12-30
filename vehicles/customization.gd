@@ -11,6 +11,7 @@ const Cars = preload("res://cars.gd")
 const Designs = preload("res://vehicles/bodies/designs.gd")
 const Wheels = preload("res://vehicles/bodies/wheels.gd")
 const Kit = preload("res://vehicles/bodies/kit.gd")
+const Paint = preload("res://rendering/paint.gd")
 const Tuning = preload("res://vehicles/tuning.gd")
 
 const PLATE_LENGTH := 8
@@ -22,7 +23,7 @@ const SECTIONS := ["Paint", "Wheels", "Body", "Details"]
 ##   text, number   price
 const OPTIONS := {
 	"paint": ["Paint", "Paint", "colour", 450],
-	"finish": ["Paint", "Finish", "list", [["Gloss", 0], ["Metallic", 600], ["Pearl", 1500], ["Satin", 900], ["Matte", 1100]]],
+	"finish": ["Paint", "Finish", "list", [["Factory metallic", 0], ["Gloss", 600], ["Pearl", 1500], ["Satin", 900], ["Matte", 1100], ["Chrome", 3800], ["Carbon", 2900]]],
 	"pearl": ["Paint", "Pearl shift", "colour", 300],
 	"paint2": ["Paint", "Second colour", "colour", 350],
 	"vinyl": ["Paint", "Vinyl", "list", [["None", 0], ["Twin stripes", 500], ["Offset stripe", 500], ["Sash", 600], ["Two-tone", 700], ["Spear", 600],
@@ -48,8 +49,7 @@ const OPTIONS := {
 	"trim": ["Details", "Interior", "list", [["Factory", 0], ["Charcoal", 400], ["Tan leather", 900], ["Oxblood", 900], ["Ivory", 1100], ["Midnight blue", 900], ["Racing green", 900], ["Signal orange", 700]]],
 	"plate": ["Details", "Number plate", "text", 150],
 }
-## metallic, roughness, reflections, flakes
-const FINISHES := [Vector4(0.19, 0.26, 1.0, 0.0), Vector4(0.55, 0.30, 1.15, 0.30), Vector4(0.42, 0.22, 1.25, 0.10), Vector4(0.25, 0.48, 0.50, 0.0), Vector4(0.05, 0.82, 0.10, 0.0)]
+const FINISHES := [Paint.METALLIC, Paint.GLOSS, Paint.PEARL, Paint.SATIN, Paint.MATTE, Paint.CHROME, Paint.CARBON]
 const FILMS := [Color(1, 1, 1, 0), Color(0.75, 0.78, 0.84, 0.35), Color(0.45, 0.48, 0.54, 0.65), Color(0.16, 0.17, 0.20, 0.94), Color(0.55, 0.95, 1.7, 0.70), Color(1.75, 1.25, 0.55, 0.70)]
 const LAMP_COLOURS := [Color(1, 1, 1, 0), Color(1.0, 0.80, 0.50, 1), Color(1, 1, 1, 1), Color(0.55, 0.82, 1.0, 1), Color(1.0, 0.86, 0.22, 1), Color(0.74, 0.52, 1.0, 1)]
 const TRIM_COLOURS := [Color(0, 0, 0, 0), Color(0.12, 0.13, 0.15, 1), Color(0.62, 0.38, 0.19, 1), Color(0.42, 0.06, 0.09, 1), Color(0.85, 0.81, 0.72, 1), Color(0.08, 0.14, 0.36, 1), Color(0.05, 0.25, 0.15, 1), Color(0.92, 0.32, 0.06, 1)]
@@ -216,12 +216,8 @@ static func restyle(body: Node3D, id: int, car: Dictionary, look: Dictionary, pa
 	var tuning := Tuning.clean(car.get("tuning"))
 	var finish: ShaderMaterial = body.finish
 	var size := dimensions(id)
-	finish.set_shader_parameter("paint", Color(look.paint) if not look.paint.is_empty() else paint)
+	Paint.apply(finish, Color(look.paint) if not look.paint.is_empty() else paint, FINISHES[look.finish], Color(look.pearl) if not look.pearl.is_empty() else Color("7a5cff"))
 	finish.set_shader_parameter("shape", Vector4(size.x, size.y, size.z, size.w))
-	finish.set_shader_parameter("coat", FINISHES[look.finish])
-	var shift := Color(look.pearl) if not look.pearl.is_empty() else Color("7a5cff")
-	shift.a = 0.85 if look.finish == 2 else 0.0
-	finish.set_shader_parameter("pearl", shift)
 	finish.set_shader_parameter("vinyl", look.vinyl)
 	finish.set_shader_parameter("vinyl_tint", Color(look.vinyl_paint) if not look.vinyl_paint.is_empty() else Color("14171f"))
 	finish.set_shader_parameter("zone_tint", [Color(0, 0, 0, 0), _tint(look.paint2), TRIM_COLOURS[look.trim], _tint(look.wheel_paint), _tint(look.caliper_paint), LAMP_COLOURS[look.lamp]])
