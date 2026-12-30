@@ -4,7 +4,6 @@ extends Node3D
 ## "wet" is the 0..1 road wetness that the vehicle simulation reads.
 
 const Textures = preload("res://rendering/textures.gd")
-const LampMap = preload("res://rendering/lamp_map.gd")
 
 signal lightning(delay: float) ## A strike; thunder should follow after "delay" seconds.
 signal weather_changed(index: int)
@@ -52,6 +51,7 @@ var puddles = 0.0
 var rain = 0.0
 var wind = 0.2
 var flash = 0.0
+var lamps = 0.0 # street lighting, 0..1
 var hour = 18.1
 var atmosphere = Environment.new()
 var sky_material = ShaderMaterial.new()
@@ -69,6 +69,7 @@ var flashes = true
 var roads
 var city
 
+var mist := 0.0 # extra haze of high ground, from set_altitude()
 var _now := PackedFloat32Array([0.2, 0.0, 0.0009, 0.0, 0.2, 0.0])
 var _rate := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 var _hours_per_second := 1.0 / 60.0
@@ -95,7 +96,6 @@ func setup(road_network, downtown) -> void:
 		row.append_array(look.slice(5))
 		_looks.append(row)
 	Textures.install()
-	LampMap.publish(city)
 	sky_material.shader = preload("res://rendering/sky.gdshader")
 	var sky := Sky.new()
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
@@ -327,6 +327,19 @@ func set_volumetric(on: bool) -> void:
 	if weather_mode >= 0: _refresh(false)
 
 
+## Hills gather mist: a trace in fine weather, thick cloud when it is overcast or early.
+func set_altitude(height: float) -> void:
+	var dawn := maxf(0.0, 1.0 - absf(hour - 6.6) / 2.6)
+	var wanted := smoothstep(45.0, 190.0, height) * (0.0006 + 0.0062 * _now[OVERCAST] + 0.0030 * dawn)
+	if absf(wanted - mist) < 0.00005: return
+	mist = lerpf(mist, wanted, 0.12)
+	atmosphere.fog_density = _haze()
+
+
+func _haze() -> float:
+	return (_now[FOG] + mist) * (0.35 if _volumetric else 1.0)
+
+
 func sun_path(at_hour: float) -> Vector3:
 	# A northern summer: up over the eastern ridge, high in the south at midday and
 	# down into the bay north-west of town, in view of the coast road.
@@ -372,7 +385,8 @@ func _refresh(rebuild_sky: bool) -> void:
 	globals.global_shader_parameter_set("world_rain", rain)
 	globals.global_shader_parameter_set("world_wind", wind)
 	# Street lights come on together at dusk, windows one by one in the city shader.
-	globals.global_shader_parameter_set("lamp_power", 3.2 * smoothstep(0.05, 0.13, maxf(night, over * 0.10)))
+	lamps = smoothstep(0.05, 0.13, maxf(night, over * 0.10))
+	globals.global_shader_parameter_set("lamp_power", 5.2 * lamps)
 	dome_material.set_shader_parameter("cover", _now[COVER])
 	dome_material.set_shader_parameter("density", 0.35 + 0.65 * over)
 	var ground := horizon.lerp(Color(0.10, 0.10, 0.11) * maxf(0.06, energy * 0.8), 0.72) * 0.6
@@ -394,7 +408,7 @@ func _refresh(rebuild_sky: bool) -> void:
 	air = air.lerp(Color(1, 1, 1) * air.get_luminance(), 0.55 * over) * (1.0 - 0.18 * over)
 	atmosphere.fog_light_color = air.linear_to_srgb()
 	atmosphere.fog_light_energy = 1.0
-	atmosphere.fog_density = _now[FOG] * (0.35 if _volumetric else 1.0)
+	atmosphere.fog_density = _haze()
 	atmosphere.fog_sun_scatter = 0.10 * (1.0 - over)
 	if _volumetric:
 		atmosphere.volumetric_fog_density = _now[FOG] * 1.1 + 0.0006

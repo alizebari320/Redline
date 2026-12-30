@@ -4,6 +4,7 @@ extends "res://core/module.gd"
 
 const Quality = preload("res://rendering/quality.gd")
 const Renderer = preload("res://rendering/renderer.gd")
+const Lamps = preload("res://rendering/street_lamps.gd")
 const CHUNK := 320.0
 
 var quality: Dictionary = {}
@@ -20,6 +21,10 @@ var _drawn := 0
 var _resolution := -1
 var _body
 var _sheen_on := false
+var _lamps := Lamps.new()
+var _segment := -1
+var _look := 0.0
+var _covered := false
 
 
 func setup(owner) -> void:
@@ -44,6 +49,8 @@ func setup(owner) -> void:
 	_probe.visible = false
 	add_child(_probe)
 	_chunk(game.city)
+	add_child(_lamps)
+	_lamps.follow(0.0, game.player.pos)
 	_build_wipers()
 	_resolution = game.profile.settings.resolution
 	if game.profile.settings.renderer != Renderer.chosen():
@@ -69,6 +76,7 @@ func settings_changed(settings: Dictionary) -> void:
 			item.cast_shadow = casts
 		if item.is_in_group("scatter"):
 			item.visibility_range_end = reach
+	if game.module("streamer"): game.module("streamer").set_shadows(quality.shadows > 1)
 	game.headlights.shadow_enabled = quality.shadows > 2
 
 
@@ -90,6 +98,10 @@ func frame(dt: float) -> void:
 	if state in ["menu", "garage", "events", "career"]: game.climate.drift(dt)
 	_reflect()
 	var climate = game.climate
+	_lamps.follow(dt, game.player.pos)
+	_lamps.set_lit(climate.lamps > 0.01)
+	_shelter(dt)
+	game.effects.sky(0.0 if _covered else climate.rain, climate.wind)
 	if _probe.visible: _move_probe()
 	var driving: bool = state == "drive"
 	if not driving and state != "countdown":
@@ -102,8 +114,9 @@ func frame(dt: float) -> void:
 	var strength: float = [0.0, 0.045, 0.09][quality.motion_blur] * (1.0 - game.profile.settings.reduced_motion)
 	var rush := smoothstep(110.0, 290.0, speed) + (0.35 if game.player.boosting else 0.0)
 	_blur = lerpf(_blur, strength * rush, 1.0 - exp(-6.0 * dt))
-	var exposed: float = [0.22, 1.0, 0.75, 0.8][view]
-	_on_glass = move_toward(_on_glass, climate.rain * exposed, dt * (0.5 if climate.rain > 0.0 else 0.08))
+	var exposed: float = [0.0, 1.0, 0.75, 0.8][view]
+	var falling: float = 0.0 if _covered else climate.rain * exposed
+	_on_glass = move_toward(_on_glass, falling, dt * (0.5 if falling > _on_glass else 0.12))
 	_wipers(dt if driving else 0.0, view == 1)
 	_glass.visible = _blur > 0.002 or _on_glass > 0.01
 	if _glass.visible:
@@ -113,6 +126,16 @@ func frame(dt: float) -> void:
 		_lens.set_shader_parameter("clock", _clock)
 		_lens.set_shader_parameter("speed", clampf(speed / 160.0, 0.0, 1.0))
 		_lens.set_shader_parameter("aspect", _glass.size.x / maxf(_glass.size.y, 1.0))
+
+
+## No rain falls in a tunnel. Looking five times a second is enough at any speed.
+func _shelter(dt: float) -> void:
+	_look -= dt
+	if _look > 0.0: return
+	_look = 0.2
+	_segment = game.roads.segment_at(game.player.pos, _segment)
+	_covered = game.roads.in_tunnel(_segment)
+	game.climate.set_altitude(game.player.global_position.y)
 
 
 ## The reflection pass exists only while there is water to reflect in.
@@ -185,12 +208,19 @@ func _chunk(world: Node) -> void:
 			part.transform_format = MultiMesh.TRANSFORM_3D
 			part.mesh = source.mesh
 			part.instance_count = cells[cell].size()
-			for i in part.instance_count: part.set_instance_transform(i, cells[cell][i])
+			var posts := PackedFloat32Array()
+			for i in part.instance_count:
+				var t: Transform3D = cells[cell][i]
+				part.set_instance_transform(i, t)
+				posts.append_array(PackedFloat32Array([t.basis.x.x, t.basis.y.x, t.basis.z.x, t.origin.x, t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y, t.basis.x.z, t.basis.y.z, t.basis.z.z, t.origin.z]))
 			var node := MultiMeshInstance3D.new()
 			node.name = "%s_%d_%d" % [whole.name, cell.x, cell.y]
 			node.multimesh = part
 			node.transform = whole.transform
 			node.material_override = whole.material_override
 			node.add_to_group("scatter")
+			if String(whole.name).contains("Light"):
+				node.set_meta("posts", posts)
+				node.add_to_group("street_lamps")
 			whole.get_parent().add_child(node)
 		whole.queue_free()
