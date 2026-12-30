@@ -972,6 +972,10 @@ func _roadside(time: int) -> void:
 	var site = side.works.sites[2]
 	var spot: Array = side.works.at(site, -26.0, -7.0)
 	await road("works-" + label, spot[0], atan2(-spot[1].x, -spot[1].y), 40)
+	spot = side.works.at(site, 18.0, -6.0)
+	await road("plant-" + label, spot[0], atan2(-spot[1].x, -spot[1].y) - 0.12, 10)
+	spot = side.works.at(site, -side.works.APPROACH - 9.0, 0.5)
+	await road("signs-" + label, spot[0], atan2(-spot[1].x, -spot[1].y), 10)
 	for near in game.traffic.network.sites_near(site.zone.pos, 400.0):
 		var place: Dictionary = side.incidents.shoulder(near.lane, near.distance)
 		if place.is_empty(): continue
