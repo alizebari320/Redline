@@ -1125,3 +1125,23 @@ func _roadside(time: int) -> void:
 
 func shot_roadside() -> void: await _roadside(1)
 func shot_roadsiden() -> void: await _roadside(2)
+## Short check of the features that differ most between the renderers.
+func shot_renderer() -> void:
+	await roam(2, 6, 3)
+	place(Vector2(3.5, 300), 0)
+	game.player.sim.velocity = Vector2(0, -36)
+	key(KEY_W, true)
+	await frames(20)
+	key(KEY_SHIFT, true)
+	await frames(20)
+	await snap("renderer-ultra-rain")
+	key(KEY_SHIFT, false)
+	key(KEY_W, false)
+	await roam(0, 2, 3)
+	await still(Vector2(-476.5, 265), 0)
+	await snap("renderer-ultra-fog")
+	await roam(1, 0, 1)
+	await road("renderer-medium-tunnel", Vector2(100, -1409), -PI / 2, 2)
+	await road("renderer-medium-farm", Vector2(2700, 25), -PI / 2, 2)
+	setting("time", 2)
+	await road("renderer-medium-suburb", Vector2(1260, -320), -PI / 2, 2)
