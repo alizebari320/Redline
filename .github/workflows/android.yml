@@ -33,6 +33,9 @@ jobs:
       - name: Start the emulator
         id: phone
         run: |
+          # The phone wants more disk than the runner has free; these tools are not used here.
+          sudo rm -rf "$ANDROID_HOME/ndk" /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+          df -h . | tail -1
           sudo chmod 666 /dev/kvm
           mkdir -p "$ANDROID_AVD_HOME"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
@@ -42,7 +45,7 @@ jobs:
           echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
           # The runner has two cores, little disk space and no graphics card: a small phone.
           sed -i -E '/^(disk.dataPartition.size|hw.lcd.width|hw.lcd.height|hw.lcd.density|skin.name|skin.path|showDeviceFrame)=/d' "$ANDROID_AVD_HOME/phone.avd/config.ini"
-          printf '%s\n' disk.dataPartition.size=2G hw.lcd.width=720 hw.lcd.height=1560 hw.lcd.density=280 skin.name=720x1560 >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          printf '%s\n' disk.dataPartition.size=6G hw.lcd.width=720 hw.lcd.height=1560 hw.lcd.density=280 skin.name=720x1560 >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
             -gpu swiftshader_indirect -memory 3072 -cores 2 > emulator.log 2>&1 &
           emulator=$!
