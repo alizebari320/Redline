@@ -127,54 +127,8 @@ func shot_replay() -> void:
 	await snap("replay-clean")
 
 ## Joins between areas built by different systems.
-func shot_joins() -> void:
-	await roam(1)
-	for stop in [["east-gate", Vector2(470, -320), -PI / 2], ["east-road", Vector2(620, -320), -PI / 2]]:
-		place(stop[1], stop[2])
-		await frames(4)
-		await snap("join-" + stop[0])
-
 ## Look along a road of the wider map from the driver's seat.
-func road(label: String, p: Vector2, yaw: float, wait := 6) -> void:
-	# Halfway along the nearest road, facing the way asked for.
-	place(game.roads.closest(p), yaw)
-	var world = game.module("streamer")
-	for i in 600:
-		await process_frame
-		if world.settled(): break
-	await frames(wait)
-	await snap(label)
-
 ## The same spot from high above.
-func above(label: String, p: Vector2, height: float, tilt := 0.0) -> void:
-	place(p, 0.0)
-	var world = game.module("streamer")
-	for i in 600:
-		await process_frame
-		if world.settled(): break
-	var eye := Camera3D.new()
-	game.add_child(eye)
-	eye.far = 6000
-	eye.fov = 60
-	eye.look_at_from_position(Vector3(p.x, height, p.y + height * tilt + 0.1), Vector3(p.x, 0, p.y))
-	eye.current = true
-	game.climate.atmosphere.fog_enabled = false
-	await frames(2)
-	await snap(label)
-	game.climate.atmosphere.fog_enabled = true
-	game.camera.current = true
-	eye.free()
-
-func shot_ring() -> void:
-	await roam(1)
-	await road("ring-east-gate", Vector2(470, 3.5), -PI / 2)
-	await road("ring-under", Vector2(700, 3.5), -PI / 2)
-	await road("ring-road", Vector2(810.8, 330), 0)
-	await road("ring-tunnel", Vector2(-160, -1409), -PI / 2)
-	await road("ring-inside", Vector2(100, -1409), -PI / 2)
-	await road("ring-bay", Vector2(-989, 300), 0)
-	await above("ring-interchange", Vector2(800, 0), 420, 0.6)
-
 ## Damage stages on each car, from the outside.
 func shot_damage() -> void:
 	setting("damage", 2)
@@ -692,16 +646,45 @@ func shot_fleet() -> void:
 		await frames(3)
 		await snap("cover-" + ("night" if time == 2 else "day"))
 
-func shot_linden() -> void:
+## Joins between areas built by different systems.
+func shot_joins() -> void:
 	await roam(1)
-	await road("linden-avenue", Vector2(1010, 3.5), -PI / 2)
-	await road("linden-street", Vector2(1180, -157.7), -PI / 2)
-	await road("linden-lane", Vector2(1402.3, 250), 0)
-	await road("eastgate-avenue", Vector2(520, 3.5), -PI / 2)
-	await above("linden-above", Vector2(1330, 0), 330, 0.7)
-	await above("eastgate-above", Vector2(600, 0), 330, 0.7)
+	for stop in [["east-gate", Vector2(470, -320), -PI / 2], ["east-road", Vector2(620, -320), -PI / 2]]:
+		place(stop[1], stop[2])
+		await frames(4)
+		await snap("join-" + stop[0])
 
-func shot_harbour() -> void:
+## Look along a road of the wider map from the driver's seat.
+func road(label: String, p: Vector2, yaw: float, wait := 6) -> void:
+	place(game.roads.closest(p), yaw)
+	var world = game.module("streamer")
+	for i in 600:
+		await process_frame
+		if world.settled(): break
+	await frames(wait)
+	await snap(label)
+
+## The same spot from high above.
+func above(label: String, p: Vector2, height: float, tilt := 0.0) -> void:
+	place(p, 0.0)
+	var world = game.module("streamer")
+	for i in 600:
+		await process_frame
+		if world.settled(): break
+	var eye := Camera3D.new()
+	game.add_child(eye)
+	eye.far = 6000
+	eye.fov = 60
+	eye.look_at_from_position(Vector3(p.x, height, p.y + height * tilt + 0.1), Vector3(p.x, 0, p.y))
+	eye.current = true
+	game.climate.atmosphere.fog_enabled = false
+	await frames(2)
+	await snap(label)
+	game.climate.atmosphere.fog_enabled = true
+	game.camera.current = true
+	eye.free()
+
+func shot_ring() -> void:
 	await roam(1)
 	await road("ring-east-gate", Vector2(470, 3.5), -PI / 2)
 	await road("ring-under", Vector2(700, 3.5), -PI / 2)
@@ -839,6 +822,17 @@ func shot_estate() -> void:
 		await snap("estate-page-%d" % i)
 		game.interface.custom().tab(1)
 		game.interface._build()
+func shot_linden() -> void:
+	await roam(1)
+	await road("linden-avenue", Vector2(1010, 3.5), -PI / 2)
+	await road("linden-street", Vector2(1180, -157.7), -PI / 2)
+	await road("linden-lane", Vector2(1402.3, 250), 0)
+	await road("eastgate-avenue", Vector2(520, 3.5), -PI / 2)
+	await above("linden-above", Vector2(1330, 0), 330, 0.7)
+	await above("eastgate-above", Vector2(600, 0), 330, 0.7)
+
+func shot_harbour() -> void:
+	await roam(1)
 	await road("market-street", Vector2(80, 763.5), -PI / 2)
 	await road("harbour-quay", Vector2(-1187.7, 1250), 0)
 	await road("harbour-dock", Vector2(-720, 757.7), PI / 2)

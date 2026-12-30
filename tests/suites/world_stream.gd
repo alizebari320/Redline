@@ -119,7 +119,9 @@ static func _over(list: Array, p: Vector2, h: float) -> bool:
 func _stream() -> void:
 	var game = await t.launch()
 	var world = game.module("streamer")
-	t._check(world != null and world.counts().x > 0, "the map around the menu car is loaded")
+	t._check(world != null, "the map loader runs")
+	world.arrive()
+	t._check(world.counts().x > 0, "the map around the menu car is loaded")
 	game.start_mode("free")
 	game.player.teleport(Vector2(810.8, 1100), 0.0)
 	await t.process_frame
