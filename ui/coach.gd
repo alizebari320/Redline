@@ -24,7 +24,6 @@ const TIPS := {
 const TOUCH_TIPS := {
 	"drive": "Hold GAS to accelerate and BRAKE to stop. Steer with the arrows on the left.",
 	"tilt": "Hold GAS to accelerate and BRAKE to stop. Steer by turning the phone.",
-	"map": "PAUSE, then Map, sets a destination. Follow the blue line.",
 	"stuck": "RESET puts the car back on the road.",
 }
 const GAP := 5.0

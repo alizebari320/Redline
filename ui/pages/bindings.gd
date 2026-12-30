@@ -67,7 +67,8 @@ func input(event: InputEvent) -> bool:
 		waiting = ""
 		ui._refresh_page()
 		return true
-	if event is InputEventMouseButton and event.pressed:
+	if event is InputEventMouseButton and not event.pressed: return false
+	if event is InputEventMouseButton:
 		waiting = ""
 		ui._refresh_page()
 		return true

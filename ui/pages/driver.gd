@@ -211,7 +211,7 @@ func activate(key: String, _direction: int) -> bool:
 		else:
 			ui.confirm("Change driver?", "The current driver is saved first.", "Load", func(): _switch(i))
 		return true
-	return _tab == 1
+	return _tab == 1 and Goals.ACHIEVEMENTS.has(key)
 
 
 func _switch(i: int) -> void:
