@@ -19,7 +19,7 @@ void vertex() {
     near = smoothstep(.8, 3.2, distance(at, CAMERA_POSITION_WORLD));
     vec3 world = at + INV_VIEW_MATRIX[0].xyz * q.x + INV_VIEW_MATRIX[1].xyz * q.y;
     VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
-    light = sky_light * .17 + sky_zenith * .26 + sky_horizon * .34 + vec3(.012, .015, .024) * world_night
+    light = sky_light * .26 + sky_zenith * .26 + sky_horizon * .34 + vec3(.012, .015, .024) * world_night
         + LAMP_TINT * lamp_light(at) * .10;
 }
 

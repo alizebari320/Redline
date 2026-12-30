@@ -128,8 +128,6 @@ func shot_replay() -> void:
 
 
 ## Joins between areas built by different systems.
-## Look along a road of the wider map from the driver's seat.
-## The same spot from high above.
 ## Damage stages on each car, from the outside.
 func shot_damage() -> void:
 	setting("damage", 2)
@@ -652,6 +650,7 @@ func above(label: String, p: Vector2, height: float, tilt := 0.0) -> void:
 	game.camera.current = true
 	eye.free()
 
+## Look along a road of the wider map from the driver's seat.
 func shot_ring() -> void:
 	await roam(1)
 	await road("ring-east-gate", Vector2(470, 3.5), -PI / 2)
@@ -727,12 +726,13 @@ func shot_hud() -> void:
 func shot_online() -> void:
 	const P = preload("res://net/protocol.gd")
 	var guests := []
-	var step := func(count: int) -> void:
-		for i in count:
-			await frames(1)
-			for guest in guests:
-				guest.poll(1.0 / 60.0)
-				guest.drive({"gas": 0.6 if guest.sim and guest.sim.speed < 60.0 else 0.0})
+	# Also while a picture is taken: a guest that falls silent loses its place.
+	var drive := func() -> void:
+		for guest in guests:
+			guest.poll(1.0 / 60.0)
+			guest.drive({"gas": 0.6 if guest.sim and guest.sim.speed < 60.0 else 0.0})
+	var step := func(count: int) -> void: await frames(count)
+	process_frame.connect(drive)
 	game.command("page:multiplayer")
 	await frames(2)
 	await snap("online-menu")
@@ -757,7 +757,7 @@ func shot_online() -> void:
 	var ahead = online.room.find(online.client.id).sim
 	for i in 2:
 		var sim = online.room.find(guests[i].id).sim
-		sim.place(ahead.pos + ahead.forward() * (14.0 + i * 12.0), ahead.yaw)
+		sim.place(ahead.pos + ahead.forward() * (9.0 + i) + ahead.forward().orthogonal() * (i * 6.0 - 3.0), ahead.yaw)
 	await step.call(40)
 	await snap("online-roam")
 	guests[0].say("Race to the ridge?")
@@ -776,6 +776,7 @@ func shot_online() -> void:
 	await step.call(300)
 	key(KEY_W, false)
 	await snap("online-race")
+	process_frame.disconnect(drive)
 	for guest in guests: guest.close()
 	online.leave()
 	await frames(3)
@@ -1081,3 +1082,25 @@ func shot_smoke() -> void:
 		print("NOTE surface ", game.player.sim.surface, " speed ", game.player.speed)
 		break
 	key(KEY_W, false)
+
+
+## The train on its bridge, an airliner on the runway, boats in the bay, the crane.
+func shot_skyline() -> void:
+	await roam(1)
+	var sky = game.module("skyline")
+	for view: Array in [["train", 60.0, Vector2(-1000, 100), Vector3(-1150, 34, 60), Vector3(-1075, 20, 180)],
+			["station", 5.0, Vector2(-1000, 420), Vector3(-1130, 27, 415), Vector3(-1075, 15, 470)],
+			["takeoff", 186.0, Vector2(1000, 1900), Vector3(960, 12, 2050), Vector3(700, 22, 2160)],
+			["boats", 100.0, Vector2(-490, 0), Vector3(-560, 9, -60), Vector3(-760, 2, -40)],
+			["crane", 30.0, Vector2(440, 640), Vector3(385, 14, 640), Vector3(438, 18, 704)]]:
+		place(view[2], 0.0)
+		game.module("streamer").arrive()
+		await frames(6)
+		sky.clock = view[1]
+		sky._pose()
+		game.set_process(false)
+		game.camera.look_at_from_position(view[3], view[4])
+		for node in game.find_children("*", "CanvasLayer", true, false): node.hide()
+		await frames(3)
+		await snap("skyline-" + view[0])
+		game.set_process(true)

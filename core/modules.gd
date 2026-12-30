@@ -3,6 +3,7 @@ extends RefCounted
 
 const LIST := [
 	"res://world/streamer.gd",
+	"res://world/skyline.gd",
 	"res://world/people.gd",
 	"res://replay/replay.gd",
 	"res://vehicles/condition.gd",
