@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.0, test build for 2.0 (not released)
 
 ### Added
 - Deterministic 120 Hz vehicle simulation: torque curves, six gears, load transfer, tyre slip, drag, slope gravity, body roll.
@@ -18,6 +18,7 @@
 - Redrock Canyon, a desert district with cliffs and rock arches.
 - People on pavements and crossings who step away from cars.
 - A train across the bay, ships, sailing boats, airliners that land and take off, a working crane and flags.
+- A multi-storey car park with four floors and ramps.
 - Speed cameras with personal records, roadworks with a closed lane, breakdowns and small crashes at the roadside.
 - Tunnel echo and other drivers' horns.
 - Garages, businesses, sights, districts and hidden tags to find.
