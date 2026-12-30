@@ -1211,3 +1211,46 @@ func shot_renderer() -> void:
 	await road("renderer-medium-farm", Vector2(2700, 25), -PI / 2, 2)
 	setting("time", 2)
 	await road("renderer-medium-suburb", Vector2(1260, -320), -PI / 2, 2)
+
+## Touch controls: driving, extra buttons, a manual gearbox, and the pages that arrange them.
+func shot_touch() -> void:
+	const Platform = preload("res://mobile/platform.gd")
+	Platform.forced = 1
+	Platform.forced_insets = Vector4(60, 0, 0, 0)
+	var touch = game.module("touch")
+	touch._pad = false
+	await roam(1, 0, 1)
+	place(Vector2(3.5, 200), 0)
+	for spot: Array in [[0, "steer_left"], [1, "gas"], [2, "nitro"]]:
+		var event := InputEventScreenTouch.new()
+		event.index = spot[0]
+		event.position = touch.view.get_viewport().get_final_transform() * (touch.rects[spot[1]] as Rect2).get_center()
+		event.pressed = true
+		Input.parse_input_event(event)
+	await frames(60)
+	await snap("touch-drive")
+	touch.release_all()
+	touch._popup(true)
+	await snap("touch-more")
+	touch._popup(false)
+	setting("gearbox", 2)
+	setting("touch_opacity", 4)
+	await frames(40)
+	await snap("touch-manual")
+	setting("contrast", 1)
+	setting("touch_size", 4)
+	await snap("touch-large")
+	setting("contrast", 0)
+	setting("touch_size", 2)
+	setting("touch_opacity", 2)
+	setting("gearbox", 0)
+	game.pause_drive()
+	game.command("page:touch_layout")
+	await snap("touch-layout")
+	Input.set_gravity(Vector3(3.0, -8.0, -5.0))
+	game.interface._activate("tilt")
+	await frames(30)
+	await snap("touch-tilt")
+	Input.set_gravity(Vector3.ZERO)
+	Platform.forced = -1
+	Platform.forced_insets = Vector4(-1, -1, -1, -1)
