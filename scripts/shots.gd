@@ -13,6 +13,7 @@ func _run() -> void:
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	current_scene = game
+	drawing(false) # nobody looks at the loading screen
 	for i in 600:
 		if game.world_ready: break
 		await process_frame
@@ -20,7 +21,6 @@ func _run() -> void:
 		print("RENDER: the game did not load")
 		quit(1)
 		return
-	drawing(false)
 	await call("shot_" + wanted)
 	drawing(true)
 	game.back_to_menu()
