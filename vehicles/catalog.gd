@@ -38,7 +38,7 @@ const DATA := [
 	{"id": "aldine_vela", "title": "Aldine Vela", "style": "CLASSIC COUPE", "class": "sport", "maker": "Aldine", "price": 6200, "model": 7, "paint": 0,
 		"mass": 985.0, "front_weight": 0.51, "wheelbase": 2.44, "wheel_radius": 0.315, "torque": 500.0, "redline": 7200.0, "top": 208.0,
 		"curve": [0.66, 0.82, 0.94, 1.0, 0.99, 0.92, 0.78], "gears": [3.7, 2.25, 1.55, 1.18, 0.94],
-		"tire_grip": 1.0, "wet_loss": 0.27, "brakes": 19.0, "stability": 0.26, "cg_height": 0.46, "steer_lock": 0.60, "suspension": 0.75, "downforce": 0.22, "shift_time": 0.16,
+		"tire_grip": 1.06, "wet_loss": 0.27, "brakes": 19.0, "stability": 0.26, "cg_height": 0.46, "steer_lock": 0.60, "suspension": 0.75, "downforce": 0.22, "shift_time": 0.16,
 		"half_width": 0.83, "half_length": 2.06, "tank": 48.0, "burn": 0.40, "cylinders": 6, "voice_pitch": 0.98},
 	{"id": "brannock_maul", "title": "Brannock Maul", "style": "BIG BLOCK MUSCLE", "class": "muscle", "maker": "Brannock", "price": 13200, "model": 8, "paint": 0,
 		"mass": 1720.0, "front_weight": 0.56, "wheelbase": 2.85, "wheel_radius": 0.352, "torque": 1220.0, "redline": 6000.0, "top": 246.0,
@@ -78,7 +78,7 @@ const DATA := [
 	{"id": "fennick_splinter", "title": "Fennick Splinter", "style": "TRACK CAR", "class": "track", "maker": "Fennick", "price": 33500, "model": 15, "paint": 8,
 		"mass": 690.0, "front_weight": 0.45, "wheelbase": 2.38, "wheel_radius": 0.312, "torque": 360.0, "redline": 9000.0, "top": 226.0,
 		"curve": [0.54, 0.70, 0.84, 0.95, 1.0, 0.98, 0.88], "gears": [3.5, 2.45, 1.86, 1.50, 1.24, 1.04],
-		"tire_grip": 1.17, "wet_loss": 0.32, "brakes": 26.0, "brake_bias": 0.58, "stability": 0.44, "cg_height": 0.33, "suspension": 1.45, "downforce": 1.30, "shift_time": 0.05,
+		"tire_grip": 1.17, "wet_loss": 0.32, "brakes": 26.0, "brake_bias": 0.58, "stability": 0.68, "cg_height": 0.33, "suspension": 1.45, "downforce": 1.30, "shift_time": 0.05,
 		"half_width": 0.90, "half_length": 1.93, "tank": 34.0, "burn": 0.40, "nitro_seconds": 2.6, "cylinders": 4, "voice_pitch": 1.24},
 	{"id": "auriga_nocturne", "title": "Auriga Nocturne", "style": "HYPERCAR", "class": "hyper", "maker": "Auriga", "price": 64000, "model": 16, "paint": 6,
 		"mass": 1420.0, "front_weight": 0.43, "front_drive": 0.30, "wheelbase": 2.80, "wheel_radius": 0.358, "torque": 1220.0, "redline": 8800.0, "top": 324.0,
@@ -93,7 +93,7 @@ const DATA := [
 	{"id": "cinder_vesper", "title": "Cinder Vesper", "style": "WEDGE SUPERCAR", "class": "super", "maker": "Cinder", "price": 31500, "model": 18, "paint": 2,
 		"mass": 1400.0, "front_weight": 0.42, "wheelbase": 2.50, "wheel_radius": 0.345, "torque": 860.0, "redline": 7800.0, "top": 282.0,
 		"curve": [0.64, 0.80, 0.93, 1.0, 1.0, 0.93, 0.78], "gears": [3.4, 2.25, 1.62, 1.26, 1.0],
-		"tire_grip": 1.06, "wet_loss": 0.27, "brakes": 22.4, "stability": 0.24, "cg_height": 0.38, "steer_lock": 0.58, "suspension": 1.10, "downforce": 0.80, "shift_time": 0.12,
+		"tire_grip": 1.06, "wet_loss": 0.27, "brakes": 22.4, "stability": 0.38, "cg_height": 0.38, "steer_lock": 0.58, "suspension": 1.10, "downforce": 0.80, "shift_time": 0.12,
 		"half_width": 0.985, "half_length": 2.18, "tank": 85.0, "burn": 0.60, "cylinders": 12, "voice_pitch": 1.02},
 ]
 

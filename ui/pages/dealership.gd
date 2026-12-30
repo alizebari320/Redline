@@ -148,8 +148,8 @@ func draw() -> void:
 	ui._stripe(700, 398, 502, 254, Color("081223ec"), 12)
 	ui._text(ui.condensed, entry.title.to_upper(), 730, 432, 34, ui.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 215)
 	ui._right(ui.bold, Catalog.CLASSES[Catalog.class_of(id)].to_upper(), 1184, 420, 14, ui.ICE, 190)
-	var drive := "FRONT DRIVE" if spec.front_drive > 0.9 else "REAR DRIVE" if spec.front_drive < 0.02 else "ALL-WHEEL DRIVE"
-	var engine := "ELECTRIC" if spec.electric else "%d CYLINDERS" % spec.cylinders
+	var drive := "FRONT" if spec.front_drive > 0.9 else "REAR" if spec.front_drive < 0.02 else "ALL WHEELS"
+	var engine := "ELECTRIC" if spec.electric else "%d CYL" % spec.cylinders
 	ui._right(ui.body, "%s  ·  %s  ·  %d GEARS" % [engine, drive, spec.gears.size()], 1184, 438, 13, ui.MUTE, 260)
 	var mine: Dictionary = room().figures(id, car())
 	bars(mine, room().figures(against, game.profile.cars[against]) if against != id else {}, 722, 446, 26)
