@@ -23,6 +23,7 @@ var _lamps := Lamps.new()
 var _segment := -1
 var _look := 0.0
 var _covered := false
+var _last := Vector2.ZERO
 
 
 func setup(owner) -> void:
@@ -127,12 +128,16 @@ func frame(dt: float) -> void:
 
 ## No rain falls in a tunnel. Looking five times a second is enough at any speed.
 func _shelter(dt: float) -> void:
-	if game.game_state == "drive": game.climate.shelter(_covered, dt)
+	var jumped: bool = _last.distance_squared_to(game.player.pos) > 120.0 * 120.0
+	_last = game.player.pos
+	if jumped: _look = 0.0
+	elif game.game_state == "drive": game.climate.shelter(_covered, dt)
 	_look -= dt
 	if _look > 0.0: return
 	_look = 0.2
 	_segment = game.roads.segment_at(game.player.pos, _segment)
 	_covered = game.roads.in_tunnel(_segment)
+	if jumped: game.climate.shelter(_covered, 9.0)
 	game.climate.set_altitude(game.player.global_position.y)
 
 

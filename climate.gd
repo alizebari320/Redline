@@ -86,6 +86,7 @@ var _streak := MeshInstance3D.new()
 var _looks: Array[Array] = []
 var _volumetric := false
 var _exposure := 1.0
+var _sun := 0.0
 
 
 func setup(road_network, downtown) -> void:
@@ -333,7 +334,14 @@ func set_volumetric(on: bool) -> void:
 func shelter(inside: bool, dt: float) -> void:
 	var before := covered
 	covered = move_toward(covered, 1.0 if inside else 0.0, dt * 1.4)
-	if covered != before: atmosphere.tonemap_exposure = _exposure * _adapted()
+	if covered != before:
+		atmosphere.tonemap_exposure = _exposure * _adapted()
+		key.light_energy = _sunlight()
+
+
+## Shadow maps are too coarse to keep the sun out of a tunnel, so it fades instead.
+func _sunlight() -> float:
+	return _sun * (1.0 - 0.94 * covered)
 
 
 func _adapted() -> float:
@@ -433,7 +441,8 @@ func _refresh(rebuild_sky: bool) -> void:
 	# Compatibility adds a light with shadows as a second pass on encoded colours, where
 	# a sum comes out brighter and paler than in linear light. These factors undo that.
 	var doubled: bool = key.shadow_enabled and RenderingServer.get_current_rendering_method() == "gl_compatibility"
-	key.light_energy = energy * (0.5 if doubled else 1.0)
+	_sun = energy * (0.5 if doubled else 1.0)
+	key.light_energy = _sunlight()
 	if doubled: atmosphere.ambient_light_energy *= 0.88
 	key.light_specular = 1.0 - over
 	key.visible = energy > 0.012
