@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 60
     env:
       IMAGE: system-images;android-34;google_apis;x86_64
+      ANDROID_AVD_HOME: ${{ github.workspace }}/.cache/avd
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -32,13 +33,14 @@ jobs:
       - name: Start the emulator
         run: |
           sudo chmod 666 /dev/kvm
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
           echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
           "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
-          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
       - name: Play by touch
         run: |
           adb shell settings put global window_animation_scale 0
@@ -46,7 +48,7 @@ jobs:
           adb shell getprop ro.product.cpu.abilist
           python3 scripts/check-android.py dist/*-android-x86_64-verbose.apk pictures
       - name: Start the ARM64 package through the emulator's translation
-        if: always()
+        if: success() || failure()
         continue-on-error: true
         run: |
           adb uninstall io.redline.midnightrush || true
@@ -56,6 +58,21 @@ jobs:
           timeout 400 sh -c 'until adb logcat -d -s godot:* | grep -q "REDLINE state: menu"; do sleep 5; done'
           adb exec-out screencap -p > pictures/arm64-menu.png
           echo "The ARM64 package reached the menu."
+      - name: Small pictures in the log
+        if: always()
+        run: |
+          pip install --quiet pillow
+          python3 - <<'END'
+          import base64, glob, io
+          from PIL import Image
+          for path in sorted(glob.glob("pictures/*.png")):
+              picture = Image.open(path).convert("RGB")
+              picture.thumbnail((720, 720))
+              data = io.BytesIO()
+              picture.save(data, "JPEG", quality=55)
+              print("PICTURE", path.split("/")[-1][:-4], base64.b64encode(data.getvalue()).decode())
+          END
+          grep -E "SCRIPT ERROR|SHADER ERROR|FATAL|Fatal signal|ANR in|E godot|W godot" pictures/logcat.txt | head -60 || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
