@@ -11,6 +11,7 @@ const ORIGIN := Vector2(-3008, -4032)
 const COLS := 118
 const ROWS := 126
 const SEA := -1.62
+const AIRFIELD := Rect2(585, 1735, 1640, 460)
 const FLAT := 12.0 # level ground beside every road
 const ROUGH := [0.0, 0.0, 1.2, 0.3, 0.3, 2.2, 7.0, 34.0, 24.0]
 
@@ -252,12 +253,14 @@ func height(p: Vector2, low := false) -> float:
 		var valley := (1.0 - smoothstep(52.0, 150.0, absf(p.x))) * smoothstep(-965.0, -846.0, p.y) * (1.0 - smoothstep(-520.0, -500.0, p.y))
 		land = lerpf(land, -12.0 + _fine.get_noise_2dv(p) * 5.0, valley)
 		floors = minf(floors, land + 200.0 * (1.0 - valley))
+	if AIRFIELD.has_point(p):
+		land = 2.5
 	# Beaches shelve gently; harbour walls and the city drop straight down.
 	var hard := Plan.style(p) in [Plan.PORT, Plan.CITY]
 	if inland < 60.0:
 		var sea := -9.0
 		if hard:
-			land = lerpf(sea, land, smoothstep(-4.0, 4.0, inland))
+			land = lerpf(sea, maxf(land, -0.5), smoothstep(-4.0, 4.0, inland)) # quays stay dry
 		else:
 			land = lerpf(sea, land, smoothstep(-70.0, 26.0, inland + _fine.get_noise_2dv(p) * 9.0))
 	land = minf(maxf(minf(maxf(land, floors), under), must), caps)

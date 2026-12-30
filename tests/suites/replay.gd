@@ -69,8 +69,15 @@ func _files(t) -> void:
 	var data := clip.to_bytes()
 	var back := Clip.new(2)
 	t._check(back.from_bytes(data) == "" and back.frames == 50 and back.meta.mode == "race" and back.cast[0].paint == "123456", "a replay file round-trips")
+	var dress := {"finish": 3, "number": 7, "plate": "RL 7"}
+	clip.enter(1, 2, Color.WHITE, 0, false, false, 2, Clip.Dress.clean(2, dress))
+	_drive(clip, 10, 1)
+	t._check(back.from_bytes(clip.to_bytes()) == "" and back.cast[1].car == 2 and back.cast[1].custom == Clip.Dress.clean(2, dress), "a customised car keeps its look in the file")
+	t._check(back.from_bytes(data) == "", "loading replaces the previous replay")
 	var a := Clip.Sample.new()
 	var b := Clip.Sample.new()
+	clip = Clip.new(2)
+	clip.from_bytes(data)
 	clip.read(0, 1.5, a)
 	back.read(0, 1.5, b)
 	t._check(a.pos == b.pos and a.yaw == b.yaw, "a loaded replay is identical")
@@ -138,12 +145,27 @@ func _game(t) -> void:
 	t._check(game.game_state == "replays", "nothing to watch before driving")
 	game.command("back")
 	game.change_setting("traffic", 3 - game.profile.settings.traffic)
+	game.profile.cars[0].custom.finish = 4
 	game.start_mode("free")
 	Input.action_press("throttle")
 	for i in 240: await t.physics_frame
 	Input.action_release("throttle")
 	t._check(absf(replay.clip.length() - 4.0) < 0.2, "driving is recorded")
 	t._check(replay.clip.cast.size() > 1, "nearby cars are recorded (%d)" % (replay.clip.cast.size() - 1))
+	t._check(replay.clip.cast[0].custom.finish == 4, "the player's paint and parts are recorded")
+	game.traffic.police.start(2)
+	for i in 60: await t.physics_frame
+	var patrol: Node3D = null
+	for unit in game.traffic.police.bodies:
+		unit.model.show()
+		patrol = unit.model
+	replay._find()
+	t._check(patrol in replay._nodes and Replay.describe(patrol).id == 5, "patrol cars are recorded as patrol cars")
+	game.traffic.clear_pursuit()
+	game.start_mode("free")
+	Input.action_press("throttle")
+	for i in 240: await t.physics_frame
+	Input.action_release("throttle")
 	game.pause_drive()
 	var before: Vector2 = game.player.pos
 	var hour: float = game.climate.hour

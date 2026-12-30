@@ -356,7 +356,7 @@ func _greet(peer: int, pending: Pending, type: int, r: P.Reader) -> void:
 	var owner := P.same(token, owner_key)
 	if not password.is_empty() and not owner and not P.same(evidence, P.proof(password, pending.nonce)):
 		# A wrong guess costs as much as eight normal joins.
-		_tries[pending.address].take(now(), 7.0)
+		_tries[pending.address].level -= 7.0 # into debt, so guessing slows to four a minute
 		_refuse(peer, "Wrong password.")
 		return
 	_admit(peer, pending, token, wanted, spectator, look, owner)

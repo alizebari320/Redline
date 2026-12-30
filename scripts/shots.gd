@@ -125,6 +125,10 @@ func shot_replay() -> void:
 	viewer.seek(1.7)
 	await frames(3)
 	await snap("replay-clean")
+
+## Joins between areas built by different systems.
+## Look along a road of the wider map from the driver's seat.
+## The same spot from high above.
 ## Damage stages on each car, from the outside.
 func shot_damage() -> void:
 	setting("damage", 2)
@@ -195,6 +199,82 @@ func shot_lamps() -> void:
 			await snap("lamps-%d-%s" % [id, "front" if side > 1 else "rear"])
 		key(KEY_S, false)
 		game.command("back")
+
+func shot_cockpits() -> void:
+	await roam(1)
+	setting("camera", 1)
+	var first := int(OS.get_environment("SHOT_FROM"))
+	for id in range(first, mini(first + 5, game.profile.cars.size())): # a few at a time: each takes seconds to draw
+		game.profile.active = id
+		game.start_mode("free")
+		place(Vector2(3.5, 200), 0)
+		key(KEY_W, true)
+		await frames(45)
+		await snap("cockpit-%d-day" % id)
+		key(KEY_W, false)
+
+func shot_cockpit_detail() -> void:
+	await roam(2, 1)
+	setting("camera", 1)
+	game.profile.active = 0
+	game.start_mode("free")
+	place(Vector2(3.5, 200), 0)
+	key(KEY_W, true)
+	await frames(80)
+	await snap("cockpit-night-rain")
+	key(KEY_D, true)
+	await frames(25)
+	await snap("cockpit-turn")
+	key(KEY_D, false)
+	key(KEY_W, false)
+
+func shot_cockpit_look() -> void:
+	await roam(1)
+	setting("camera", 1)
+	place(Vector2(3.5, 200), 0)
+	for look in [["left", KEY_KP_4], ["right", KEY_KP_6], ["down", KEY_KP_2], ["up", KEY_KP_8]]:
+		key(look[1], true)
+		await frames(50)
+		await snap("cockpit-look-" + look[0])
+		key(look[1], false)
+		await frames(20)
+
+func shot_cameras() -> void:
+	await roam(1)
+	for view in [2, 3, 4, 5, 6]:
+		setting("camera", view)
+		place(Vector2(3.5, 200), 0)
+		key(KEY_W, true)
+		await frames(60)
+		await snap("camera-%d" % view)
+		if view == 6:
+			for shot in [1, 2]:
+				game.camera._shot_left = 0.0001
+				await frames(40)
+				await snap("camera-6-%d" % shot)
+		key(KEY_W, false)
+
+func shot_cockpit_damage() -> void:
+	await roam(2)
+	setting("camera", 1)
+	setting("damage", 2)
+	game.profile.active = 2
+	game.start_mode("free")
+	place(Vector2(3.5, 200), 0)
+	game.player.sim.zones[0] = 0.9
+	game.player.sim.tires[0] = 0.0
+	game.player.sim.engine_wear = 0.7
+	await frames(170)
+	await snap("cockpit-damage-dome")
+	key(KEY_KP_4, true)
+	await frames(40)
+	await snap("cockpit-look-left")
+	key(KEY_KP_4, false)
+	key(KEY_KP_6, true)
+	await frames(50)
+	await snap("cockpit-look-right")
+	key(KEY_KP_6, false)
+
 ## A fixed view with the instruments hidden, for comparing light and weather.
 func still(p: Vector2, yaw: float, view: int = 0) -> void:
 	place(p, yaw)
@@ -343,6 +423,123 @@ func shot_portraits() -> void:
 	await frames(2)
 	await snap("portraits")
 	sheet.queue_free()
+
+## Pictures of catalog cars alone, from the showroom camera.
+func cars_only(ids: Array, views: Dictionary, looks: Array = [], time: int = 1) -> void:
+	setting("graphics", 2)
+	setting("time", time)
+	setting("weather", 0)
+	game.command("page:dealership")
+	game.interface.hide()
+	var room = game.module("showroom")
+	room.aside = 0.0
+	for i in ids.size():
+		if looks.is_empty(): room.show_car(ids[i])
+		else:
+			game.profile.cars[ids[i]].custom = looks[i][0]
+			game.profile.cars[ids[i]].tuning = looks[i][1] if looks[i].size() > 1 else {}
+			room.show_car(ids[i])
+		for view in views:
+			room.turn = views[view][0]
+			room.lift = views[view][1]
+			room.reach = views[view][2]
+			room._aim = Vector3(room.turn, room.lift, room.reach)
+			await frames(3)
+			await snap("fleet-%02d-%02d-%s" % [i if not looks.is_empty() else 0, ids[i], view])
+
+const AROUND := {"front": [2.55, 0.17, 6.4], "rear": [0.55, 0.20, 6.4], "side": [PI / 2.0, 0.06, 7.4]}
+
+func shot_fleet1() -> void: await cars_only(range(5, 11), AROUND)
+func shot_fleet2() -> void: await cars_only(range(11, 18), AROUND)
+
+const EXAMPLES := [
+	[0, {"paint": "1b4fd6", "vinyl": 1, "vinyl_paint": "f4f4ee", "front": 2, "skirts": 1, "wide": 1, "spoiler": 3, "number": 27, "wheel": 12, "wheel_paint": "d5a020"}],
+	[1, {"paint": "e8e8e2", "finish": 1, "vinyl": 3, "vinyl_paint": "d02020", "front": 3, "roof": 4, "bonnet": 2, "wide": 2, "tyre": 3, "wheel": 8, "number": 7}],
+	[2, {"paint": "2d1650", "finish": 2, "pearl": "20d0c0", "bonnet": 3, "front": 1, "skirts": 2, "tint": 3, "glow": "a040ff"}, {"ride": -0.08, "camber": -5.0}],
+	[3, {"paint": "f2a0c0", "finish": 3, "vinyl": 6, "vinyl_paint": "402060", "bonnet": 4, "wide": 1, "wheel": 4, "wheel_paint": "f0f0f0"}],
+	[4, {"paint": "d0d4d8", "finish": 5, "spoiler": 4, "tint": 4}],
+	[7, {"paint": "101216", "finish": 4, "vinyl": 2, "vinyl_paint": "c02020", "paint2": "c02020"}],
+	[8, {"paint": "e9ecef", "vinyl": 8, "vinyl_paint": "1450c8", "paint2": "e02020", "number": 42}],
+	[9, {"paint": "9a8f6a", "finish": 4, "vinyl": 7, "vinyl_paint": "4a4a30", "roof": 4, "lamp": 4}],
+	[10, {"paint": "6b1a1a", "finish": 1, "vinyl": 4, "vinyl_paint": "e8e0d0", "plate": "HAY-1"}, {"ride": 0.12}],
+	[11, {"paint": "101820", "finish": 2, "pearl": "c040ff", "glow": "40c0ff", "lamp": 3}],
+	[15, {"paint": "302018", "finish": 6, "spoiler": 4, "tint": 5}],
+	[17, {"paint": "d8d8dc", "vinyl": 10, "vinyl_paint": "2050c0", "front": 2}],
+]
+
+func shot_looks1() -> void: await examples(0, 6, 1)
+func shot_looks2() -> void: await examples(6, 12, 1)
+func shot_looks3() -> void: await examples(0, 12, 2)
+
+func examples(from: int, to: int, time: int) -> void:
+	var part := EXAMPLES.slice(from, to)
+	await cars_only(part.map(func(e): return e[0]), {"front": AROUND.front}, part.map(func(e): return e.slice(1)), time)
+
+## The dealership, workshop and customisation pages, and a test drive.
+func shot_showroom() -> void:
+	setting("graphics", 2)
+	setting("time", 1)
+	game.profile.credits = 90000
+	game.command("page:dealership")
+	var page = game.interface.custom()
+	await frames(4)
+	await snap("dealer-first")
+	page.activate("filter", 1)
+	page.activate("filter", 1)
+	while page.filter != "muscle": page.activate("filter", 1)
+	page.activate("car", 1)
+	game.interface._refresh_page()
+	game.module("showroom").next_mood()
+	await frames(30)
+	await snap("dealer-muscle")
+	page._pay(game.garage_id)
+	game.command("page:customize")
+	page = game.interface.custom()
+	await frames(6)
+	await snap("custom-stock")
+	for step in [["finish", 1], ["vinyl", 1], ["vinyl_paint", 4]]: page._step(step[0], step[1])
+	page.draft.paint = "17307a"
+	page._show()
+	game.interface._refresh_page()
+	await frames(30)
+	await snap("custom-paint")
+	page.section = "Body"
+	for key in ["front", "skirts", "bonnet", "spoiler", "wide"]: page._step(key, 2)
+	game.interface._refresh_page()
+	game.interface.focus = 5
+	await frames(40)
+	await snap("custom-body")
+	page.section = "Paint"
+	page._begin_mix("paint")
+	await frames(10)
+	await snap("custom-mixer")
+	page.activate("keep", 1)
+	page._fit()
+	game.command("page:tuning")
+	page = game.interface.custom()
+	game.interface.focus = 0
+	await frames(20)
+	await snap("tuning-parts")
+	page.sheet_open = true
+	page.preset = 0
+	page.activate("preset", 1)
+	game.interface._refresh_page()
+	game.module("showroom").next_mood()
+	await frames(20)
+	await snap("tuning-setup")
+	game.module("showroom").begin_test(16)
+	await frames(200)
+	key(KEY_W, true)
+	await frames(120)
+	await snap("test-drive")
+	key(KEY_W, false)
+	game.pause_drive()
+	await frames(3)
+	await snap("test-pause")
+	game.interface.custom().activate("return", 1)
+	await frames(30)
+	await snap("test-return")
+
 func shot_presets() -> void:
 	for level in 4:
 		await roam(0, 1, level)
@@ -461,7 +658,7 @@ func shot_joins() -> void:
 
 ## Look along a road of the wider map from the driver's seat.
 func road(label: String, p: Vector2, yaw: float, wait := 6) -> void:
-	place(p, yaw)
+	place(game.roads.closest(p), yaw)
 	var world = game.module("streamer")
 	for i in 600:
 		await process_frame
@@ -498,3 +695,228 @@ func shot_ring() -> void:
 	await road("ring-inside", Vector2(100, -1409), -PI / 2)
 	await road("ring-bay", Vector2(-989, 300), 0)
 	await above("ring-interchange", Vector2(800, 0), 420, 0.6)
+
+## The wider map in one light: suburb, market, forest, hills, farmland and coast.
+## Everything that flies: smoke, spray, rain, flames and sparks, by day and night.
+func shot_hud() -> void:
+	setting("graphics", 0)
+	setting("fuel", 1)
+	setting("damage", 2)
+	setting("hud_detail", 2)
+	game.profile.record("tips")["drive"] = true
+	game.start_mode("circuit")
+	await frames(200)
+	key(KEY_W, true)
+	await frames(260)
+	game.module("career").speak("tomas", "You brake where I accelerate. Keep doing that.")
+	game.module("career").notify("ACHIEVEMENT", "Off the Line   +500 CR", "gold")
+	await frames(30)
+	await snap("hud-race")
+	key(KEY_W, false)
+	game.start_mode("highway")
+	await frames(230)
+	key(KEY_W, true)
+	await frames(200)
+	await snap("hud-highway")
+	key(KEY_W, false)
+	game.start_mode("free")
+	game.player.sim.tires[1] = 0.2
+	game.player.sim.fuel = 0.1
+	game.player.sim.engine_temp = 121.0
+	game.module("lights").signals = 2
+	game.module("coach").reset_drive()
+	game.module("coach")._rest = 0.0
+	game.traffic.start_pursuit(3)
+	await frames(24)
+	await snap("hud-free")
+	setting("colors", 1)
+	setting("contrast", 1)
+	game.start_mode("free")
+	game.nav.navigate(game.player.pos + Vector2(260, -330))
+	await frames(40)
+	game.module("guide").distance = 120.0
+	game.module("career").speak("gps", "Turn right in 120 m onto Harbor Tunnel.")
+	await frames(6)
+	await snap("hud-guide")
+	setting("colors", 0)
+	setting("contrast", 0)
+	game.start_mode("parking")
+	await frames(220)
+	await snap("hud-parking")
+
+## Two extra drivers join a game hosted by this process on 127.0.0.1.
+func shot_online() -> void:
+	const P = preload("res://net/protocol.gd")
+	var guests := []
+	var step := func(count: int) -> void:
+		for i in count:
+			await frames(1)
+			for guest in guests:
+				guest.poll(1.0 / 60.0)
+				guest.drive({"gas": 0.6 if guest.sim and guest.sim.speed < 60.0 else 0.0})
+	game.command("page:multiplayer")
+	await frames(2)
+	await snap("online-menu")
+	game.command("page:online_host")
+	await frames(2)
+	await snap("online-host")
+	var online = game.module("online")
+	online.host("Harbor night", "", 8, false, 0)
+	await step.call(40)
+	for i in 2:
+		var guest = load("res://net/client.gd").new(game.roads, load("res://net/enet_client.gd").new())
+		var look: Dictionary = P.default_look()
+		look.car = i + 1
+		look.paint = [Color("e8b13a"), Color("2f7fd8")][i]
+		look.custom = P.Dress.clean(look.car, [{"finish": 3, "vinyl": 1, "number": 7, "spoiler": 3}, {"finish": 5, "glow": "20c0ff"}][i])
+		guest.open("127.0.0.1", online.server.port, ["Mika", "Noor"][i], look)
+		guests.append(guest)
+	await step.call(60)
+	key(KEY_W, true)
+	await step.call(60)
+	key(KEY_W, false)
+	var ahead = online.room.find(online.client.id).sim
+	for i in 2:
+		var sim = online.room.find(guests[i].id).sim
+		sim.place(ahead.pos + ahead.forward() * (14.0 + i * 12.0), ahead.yaw)
+	await step.call(40)
+	await snap("online-roam")
+	guests[0].say("Race to the ridge?")
+	game.command("page:lobby")
+	await step.call(20)
+	await snap("online-lobby-roam")
+	game.interface._activate("mode")
+	await step.call(30)
+	guests[0].set_ready(true)
+	await step.call(20)
+	await snap("online-lobby")
+	game.interface._activate("start")
+	await step.call(70)
+	await snap("online-countdown")
+	key(KEY_W, true)
+	await step.call(300)
+	key(KEY_W, false)
+	await snap("online-race")
+	for guest in guests: guest.close()
+	online.leave()
+	await frames(3)
+
+
+## Property signs, a hidden tag and the property page.
+func shot_estate() -> void:
+	await roam(1)
+	var estate = game.module("estate")
+	for id: String in ["eastgate"]:
+		var spot: Dictionary = estate._spots[id]
+		var way: Vector2 = Vector2(spot.out.y, -spot.out.x)
+		place(spot.road + spot.out * (spot.half - 4.0) - way * 13.0, atan2(-way.x, -way.y))
+		await frames(40)
+		await snap("estate-" + id)
+	var at := Vector2(estate._tags[1].x, estate._tags[1].z)
+	var way: Vector2 = game.roads.direction_of(game.roads.segment_at(at))
+	place(at - way * 14.0, atan2(-way.x, -way.y))
+	await frames(40)
+	await snap("estate-tag")
+	game.back_to_menu()
+	game.command("page:estate")
+	for i in 3:
+		await frames(12)
+		await snap("estate-page-%d" % i)
+		game.interface.custom().tab(1)
+		game.interface._build()
+func shot_linden() -> void:
+	await roam(1)
+	await road("linden-avenue", Vector2(1010, 3.5), -PI / 2)
+	await road("linden-street", Vector2(1180, -157.7), -PI / 2)
+	await road("linden-lane", Vector2(1402.3, 250), 0)
+	await road("eastgate-avenue", Vector2(520, 3.5), -PI / 2)
+	await above("linden-above", Vector2(1330, 0), 330, 0.7)
+	await above("eastgate-above", Vector2(600, 0), 330, 0.7)
+
+func shot_harbour() -> void:
+	await roam(1)
+	await road("market-street", Vector2(80, 763.5), -PI / 2)
+	await road("harbour-quay", Vector2(-1187.7, 1250), 0)
+	await road("harbour-dock", Vector2(-720, 757.7), PI / 2)
+	await road("harbour-foundry", Vector2(-640, 1002.3), -PI / 2)
+	await above("harbour-above", Vector2(-900, 1050), 480, 0.7)
+	await above("market-above", Vector2(80, 760), 400, 0.7)
+
+func shot_sands() -> void:
+	await roam(1)
+	await road("sands-promenade", Vector2(-1002.3, 2150), PI)
+	await road("sands-lane", Vector2(-542.3, 2060), PI)
+	await road("sands-south", Vector2(-860, 2617.7), PI / 2 + 0.35)
+	await above("sands-above", Vector2(-760, 2320), 480, 0.7)
+	await road("airport-departures", Vector2(1000, 1725), -PI / 2 - 0.5)
+	await road("airport-perimeter", Vector2(1800, 2550), -PI / 2 + 0.6)
+	await above("airport-above", Vector2(1300, 1900), 560, 0.7)
+
+func shot_country() -> void:
+	await roam(1)
+	await road("vale-road", Vector2(2150, -4), -PI / 2)
+	await road("vale-track", Vector2(2400, 230), PI)
+	await road("vale-circuit", Vector2(1560, 1000), 0)
+	await above("vale-above", Vector2(2500, 300), 620, 0.7)
+	await above("circuit-above", Vector2(1700, 1050), 420, 0.7)
+
+func shot_corvus() -> void:
+	await roam(1)
+	await road("corvus-pass", Vector2(1440, -1210), -PI / 2 + 0.3)
+	await road("corvus-lookout", Vector2(1862, -1930), PI / 2)
+	await road("northwood-road", Vector2(150, -1963), PI / 2)
+	await road("cape-lookout", Vector2(-780, -1172), PI / 2)
+	await above("corvus-above", Vector2(1550, -1500), 760, 0.7)
+	await above("northwood-above", Vector2(-300, -1600), 700, 0.7)
+	await above("bay-above", Vector2(-1000, -150), 420, 0.9)
+## The wider map in one light: suburb, market, forest, hills, farmland and coast.
+func _regions(time: int, weather: int, label: String) -> void:
+	await roam(time, weather)
+	await road(label + "-suburb", Vector2(1260, -320), -PI / 2, 2)
+	await road(label + "-market", Vector2(3.5, 900), PI, 2)
+	await road(label + "-farm", Vector2(2700, 25), -PI / 2, 2)
+	await road(label + "-hills", Vector2(1100, -960), -PI / 2, 2)
+	await road(label + "-beach", Vector2(-660, 2200), PI / 2, 2)
+	await road(label + "-highway", Vector2(810.8, 330), 0, 2)
+
+func shot_regionsday() -> void: await _regions(1, 0, "day")
+func shot_regionsnight() -> void: await _regions(2, 0, "night")
+
+## Everything that flies: smoke, spray, rain, flames and sparks, by day and night.
+func shot_effects() -> void:
+	for time in [1, 2]:
+		var hour := "day" if time == 1 else "night"
+		await roam(time)
+		place(Vector2(3.5, 300), 0)
+		await frames(4)
+		game.player.sim.velocity = Vector2(6, -16)
+		key(KEY_W, true)
+		key(KEY_SPACE, true)
+		await frames(26)
+		await snap("fx-smoke-" + hour)
+		key(KEY_SPACE, false)
+		place(Vector2(3.5, 300), 0)
+		game.player.sim.velocity = Vector2(0, -40)
+		key(KEY_SHIFT, true)
+		await frames(40)
+		await snap("fx-nitro-" + hour)
+		game.effects.cue("crash")
+		await frames(5)
+		await snap("fx-sparks-" + hour)
+		key(KEY_SHIFT, false)
+		setting("weather", 6)
+		place(Vector2(3.5, 300), 0)
+		game.player.sim.velocity = Vector2(0, -36)
+		await frames(50)
+		await snap("fx-rain-" + hour)
+		setting("camera", 1)
+		await frames(40)
+		await snap("fx-cockpit-" + hour)
+		setting("camera", 0)
+		key(KEY_W, false)
+
+func shot_compare() -> void:
+	for level in [0, 2]:
+		await roam(1, 0, level)
+		await still(Vector2(-476.5, 265), 0)
+		await snap("compare-%d" % level)

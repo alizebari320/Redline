@@ -33,7 +33,83 @@ func run(harness) -> void:
 	_garage()
 	_map()
 	_slots()
+	_coach()
 	await t.close(game)
+	await _hud()
+
+
+func _coach() -> void:
+	var coach = game.module("coach")
+	game.profile.record("tips").clear()
+	game.start_mode("free")
+	for i in 240: coach.drive_step(1.0 / 60.0)
+	var state := {}
+	coach.hud(state)
+	t._check(state.get("tip", "").contains("W accelerates"), "the first drive explains the pedals with the bound keys")
+	game.start_mode("free")
+	for i in 600: coach.drive_step(1.0 / 60.0)
+	t._check(coach._tip != "drive", "a tip is shown once")
+	game.profile.record("tips").clear()
+	game.change_setting("hints", -1)
+	game.start_mode("free")
+	for i in 300: coach.drive_step(1.0 / 60.0)
+	t._check(coach._tip.is_empty(), "tips can be turned off")
+	game.change_setting("hints", 1)
+	for id: String in coach.TIPS:
+		t._check(not coach.text(id).contains("{"), "tip names its keys: " + id)
+	game.back_to_menu()
+
+
+## Every instrument at once, at every shape of screen and instrument size.
+func _hud() -> void:
+	var view := SubViewport.new()
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	t.root.add_child(view)
+	var roads = load("res://roads.gd").new()
+	view.add_child(roads)
+	roads.setup()
+	var hud = load("res://hud.gd").new()
+	view.add_child(hud)
+	hud.setup(roads)
+	var empty := {"pos": Vector2(-480, 265), "yaw": 0.0, "speed": 187.0, "gear": 4, "rpm": 7600.0, "nitro": 0.4, "district": "Harbor industrial park",
+		"credits": 1234567, "mode": "free", "keys": true, "fuel": -1.0, "engine_temp": -1.0}
+	var race := empty.duplicate()
+	race.merge({"mode": "endurance", "event_title": "Final: The Long Goodbye   3/3", "rank": 3, "total": 6, "lap": 2, "laps": 4, "clock": 512.3,
+		"info": "FUEL LOW   /   STOP IN THE BLUE PIT BOX", "need": "FINISH UNDER 3:20.00", "need_failed": true, "medals": [100.0, 200.0, 300.0],
+		"medal_unit": "time", "medal_value": 150.0, "standings": [["Nova", 9.0, false, 1.2], ["Ines", 8.0, false, 0.4], ["YOU", 7.0, true, 0.0],
+		["Tomas", 6.0, false, -3.1], ["Bruno", 5.0, false, -12.0], ["Orson", 4.0, false, -41.0]], "target": Vector2(-480, -100),
+		"timer": {"label": "TIME LEFT", "value": 71.0, "warn": true}, "big": {"label": "AVERAGE", "text": "146.2 KM/H", "note": "x2.4"},
+		"split": "+0.42", "split_good": false, "wrong_way": true, "message": "Back on the road", "detail": 2, "heat": 4, "police_state": "search",
+		"search_center": Vector2(-400, 200), "search_radius": 160.0, "escape_progress": 0.4, "fps": 144, "drift": 0.6, "limiter": true, "gearbox": 2, "clutch": 0.5,
+		"fuel": 0.1, "low_fuel": true, "engine_temp": 0.9, "tires": PackedFloat32Array([1, 0.2, 0.7, 1]), "signals": 2, "signal_lit": true, "damage": 0.4,
+		"meters": [{"label": "COMFORT", "value": 0.4, "tint": "red"}, {"label": "PROGRESS", "value": 0.8, "tint": "ice"}],
+		"notice": {"title": "ACHIEVEMENT", "text": "Fixture of the Night   +12,000 CR", "tint": "gold"}, "notice_time": 2.0, "prompt": "F   Roadside assistance   /   250 CR",
+		"subtitle": {"who": "tomas", "text": "You brake where I accelerate. Keep doing that, it is very relaxing to watch from here."},
+		"tip": "Patrols noticed you. Get out of sight and stay there until the bar fills.", "redline": 12500.0, "high_beam": true,
+		"places": [Vector2(-470, 200), {"kind": "fuel", "title": "x", "road": Vector2(-480, 100), "side": Vector2(1, 0)}],
+		"roadblocks": PackedVector2Array([Vector2(-480, 180)]), "hideouts": PackedVector2Array([Vector2(-440, 260)]), "helicopter": Vector2(-300, 0)}, true)
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3440, 1440), Vector2i(1280, 960)]:
+		view.size = size
+		for step: float in [0.9, 1.0, 1.15, 1.3]:
+			for look: Dictionary in [empty, race]:
+				var state := look.duplicate()
+				state.scale = step
+				state.gamepad = step == 1.0
+				hud.audit = []
+				hud.update_hud(state)
+				await t.process_frame
+				await t.process_frame
+				var problems := ""
+				hud.audit = hud.audit.filter(func(item): return item[1].size.x > 3.0)
+				for i in hud.audit.size():
+					var area: Rect2 = hud.audit[i][1]
+					if area.size.x <= 3.0: continue
+					if not Rect2(Vector2(4, 4), hud._view - Vector2(8, 8)).encloses(area): problems += "outside: %s   " % hud.audit[i][0]
+					for k in i:
+						if hud.audit[k][1].grow(-1.0).intersects(area.grow(-1.0)):
+							problems += "overlap: %s | %s   " % [hud.audit[k][0], hud.audit[i][0]]
+				t._check(hud.audit.size() > 8 and problems.is_empty(), "HUD %s at %d%% %s" % [size, roundi(step * 100), problems.left(400)])
+	view.free()
 
 
 func key(code: int) -> void:
@@ -69,7 +145,7 @@ func inspect(name: String) -> void:
 	ui.queue_redraw()
 	await t.process_frame
 	await t.process_frame
-	var texts: Array = ui.audit
+	var texts: Array = ui.audit.filter(func(item): return item[1].size.x > 3.0)
 	ui.audit = null
 	var problems := ""
 	for i in texts.size():
@@ -121,7 +197,10 @@ func _layout() -> void:
 		key(KEY_E)
 	game.command("back")
 	game.command("settings")
-	for i in 7:
+	var about: Dictionary = ui.custom().ABOUT
+	for setting: String in ui.Settings.TABLE:
+		t._check(about.has(setting), "the settings page explains " + setting)
+	for i in ui.Settings.PAGES.size():
 		await each_row("settings %d" % i)
 		key(KEY_E)
 	game.command("back")

@@ -22,18 +22,27 @@
 - Visible damage in stages, wear per car, fuel, stations, repair shops, roadside help; signals, high beams, horn, wipers.
 - New lighting model, weather states, quality presets with overrides, wet roads, lens effects.
 - Rebuilt menus: event browser, career, slots, statistics, achievements, dialogs.
-- Police: five heat levels with real physics, roadblocks, spikes, air unit, offences. Its own test suite is still being written.
-- 60 km of new roads with bridges and a tunnel, streamed around the player. Districts have basic scenery only.
-- Network core: authoritative room, prediction, LAN discovery. No menu yet.
+- Police: five heat levels with real physics, roadblocks, spikes, air unit, offences.
+- 60 km of new roads with bridges and a tunnel, streamed around the player.
+- Network core: authoritative room, prediction, LAN discovery.
+
+- Cockpits for every car, race HUD, online pages, dedicated server, police suite, synthesised audio and four radio stations.
+- Property: five garages with parking spaces, three businesses with working perks, 14 sights, 16 districts and 36 hidden tags.
+
+- 18 cars with their own bodies, interiors, handling and sound; paint, liveries, body parts, tuning, dealership, test drives.
+- Districts with their own buildings: Linden Park, Eastgate, harbour, beach, airfield, farms, mountains.
+- Route guidance, speed-limit sign, colour-blind palettes, dynamic resolution, screen modes that revert by themselves.
+- Installation, controls, multiplayer, server, performance and troubleshooting guides. Tests on GitHub Actions.
 
 ## In progress on agent branches, not merged
 
-Cockpits and cameras, new cars and customisation, district scenery, traffic and pedestrians on the new roads, HUD, audio, online menus, server, packaging.
+Traffic, pedestrians and activity on the new roads; map and GPS options; weather and effects polish, the Forward+ check; final camera and interior work; long stress run and packages.
 
-## Partial
+## Known gaps
 
-- Phase 1: police do not use the simulation yet. Surfaces other than wet or dry asphalt are supported by the simulation but the map defines none.
-- Phase 2: gearbox, clutch, damage zones, tyres, engine temperature and fuel are simulated and tested. There are no fuel stations, visible damage or repairs, and no clutch or fuel gauge on the HUD.
-- Phase 9: the settings, bindings and controls pages are done. Slot selection has no menu.
+- Traffic keeps to the original city streets. There are no pedestrians yet.
+- No voice navigation, trains, aircraft, speed cameras or roadworks yet.
+- Online play has been tested on one machine only.
+- Frame rates on a real graphics card are unknown.
 
-See `DEVELOPMENT_PLAN.md` for phases not started and `BUG_TRACKER.md` for known problems.
+See `DEVELOPMENT_PLAN.md` for the phases and `BUG_TRACKER.md` for known problems.

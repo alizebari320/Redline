@@ -8,3 +8,4 @@ Terminal=false
 Categories=Game;ArcadeGame;
 Keywords=racing;cars;drift;driving;
 StartupNotify=false
+PrefersNonDefaultGPU=true

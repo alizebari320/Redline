@@ -1,11 +1,9 @@
 shader_type canvas_item;
-// Everything that happens on the lens or the windscreen: speed blur, rain drops
-// with a wiped arc, and the smear of a heavy impact.
+// Everything that happens on the lens: speed blur, rain drops and the smear of a heavy impact.
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform float blur = 0.0;
 uniform float rain = 0.0; // 0 dry .. 1 downpour on the glass
 uniform float speed = 0.0; // 0 standing .. 1 flat out, drives the drops upwards
-uniform float wiped = 0.0; // 1 right behind the blade, fading to 0
 uniform float clock = 0.0;
 uniform float aspect = 1.78;
 uniform vec2 centre = vec2(.5, .47);
@@ -37,7 +35,7 @@ void fragment() {
     vec2 push = vec2(0.0);
     float wet = 0.0;
     if (rain > .002) {
-        float amount = rain * (1.0 - wiped);
+        float amount = rain;
         vec3 a = drops(uv, 7.0, clock, amount * .62);
         vec3 b = drops(uv + .37, 15.0, clock * 1.3, amount * .55);
         vec3 c = drops(uv + .71, 31.0, clock * .7, amount * .45);
@@ -46,7 +44,7 @@ void fragment() {
     }
     vec2 at = clamp(uv + push, vec2(.001), vec2(.999));
     // The film of water between drops softens the view a little.
-    vec3 colour = textureLod(screen, at, wet > 0.0 ? .6 : rain * 1.1 * (1.0 - .8 * wiped)).rgb;
+    vec3 colour = textureLod(screen, at, wet > 0.0 ? .6 : rain * 1.1).rgb;
     if (blur > .001) {
         vec2 away = uv - centre;
         float strength = blur * smoothstep(.16, .85, length(away * vec2(1.1, 1.25)));

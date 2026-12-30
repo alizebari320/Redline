@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "res://rendering/surface.gdshaderinc"
 #include "res://rendering/sky_globals.gdshaderinc"
+#include "res://vehicles/bodies/livery.gdshaderinc"
 
 uniform vec4 paint = vec4(1.0); // sRGB, like the swatches
 uniform vec4 pearl = vec4(.35, .55, 1.0, 1.0); // second colour of finish 2, seen at the edges
@@ -35,7 +36,7 @@ vec3 surroundings(vec3 r) {
 
 void fragment() {
     float part = UV.x;
-    vec3 base = to_linear(COLOR.rgb);
+    vec3 base = to_linear(livery_zone(COLOR.rgb, UV));
     vec3 albedo = base;
     vec3 emit = vec3(0.0);
     vec3 n = normalize(NORMAL);
@@ -59,7 +60,7 @@ void fragment() {
         shine = mix(shine, .34 + .16 * weave * seen, carbon);
         coat = carbon * .7;
     } else if (part < 1.5) {
-        vec3 colour = to_linear(paint.rgb);
+        vec3 colour = to_linear(livery_paint(paint.rgb, UV.y, local));
         albedo = colour * base;
         float flake = texture(detail_noise, skin * 21.0).g;
         float glitter = smoothstep(.70, .95, flake) * seen;

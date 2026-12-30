@@ -1,0 +1,42 @@
+name: Tests
+
+# Branches are tested through their pull request, so nothing runs twice.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Nothing here writes to the repository or needs a secret.
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suites:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/godot
+      - name: Test suites
+        env:
+          SUITE_TIMEOUT: 300
+        run: JOBS=2 ./tests/run.sh
+
+  play:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/godot
+      - name: Dedicated server and players as separate processes
+        run: python3 scripts/check-server.py
+      - name: Accelerated play
+        run: python3 scripts/stress.py --minutes 8

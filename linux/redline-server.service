@@ -1,0 +1,66 @@
+# Sample unit for the REDLINE dedicated server. SERVER.md explains the installation.
+# It expects the server package in /opt/redline-server and its settings in
+# /etc/redline-server/server.cfg, and runs as a temporary user without any privileges.
+[Unit]
+Description=REDLINE: Midnight Rush dedicated server
+Documentation=file:/opt/redline-server/SERVER.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+ExecStart=/opt/redline-server/redline-server --config ${CREDENTIALS_DIRECTORY}/server.cfg --bans ${STATE_DIRECTORY}/bans.txt
+# The file is handed over by systemd, so only root needs to be able to read the passwords.
+LoadCredential=server.cfg:/etc/redline-server/server.cfg
+DynamicUser=yes
+StateDirectory=redline-server
+StateDirectoryMode=0700
+RuntimeDirectory=redline-server
+RuntimeDirectoryMode=0700
+WorkingDirectory=%S/redline-server
+Environment=HOME=%S/redline-server
+
+# The launcher turns SIGTERM into a clean stop; the engine itself must not get it.
+KillMode=mixed
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=5
+
+# One room of 16 players stays far below these.
+MemoryMax=1G
+TasksMax=64
+LimitNOFILE=1024
+
+# Hardening
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+UMask=0077
+# Only a local network: uncomment both lines.
+#IPAddressDeny=any
+#IPAddressAllow=localhost link-local 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7
+
+[Install]
+WantedBy=multi-user.target

@@ -486,6 +486,14 @@ func confirm(title: String, text: String, yes: String, action: Callable) -> void
 	app.effects.cue("tick")
 	queue_redraw()
 
+## Close without choosing.
+func close_dialog() -> void:
+	_dialog = {}
+	queue_redraw()
+
+func dialog_text(text: String) -> void:
+	_dialog.text = text
+
 func dialog_open() -> bool:
 	return not _dialog.is_empty()
 

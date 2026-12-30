@@ -120,7 +120,7 @@ func sample(seconds: float) -> Clip.Sample:
 
 
 func body() -> Node3D:
-	var car: Node3D = Cars.build(car_id, paint, wheel, wing, true)
+	var car: Node3D = Cars.build(Cars.model(car_id), paint, wheel, wing, true)
 	if _shader == null:
 		_shader = Shader.new()
 		_shader.code = GLASS

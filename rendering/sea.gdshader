@@ -15,7 +15,7 @@ void fragment() {
     float distance_m = length(view);
     view /= max(distance_m, .001);
     vec2 p = pos.xz;
-    float t = TIME * (.55 + .5 * world_wind);
+    float t = world_clock * (.55 + .5 * world_wind);
     vec2 a = texture(detail_normal, p / 47.0 + vec2(.011, .017) * t).xy;
     vec2 b = texture(detail_normal, p / 19.0 + vec2(-.031, .023) * t).xy;
     vec2 c = texture(detail_normal, p / 5.3 + vec2(.071, -.083) * t).xy;

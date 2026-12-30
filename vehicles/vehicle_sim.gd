@@ -8,6 +8,7 @@ extends RefCounted
 ## load transfer, a friction ellipse per axle, engine torque through real gears.
 
 const Spec = preload("res://vehicles/vehicle_spec.gd")
+const Tuning = preload("res://vehicles/tuning.gd")
 const STEP := 1.0 / 120.0
 const MAX_STEPS := 30
 const G := 9.81
@@ -63,6 +64,7 @@ var nitro := 1.0
 var boosting := false
 var braking := false
 var limiter := false
+var _improved := false # carries power, weight or gearbox parts
 var wheelspin := 0.0
 var fuel := 1.0 # share of the tank
 var engine_temp := 70.0
@@ -121,7 +123,7 @@ func setup(network, vehicle: Spec, upgrades: Dictionary = {}) -> void:
 	roads = network
 	_levels = roads.has_method("segment_at")
 	_surfaces = roads.has_method("surface_at")
-	spec = vehicle
+	spec = Tuning.apply(vehicle, upgrades)
 	var engine := _stage(upgrades, "engine")
 	var tire := _stage(upgrades, "tires")
 	var bottle := _stage(upgrades, "nitro")
@@ -134,7 +136,8 @@ func setup(network, vehicle: Spec, upgrades: Dictionary = {}) -> void:
 	_mass = spec.mass * (1.0 - 0.03 * _stage(upgrades, "weight"))
 	_inertia = _mass * 0.25 * spec.wheelbase * spec.wheelbase * 1.05
 	var tuning: Dictionary = upgrades.get("tuning", {})
-	var length := clampf(tuning.get("final_drive", 1.0), 0.8, 1.25)
+	_improved = engine + _stage(upgrades, "turbo") + _stage(upgrades, "weight") > 0 or spec.torque > vehicle.torque or spec.shift_time < vehicle.shift_time
+	var length := Tuning.number(tuning.get("final_drive"), 0.8, 1.25, 1.0)
 	_ratios.resize(spec.gears.size())
 	for i in _ratios.size():
 		_ratios[i] = spec.gears[i] * spec.final_drive * length
@@ -331,8 +334,8 @@ func _integrate(dt: float, controls: Dictionary) -> void:
 	var push_front := push * spec.front_drive
 	var push_rear := push - push_front
 	var spun := 0.0
-	var room_front := limit_front * TRACTION
-	var room_rear := maxf(limit_rear, hold_rear * load_rear * 0.6) * TRACTION
+	var room_front := limit_front * TRACTION * spec.traction
+	var room_rear := maxf(limit_rear, hold_rear * load_rear * 0.6) * TRACTION * spec.traction
 	if absf(push_front) > room_front:
 		spun = maxf(spun, absf(push_front) / room_front - 1.0)
 		push_front = signf(push_front) * room_front * (1.0 if traction_control else 0.86)
@@ -516,7 +519,12 @@ func _automatic(u: float, throttle: float) -> void:
 	var top := _ratios.size()
 	var eager := smoothstep(0.2, 0.85, gas_input)
 	var up := spec.redline * lerpf(0.60, 0.95, eager)
-	if gear < top and _shift_hold == 0.0 and pace * _ratios[gear - 1] >= up and wheelspin < 0.4 and slide < 0.3:
+	# Slipping wheels reach the limiter before the road speed asks for the next gear.
+	# Waiting there made power upgrades slower, so improved cars change up early (0.85
+	# stays clear of the downshift). Stock cars, and so all rivals, keep their shifts.
+	var revs := pace * _ratios[gear - 1]
+	var due := revs >= up and wheelspin < 0.4 or _improved and limiter and revs >= up * 0.85
+	if gear < top and _shift_hold == 0.0 and due and slide < 0.3:
 		_change(gear + 1)
 	elif gear > 1 and pace * _ratios[gear - 2] < up * 0.80:
 		var to := gear - 1
