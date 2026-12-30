@@ -67,5 +67,5 @@ void fragment() {
     ALBEDO = to_output(albedo);
     ROUGHNESS = clamp(shine, .05, 1.0);
     SPECULAR = mix(.32, .5, damp);
-    EMISSION = to_output(LAMP_TINT * (albedo * lamp_light(pos) + lamps));
+    EMISSION = to_output(LAMP_TINT * (albedo * lamp_light(pos) * (1.0 + .9 * damp) + lamps));
 }

@@ -74,7 +74,8 @@ func settings_changed(settings: Dictionary) -> void:
 		if item.is_in_group("scatter"):
 			item.visibility_range_end = reach
 	if game.module("streamer"): game.module("streamer").set_shadows(quality.shadows > 1)
-	game.headlights.shadow_enabled = quality.shadows > 2
+	# In Compatibility a shadow would turn the soft rim of the beam into a hard line.
+	game.headlights.shadow_enabled = quality.shadows > 2 and Renderer.advanced()
 
 
 func reset_drive() -> void:

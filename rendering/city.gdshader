@@ -142,7 +142,7 @@ void fragment() {
         float power = lit * mix(.10, .78, smoothstep(.0, .45, world_night)) * (shop ? 1.0 : .30 + .95 * fract(bay * 23.0));
         vec3 inside = lamp * vec3(.50) * (.75 + .4 * p.y);
         float close = falloff(.05, .16, max(fw.x, fw.y));
-        if (close > 0.0) {
+        if (close > 0.0 && world_detail > .5) {
             vec3 along = vec3(n.z, 0.0, -n.x);
             vec3 ray = vec3(dot(view, along), view.y, max(-dot(view, n), .02));
             inside = mix(inside, room(p, ray, bay + floor_id, lamp), close);

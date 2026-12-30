@@ -43,6 +43,7 @@ world_wet={"type": "float", "value": 0.0}
 world_puddles={"type": "float", "value": 0.0}
 world_rain={"type": "float", "value": 0.0}
 world_wind={"type": "float", "value": 0.2}
+world_detail={"type": "float", "value": 1.0}
 world_clock={"type": "float", "value": 0.0}
 sky_zenith={"type": "vec3", "value": Vector3(0.03, 0.15, 0.45)}
 sky_horizon={"type": "vec3", "value": Vector3(0.45, 0.65, 0.8)}
