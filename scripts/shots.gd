@@ -112,13 +112,21 @@ func _pursuit(level: int, time: int, seconds: float) -> void:
 	var label = "police%d-%s" % [level, "night" if time == 2 else "day"]
 	for i in int(seconds * 60.0):
 		driver.controls = driver._drive(1.0 / 60.0, game.traffic.civilians())
+		driver._find(false)
 		for pair in [["throttle", "gas"], ["brake", "brake"]]:
 			Input.action_press(pair[0], driver.controls[pair[1]])
 		Input.action_press("steer_right" if driver.controls.steer > 0 else "steer_left", absf(driver.controls.steer))
 		Input.action_release("steer_left" if driver.controls.steer > 0 else "steer_right")
 		await process_frame
 		if game.traffic.heat == 0: break
-		if i % 300 == 299: await snap("%s-%d" % [label, i / 60 + 1])
+		var wall = game.traffic.police.blocks[0]
+		if wall.active and not wall.passed and not has_meta(label) and game.player.pos.distance_to(wall.center) < 62.0:
+			set_meta(label, true)
+			await snap(label + "-roadblock")
+		if i % 300 == 299:
+			Input.action_press("look_back")
+			await snap("%s-%d" % [label, i / 60 + 1])
+			Input.action_release("look_back")
 	for action in ["throttle", "brake", "steer_left", "steer_right"]: Input.action_release(action)
 
 func shot_police1() -> void:

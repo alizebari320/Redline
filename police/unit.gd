@@ -45,10 +45,9 @@ var speed: float:
 		ai.sim.speed = absf(v) * 3.6
 
 
-func _init(kind: String, call_sign: int) -> void:
+func _init(kind: String) -> void:
 	type = kind
 	data = Units.TYPES[kind]
-	number = call_sign
 	model = Models.build(kind)
 	model.visible = false
 

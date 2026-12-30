@@ -56,7 +56,7 @@ var _roads
 var _player
 var _leaving: Array[Unit] = []
 var _pool := {}
-var _made := 0
+var _serial := 0 # call signs of this drive
 var _clock := 0.0
 var _night := 0.0
 var _unseen := 0.0
@@ -118,6 +118,7 @@ func reset() -> void:
 	_grace = 0.0
 	_alert = 0.0
 	_beat_wait = 4.0
+	_serial = 0
 	_last_player = _player.pos
 	_publish()
 
@@ -377,8 +378,8 @@ func _escalate() -> void:
 	heat += 1
 	_asked = false
 	_reply = minf(_reply, 2.0)
-	if not Units.HEAT[heat].air.is_empty() and _air_wait == INF:
-		_air_wait = Units.HEAT[heat].air[0]
+	if not Units.HEAT[heat].air.is_empty():
+		_air_wait = minf(_air_wait, Units.HEAT[heat].air[0])
 	for unit in units:
 		unit.ai.skill = clampf(Units.HEAT[heat].skill + unit.data.nerve, 0.0, 1.0)
 	reported.emit("heat", {"heat": heat})
@@ -589,11 +590,12 @@ func _deploy(type: String, at: Vector2, way: Vector2) -> Unit:
 	var spare: Array = _pool.get(type, [])
 	var unit: Unit
 	if spare.is_empty():
-		_made += 1
-		unit = Unit.new(type, _made)
+		unit = Unit.new(type)
 		add_child(unit.model)
 	else:
 		unit = spare.pop_back()
+	_serial += 1
+	unit.number = _serial
 	var level: Dictionary = Units.HEAT[maxi(1, heat)]
 	unit.deploy(_roads, at, atan2(-way.x, -way.y), level.skill, level.engine)
 	bodies.append(unit)
@@ -773,8 +775,10 @@ func _close_roads(dt: float, level: Dictionary) -> void:
 
 
 func _set_block(block: Roadblock, level: Dictionary) -> bool:
-	for extra: float in [0.0, 35.0, 70.0]:
-		var spot := streets.ahead(_player.pos, _way, clampf(_pace * 5.2, 165.0, 270.0) + extra)
+	var lead := clampf(_pace * 5.2, 165.0, 270.0) - 24.0
+	while lead < 350.0:
+		lead += 24.0
+		var spot := streets.ahead(_player.pos, _way, lead)
 		var at: Vector2 = spot[0]
 		var course: Vector2 = spot[1]
 		if spot[2] < 34.0 or at.distance_to(_player.pos) < 130.0 or at.distance_squared_to(START) < 60.0 * 60.0 or not _unnoticed(at):
