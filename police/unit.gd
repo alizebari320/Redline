@@ -1,6 +1,7 @@
 extends RefCounted
 ## One police car: a driver on real tyres, a body and what its crew can see.
 
+const Glide = preload("res://vehicles/glide.gd")
 const Driver = preload("res://vehicles/ai_driver.gd")
 const Units = preload("res://police/units.gd")
 const Models = preload("res://police/models.gd")
@@ -49,6 +50,7 @@ func _init(kind: String) -> void:
 	type = kind
 	data = Units.TYPES[kind]
 	model = Models.build(kind)
+	Glide.start(model)
 	model.visible = false
 
 
@@ -86,6 +88,5 @@ func show(roads, eye: Vector2, clock: float, night: float) -> void:
 	var lean := 0.0
 	if height != 0.0:
 		lean = atan2(roads.altitude(sim.pos + way * 1.4, sim.segment) - roads.altitude(sim.pos - way * 1.4, sim.segment), 2.8)
-	model.position = Vector3(sim.pos.x, height, sim.pos.y)
-	model.rotation = Vector3(lean + sim.pitch, sim.yaw, sim.roll)
+	Glide.move(model, Vector3(sim.pos.x, height, sim.pos.y), Vector3(lean + sim.pitch, sim.yaw, sim.roll))
 	Models.animate(model, sim.braking, night > 0.35 or lights, clock + number * 0.13 if lights else -1.0)

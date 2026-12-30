@@ -67,6 +67,8 @@ func _stage(amount: float, description: String) -> void:
 	if DisplayServer.get_name() != "headless": await get_tree().process_frame
 
 func _ready() -> void:
+	# Only cars are drawn between physics steps, see vehicles/glide.gd.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if Renderer.guard(get_tree()): return
 	get_tree().auto_accept_quit = false
 	profile.select_slot(profile.last_slot())

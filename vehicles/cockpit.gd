@@ -856,7 +856,7 @@ func refresh(dt: float, game) -> void:
 	if mode != _mirror_mode:
 		_set_mirrors(mode)
 	if mode > 0 and _tick % (3 if mode == 1 else 1) == 0:
-		var pose: Transform3D = player.get_global_transform_interpolated() if player.is_inside_tree() else player.transform
+		var pose: Transform3D = player.drawn()
 		_mirror_camera.global_transform = pose * Transform3D(Basis(Y, PI), Vector3(0, _roof + _lift - 0.05, 0.4))
 		_mirror_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
