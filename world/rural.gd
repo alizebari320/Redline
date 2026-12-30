@@ -129,10 +129,10 @@ static func make_barn_yard(kit: Kit, w: float, d: float, chunk) -> void:
 static func make_orchard(kit: Kit, w: float, d: float, chunk) -> void:
 	for row in 5:
 		for col in 6:
-			B.plant(kit, chunk, "tree", Vector3((col - 2.5) * w / 6.2, -0.4, (row - 2) * d / 5.2), kit.rng.randf_range(0.42, 0.55))
+			B.plant(kit, chunk, "tree", B.settle(kit, chunk, Vector3((col - 2.5) * w / 6.2, -0.2, (row - 2) * d / 5.2)), kit.rng.randf_range(0.42, 0.55))
 	if chunk.detailed:
 		for k in 5:
-			kit.box(Vector3(-w * 0.4 + k * 2.2, 0.2, d * 0.5 - 1.5), Vector3(1.1, 0.7, 0.8), Color("a47c4a"))
+			kit.box(B.settle(kit, chunk, Vector3(-w * 0.4 + k * 2.2, 0.2, d * 0.5 - 1.5)), Vector3(1.1, 0.7, 0.8), Color("a47c4a"))
 
 
 static func make_greenhouse(kit: Kit, w: float, d: float, chunk) -> void:
@@ -154,7 +154,7 @@ static func make_bales(kit: Kit, w: float, d: float, chunk) -> void:
 	if not chunk.detailed:
 		return
 	for k in 9:
-		_bale(kit, Vector3(kit.rng.randf_range(-0.42, 0.42) * w, -0.15, kit.rng.randf_range(-0.42, 0.42) * d), kit.rng.randf() * PI)
+		_bale(kit, B.settle(kit, chunk, Vector3(kit.rng.randf_range(-0.42, 0.42) * w, -0.15, kit.rng.randf_range(-0.42, 0.42) * d)), kit.rng.randf() * PI)
 
 
 static func make_chalet(kit: Kit, w: float, d: float, chunk) -> void:
