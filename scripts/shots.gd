@@ -882,6 +882,14 @@ func shot_people() -> void:
 	eye.free()
 	game.camera.current = true
 
+func shot_canyon() -> void:
+	await roam(1)
+	game.traffic.set_density(0.0)
+	await road("canyon-arch", Vector2(3440, 8), deg_to_rad(-45))
+	await road("canyon-walls", Vector2(3946, -580), deg_to_rad(-102))
+	await road("canyon-south", Vector2(3881, 33), deg_to_rad(-157))
+	await above("canyon-above", Vector2(3850, -100), 620, 0.7)
+
 func shot_linden() -> void:
 	await roam(1)
 	await road("linden-avenue", Vector2(1010, 3.5), -PI / 2)

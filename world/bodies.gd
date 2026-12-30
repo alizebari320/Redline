@@ -33,6 +33,7 @@ static func choose(random: RandomNumberGenerator, style: int, highway: bool, nig
 		Plan.CITY, Plan.MARKET: odds = [66.0, 12.0, 9.0, 3.0, 2.0, 6.0]
 		Plan.PORT: odds = [34.0, 1.0, 16.0, 9.0, 34.0, 1.0]
 		Plan.FARM: odds = [48.0, 0.0, 10.0, 26.0, 12.0, 2.0]
+		Plan.DESERT: odds = [58.0, 0.0, 9.0, 22.0, 7.0, 1.0]
 		Plan.AIRPORT: odds = [48.0, 22.0, 10.0, 3.0, 7.0, 9.0]
 		Plan.BEACH: odds = [68.0, 8.0, 8.0, 8.0, 1.0, 5.0]
 		Plan.SUBURB: odds = [72.0, 3.0, 10.0, 9.0, 2.0, 4.0]

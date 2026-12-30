@@ -17,6 +17,7 @@ func run(harness) -> void:
 	game.change_setting("pedestrians", 3 - game.profile.settings.pedestrians)
 	game.start_mode("free")
 	people = game.module("people")
+	people._random.seed = 21 # the same crowd every time
 	_ways()
 	_numbers()
 	_streets()

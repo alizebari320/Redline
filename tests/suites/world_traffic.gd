@@ -9,7 +9,7 @@ const Plan = preload("res://world/plan.gd")
 const PLACES := {
 	"Linden Park": Vector2(1390, 3.5), "Market Quarter": Vector2(10, 750), "Harbour Works": Vector2(-655, 990),
 	"Coral Sands": Vector2(-545, 2190), "Coast Ring": Vector2(810.8, 500), "South interchange": Vector2(12, 1000),
-	"Greenfield Vale": Vector2(2390, -50), "Mount Corvus": Vector2(1480, -1378), "City gate": Vector2(470, 5),
+	"Greenfield Vale": Vector2(2390, -50), "Mount Corvus": Vector2(1480, -1378), "Redrock Canyon": Vector2(3908, -100), "City gate": Vector2(470, 5),
 }
 
 var t

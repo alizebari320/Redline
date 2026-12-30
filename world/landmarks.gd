@@ -90,6 +90,9 @@ const PLACES := [
 	["turbine", Vector2(2680, -720), Vector2(4, 4), 40.0],
 	["turbine", Vector2(2930, -420), Vector2(4, 4), 40.0],
 	["turbine", Vector2(2760, -500), Vector2(4, 4), 40.0],
+	# Redrock Canyon: two natural arches over the road
+	["rock_arch", Vector2(3482.6, -32.6), Vector2(20, 5), -45.0, 20.0],
+	["rock_arch", Vector2(3997.3, 309.4), Vector2(20, 6), -159.0, 23.3],
 	# Mount Corvus and Northwood
 	["observatory", Vector2(1914, -1930), Vector2(15, 13), -90.0],
 	["mast", Vector2(1930, -2090), Vector2(4, 4), 0.0],
