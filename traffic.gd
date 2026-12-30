@@ -1,9 +1,14 @@
 extends Node3D
 ## The game owns the simulation clock. All positions here are ground-plane (x,z).
 
+const Glide = preload("res://vehicles/glide.gd")
 const Cars = preload("res://cars.gd")
 const Network = preload("res://traffic_lanes.gd")
 const Force = preload("res://police/force.gd")
+const Bodies = preload("res://world/bodies.gd")
+const Manners = preload("res://world/manners.gd")
+const Survey = preload("res://world/lanes.gd")
+const Plan = preload("res://world/plan.gd")
 const START := Vector2(-476.5, 265.0)
 const MAX_TRAFFIC := 32
 const MODELS := [1, 1, 1, 2, 2, 3, 3, 0, 4]
@@ -31,6 +36,20 @@ class Driver:
 	var cruise := 0.0
 	var offset := 0.0
 	var committed := false
+	var waited := 0.0 # seconds at a give-way line
+	var mood := 1.0 # 0.8 patient .. 1.2 hurried
+	var held := 0.0 # seconds behind something slower
+	var shift := 0.0 # metres still to go sideways into the lane
+	var turning := 0 # which way it leaves the lane
+	var indicator := 0 # -1 left, 1 right
+	var height := 0.0
+	var pitch := 0.0
+	# Vehicle
+	var kind := 0
+	var arm := 1.3
+	var extra := 0.0 # longer than a car by this much on each side
+	var shell: MeshInstance3D # body of a van, lorry, bus or taxi
+	var lamps: Array[MeshInstance3D] = []
 	var velocity: Vector2:
 		get: return heading * speed
 
@@ -65,6 +84,13 @@ var _clock := 0.0
 var _signal_axis := -2
 var _night := 0.0
 var _last_pos := Vector2.INF
+# Open country shows further than city streets: spawn, keep and draw distances.
+var _inner := 245.0
+var _outer := 310.0
+var _drop := 365.0
+var _draw := 265.0
+var _demand := 1.0
+var _style := 0
 
 
 func setup(roads, player) -> void:
@@ -135,8 +161,8 @@ func step(dt: float, night: float) -> void:
 		_clock += delta
 		_signals()
 		for car in _traffic:
-			if car.pos.distance_squared_to(_player.pos) > 365.0 * 365.0:
-				_spawn(car, -1)
+			if car.pos.distance_squared_to(_player.pos) > _drop * _drop:
+				_recycle(car)
 			if car.pos.is_finite():
 				_drive(car, delta)
 				if car.pos.is_finite():
@@ -150,19 +176,67 @@ func _new_car() -> Driver:
 	var id: int = MODELS[_random.randi_range(0, MODELS.size() - 1)]
 	var paint := Color.hex(PAINT[_random.randi_range(0, PAINT.size() - 1)])
 	car.model = Cars.build(id, paint, 0, false, false)
+	Glide.start(car.model)
 	add_child(car.model)
+	car.mood = _random.randf_range(0.83, 1.17)
 	return car
+
+
+## Out of sight: come back somewhere else, or stay away while the roads are quiet.
+func _recycle(car: Driver) -> void:
+	car.pos = Vector2.INF
+	var out := 0
+	for other in _traffic:
+		out += int(other.pos.is_finite())
+	if out < roundi(MAX_TRAFFIC * _density * _demand):
+		_spawn(car, -1)
+
+
+## Change the vehicle for one that suits the road. Only ever done out of sight.
+func _dress(car: Driver) -> void:
+	car.kind = Bodies.choose(_random, _style, car.road.kind == Plan.HIGHWAY and car.road.link >= 0, _night)
+	if car.kind == Bodies.TRUCK and car.road.kind == Plan.MOUNTAIN and car.road.link >= 0:
+		car.kind = Bodies.PICKUP
+	var size: Array = Bodies.SIZE[car.kind]
+	car.arm = size[2]
+	car.extra = size[0] - 2.25
+	car.mood = _random.randf_range(0.83, 1.17) * size[4]
+	if car.shell == null:
+		car.shell = MeshInstance3D.new()
+		car.shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		Glide.start(car.shell)
+		add_child(car.shell)
+		for i in 3:
+			var lamp := MeshInstance3D.new()
+			lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			lamp.visible = false
+			Glide.start(lamp)
+			add_child(lamp)
+			car.lamps.append(lamp)
+	car.shell.visible = false
+	if car.kind != Bodies.CAR:
+		car.shell.mesh = Bodies.shell(car.kind, _random.randi())
+	for i in 3:
+		car.lamps[i].mesh = Bodies.lamp(car.kind, i)
+
+
+func _scrap(car: Driver) -> void:
+	car.model.queue_free()
+	if car.shell:
+		car.shell.queue_free()
+	for lamp in car.lamps:
+		lamp.queue_free()
 
 
 func _resize_traffic() -> void:
 	var count := roundi(MAX_TRAFFIC * _density)
 	while _traffic.size() > count:
 		var car: Driver = _traffic.pop_back()
-		car.model.queue_free()
+		_scrap(car)
 	while _traffic.size() < count:
 		_traffic.append(_new_car())
 	for i in count:
-		if not _traffic[i].pos.is_finite():
+		if not _traffic[i].pos.is_finite() and i < roundi(count * _demand):
 			_spawn(_traffic[i], i)
 
 
@@ -170,12 +244,24 @@ func _cache_sites() -> void:
 	_center = _player.pos
 	_sites.clear()
 	_ring.clear()
-	for site in _network.sites:
+	_style = Plan.style(_center)
+	var town := maxf(absf(_center.x), absf(_center.y)) < 560.0
+	_inner = 245.0 if town else 350.0
+	_outer = 310.0 if town else 440.0
+	_drop = 365.0 if town else 500.0
+	_draw = 265.0 if town else 440.0
+	var kind := -1
+	var best := 40.0 * 40.0
+	for site in _network.sites_near(_center, _outer):
 		var d2 := _center.distance_squared_to(site.pos)
-		if d2 <= 310.0 * 310.0 and site.pos.distance_squared_to(START) >= 25.0 * 25.0:
+		if site.pos.distance_squared_to(START) >= 25.0 * 25.0:
 			_sites.append(site)
-			if d2 >= 245.0 * 245.0:
+			if d2 >= _inner * _inner:
 				_ring.append(site)
+			if d2 < best and site.lane.link >= 0:
+				best = d2
+				kind = site.lane.kind
+	_demand = Manners.demand(_style, kind, _night)
 
 
 func _room(pos: Vector2) -> bool:
@@ -222,10 +308,14 @@ func _spawn(car: Driver, seed_index: int) -> void:
 		return
 	car.distance = spot.distance
 	_plan(car, spot.lane)
+	_dress(car)
 	car.pos = spot.pos
 	car.heading = _tangent(car.road.path, car.distance)
-	car.cruise = _random.randf_range(12.0, 17.0) + (0.0 if car.road.outer else 2.0)
-	car.speed = minf(car.cruise, sqrt(12.0 * maxf(0.0, car.road.length - car.distance - Network.STOP_AHEAD)))
+	car.cruise = car.road.limit * car.mood
+	car.speed = car.cruise if car.road.control == Network.FREE else minf(car.cruise, sqrt(12.0 * maxf(0.0, car.road.length - car.distance - car.road.stop)))
+	car.waited = 0.0
+	car.held = 0.0
+	car.shift = 0.0
 	car.cooldown = 0.0
 	car.stagger = 0.0
 	car.stopped = 0.0
@@ -241,6 +331,13 @@ func _plan(car: Driver, lane: Network.Lane) -> void:
 	car.next = _network.choose_exit(lane, _random)
 	car.crossing = Network.connector(lane, car.next)
 	car.committed = false
+	car.waited = 0.0
+	car.cruise = lane.limit * car.mood
+	for ahead: Network.Lane in [lane, car.next]:
+		if ahead.link >= 0 and ahead.level.is_empty():
+			Survey.survey(ahead, _roads.net)
+	var turn := lane.exit.angle_to(car.next.entry)
+	car.turning = 0 if absf(turn) < 0.45 else (1 if turn > 0.0 else -1)
 
 
 static func _tangent(path: Curve2D, s: float) -> Vector2:
@@ -263,42 +360,61 @@ func _drive(car: Driver, dt: float) -> void:
 	var remaining := car.road.length - car.distance
 	var desired := car.cruise
 	var stopping := false
-	if remaining < 40.0:
+	var slowed := false
+	if car.road.link >= 0 and remaining > 0.0:
+		desired = minf(desired, Manners.along(car.road.pace, car.distance + car.speed * 0.35))
+	if remaining < 40.0 + car.speed:
 		if car.road.exit.dot(car.next.entry) < 0.86:
 			var corner := 7.5 if car.road.outer else 10.5
 			desired = minf(desired, sqrt(corner * corner + 10.0 * maxf(remaining, 0.0)))
 		if not car.committed:
-			var to_line := remaining - Network.STOP_AHEAD
+			var to_line := remaining - car.road.stop - car.extra
 			if to_line < car.speed * car.speed / 16.0 - 0.45:
 				car.committed = true
-			elif _signal_axis != car.road.axis:
+			elif to_line < 3.0 + car.speed * car.speed / 7.0 and Manners.must_wait(car, _traffic, _player, _signal_axis, car.road.destination):
 				stopping = true
+				if car.speed < 0.6:
+					car.waited += dt
 				desired = minf(desired, sqrt(maxf(0.0, to_line) * 11.0))
 	# Follow the next bumper, including cars already turning into this lane.
+	var to_next := remaining + car.crossing.get_baked_length()
 	for other in _traffic:
 		if other == car or car.pos.distance_squared_to(other.pos) > 36.0 * 36.0:
 			continue
+		if to_next < 34.0 and other.road != car.road and (other.next == car.next or other.road == car.next):
+			# Two streams join: line up behind whoever is nearer to the shared lane.
+			var ahead := to_next + other.distance
+			if other.road != car.next:
+				ahead = to_next - (other.road.length + other.crossing.get_baked_length() - other.distance)
+			if ahead > 0.0 or ahead == 0.0 and car.get_instance_id() > other.get_instance_id():
+				desired = minf(desired, _headway(ahead, other.speed, car.extra + other.extra))
 		var gap := other.pos - car.pos
 		var along := car.heading.dot(gap)
 		if along <= 0.0 or absf(car.heading.cross(gap)) > 2.45:
 			continue
+		if absf(other.height - car.height) > 3.6:
+			continue # on the bridge above, or the road below
 		var alignment := car.heading.dot(other.heading)
 		if alignment < 0.5 and (along > 10.0 or car.stopped > 1.5):
 			continue
 		var lead := maxf(0.0, alignment * other.speed)
-		desired = minf(desired, sqrt(lead * lead + 12.0 * maxf(along - 6.2, 0.0)))
+		var room := _headway(along, lead, car.extra + other.extra)
+		slowed = slowed or room < car.cruise * 0.86 and alignment > 0.7
+		desired = minf(desired, room)
 	var evade := 0.0
 	var gap: Vector2 = _player.pos - car.pos
 	var along := car.heading.dot(gap)
 	var side := car.heading.cross(gap)
-	if along > -3.0 and along < 33.0 and absf(side) < 3.2:
+	if along > -3.0 and along < 33.0 and absf(side) < 3.2 and absf(_player.position.y - car.height) < 3.6:
 		var lead := car.heading.dot(_player.velocity)
 		if lead < 5.0:
 			# Ease past a parked car, using the spare width of this lane.
 			var lateral := side + car.offset
 			evade = clampf(lateral + (-2.9 if lateral > 0.0 else 2.9), -2.8, 2.8)
 		if along > 0.0 and absf(side) < 2.2 and lead >= -1.0:
-			desired = minf(desired, sqrt(lead * lead + 13.0 * maxf(0.0, along - 5.8)))
+			var room := sqrt(lead * lead + 13.0 * maxf(0.0, along - 5.8 - car.extra))
+			slowed = slowed or room < car.cruise * 0.86 and lead > 1.0
+			desired = minf(desired, room)
 	for unit in police.bodies:
 		var to_unit := unit.pos - car.pos
 		if to_unit.length_squared() < 28.0 * 28.0 and absf(car.heading.cross(to_unit)) < 3.0:
@@ -307,14 +423,18 @@ func _drive(car: Driver, dt: float) -> void:
 			elif unit.lights:
 				evade = 1.6
 	car.offset = move_toward(car.offset, evade, dt * 3.8)
+	_consider_lanes(car, dt, slowed, remaining)
 	if car.stagger > 0.0:
 		desired = 0.0
 	car.braking = desired < car.speed - 0.35 or desired < 0.5
-	car.speed = move_toward(car.speed, desired, dt * (10.0 if car.braking else 3.6))
+	car.speed = move_toward(car.speed, desired, dt * (10.0 if car.braking else 3.6 * Bodies.SIZE[car.kind][3]))
 	car.stopped = car.stopped + dt if car.speed < 0.35 and not stopping else 0.0
 	if car.stopped > 12.0 and car.pos.distance_squared_to(_player.pos) > 95.0 * 95.0:
-		_spawn(car, -1)
-		return
+		if car.pos.distance_squared_to(_player.pos) > _draw * _draw or _hidden(car):
+			_recycle(car)
+			return
+		car.committed = true # jammed in view: work free instead of vanishing
+		car.stopped = 0.0
 	car.distance += car.speed * dt
 	var segment_end := car.road.length + car.crossing.get_baked_length()
 	if car.distance >= segment_end:
@@ -327,9 +447,75 @@ func _drive(car: Driver, dt: float) -> void:
 	car.steer = clampf(-car.heading.angle_to(forward) * 0.16 / maxf(dt, 0.001), -0.45, 0.45)
 	car.heading = forward
 	var shift := clampf(car.offset + car.slide, -2.8, 2.35 if car.road.outer else 2.8)
-	car.pos = path.sample_baked(s) + Vector2(-forward.y, forward.x) * shift
-	if shift != 0.0:
-		car.pos = _roads.confine(car.pos)
+	car.pos = path.sample_baked(s) + Vector2(-forward.y, forward.x) * (shift + car.shift)
+	if car.road.link < 0 and car.next.link < 0:
+		if shift != 0.0:
+			car.pos = _roads.confine(car.pos)
+		car.height = _roads.altitude(car.pos) if car.pos.y < -478.0 else 0.0
+		car.pitch = atan2(_roads.altitude(car.pos + forward * 2.0) - _roads.altitude(car.pos - forward * 2.0), 4.0) if car.pos.y < -478.0 else 0.0
+		return
+	var here := _level(car, car.distance)
+	car.pitch = lerpf(car.pitch, atan2(_level(car, car.distance + 2.5) - _level(car, car.distance - 2.5), 5.0), minf(1.0, dt * 9.0))
+	car.height = here
+
+
+## Speed that keeps a safe distance; below the leader's when already too close.
+static func _headway(gap: float, lead: float, extra: float) -> float:
+	var spare := gap - 6.2 - extra
+	return sqrt(lead * lead + 12.0 * spare) if spare > 0.0 else lead * clampf(1.0 + spare * 0.14, 0.35, 1.0)
+
+
+## Road height at a distance along the lane and the turn after it.
+func _level(car: Driver, s: float) -> float:
+	var from := Manners.along(car.road.level, minf(s, car.road.length)) if car.road.link >= 0 else _edge_height(car.road.path, s)
+	if s <= car.road.length:
+		return from
+	var to := car.next.level[0] if car.next.link >= 0 else _edge_height(car.next.path, 0.0)
+	return lerpf(from, to, clampf((s - car.road.length) / maxf(1.0, car.crossing.get_baked_length()), 0.0, 1.0))
+
+
+func _edge_height(path: Curve2D, s: float) -> float:
+	var p := path.sample_baked(clampf(s, 0.0, path.get_baked_length()))
+	return _roads.altitude(p) if p.y < -478.0 else 0.0
+
+
+## Behind the camera's view, as far as traffic can tell.
+func _hidden(car: Driver) -> bool:
+	var ahead := Vector2.UP.rotated(-_player.yaw)
+	return ahead.dot(car.pos - _player.pos) < -30.0
+
+
+## Overtake something slow, and drift back to the right afterwards.
+func _consider_lanes(car: Driver, dt: float, slowed: bool, remaining: float) -> void:
+	car.shift = move_toward(car.shift, 0.0, dt * clampf(car.speed * 0.16, 0.4, 2.4))
+	car.held = car.held + dt if slowed else maxf(0.0, car.held - dt * 0.5)
+	car.indicator = 0
+	if car.shift != 0.0:
+		car.indicator = -1 if car.shift > 0.0 else 1
+		return
+	if remaining < 45.0 + car.speed * 1.2:
+		if remaining < 55.0 and (car.road.control != Network.FREE or car.road.outer and car.next.kind == Plan.RAMP):
+			car.indicator = car.turning if car.next.kind != Plan.RAMP else 1
+		return
+	if car.road.left < 0 and car.road.right < 0 or car.speed < 5.0:
+		return
+	var dir := 0
+	if car.held > 2.6 - car.mood:
+		dir = -1 if car.road.left >= 0 else 1
+	elif car.held <= 0.0 and car.road.right >= 0 and _random.randf() < dt * 0.05:
+		dir = 1
+	if dir == 0:
+		return
+	var lane := Manners.beside(car, _network, dir)
+	if lane == null or not Manners.open_lane(car, lane, _traffic, _player):
+		return
+	var from := car.pos
+	_plan(car, lane)
+	car.distance = lane.path.get_closest_offset(from)
+	var way := _tangent(lane.path, car.distance)
+	car.shift = way.cross(from - lane.path.sample_baked(car.distance)) - car.offset - car.slide
+	car.held = 0.0
+	car.indicator = dir
 
 
 func _contact(car: Driver, dt: float) -> void:
@@ -339,7 +525,9 @@ func _contact(car: Driver, dt: float) -> void:
 	car.slide = move_toward(car.slide, car.slide_target, dt * 9.0)
 	if is_equal_approx(car.slide, car.slide_target):
 		car.slide_target = 0.0
-	var separation: Vector2 = _player.overlap(car.pos, car.heading)
+	if absf(_player.position.y - car.height) > 3.6:
+		return
+	var separation: Vector2 = _player.sim.overlap(car.pos, car.heading, car.arm, 1.86 + car.extra * 0.03) if car.kind != Bodies.CAR else _player.overlap(car.pos, car.heading)
 	if separation.is_zero_approx():
 		return
 	var normal := separation.normalized()
@@ -366,15 +554,24 @@ func _publish() -> void:
 
 
 func _show_car(car: Driver) -> void:
-	var d2 := car.pos.distance_squared_to(_player.pos)
-	car.model.visible = d2 < 265.0 * 265.0
-	if not car.model.visible:
+	var seen := car.pos.distance_squared_to(_player.pos) < _draw * _draw
+	car.model.visible = seen and car.kind == Bodies.CAR
+	if car.shell == null:
 		return
-	var height := 0.0
-	var pitch := 0.0
-	if car.pos.y < -478.0:
-		height = _roads.altitude(car.pos)
-		pitch = atan2(_roads.altitude(car.pos + car.heading * 2.0) - _roads.altitude(car.pos - car.heading * 2.0), 4.0)
-	car.model.position = Vector3(car.pos.x, height, car.pos.y)
-	car.model.rotation = Vector3(pitch, atan2(-car.heading.x, -car.heading.y) - car.slide * 0.11, 0.0)
-	Cars.animate(car.model, car.spin, car.steer, car.braking, _night > 0.35, -1.0, false)
+	car.shell.visible = seen and car.kind != Bodies.CAR
+	var blink := seen and car.indicator != 0 and fmod(_clock + car.mood * 7.0, 0.8) < 0.42
+	car.lamps[0].visible = car.shell.visible and car.braking
+	car.lamps[1].visible = blink and car.indicator < 0
+	car.lamps[2].visible = blink and car.indicator > 0
+	if not seen:
+		return
+	var body: Node3D = car.model if car.kind == Bodies.CAR else car.shell
+	var lean := clampf(car.shift * -0.02, -0.05, 0.05) if absf(car.shift) > 0.05 else 0.0
+	var place := Vector3(car.pos.x, car.height, car.pos.y)
+	var angles := Vector3(car.pitch, atan2(-car.heading.x, -car.heading.y) - car.slide * 0.11 + lean, 0.0)
+	Glide.move(body, place, angles)
+	if car.kind != Bodies.CAR:
+		for lamp in car.lamps: # also while dark, so a lamp never lights up where the car was
+			Glide.move(lamp, place, angles)
+	if car.kind == Bodies.CAR:
+		Cars.animate(car.model, car.spin, car.steer, car.braking, _night > 0.35, -1.0, false)

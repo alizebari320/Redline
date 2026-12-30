@@ -1,6 +1,7 @@
 extends Node3D
 
 ## Port Azure events. The game owns the countdown and calls step only while driving.
+const Glide = preload("res://vehicles/glide.gd")
 const Cars = preload("res://cars.gd")
 const AiDriver = preload("res://vehicles/ai_driver.gd")
 const Catalog = preload("res://vehicles/catalog.gd")
@@ -422,6 +423,7 @@ func _spawn_rivals() -> void:
 		if not drag:
 			rank += 1
 		rival.car = Cars.build([1, 2, 3][i], [Color("2583f4"), Color("ffb022"), Color("9851eb")][i], i, i != 1, true)
+		Glide.start(rival.car)
 		add_child(rival.car)
 		_opponents.append(rival)
 		_field.append(ai.sim)

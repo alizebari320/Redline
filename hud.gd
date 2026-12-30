@@ -175,7 +175,7 @@ func _text(s: String, x: float, y: float, px: int, tint: Color = WHITE,
 
 
 func _bar(x: float, y: float, w: float, h: float, slant: float, tint: Color) -> void:
-	if w <= 0.0:
+	if w < 0.05 or h < 0.05: # nothing to see, and the engine rejects empty shapes
 		return
 	draw_colored_polygon(PackedVector2Array([Vector2(x + slant, y), Vector2(x + w + slant, y),
 		Vector2(x + w, y + h), Vector2(x, y + h)]), tint)
@@ -676,6 +676,8 @@ func _search_area() -> void:
 		area.append(at + way * radius)
 		rim.append(way * (RADIUS - 0.5))
 	for part in Geometry2D.intersect_polygons(area, rim):
+		if Geometry2D.triangulate_polygon(part).is_empty(): # a sliver at the rim
+			continue
 		draw_colored_polygon(part, Color(red, 0.22))
 		part.append(part[0])
 		draw_polyline(part, Color(red, 0.75), 1.6, true)

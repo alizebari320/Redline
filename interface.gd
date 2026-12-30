@@ -237,7 +237,7 @@ func _para(f: Font, text: String, x: float, y: float, px: int, color: Color, wid
 # --- Shapes -----------------------------------------------------------------
 
 func _stripe(x: float,y: float,w: float,h: float,color: Color,slope: float=9.0) -> void:
-	if w <= 0.0: return
+	if w < .05 or h < .05: return
 	draw_colored_polygon(PackedVector2Array([Vector2(x+slope,y),Vector2(x+w+slope,y),Vector2(x+w,y+h),Vector2(x,y+h)]),color)
 
 ## A quiet dark card with an accent edge.

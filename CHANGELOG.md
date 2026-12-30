@@ -9,12 +9,25 @@
 - Rebindable keyboard and gamepad controls, stick dead zone.
 - Settings grouped into categories; separate volumes for engine, effects, environment, music, interface and voice.
 - Instrument size and mph options.
-- Four save slots in the save code (no slot menu yet).
+- Four driver profiles with a menu to switch between them.
+- Visible damage in stages, fuel stations, repair shops, roadside help, wear that stays with each car.
+- Headlights, high beams, signals, hazards, horn, wipers; seven cameras, free look and a measured cockpit for every car.
+- 13 new cars, 18 in total, with paint finishes, liveries, body parts, wheels, tuning, a dealership and test drives.
+- 60 km of new roads around the original city: motorway ring, interchanges, bridges, a tunnel, a mountain pass, a circuit, gravel tracks and ten districts, streamed while driving.
+- Traffic on the whole network with vans, lorries, buses and taxis.
+- Garages, businesses, sights, districts and hidden tags to find.
+- Career of 49 events in eight chapters, 20 modes, medals, levels, reputation, achievements, daily and weekly challenges.
+- Police with five heat levels, roadblocks, spike strips, a helicopter and search areas. They drive by the same physics as the player.
+- Weather from clear to storms, a full day cycle, wet reflections, street lighting, four quality presets with single overrides, and a choice of renderer.
+- Engine voices for each car, surroundings, and four radio stations with generated music.
+- Replays with six cameras and files, ghosts, and a photo studio.
+- Online play over a local network or direct connection for 2 to 16 players, and a dedicated server.
+- Route guidance, speed limits, colour-blind palettes, reduced motion and flashing, captions.
 
 ### Changed
 - Save format 2. A 1.0 save is converted automatically and the original is kept as `driver.json.v1`.
 - Car ratings come from measured simulation runs.
-- Photo mode opens with P while driving as well as from the pause menu. The turn signal, horn and radio keys are reserved but do nothing yet.
+- Photo mode opens with P while driving as well as from the pause menu.
 
 ### Development
 - Test suites run in parallel, each with its own isolated profile. Any file in `tests/suites/` is a suite.

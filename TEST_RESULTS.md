@@ -67,6 +67,17 @@ The new road network is not merged yet: its roads have no visible surface.
 
 2,272 checks passed in all 29 suites before the property system was added. With it, `estate` (35), `condition`, `ui`, `career`, `main` and `core` passed again. Property pages, signs and a tag were rendered and inspected.
 
+## Integration 6 (18 cars, customisation, dealership, districts, guides)
+
+- GitHub Actions on commit `87ddb97`: all suites, the dedicated server with separate players, and 8 minutes of accelerated play passed. The first run, on `affa9d4`, found an error when a radio song was cancelled; it is fixed.
+- Customised cars, Linden Park and Eastgate were rendered with Compatibility on Xvfb and inspected.
+
+## Integration 7 (traffic on every road, street lighting, even motion, fairer taxi)
+
+- GitHub Actions on `6a03e94`: all suites, the server check and 8 minutes of accelerated play passed.
+- Two faults were found by these runs before that and fixed: taxi medals depended on the length of the trips, and an almost empty HUD bar raised an engine error.
+- Night rain, the beach, the airfield and Linden Park were rendered with Compatibility on Xvfb and inspected.
+
 ## Never verified here
 
 - Frame rate, frame time or VRAM on the RTX 4060 laptop, or on any real GPU.

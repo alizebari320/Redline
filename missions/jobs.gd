@@ -14,6 +14,10 @@ const PASSENGERS := [
 ]
 const CARGO := ["Glass lanterns", "Wedding cake", "Record collection", "Aquarium pump", "Ceramic tiles", "Theatre masks"]
 
+## Every trip has the same price. Priced by distance, a shift of three short trips
+## could not reach gold however well it was driven.
+const FARE := 440.0
+
 var _earned := 0.0
 var _comfort := 1.0
 var _aboard := false
@@ -124,8 +128,7 @@ func _taxi(dt: float, knock: float, jolt: float) -> void:
 		return
 	if _stopped_at_target(dt):
 		var haste := clampf(_patience / (_distance / 15.0 + 14.0), 0.0, 1.0)
-		var fare := 90.0 + _distance * 0.55
-		var pay := fare * (0.45 + 0.55 * _comfort) + fare * haste * 0.8
+		var pay := FARE * (0.45 + 0.55 * _comfort) + FARE * haste * 0.8
 		_earned += pay
 		_served += 1
 		game.effects.cue("cash")

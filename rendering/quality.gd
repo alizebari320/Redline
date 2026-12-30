@@ -34,7 +34,7 @@ static func resolve(settings: Dictionary) -> Dictionary:
 		var own: int = settings.get(key, 0)
 		out[key] = PRESETS[key][preset] if own <= 0 else own - 1
 	out.preset = preset
-	out.particles = [0.0, 0.7, 1.0, 1.0][preset]
+	out.particles = [0.4, 0.7, 1.0, 1.0][preset]
 	return out
 
 
@@ -60,6 +60,7 @@ static func apply(q: Dictionary, settings: Dictionary, viewport: Viewport, clima
 	RenderingServer.directional_soft_shadow_filter_set_quality(softness)
 	RenderingServer.positional_soft_shadow_filter_set_quality(softness)
 
+	RenderingServer.global_shader_parameter_set("world_detail", 0.0 if q.preset == 0 else 1.0)
 	env.ssao_enabled = q.occlusion > 0
 	env.ssao_radius = 1.6
 	env.ssao_intensity = 1.6 if advanced else 1.1
