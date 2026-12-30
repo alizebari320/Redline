@@ -13,6 +13,7 @@ const LIST := [
 	"res://police/police.gd",
 	"res://audio/radio.gd",
 	"res://audio/soundscape.gd",
+	"res://audio/horns.gd",
 	"res://ui/coach.gd",
 	"res://ui/guide.gd",
 	"res://ui/screen.gd",

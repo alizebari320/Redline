@@ -19,6 +19,24 @@ static func install() -> void:
 		AudioServer.add_bus_effect(0, limiter)
 
 
+## Echo inside a tunnel, 0..1, on the car's own sounds.
+static func echo(amount: float) -> void:
+	for bus in ["Engine", "Effects"]:
+		var index := AudioServer.get_bus_index(bus)
+		if AudioServer.get_bus_effect_count(index) == 0:
+			if amount <= 0.0: continue
+			var room := AudioEffectReverb.new()
+			room.room_size = 0.72
+			room.damping = 0.35
+			room.predelay_msec = 45.0
+			room.hipass = 0.18
+			AudioServer.add_bus_effect(index, room)
+		AudioServer.set_bus_effect_enabled(index, 0, amount > 0.0) # costs nothing outside
+		var reverb: AudioEffectReverb = AudioServer.get_bus_effect(index, 0)
+		reverb.wet = amount * 0.34
+		reverb.dry = 1.0 - amount * 0.12
+
+
 static func apply(settings: Dictionary) -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(settings.sound * 0.10, 0.0001)))
 	AudioServer.set_bus_mute(0, settings.sound == 0)
