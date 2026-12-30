@@ -159,6 +159,8 @@ func _calm() -> void:
 	_halted = 0.0
 	_asked = false
 	_shredded = 0.0
+	_think = 0.0
+	_last_sweep = 0.0
 	_searched.clear()
 
 
@@ -544,14 +546,15 @@ func _reinforce() -> void:
 			missing.erase(unit.type)
 	if missing.is_empty() or active >= Units.HEAT[heat].units.size():
 		return
-	var at := _arrival(120.0, 300.0)
+	# During a search help comes to the search zone; dispatch does not know better.
+	var at := _arrival(120.0, 300.0, search_center if state == "search" else _player.pos)
 	if at.is_finite():
 		_join(_deploy(missing[0], at, streets.along(at, _believed if _believed.is_finite() else _player.pos)))
 
 
 ## A junction where a car can appear without the player seeing it happen.
-func _arrival(near: float, far: float) -> Vector2:
-	var options := streets.around(_player.pos, near, far)
+func _arrival(near: float, far: float, center: Vector2 = _player.pos) -> Vector2:
+	var options := streets.around(center, near, far)
 	var best := Vector2.INF
 	var score := -INF
 	var way: Vector2 = _player.velocity.normalized() if _player.speed > 20.0 else Vector2.ZERO
@@ -562,7 +565,7 @@ func _arrival(near: float, far: float) -> Vector2:
 		if not _unnoticed(p) or not _room(p, 12.0) or p.distance_squared_to(START) < 30.0 * 30.0:
 			continue
 		# Ahead of the player rather than behind, and not too far.
-		var merit: float = _player.pos.direction_to(p).dot(way) * 60.0 - p.distance_to(_player.pos) * 0.4 + random.randf() * 40.0
+		var merit: float = _player.pos.direction_to(p).dot(way) * 60.0 - p.distance_to(center) * 0.4 + random.randf() * 40.0
 		if merit > score:
 			score = merit
 			best = p
@@ -636,7 +639,7 @@ func _weed() -> void:
 		match unit.job:
 			Job.BLOCK: continue
 			Job.WRECK: gone = unit.idle > 6.0 and d > 70.0
-			_: gone = d > 340.0 or (unit.idle > 9.0 and d > 60.0) or (unit.lost > 6.0 and state == "chase")
+			_: gone = (d > 340.0 and (state == "chase" or unit.pos.distance_to(search_center) > 340.0)) or (unit.idle > 9.0 and d > 60.0) or (unit.lost > 6.0 and state == "chase")
 		if gone and _unnoticed(unit.pos):
 			units.remove_at(i)
 			_dismiss(unit)
@@ -717,7 +720,7 @@ func _steer(unit: Unit, dt: float) -> void:
 	unit.lost = unit.lost + dt if d > 230.0 else 0.0
 	ai.speed_limit = INF
 	# A small, bounded catch-up; every unit still obeys its own tyres and engine.
-	ai.pace = 0.84 + 0.025 * heat + 0.05 * smoothstep(60.0, 180.0, d)
+	ai.pace = 0.80 + 0.03 * heat + 0.05 * smoothstep(60.0, 180.0, d)
 	ai.gap = unit.data.gap
 	match unit.job:
 		Job.SEARCH:

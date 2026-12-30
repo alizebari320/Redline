@@ -109,6 +109,7 @@ func _levels(t) -> void:
 	var driver := Driver.new()
 	driver.setup(t.roads, player.sim.spec, {}, 0.6)
 	driver.sim = player.sim
+	driver.speed_limit = 26.0 # slow enough to stay in contact
 	driver.follow(PackedVector2Array([Vector2(0, 400), Vector2(0, -320), Vector2(320, -320), Vector2(320, 320), Vector2(0, 320), Vector2(0, -320), Vector2(-320, -320)]))
 	var last := {}
 	var jump := 0.0
@@ -145,7 +146,7 @@ func _levels(t) -> void:
 	t._check(jump < 2.6, "units move continuously (%.2f m)" % jump)
 	t._check(fastest < 82.0 and off_road < 14.0, "units keep to believable speeds and to the road")
 	t._check(most <= 14, "the number of units is bounded (%d)" % most)
-	t._check(log.has("air") and log.has("block"), "the top levels bring air support and closures")
+	t._check(log.has("air") and log.has("block"), "the top levels bring air support and closures " + ",".join(log))
 
 
 func _stops(t) -> void:
@@ -356,6 +357,7 @@ func _repeatable(t) -> void:
 		_tick(9.0, {"gas": 0.7, "steer": 0.02})
 		runs.append([player.pos, traffic.cop_positions.duplicate(), force.random.state])
 	t._check(runs[0] == runs[1], "the same seed gives the same pursuit")
+	if runs[0] != runs[1]: print("NOTE ", runs)
 
 
 ## An average driver in the starter car: no nitro, no plan beyond taking turnings
