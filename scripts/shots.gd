@@ -127,9 +127,6 @@ func shot_replay() -> void:
 	await snap("replay-clean")
 
 
-## Joins between areas built by different systems.
-## Look along a road of the wider map from the driver's seat.
-## The same spot from high above.
 ## Damage stages on each car, from the outside.
 func shot_damage() -> void:
 	setting("damage", 2)
@@ -629,8 +626,44 @@ func _fleet(time: int) -> void:
 	await frames(3)
 	await snap("cover-" + ("night" if time == 2 else "day"))
 
+func shot_stops() -> void:
+	setting("damage", 2)
+	setting("fuel", 1)
+	for time in [1, 2]:
+		await roam(time)
+		for i in [0, 5, 1, 7]:
+			var stop = game.module("condition").Stops.PLACES[i]
+			var side: Vector2 = stop.side
+			var way = Vector2(-side.y, side.x)
+			game.player.sim.fuel = 0.4
+			game.player.sim.zones[0] = 0.5
+			place(stop.road + side * 6.0 - way * (22.0 if time == 2 else 0.0), atan2(-way.x, -way.y) + (0.5 if way.cross(side) > 0 else -0.5) * (-1.0 if time == 2 else 0.0))
+			await frames(12)
+			if time == 1:
+				game.camera.orbit = 0.0
+				game.camera.look_at_from_position(Vector3(stop.road.x - side.x * 9 + way.x * 9, 3.2, stop.road.y - side.y * 9 + way.y * 9), Vector3(stop.road.x + side.x * 16, 1.9, stop.road.y + side.y * 16))
+				game.set_process(false)
+			await snap("stop-%d-%d" % [time, i])
+			game.set_process(true)
+
 ## Joins between areas built by different systems.
+func shot_joins() -> void:
+	await roam(1)
+	for stop in [["east-gate", Vector2(470, -320), -PI / 2], ["east-road", Vector2(620, -320), -PI / 2]]:
+		place(stop[1], stop[2])
+		await frames(4)
+		await snap("join-" + stop[0])
+
 ## Look along a road of the wider map from the driver's seat.
+func road(label: String, p: Vector2, yaw: float, wait := 6) -> void:
+	place(game.roads.closest(p), yaw)
+	var world = game.module("streamer")
+	for i in 600:
+		await process_frame
+		if world.settled(): break
+	await frames(wait)
+	await snap(label)
+
 ## The same spot from high above.
 func above(label: String, p: Vector2, height: float, tilt := 0.0) -> void:
 	place(p, 0.0)
@@ -726,12 +759,13 @@ func shot_hud() -> void:
 func shot_online() -> void:
 	const P = preload("res://net/protocol.gd")
 	var guests := []
-	var step := func(count: int) -> void:
-		for i in count:
-			await frames(1)
-			for guest in guests:
-				guest.poll(1.0 / 60.0)
-				guest.drive({"gas": 0.6 if guest.sim and guest.sim.speed < 60.0 else 0.0})
+	# Also while a picture is taken: a guest that falls silent loses its place.
+	var drive := func() -> void:
+		for guest in guests:
+			guest.poll(1.0 / 60.0)
+			guest.drive({"gas": 0.6 if guest.sim and guest.sim.speed < 60.0 else 0.0})
+	var step := func(count: int) -> void: await frames(count)
+	process_frame.connect(drive)
 	game.command("page:multiplayer")
 	await frames(2)
 	await snap("online-menu")
@@ -756,7 +790,7 @@ func shot_online() -> void:
 	var ahead = online.room.find(online.client.id).sim
 	for i in 2:
 		var sim = online.room.find(guests[i].id).sim
-		sim.place(ahead.pos + ahead.forward() * (14.0 + i * 12.0), ahead.yaw)
+		sim.place(ahead.pos + ahead.forward() * (9.0 + i) + ahead.forward().orthogonal() * (i * 6.0 - 3.0), ahead.yaw)
 	await step.call(40)
 	await snap("online-roam")
 	guests[0].say("Race to the ridge?")
@@ -775,6 +809,7 @@ func shot_online() -> void:
 	await step.call(300)
 	key(KEY_W, false)
 	await snap("online-race")
+	process_frame.disconnect(drive)
 	for guest in guests: guest.close()
 	online.leave()
 	await frames(3)
