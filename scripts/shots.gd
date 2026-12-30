@@ -801,6 +801,55 @@ func shot_online() -> void:
 	await frames(3)
 
 
+## What each part of the map asks of the renderer; the figures are printed with each picture.
+func shot_cost() -> void:
+	await roam(1)
+	game.traffic.set_density(0.0)
+	for stop in [["city", Vector2(3.5, 200), 0.0], ["linden", Vector2(1010, 3.5), -PI / 2], ["harbour", Vector2(-655, 990), 0.0], ["sands", Vector2(-545, 2190), 0.0]]:
+		await road("cost-" + stop[0], stop[1], stop[2])
+
+## Every kind of ordinary vehicle, from the front and the back, and what a busy road looks like.
+func shot_traffic() -> void:
+	await roam(1)
+	game.traffic.set_density(0.0)
+	place(Vector2(3.5, 300), 0)
+	var Bodies = preload("res://world/bodies.gd")
+	for kind in range(1, 6):
+		for side in 2:
+			var body := MeshInstance3D.new()
+			body.mesh = Bodies.shell(kind, side)
+			game.add_child(body)
+			body.position = Vector3(-7 + kind * 3.5, 0, 284 - side * 13)
+			body.rotation.y = PI * side
+			var lamp := MeshInstance3D.new()
+			lamp.mesh = Bodies.lamp(kind, side * 2)
+			body.add_child(lamp)
+	var eye := Camera3D.new()
+	game.add_child(eye)
+	eye.look_at_from_position(Vector3(-8, 6, 296), Vector3(4, 0.5, 277))
+	eye.fov = 55
+	eye.current = true
+	await frames(3)
+	await snap("traffic-bodies")
+	eye.free()
+	game.camera.current = true
+	game.traffic.set_density(1.0)
+	await road("traffic-ring", Vector2(810.8, 500), 0)
+	await frames(200)
+	await snap("traffic-ring-later")
+
+## Dealerships and service stops outside the original city, and the map page.
+func shot_stops() -> void:
+	await roam(1)
+	game.traffic.set_density(0.0)
+	await road("stops-dealer", Vector2(1090, 6), -PI / 2 + 0.5)
+	await road("stops-fuel", Vector2(1225, 3), -PI / 2 - 0.4)
+	await road("stops-sands", Vector2(-790, 2200), -PI / 2 - 0.35)
+	game.set_destination(Vector2(-545, 2190))
+	game.command("map")
+	await frames(3)
+	await snap("stops-map")
+
 func shot_linden() -> void:
 	await roam(1)
 	await road("linden-avenue", Vector2(1010, 3.5), -PI / 2)

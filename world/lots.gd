@@ -6,6 +6,7 @@ const Plan = preload("res://world/plan.gd")
 const Network = preload("res://world/network.gd")
 const Terrain = preload("res://world/terrain.gd")
 const Landmarks = preload("res://world/landmarks.gd")
+const Stops = preload("res://vehicles/service_stops.gd")
 const SIZE := 256.0
 const CELL := 32.0
 
@@ -68,6 +69,11 @@ func build(network: Network, land: Terrain) -> void:
 		var pos: Vector2 = place[1]
 		var height: float = place[4] if place.size() > 4 else ground(pos, place[2], deg_to_rad(place[3]))
 		_add(place[0], pos, place[2], deg_to_rad(place[3]), height)
+	for stop: Dictionary in Stops.PLACES:
+		# Keep the ground of fuel stations and garages free, and pave it.
+		if maxf(absf(stop.road.x), absf(stop.road.y)) > 520.0:
+			var level: float = _road_level(stop.road)
+			_add("forecourt", Stops.kerb_of(stop) + stop.side * 7.9, Vector2(11.0, 4.8), atan2(-stop.side.x, -stop.side.y), level + 0.1)
 	for link in net.links:
 		if link.kind in [Plan.STREET, Plan.AVENUE, Plan.COUNTRY, Plan.MOUNTAIN, Plan.DIRT]:
 			for side: float in [1.0, -1.0]:
@@ -167,6 +173,17 @@ func ground(pos: Vector2, half: Vector2, yaw: float) -> float:
 	for p in outline(pos, half, yaw):
 		high = maxf(high, terrain.height(p))
 	return high + 0.08
+
+
+func _road_level(p: Vector2) -> float:
+	var best := INF
+	var level := 0.0
+	for i in net.near(p):
+		var d := Geometry2D.get_closest_point_to_segment(p, net.points[i], net.points[i + 1]).distance_squared_to(p)
+		if d < best:
+			best = d
+			level = net.height_at(i, p)
+	return level
 
 
 func _add(kind: String, pos: Vector2, half: Vector2, yaw: float, height: float) -> void:

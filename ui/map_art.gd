@@ -38,7 +38,7 @@ static func near(roads, p: Vector2, radius: float) -> PackedVector2Array:
 
 ## Places to stop, whether listed as positions or as {title, kind, road, side}.
 static func spot(place: Variant) -> Vector2:
-	return place.road + place.side * 14.0 if place is Dictionary else place
+	return place.road + place.side * place.get("kerb", 14.0) if place is Dictionary else place
 
 
 static func bounds(points: PackedVector2Array) -> Rect2:
