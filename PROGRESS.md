@@ -10,9 +10,21 @@
 - Contracts for game modes, modules and menu pages, each with tests.
 - Parallel test runner, Xvfb render checks, benchmark for either renderer and GPU.
 
+**Phase 1: driving**
+- `AiDriver` drives any car with the player's physics. Race and drag rivals use it.
+- Results are identical at 30, 60 and 144 updates per second. Braking, slopes, rain, collisions and driver aids are tested for all original cars.
+
+**Phase 8 and 10, first parts**
+- 20 modes run on the current map, with career chapters, cups, levels, reputation, achievements and daily challenges in code. The new menus for them are not built yet.
+- Replay recorder, viewer, saved replays and ghost laps.
+
+## In progress on local agent branches, not merged
+
+Graphics, world expansion, visible damage and stations, interface and audio, photo studio, multiplayer, police, new cars.
+
 ## Partial
 
-- Phase 1: rivals and police do not use the simulation yet. Surfaces other than wet or dry asphalt are supported by the simulation but the map defines none.
+- Phase 1: police do not use the simulation yet. Surfaces other than wet or dry asphalt are supported by the simulation but the map defines none.
 - Phase 2: gearbox, clutch, damage zones, tyres, engine temperature and fuel are simulated and tested. There are no fuel stations, visible damage or repairs, and no clutch or fuel gauge on the HUD.
 - Phase 9: the settings, bindings and controls pages are done. Slot selection has no menu.
 

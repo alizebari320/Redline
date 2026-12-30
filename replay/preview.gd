@@ -53,4 +53,4 @@ func restore() -> void:
 
 func _refresh() -> void:
 	if game.climate.has_method("_refresh"):
-		game.climate._refresh()
+		game.climate._refresh(true)

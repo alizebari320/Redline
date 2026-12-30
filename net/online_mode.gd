@@ -31,7 +31,7 @@ func start(id: String) -> void:
 		_nowhere.call_deferred()
 		return
 	online.sky()
-	_dress()
+	dress()
 	_mirror()
 
 
@@ -53,9 +53,9 @@ func cancel() -> void:
 
 
 ## The local car uses what the server allows, which may differ from the garage.
-func _dress() -> void:
+func dress(again: bool = false) -> void:
 	var look: Dictionary = online.client.me().get("look", online.client.look)
-	if look == _model:
+	if look == _model and not again:
 		return
 	_model = look
 	P.prepare(game.player.sim, look, online.client.rules.upgrades == 0, game.roads)
@@ -65,7 +65,7 @@ func step(dt: float, night: float) -> void:
 	var client = online.client if online else null
 	if client == null or mode.is_empty():
 		return
-	_dress()
+	dress()
 	if client.sim:
 		var shift := int(Input.is_action_just_pressed("shift_up")) - int(Input.is_action_just_pressed("shift_down"))
 		var controls: Dictionary = game._controls()

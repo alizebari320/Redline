@@ -207,6 +207,7 @@ func _show(page: String) -> void:
 	_on_road = false
 	if game.game_state != "menu":
 		game.back_to_menu()
+	_clear_world()
 	game.command("page:" + page)
 	_moving = false
 
@@ -230,6 +231,9 @@ func reset_drive() -> void:
 func settings_changed(_settings: Dictionary) -> void:
 	if _preview.active:
 		sky()
+	# The server's rules apply to the car, not the driver's own damage and fuel settings.
+	if game.activity and game.mode == ID:
+		game.activity.dress(true)
 
 
 # --- The world as the server describes it ------------------------------------------------

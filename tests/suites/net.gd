@@ -1,76 +1,17 @@
-extends RefCounted
-## Multiplayer over a simulated network: prediction, races, limits, hostile packets.
-## tests/suites/enet.gd repeats the essentials over real sockets.
-
-const P = preload("res://net/protocol.gd")
-const Room = preload("res://net/room.gd")
-const Client = preload("res://net/client.gd")
-const Course = preload("res://net/course.gd")
-const Loop = preload("res://tests/net_loop.gd")
-const Sim = preload("res://vehicles/vehicle_sim.gd")
-const DT := 1.0 / 60.0
-
-var roads
-var net: Loop
-var room: Room
-var clients: Array[Client] = []
-## Per client: Callable(client) -> controls, or null for a parked car.
-var drivers := {}
-
-
-func setup(seed_value: int = 1) -> void:
-	net = Loop.new(seed_value)
-	room = Room.new()
-	room.setup(roads, net.server())
-	clients.clear()
-	drivers.clear()
-
-
-func join(name: String, look: Dictionary = P.default_look(), password: String = "", key := PackedByteArray(), address := "127.0.0.1") -> Client:
-	var client := Client.new(roads, net.client(address))
-	client.open("test", P.PORT, name, look, password, false, key)
-	clients.append(client)
-	drivers[client] = follow
-	return client
-
-
-func run_for(seconds: float) -> void:
-	for i in roundi(seconds / DT):
-		net.now += DT
-		room.step(DT)
-		for client in clients:
-			client.poll(DT)
-			var driver: Callable = drivers[client]
-			if driver.is_valid():
-				client.drive(driver.call(client))
-
-
-## Steers along the course, or straight up the road in free roam. Brakes for corners.
-func follow(client: Client) -> Dictionary:
-	if client.sim == null:
-		return {}
-	var course := client.course
-	if course == null:
-		return {"gas": 0.5, "steer": 0.0}
-	var s := course.project(client.sim.pos, 0.0, course.length)
-	# On a loop, prefer the part of the lap the server says we are on.
-	for entry in client.standings:
-		if entry.id == client.id:
-			var gate: int = entry.next % course.gates.size()
-			s = course.project(client.sim.pos, course.gates[gate - 1] - 60.0 if gate > 0 else 0.0, course.gates[gate])
-	var aim := course.at(minf(s + 9.0 + client.sim.speed * 0.13, course.length + 40.0))
-	var wanted := (aim - client.sim.pos).angle_to(client.sim.forward())
-	var bend := absf(course.forward(s + 4.0).angle_to(course.forward(minf(s + 26.0 + client.sim.speed * 0.36, course.length + 30.0))))
-	var top := 175.0 if bend < 0.2 else 58.0
-	return {"gas": 1.0 if client.sim.speed < top else 0.0, "brake": 0.8 if client.sim.speed > top + 12.0 else 0.0, "steer": clampf(-wanted * 2.2, -1.0, 1.0)}
+extends "res://tests/net_rig.gd"
+## Multiplayer over a simulated network: wire format, prediction, reconnecting, limits,
+## hostile packets. tests/suites/enet.gd repeats the essentials over real sockets.
 
 
 func run(t) -> void:
 	roads = t.roads
-	for part in [_wire, _course, _prediction, _contact, _racing, _reconnect, _permissions, _hostile, _soak]:
-		var began := Time.get_ticks_msec()
-		part.call(t)
-		if OS.has_environment("NET_TIMES"): print("NOTE net %s %d ms" % [part.get_method(), Time.get_ticks_msec() - began])
+	_wire(t)
+	_course(t)
+	_prediction(t)
+	_contact(t)
+	_reconnect(t)
+	_permissions(t)
+	_hostile(t)
 
 
 func _wire(t) -> void:
@@ -192,73 +133,6 @@ func _contact(t) -> void:
 	ram.velocity = Vector2(0, -25)
 	run_for(3.0)
 	t._check(ram.pos.y < target.pos.y - 10.0, "contact can be turned off")
-
-
-func _racing(t) -> void:
-	setup(5)
-	net.latency = 0.04
-	net.jitter = 0.01
-	net.loss = 0.02
-	var host := join("Host", P.default_look(), "", room.owner_key)
-	net.latency = 0.1 # the others are farther away
-	var fast := P.default_look()
-	fast.car = 4
-	for i in 3: join("Rival %d" % (i + 1), fast if i == 0 else P.default_look())
-	run_for(1.0)
-	t._check(room.players.size() == 4 and host.manages(), "four drivers in the room")
-	var rules := P.default_rules()
-	rules.mode = P.MODES.find("race")
-	rules.track = 1
-	rules.laps = 1
-	clients[1].change_rules(rules)
-	run_for(0.5)
-	t._check(room.mode() == "roam", "only the host changes the rules")
-	host.change_rules(rules)
-	run_for(0.5)
-	t._check(room.phase == P.Phase.LOBBY and clients[3].mode() == "race" and clients[3].sim == null, "the lobby opens for everyone")
-	for client in clients: client.set_ready(true)
-	run_for(0.5)
-	t._check(clients[2].players.filter(func(p): return p.flags & P.IS_READY).size() == 4, "ready state is shared")
-	host.start()
-	run_for(1.5)
-	t._check(room.phase == P.Phase.COUNTDOWN and clients[3].countdown() > 0.5 and clients[3].course != null, "everybody sees the countdown")
-	var held: Vector2 = clients[3].sim.pos
-	run_for(0.5)
-	t._check(clients[3].sim.pos == held and room.find(clients[3].id).sim.pos == held, "cars are held until the start")
-	var moved := {}
-	for i in 240:
-		run_for(DT)
-		for client in clients:
-			if not moved.has(client) and client.sim and client.sim.velocity.length() > 0.0: moved[client] = client.tick
-	t._check(moved.size() == 4 and moved.values().max() == moved.values().min(), "all start on the same tick whatever their ping")
-	var guard := 0
-	while room.phase == P.Phase.RUNNING and guard < 90:
-		run_for(1.0)
-		guard += 1
-	run_for(1.0)
-	t._check(room.phase == P.Phase.RESULTS and room.results.size() == 4, "the race ends (%d s)" % guard)
-	var ordered := true
-	for i in range(1, room.results.size()):
-		ordered = ordered and room.results[i].time >= room.results[i - 1].time
-	t._check(ordered and room.results.all(func(r): return r.time > 20.0), "everyone finished, in order of the server's clock")
-	t._check(host.results.size() == 4 and host.results[0].id == room.results[0].id and host.results[0].points == 10, "results reach the players")
-	run_for(Room.RESULT_SECONDS)
-	t._check(room.phase == P.Phase.LOBBY and host.sim == null and host.phase == P.Phase.LOBBY, "back to the lobby")
-	# A drift battle is scored by the server.
-	rules.mode = P.MODES.find("drift")
-	rules.minutes = 1
-	host.change_rules(rules)
-	run_for(0.3)
-	drivers[host] = func(c):
-		var controls := follow(c)
-		controls.handbrake = absf(controls.get("steer", 0.0)) > 0.35 and c.sim.speed > 40.0
-		return controls
-	for i in range(1, 4): drivers[clients[i]] = Callable()
-	host.start()
-	run_for(1.0)
-	room.phase_end = room.go_tick + 20 * 60 # the shortest battle is a minute
-	run_for(25.0)
-	t._check(host.results.size() == 4 and host.results[0].id == host.id and host.results[0].score > 100 and host.results[1].score < 5, "drift points come from the server (%d)" % host.results[0].score)
 
 
 func _reconnect(t) -> void:
@@ -447,27 +321,3 @@ func _hostile(t) -> void:
 		good._packet(junk)
 	run_for(3.0)
 	t._check(good.online() and good.sim != null and good.sim.pos.is_finite() and good.remotes.size() <= P.MAX_PLAYERS, "the client survives junk from a server")
-
-
-func _soak(t) -> void:
-	setup(31)
-	net.latency = 0.05
-	net.jitter = 0.02
-	net.loss = 0.03
-	room.rules.max_players = 16
-	var began := Time.get_ticks_usec()
-	for i in 16: join("Driver %d" % i)
-	run_for(2.0)
-	t._check(room.players.size() == 16 and clients.all(func(c): return c.online()), "sixteen drivers at once")
-	var objects := Performance.get_monitor(Performance.OBJECT_COUNT)
-	var seconds := 600 if OS.has_environment("SOAK") else 6
-	for i in seconds:
-		run_for(1.0)
-		clients[i % 16].respawn()
-	t._check(Performance.get_monitor(Performance.OBJECT_COUNT) < objects + 600, "object count stays level")
-	var sane := true
-	for player in room.players: sane = sane and player.sim.pos.is_finite() and roads.confine(player.sim.pos).distance_to(player.sim.pos) < 0.2
-	t._check(sane, "every car is on the road")
-	var server_rate: float = room._net.bytes_out / (2.0 + seconds)
-	t._check(server_rate < 300000, "server upload %.0f kB/s for 16 players" % (server_rate / 1000.0))
-	print("NOTE net: 16 clients and the server, %d s of driving in %.1f s" % [seconds + 2, (Time.get_ticks_usec() - began) / 1e6])

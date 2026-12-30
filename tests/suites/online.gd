@@ -98,10 +98,10 @@ func _roam() -> void:
 	guest.open("127.0.0.1", online.server.port, "Guest", P.default_look())
 	t._check(await until(func(): return guest.sim != null and online._others.size() == 1), "a guest appears on the road")
 	t._check(online.client.manages() and not guest.manages(), "the host manages the game")
-	Input.action_press("accelerate")
+	Input.action_press("throttle")
 	var from: Vector2 = game.player.pos
 	await until(Callable(), 150)
-	Input.action_release("accelerate")
+	Input.action_release("throttle")
 	var truth = online.room.find(online.client.id).sim
 	t._check(game.player.pos.distance_to(from) > 15.0 and game.player.pos.distance_to(truth.pos) < 8.0, "the car drives where the server says (%.1f m apart)" % game.player.pos.distance_to(truth.pos))
 	var other = online._others.values()[0]
@@ -133,20 +133,22 @@ func _race() -> void:
 	game.interface._activate("mode")
 	t._check(await until(func(): return online.client.mode() == "race" and online.client.phase == P.Phase.LOBBY), "the host changes the mode")
 	await until(Callable(), 3)
-	t._check(game.game_state == "lobby" and online._others.is_empty(), "everybody returns to the lobby")
-	# Rules are data; put a finish line right ahead so the race is short.
+	t._check(game.game_state == "lobby" and online._others.is_empty() and guest.sim == null, "everybody returns to the lobby")
 	guest.set_ready(true)
 	game.interface._activate("ready")
-	t._check(await until(func(): return online.client.phase == P.Phase.COUNTDOWN and game.game_state == "drive", 900), "a race starts when all are ready")
+	t._check(await until(func(): return online.client.players.all(func(p): return p.flags & P.IS_READY)), "ready state is shown")
+	await until(Callable(), 3)
+	game.interface._activate("start")
+	t._check(await until(func(): return online.client.phase == P.Phase.COUNTDOWN and game.game_state == "drive", 900), "the host starts the race")
 	await until(Callable(), 5)
 	t._check(online.client.countdown() > 1.0 and game.activity.target.is_finite(), "countdown and first gate are shown")
 	var still: Vector2 = game.player.pos
-	Input.action_press("accelerate")
+	Input.action_press("throttle")
 	await until(Callable(), 30)
 	t._check(game.player.pos.distance_to(still) < 0.05, "no early start")
 	t._check(await until(func(): return online.client.race_clock() > 1.5, 500), "the race runs")
 	t._check(game.player.pos.distance_to(still) > 5.0, "the car starts")
-	Input.action_release("accelerate")
+	Input.action_release("throttle")
 	var state := {}
 	game.activity.hud(state)
 	t._check(state.mode == "race" and game.activity.total == 2 and "GATE" in game.activity.info, "race HUD")
