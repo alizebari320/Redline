@@ -510,6 +510,13 @@ func _approach(center: Vector3, joint: Network.Joint, arm: Array, d: Vector3, r:
 		top = maxi(top, net.links[other[0]].priority)
 	if link.priority >= top and joint.arms.size() == 3:
 		return
+	if link.id in joint.halt:
+		_bar(center + d * line + r * near_side + U * 0.022, d, r, 0.5, wide, WHITE)
+		stone.box(foot + U * 1.2, Vector3(0.1, 2.6, 0.1), STEEL)
+		_octagon(foot + U * 2.6 + d * 0.08, r, 0.62, WHITE)
+		_octagon(foot + U * 2.6 + d * 0.1, r, 0.56, Color("c5302b"))
+		_letters(foot + U * 2.6 + d * 0.12, r, 0.92)
+		return
 	# Give way: a dashed line and a triangular sign.
 	var teeth := maxi(2, int(wide / 1.2))
 	for k in teeth:
@@ -518,6 +525,34 @@ func _approach(center: Vector3, joint: Network.Joint, arm: Array, d: Vector3, r:
 	var mid := foot + U * 2.7 + d * 0.08
 	paint.triangle(mid + r * 0.55 + U * 0.4, mid - r * 0.55 + U * 0.4, mid - U * 0.55, Color("e0463c"))
 	paint.triangle(mid + r * 0.34 + U * 0.28 + d * 0.02, mid - r * 0.34 + U * 0.28 + d * 0.02, mid - U * 0.3 + d * 0.02, WHITE)
+
+
+func _octagon(mid: Vector3, r: Vector3, radius: float, tint: Color) -> void:
+	for k in 8:
+		var a := (k + 0.5) * TAU / 8.0
+		var b := a + TAU / 8.0
+		var p := mid + r * cos(a) * radius + U * sin(a) * radius
+		var q := mid + r * cos(b) * radius + U * sin(b) * radius
+		paint.triangle(mid, q, p, tint)
+
+
+## STOP, drawn from bars on a 3 x 5 grid.
+func _letters(mid: Vector3, r: Vector3, width: float) -> void:
+	const BARS := [
+		# x, y, width and height in cells, from the lower left corner of the word
+		[0, 0, 3, 1], [0, 2, 3, 1], [0, 4, 3, 1], [0, 3, 1, 1], [2, 1, 1, 1],
+		[4, 4, 3, 1], [5, 0, 1, 4],
+		[8, 0, 3, 1], [8, 4, 3, 1], [8, 1, 1, 3], [10, 1, 1, 3],
+		[12, 0, 1, 5], [13, 4, 2, 1], [13, 2, 2, 1], [14, 3, 1, 1],
+	]
+	var cell := width / 15.0
+	# Seen by somebody arriving, left is towards +r.
+	var from := mid + r * width * 0.5 - U * cell * 2.5
+	for bar: Array in BARS:
+		var a: Vector3 = from - r * cell * bar[0] + U * cell * bar[1]
+		var b: Vector3 = a - r * cell * bar[2]
+		var up: Vector3 = U * cell * bar[3]
+		paint.quad(a, a + up, b + up, b, WHITE)
 
 
 func _signal(foot: Vector3, f: Vector3, s: Vector3, reach: float) -> void:

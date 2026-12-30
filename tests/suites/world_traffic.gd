@@ -18,6 +18,7 @@ var t
 func run(harness) -> void:
 	t = harness
 	_lanes()
+	_stop_signs()
 	await _districts()
 
 
@@ -131,3 +132,43 @@ func _districts() -> void:
 	player.queue_free()
 	await t.process_frame
 	await t.process_frame
+
+
+## Drivers stand still at a stop sign even when nobody is coming; the road they join does not.
+func _stop_signs() -> void:
+	var player = t._player()
+	var traffic = Traffic.new()
+	t.root.add_child(traffic)
+	traffic._random.seed = 9
+	traffic.setup(t.roads, player)
+	traffic.set_density(0.04) # one car
+	traffic.set_enforcement(false)
+	var halts: Array = traffic._network.lanes.filter(func(lane): return lane.halt)
+	var signs := 0
+	for joint in t.roads.net.joints: signs += int(not joint.halt.is_empty())
+	t._check(signs >= 4 and signs <= 40 and halts.size() >= signs, "%d junctions have stop signs, for %d lanes" % [signs, halts.size()])
+	var rolled := ""
+	var slowest := 0.0
+	for lane: Lanes.Lane in halts:
+		player.teleport(t.roads.closest(lane.destination + lane.exit * 60.0), 0.0)
+		traffic.reset()
+		var car = traffic.civilians()[0]
+		traffic._plan(car, lane)
+		traffic._dress(car)
+		car.distance = maxf(0.0, lane.length - 60.0)
+		car.pos = lane.path.sample_baked(car.distance)
+		car.speed = 9.0
+		player.teleport(car.pos - lane.exit * 45.0, 0.0)
+		player.sim.pos = car.pos - lane.exit * 45.0
+		traffic._last_pos = player.pos
+		var least := INF
+		var time := 0.0
+		while car.road == lane and car.distance < lane.length and time < 30.0:
+			traffic.step(1.0 / 20.0, 0.0)
+			time += 0.05
+			least = minf(least, car.speed)
+		slowest = maxf(slowest, time)
+		if least > 0.3 or time >= 30.0: rolled = "%s at %.1f m/s, %.0f s" % [lane.destination, least, time]
+	t._check(rolled == "", "every driver stops at a stop sign and goes on (%.0f s at most) %s" % [slowest, rolled])
+	traffic.free()
+	player.free()

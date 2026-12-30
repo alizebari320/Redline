@@ -182,6 +182,7 @@ static func _right_of_way(net: Net, joint: Net.Joint, lane: Lanes.Lane, into: Ar
 			elif roads > 2:
 				# Equal roads: whoever is closer goes first.
 				lane.control = Lanes.YIELD if lane.rank < top else Lanes.SHARE
+				lane.halt = lane.link in joint.halt and lane.control == Lanes.YIELD
 				var level := true
 				for other: Lanes.Lane in into:
 					level = level and other.rank == top

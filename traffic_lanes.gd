@@ -36,6 +36,7 @@ class Lane:
 	var joint := -1
 	var control := SIGNAL
 	var stop := STOP_AHEAD
+	var halt := false # a stop sign: stand still before going, even when nobody comes
 	var ways := PackedInt32Array() # every legal continuation ...
 	var weights := PackedFloat32Array() # ... and how often it is taken
 	var rivals := PackedInt32Array() # lanes to give way to
