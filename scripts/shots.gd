@@ -403,6 +403,189 @@ func shot_photo() -> void:
 	game.command("back")
 	await frames(3)
 	await snap("photo-after")
+func shot_pages() -> void:
+	setting("graphics", 0)
+	game.profile.credits = 184500
+	game.profile.xp = 9400
+	for page in ["menu", "events", "career", "garage", "map", "controls", "page:driver"]:
+		if page != "menu": game.command(page)
+		await frames(14)
+		await snap("page-" + page.replace("page:", ""))
+		if page in ["events", "career", "page:driver"]:
+			for i in 5 if page == "page:driver" else 3:
+				game.interface._tab(1)
+				await frames(2)
+				await snap("page-%s-%d" % [page.replace("page:", ""), i + 1])
+		if page != "menu": game.command("back")
+
+func shot_flow() -> void:
+	setting("graphics", 0)
+	game.command("career")
+	await frames(4)
+	key(KEY_X, true)
+	await frames(200)
+	await snap("flow-story")
+	key(KEY_ESCAPE, true)
+	await frames(2)
+	game.command("back")
+	key(KEY_UP, true)
+	key(KEY_ENTER, true)
+	await frames(2)
+	await snap("flow-confirm")
+	key(KEY_ESCAPE, true)
+	game.start_mode("circuit")
+	await frames(6)
+	await snap("flow-countdown")
+	game.pause_drive()
+	await frames(14)
+	await snap("flow-pause")
+	game.command("map")
+	await frames(14)
+	await snap("flow-map")
+	game.command("back")
+	game.command("resume")
+	var career = game.module("career")
+	career.launch("coast1")
+	game.events.clock = 18.4
+	game.events._end(true, "Won by 1.2 seconds")
+	game._finish(true, 1400, "Won by 1.2 seconds", 18.4)
+	await frames(14)
+	await snap("flow-result")
+
+func shot_portraits() -> void:
+	setting("graphics", 0)
+	game.command("career")
+	await frames(14)
+	var art = load("res://ui/portrait.gd")
+	var sheet := Control.new()
+	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+	game.interface.add_child(sheet)
+	sheet.draw.connect(func():
+		var i := 0
+		for id: String in art.LOOKS:
+			art.draw(sheet, id, Rect2(20 + (i % 5) * 250, 60 + i / 5 * 290, 236, 270))
+			i += 1)
+	sheet.queue_redraw()
+	await frames(2)
+	await snap("portraits")
+	sheet.queue_free()
+
+## Pictures of catalog cars alone, from the showroom camera.
+func cars_only(ids: Array, views: Dictionary, looks: Array = [], time: int = 1) -> void:
+	setting("graphics", 2)
+	setting("time", time)
+	setting("weather", 0)
+	game.command("page:dealership")
+	game.interface.hide()
+	var room = game.module("showroom")
+	room.aside = 0.0
+	for i in ids.size():
+		if looks.is_empty(): room.show_car(ids[i])
+		else:
+			game.profile.cars[ids[i]].custom = looks[i][0]
+			game.profile.cars[ids[i]].tuning = looks[i][1] if looks[i].size() > 1 else {}
+			room.show_car(ids[i])
+		for view in views:
+			room.turn = views[view][0]
+			room.lift = views[view][1]
+			room.reach = views[view][2]
+			room._aim = Vector3(room.turn, room.lift, room.reach)
+			await frames(3)
+			await snap("fleet-%02d-%02d-%s" % [i if not looks.is_empty() else 0, ids[i], view])
+
+const AROUND := {"front": [2.55, 0.17, 6.4], "rear": [0.55, 0.20, 6.4], "side": [PI / 2.0, 0.06, 7.4]}
+
+func shot_fleet1() -> void: await cars_only(range(5, 11), AROUND)
+func shot_fleet2() -> void: await cars_only(range(11, 18), AROUND)
+
+const EXAMPLES := [
+	[0, {"paint": "1b4fd6", "vinyl": 1, "vinyl_paint": "f4f4ee", "front": 2, "skirts": 1, "wide": 1, "spoiler": 3, "number": 27, "wheel": 12, "wheel_paint": "d5a020"}],
+	[1, {"paint": "e8e8e2", "finish": 1, "vinyl": 3, "vinyl_paint": "d02020", "front": 3, "roof": 4, "bonnet": 2, "wide": 2, "tyre": 3, "wheel": 8, "number": 7}],
+	[2, {"paint": "2d1650", "finish": 2, "pearl": "20d0c0", "bonnet": 3, "front": 1, "skirts": 2, "tint": 3, "glow": "a040ff"}, {"ride": -0.08, "camber": -5.0}],
+	[3, {"paint": "f2a0c0", "finish": 3, "vinyl": 6, "vinyl_paint": "402060", "bonnet": 4, "wide": 1, "wheel": 4, "wheel_paint": "f0f0f0"}],
+	[4, {"paint": "d0d4d8", "finish": 5, "spoiler": 4, "tint": 4}],
+	[7, {"paint": "101216", "finish": 4, "vinyl": 2, "vinyl_paint": "c02020", "paint2": "c02020"}],
+	[8, {"paint": "e9ecef", "vinyl": 8, "vinyl_paint": "1450c8", "paint2": "e02020", "number": 42}],
+	[9, {"paint": "9a8f6a", "finish": 4, "vinyl": 7, "vinyl_paint": "4a4a30", "roof": 4, "lamp": 4}],
+	[10, {"paint": "6b1a1a", "finish": 1, "vinyl": 4, "vinyl_paint": "e8e0d0", "plate": "HAY-1"}, {"ride": 0.12}],
+	[11, {"paint": "101820", "finish": 2, "pearl": "c040ff", "glow": "40c0ff", "lamp": 3}],
+	[15, {"paint": "302018", "finish": 6, "spoiler": 4, "tint": 5}],
+	[17, {"paint": "d8d8dc", "vinyl": 10, "vinyl_paint": "2050c0", "front": 2}],
+]
+
+func shot_looks1() -> void: await examples(0, 6, 1)
+func shot_looks2() -> void: await examples(6, 12, 1)
+func shot_looks3() -> void: await examples(0, 12, 2)
+
+func examples(from: int, to: int, time: int) -> void:
+	var part := EXAMPLES.slice(from, to)
+	await cars_only(part.map(func(e): return e[0]), {"front": AROUND.front}, part.map(func(e): return e.slice(1)), time)
+
+## The dealership, workshop and customisation pages, and a test drive.
+func shot_showroom() -> void:
+	setting("graphics", 2)
+	setting("time", 1)
+	game.profile.credits = 90000
+	game.command("page:dealership")
+	var page = game.interface.custom()
+	await frames(4)
+	await snap("dealer-first")
+	page.activate("filter", 1)
+	page.activate("filter", 1)
+	while page.filter != "muscle": page.activate("filter", 1)
+	page.activate("car", 1)
+	game.interface._refresh_page()
+	game.module("showroom").next_mood()
+	await frames(30)
+	await snap("dealer-muscle")
+	page._pay(game.garage_id)
+	game.command("page:customize")
+	page = game.interface.custom()
+	await frames(6)
+	await snap("custom-stock")
+	for step in [["finish", 1], ["vinyl", 1], ["vinyl_paint", 4]]: page._step(step[0], step[1])
+	page.draft.paint = "17307a"
+	page._show()
+	game.interface._refresh_page()
+	await frames(30)
+	await snap("custom-paint")
+	page.section = "Body"
+	for key in ["front", "skirts", "bonnet", "spoiler", "wide"]: page._step(key, 2)
+	game.interface._refresh_page()
+	game.interface.focus = 5
+	await frames(40)
+	await snap("custom-body")
+	page.section = "Paint"
+	page._begin_mix("paint")
+	await frames(10)
+	await snap("custom-mixer")
+	page.activate("keep", 1)
+	page._fit()
+	game.command("page:tuning")
+	page = game.interface.custom()
+	game.interface.focus = 0
+	await frames(20)
+	await snap("tuning-parts")
+	page.sheet_open = true
+	page.preset = 0
+	page.activate("preset", 1)
+	game.interface._refresh_page()
+	game.module("showroom").next_mood()
+	await frames(20)
+	await snap("tuning-setup")
+	game.module("showroom").begin_test(16)
+	await frames(200)
+	key(KEY_W, true)
+	await frames(120)
+	await snap("test-drive")
+	key(KEY_W, false)
+	game.pause_drive()
+	await frames(3)
+	await snap("test-pause")
+	game.interface.custom().activate("return", 1)
+	await frames(30)
+	await snap("test-return")
+
 func shot_presets() -> void:
 	for level in 4:
 		await roam(0, 1, level)

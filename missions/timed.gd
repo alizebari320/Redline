@@ -167,7 +167,7 @@ func _load_ghost() -> void:
 			_ghost = bytes.to_float32_array()
 			_ghost_time = float(saved.get("time", 0.0))
 			var id := maxi(0, Catalog.index_of(str(saved.get("car", ""))))
-			_ghost_car = Cars.build(id, Color("72f7fa"), 0, false, false)
+			_ghost_car = Cars.build(Cars.model(id), Color("72f7fa"), 0, false, false)
 			add_child(_ghost_car)
 			_ghost_look(_ghost_car)
 			options.rivals = []
