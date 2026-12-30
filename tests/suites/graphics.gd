@@ -237,6 +237,7 @@ func _effects() -> void:
 	t._check(climate.covered > 0.9 and climate.atmosphere.tonemap_exposure > climate._exposure * 1.5 and game.headlights.visible, "eyes adapt and the headlights come on")
 	climate.set_weather(0)
 	game.start_mode("free")
+	game.player.teleport(Vector2(3.5, 300), 0.0)
 	for i in 60:
 		game._physics_process(DT)
 		game._process(DT)
