@@ -6,11 +6,9 @@ const Cars = preload("res://cars.gd")
 const Designs = preload("res://vehicles/bodies/designs.gd")
 const Fleet = preload("res://vehicles/bodies/fleet.gd")
 const Wheels = preload("res://vehicles/bodies/wheels.gd")
-const Cabin = preload("res://vehicles/bodies/cabin.gd")
 
 static var _bodies := {}
 static var _wheels := {}
-static var _cabins := {}
 
 
 static func build(index: int, paint: Color, wheel: int, wing: bool, detail: bool, bare: bool = false) -> Node3D:
@@ -40,14 +38,3 @@ static func build(index: int, paint: Color, wheel: int, wing: bool, detail: bool
 			rim.scale = Vector3(1.0, size[4], size[4])
 			car.wheels.append(rim)
 	return car
-
-
-## Dashboard for the driver's view; see Cars.cockpit().
-static func cockpit(index: int) -> Node3D:
-	index = clampi(index, 0, Designs.DATA.size() - 1)
-	var root := Node3D.new()
-	root.name = "Cockpit"
-	if not _cabins.has(index): _cabins[index] = Cabin.new().dashboard(Designs.DATA[index].id)
-	var dash := Cars._part(root, "Instruments", _cabins[index], Cars._material(Color.WHITE))
-	dash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return root
