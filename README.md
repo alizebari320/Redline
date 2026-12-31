@@ -2,8 +2,8 @@
 
 <p align="center">
   <strong>Open-world arcade racing for Linux and Android</strong><br>
-  <a href="#run-from-source">Play the latest changes</a> ·
-  <a href="#downloads">Downloads</a> ·
+  <a href="#downloads">Download 2.0.1</a> ·
+  <a href="#run-from-source">Run from source</a> ·
   <a href="#your-first-drive">First drive</a> ·
   <a href="CONTROLS.md">Controls</a> ·
   <a href="MULTIPLAYER.md">Multiplayer</a>
@@ -15,7 +15,7 @@ Start **Career** with an 800-metre drag race at Sunset Bay, take the mountain pa
 
 ## Run from source
 
-**The newest gameplay is on `main`.** All 18 cars are available on new and existing profiles. Upgrades, paint, body parts, services and property claims are free. Nitro is unlimited, and you can repair a moving car. The [published downloads](#downloads) predate these changes.
+**Version 2.0.1 is available for Linux and Android.** All 18 cars are available on new and existing profiles. Upgrades, paint, body parts, services and property claims are free. Nitro is unlimited, and you can repair a moving car. [Download the game](#downloads) or run the same project from source below.
 
 On Linux, install the [Godot 4.8 stable editor](https://godotengine.org/download/archive/4.8-stable/) as `godot`. Extract the [source ZIP](https://github.com/alizebari320/Redline/archive/refs/heads/main.zip) and run these commands in the folder containing `project.godot`:
 
@@ -28,10 +28,11 @@ To try touch controls on desktop, launch with `godot --path . -- --touch`. To ma
 
 ## Downloads
 
-These packages include the engine. Choose a version before downloading:
+**[REDLINE: Midnight Rush 2.0.1](https://github.com/alizebari320/Redline/releases/tag/v2.0.1)** — the latest public build. All packages include the engine.
 
-- **[1.10.0 prerelease](https://github.com/alizebari320/Redline/releases/tag/v1.10.0)** · [Linux portable archive](https://github.com/alizebari320/Redline/releases/download/v1.10.0/redline-midnight-rush-1.10.0-linux-x86_64.tar.gz) · [Android ARM64 APK](https://github.com/alizebari320/Redline/releases/download/v1.10.0/redline-midnight-rush-1.10.0-android-arm64.apk) · [Linux server](https://github.com/alizebari320/Redline/releases/download/v1.10.0/redline-server-1.10.0-linux-x86_64.tar.gz) · [Checksums](https://github.com/alizebari320/Redline/releases/download/v1.10.0/SHA256SUMS)
-- **[1.0.0 stable](https://github.com/alizebari320/Redline/releases/tag/v1.0.0)** · Single-player Linux · [AppImage](https://github.com/alizebari320/Redline/releases/download/v1.0.0/redline-midnight-rush-1.0.0-linux-x86_64.AppImage) · [Portable archive](https://github.com/alizebari320/Redline/releases/download/v1.0.0/redline-midnight-rush-1.0.0-linux-x86_64.tar.gz) · [Debian / Ubuntu](https://github.com/alizebari320/Redline/releases/download/v1.0.0/redline-midnight-rush_1.0.0_amd64.deb) · [Checksums](https://github.com/alizebari320/Redline/releases/download/v1.0.0/SHA256SUMS)
+- **Linux x86-64:** [AppImage](https://github.com/alizebari320/Redline/releases/download/v2.0.1/redline-midnight-rush-2.0.1-linux-x86_64.AppImage) · [Portable archive](https://github.com/alizebari320/Redline/releases/download/v2.0.1/redline-midnight-rush-2.0.1-linux-x86_64.tar.gz) · [Fedora RPM](https://github.com/alizebari320/Redline/releases/download/v2.0.1/redline-midnight-rush-2.0.1-1.x86_64.rpm) · [Debian / Ubuntu](https://github.com/alizebari320/Redline/releases/download/v2.0.1/redline-midnight-rush_2.0.1_amd64.deb)
+- **Android ARM64:** [Download APK](https://github.com/alizebari320/Redline/releases/download/v2.0.1/redline-midnight-rush-2.0.1-android-arm64.apk) — signed with the same certificate as 1.10.0. Install over the existing release to retain saves; do not uninstall first.
+- **Server and verification:** [Linux dedicated server](https://github.com/alizebari320/Redline/releases/download/v2.0.1/redline-server-2.0.1-linux-x86_64.tar.gz) · [SHA256SUMS](https://github.com/alizebari320/Redline/releases/download/v2.0.1/SHA256SUMS) · [Previous releases](https://github.com/alizebari320/Redline/releases)
 
 **Linux x86-64** requires glibc 2.34 or newer. Extract the portable archive and run `./redline` inside it, or mark the AppImage executable and open it. If FUSE is unavailable, launch the AppImage with `--appimage-extract-and-run`. [Linux installation guide](INSTALL.md)
 

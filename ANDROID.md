@@ -4,20 +4,22 @@ REDLINE runs on Android phones and tablets from the same project as the Linux ve
 
 ## Install
 
+Download the **[2.0.1 ARM64 APK](https://github.com/alizebari320/Redline/releases/download/v2.0.1/redline-midnight-rush-2.0.1-android-arm64.apk)** from [GitHub Releases](https://github.com/alizebari320/Redline/releases/tag/v2.0.1). It uses the same signing certificate as the published 1.10.0 APK, so install it over that release to keep your saves. Private previews use separate app IDs and saves.
+
 1. Needs Android 7.0 or later, a 64-bit ARM processor and OpenGL ES 3.0.
 2. Copy `redline-midnight-rush-<version>-android-arm64.apk` to the phone, or download it there, and open it.
 3. Android asks once whether your browser or file manager may install apps. Allow it, then install.
 
 An update keeps the saved game as long as it is signed with the same key. Removing the app deletes the saved game.
 
-## Touch controls in the current source build
+## Touch controls in 2.0.1
 
 - Hold **Nitro** with one finger to accelerate and boost. Nitro is unlimited. Release it to stop boosting.
 - Tap the **wrench** to repair the car immediately, even while moving. It replaces the old Map button and keeps its position and size. Repair leaves your fuel and speed alone.
 - Tap the round **minimap** to open the map. Pinch to zoom in, then drag to pan. Tap **X** in the upper right to close it. The pause menu also has a Map entry.
 - In the Garage, swipe through the 18 cars and tap a picture once to equip and save that car. Swiping only scrolls. To preview a car first, tap its picture in the Dealership. All cars, parts and services are free.
 
-These controls postdate the published 1.10.0 APK.
+These controls are included in the 2.0.1 download. Physical-device performance remains unverified.
 
 ## Build
 

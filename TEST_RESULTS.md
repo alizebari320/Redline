@@ -1,6 +1,14 @@
 # Test results
 
-## Unreleased — Garage selection and driving controls
+## 2.0.1 release verification
+
+- Rebuilt all five public Linux x86-64 packages and the public ARM64 Android APK with version 2.0.1.
+- `./tests/run.sh` passed 4,742 checks across all 47 suites on Linux.
+- `scripts/check-packages.py` passed all five Linux checksums, package launches, matching package contents, packaged server tests, install/update/removal and save retention.
+- Android APK signature, alignment, version code 20001, app ID, public thumbnail atlas and absence of private trial files passed build-time checks. Its signing certificate matches the published 1.10.0 APK. No physical Android device or in-place Android upgrade was tested.
+- Loading the exported Linux and Android resources in Godot verified all 18 public cars through equip, save, profile reload and Free Drive, with version 2.0.1 and no trial models. The Linux executable also passed native Wayland and X11 driving, photo capture, GPS save and normal quit checks.
+
+## Garage selection and driving controls
 
 - Godot 4.8 on Linux: `./tests/run.sh` passed 4,741 checks across all 47 suites, including police chases, multiplayer, touch controls and save recovery. After adding a Garage-to-Free-Drive regression, `./tests/run.sh touch_ui` passed all 352 checks.
 - The exported Linux game loaded all 18 cars. For each one, simulated touch selected the picture, a fresh profile read the saved choice, and Free Drive started with the selected car.

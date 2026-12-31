@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.1 — Free driving and one-tap Garage
 
 - Tap or click a Garage picture to equip and save the car immediately. Swiping scrolls through the pictures. Dealership pictures still preview cars.
 - Drive all 18 cars on new and existing profiles. Upgrades, styling, services and property claims are free. Driver XP replaces the balance; races, challenges and police encounters no longer exchange money.
