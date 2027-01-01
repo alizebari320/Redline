@@ -23,7 +23,7 @@ There are no physics bodies: cars run a custom simulation against the road netwo
 | `audio/` | Engine voices, soundscape and the composer behind the radio stations |
 | `replay/` | Recorder, viewer, ghosts, photo studio |
 | `net/`, `server/` | Optional online play: `room` decides everything, `client` predicts, `server.tscn` runs it headless |
-| `mobile/` | Phones: `platform` (which kind of device, cutouts), `touch` + `layout` (buttons), `tilt`, `device` (background, battery, frame rate), `budget` (first settings), `blackbox` (crash record) |
+| `mobile/` | Phones: `platform` (which kind of device, cutouts), `touch` + `layout` (buttons), `tilt`, `device` (background, battery, heat, frame rate), `governor` (when to settle for a steady 30), `budget` (first settings), `blackbox` (crash record) |
 | `scripts/`, `tests/`, `linux/` | Development tools, checks, packaging. Never shipped in the PCK |
 
 Positions are `Vector2(x, z)` in metres. Yaw 0 faces -Z. Speeds are km/h in the public API and m/s inside the simulation.

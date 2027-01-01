@@ -229,7 +229,8 @@ def compare(before, after):
         for name in shared:
             x, y = a['routes'][name], b['routes'][name]
             cells = [change(x['total'][key], y['total'][key]) for key in ('mean', 'p50', 'p95', 'p99', 'worst1')]
-            cells += [change(x['steady'][key], y['steady'][key]) for key in ('p99', 'max')]
+            # Results from before --repeat existed have no "steady".
+            cells += [change(x['steady'][key], y['steady'][key]) if 'steady' in x and 'steady' in y else '–' for key in ('p99', 'max')]
             ahead = [r.get('full_ahead', {}).get('least', 0) for r in (x, y)]
             print(f'| {name} | {" | ".join(cells)} | {x["late"]} → {y["late"]} | {ahead[0]:.0f} → {ahead[1]:.0f} m |')
         print()
