@@ -476,7 +476,7 @@ func _drive(dt: float, others: Array) -> Dictionary:
 	var press := Sim.G + sim.spec.downforce * u * u / sim._mass
 	var loose := _loose(sim.surface)
 	var hold := _hold(loose)
-	var peak := Sim.PEAK_FRONT * (1.0 + Sim.LOOSE_PEAK * loose)
+	var peak := Sim.PEAK_FRONT * (1.0 + sim._loose_peak * loose)
 	var tightest := hold * press / maxf(9.0, u * u)
 	var lock := minf(sim.spec.steer_lock, atan(sim.spec.wheelbase * tightest) + peak * 1.15)
 	var effort := minf(0.97, absf(curve) / tightest)
@@ -617,7 +617,7 @@ func _braking() -> float:
 ## Grip of the tyres on the ground under the car, and how loose that ground is, both
 ## as the car itself works them out.
 func _hold(loose: float) -> float:
-	return Sim.TIRE * sim._grip * sim.surface * (1.0 - wet * sim._wet_loss) * (1.0 - loose * sim._road_tread)
+	return Sim.TIRE * sim._grip * sim.surface * (1.0 - wet * sim._wet_loss) * lerpf(1.0, sim._loose_grip, loose)
 
 
 static func _loose(surface: float) -> float:

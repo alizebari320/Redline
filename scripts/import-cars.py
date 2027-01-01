@@ -96,7 +96,7 @@ CARS = {
     "solstice_r": {
         "asset": "collect-hypercar", "rules": concept([("WingTip", part("shell", LED, ICE)), ("Hypercar_Wing|", part("shell", MATTE, CARBON))]),
         "axles": (1.466, -1.763), "fit": (-1.385, 1.390), "scale": (0.985, 0.965), "ends": (2.20, 2.16), "radius": (0.414, 0.362), "stance": (0.845, 0.845),
-        "raised": {"_Intake|": 0.007, "_Scoop|": 0.007, "_Diffuser|": 0.007},
+        "raised": {"_Intake|": 0.007, "_Scoop|": 0.007, "_Diffuser|": 0.007, "_FrontLight|": 0.016},
         "wheel": "Wheel_RL", "opaque": True, "seats": [(-0.30, 0.16, 0.02, 0.92), (0.30, 0.16, 0.02, 0.92)], "tub": (0.58, 0.34, -1.05, 0.75),
         "budget": {"3": (34000, 6000, 3000, 2400), "2": (17000, 3000, 1500, 1300), "1": (7600, 1200, 600, 520), "0": (3600, 500, 300, 200), "far": (2900, 300, 220, 60)},
     },
