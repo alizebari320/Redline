@@ -478,8 +478,8 @@ func handle(event: InputEvent) -> bool:
 	match code:
 		KEY_UP: row = posmod(row - 1, ROWS.size())
 		KEY_DOWN: row = posmod(row + 1, ROWS.size())
-		KEY_LEFT: adjust(ROWS[row][0], -1)
-		KEY_RIGHT: adjust(ROWS[row][0], 1)
+		KEY_LEFT: adjust(ROWS[row][0], 1 if _panel.Badini.enabled else -1) # the list is mirrored
+		KEY_RIGHT: adjust(ROWS[row][0], -1 if _panel.Badini.enabled else 1)
 		_: return false
 	return true
 

@@ -50,7 +50,8 @@ No Android device was available, so nothing here has been measured on one.
 - The first start chooses Low (under 5.5 GB of memory, fewer than eight cores or an entry-level graphics chip) or Medium. See `mobile/budget.gd`.
 - The presets draw the city with at most 720, 900, 1080 and 1440 lines. Passes that read the picture back wait for High (glow) and Ultra (mirrors in wet roads, speed blur, occlusion). The table is `PHONE` in `rendering/quality.gd`.
 - Driving runs at 60 or 30 frames per second, menus at 30 until the screen is touched.
-- **Battery saver** (Automatic: below 20 %) limits the game to 30 frames per second, 720 lines and the plainest effects.
+- **Battery saver** (Automatic: below 20 %, or when Android reports severe heat) limits the game to 30 frames per second, 720 lines and the plainest effects.
+- With **Dynamic resolution** on, a drive that cannot stay above 50 frames per second for eight seconds, even with the smallest picture, continues at a steady 30. The next drive from the menu tries 60 again, until two drives have failed. Changing the frame limit, the preset, the render scale or dynamic resolution also tries again. See `mobile/governor.gd`.
 - The first start compiles all shaders behind the loading screen and takes longer than later ones.
 
 ## For developers
@@ -60,6 +61,14 @@ python3 scripts/stress.py --minutes 30
 ```
 
 plays unattended in accelerated game time: every mode with restarts, traffic, all weather, cameras, maximum police heat, garage, menus, saves, online sessions and replays. It prints memory and object counts after each round and fails on engine errors, impossible positions or steady growth. Results of the last runs are in [TEST_RESULTS.md](TEST_RESULTS.md).
+
+```bash
+python3 scripts/benchmark-routes.py --repeat 3 --stretch 0.5 --json after.json
+python3 scripts/benchmark-routes.py --repeat 3 --stretch 0.5 --json before.json --root ../another-checkout
+python3 scripts/benchmark-routes.py --compare before.json after.json
+```
+
+drives ten fixed routes as a phone, without a picture, and lists what the main thread does in each frame, per part of the game. `--xvfb` counts draw calls, primitives and video memory instead, `--allocations` counts memory allocations, and `--slowest` with `--also FILE:FUNCTION` shows where a spike comes from. These numbers compare two versions on the same machine, measured one after the other. They are not frame rates.
 
 `benchmark.py --xvfb` and `stress.py --xvfb` work without a graphics card, but use a software renderer. Their frame rates say nothing about real hardware.
 

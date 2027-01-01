@@ -3,6 +3,7 @@ extends "res://core/module.gd"
 ## screen. Nothing here runs, and no socket is opened, until the player asks for it.
 ## Menu entry point: game.command("page:multiplayer").
 
+const Badini = preload("res://core/badini.gd")
 const P = preload("res://net/protocol.gd")
 const Room = preload("res://net/room.gd")
 const Client = preload("res://net/client.gd")
@@ -91,7 +92,7 @@ func join(address: String, port: int, password: String, key := PackedByteArray()
 	client = Client.new(game.roads, Link.new())
 	client.closed.connect(_closed)
 	client.noticed.connect(func(text: String) -> void: game.toast(text))
-	client.said.connect(func(who: String, text: String) -> void: game.toast("%s: %s" % [who, text], 5.0))
+	client.said.connect(func(who: String, text: String) -> void: game.toast(Badini.raw("%s: %s" % [who, text]), 5.0))
 	client.raced.connect(_raced)
 	var problem := client.open(address, port, memory().name, P.look_from(game.profile), password, false, key)
 	if problem:

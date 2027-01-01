@@ -46,7 +46,7 @@ const ABOUT := {
 	"pedestrians": "How many people are on the pavements. Fewer come out at night and in rain.",
 	"gps_route": "Fastest prefers highways and open roads. Shortest saves distance.",
 	"guidance": "Two notes before each turn on a map route: rising for right, falling for left. Text needs subtitles on.",
-	"frame_limit": "A steady lower rate saves power and noise.",
+	"frame_limit": "60 feels smoothest. 30 is steadier on slow devices and saves power and heat.",
 	"motion_blur": "Blurs the edges of the view at high speed.",
 	"brightness": "Set it so the darkest street corner is just visible.",
 	"renderer": "Compatibility runs on older graphics cards with fewer effects. Takes effect after a restart.",
@@ -57,7 +57,7 @@ const ABOUT := {
 	"speed_effect": "Widens the view as you go faster.",
 	"mirrors": "Smooth updates the mirrors more often and costs some speed.",
 	"camera": "C, or Y on a gamepad, changes it while driving.",
-	"shake": "Camera movement when the car hits something.",
+	"shake": "Camera movement when the car hits something. Reduced keeps a hint of it.",
 	"hud_detail": "Essential keeps speed, position and warnings. Full adds tires, temperature and rivals.",
 	"hints": "Short tips the first time something new happens.",
 	"hud_scale": "Size of everything drawn over the road.",
@@ -74,6 +74,9 @@ const ABOUT := {
 	"touch_opacity": "How clearly the driving buttons stand out from the road.",
 	"haptics": "A short buzz for button presses, contact and gear changes.",
 	"battery": "Fewer frames and simpler effects for longer drives. Automatic starts when the battery runs low.",
+	"text_size": "Larger words in menus, captions and tips, where there is room for them.",
+	"holding": "Tap once to keep nitro or the accelerator on, and again to let go. The brake always ends it.",
+	"touch_side": "Right swaps the two halves: steering for the right thumb, pedals for the left. Buttons you moved yourself stay.",
 	"flashes": "Turn off to replace blinking warnings with steady ones.",
 }
 
@@ -88,6 +91,8 @@ const TOUCH_ABOUT := {
 }
 ## Windows and graphics drivers, which a phone does not have.
 const DESKTOP_ONLY := ["fullscreen", "resolution", "renderer", "vsync"]
+## Rows that open something else.
+const LINKS := {"page:bindings": "Change controls", "page:touch_layout": "Edit touch buttons", "calibrate": "Calibrate tilt"}
 const Pages = preload("res://ui/pages.gd")
 const Buses = preload("res://core/audio_buses.gd")
 const RESET := Rect2(690, 592, 512, 52)
@@ -112,20 +117,20 @@ func build() -> void:
 	var pages := shown()
 	_page = mini(_page, pages.size() - 1)
 	ui.tabs(pages.map(func(key): return Settings.PAGE_TITLES[key]), _page)
-	var keys := Settings.on_page(pages[_page])
+	var name: String = pages[_page]
+	var keys: Array = Settings.on_page(name)
+	if name == "quick": keys = Settings.ESSENTIALS_TOUCH if "touch" in pages else Settings.ESSENTIALS
 	if ui.phone: keys = keys.filter(func(key): return key not in DESKTOP_ONLY)
+	if name == "controls": keys.append("page:bindings")
+	if name == "touch" and Pages.TABLE.has("touch_layout"): keys.append_array(["page:touch_layout", "calibrate"])
+	var step := mini(45, 452 / keys.size())
 	for i in keys.size():
-		ui._add(keys[i], Settings.label(keys[i]), 198 + i * 45, 40, 540, true)
-	if pages[_page] == "controls":
-		ui._add("page:bindings", "Change controls", 198 + keys.size() * 45, 40, 540)
-	if pages[_page] == "touch" and Pages.TABLE.has("touch_layout"):
-		ui._add("page:touch_layout", "Edit touch buttons", 198 + keys.size() * 45, 40, 540)
-		ui._add("calibrate", "Calibrate tilt", 243 + keys.size() * 45, 40, 540)
+		ui._add(keys[i], LINKS[keys[i]] if LINKS.has(keys[i]) else Settings.label(keys[i]), 198 + i * step, step - 5, 540, not LINKS.has(keys[i]))
 
 
 ## The touch page exists on phones, and on a computer that is used by touch.
 func shown() -> Array:
-	return Settings.PAGES.filter(func(key): return key != "touch" or ui.phone or ui.touch or game.profile.settings.touch_controls == 1)
+	return ["quick"] + Settings.PAGES.filter(func(key): return key != "touch" or ui.phone or ui.touch or game.profile.settings.touch_controls == 1)
 
 
 func tab(step: int) -> bool:
@@ -188,7 +193,7 @@ func closed() -> void: let_go()
 
 func input(event: InputEvent) -> bool:
 	if not event is InputEventMouse or ui.panel.is_empty(): return false
-	var at: Vector2 = (event.position - ui.inset) / ui.unit
+	var at: Vector2 = ui.spot(event.position)
 	var key: String = ui.panel[ui.focus].key
 	if event is InputEventMouseMotion:
 		if _pressed.is_empty(): return false

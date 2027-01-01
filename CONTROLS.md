@@ -14,6 +14,7 @@ Every driving control can be changed under **Settings > Input > Change controls*
 | Shift up, shift down | E, Q | D-pad up, down |
 | Clutch | Ctrl | Left stick press |
 | Change camera | C | Y |
+| Cockpit view and back | I | (unassigned) |
 | Look back | V | LB |
 | Look around | Numpad 4, 6, 8, 2 | Right stick |
 | Headlights | L | D-pad left |
@@ -31,6 +32,8 @@ Every driving control can be changed under **Settings > Input > Change controls*
 | Hide instruments | H | none |
 | Pause | Esc | Menu |
 | Fullscreen | F11 | none |
+
+With the automatic, the brake stops the car and holds it for a moment. To reverse at once, let go and press the brake again; holding it on reverses after about a second.
 
 With **Settings > Driving > Transmission** on Manual, downshift into reverse while stopped. Manual + clutch also requires the clutch to shift.
 

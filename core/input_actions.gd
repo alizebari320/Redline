@@ -16,6 +16,7 @@ const TABLE := {
 	"shift_down": ["Shift down", "Gearbox", [KEY_Q], JOY_BUTTON_DPAD_DOWN],
 	"clutch": ["Clutch", "Gearbox", [KEY_CTRL], JOY_BUTTON_LEFT_STICK],
 	"camera": ["Change camera", "View", [KEY_C], JOY_BUTTON_Y],
+	"cockpit": ["Cockpit view", "View", [KEY_I], -1],
 	"look_back": ["Look back", "View", [KEY_V], JOY_BUTTON_LEFT_SHOULDER],
 	"look_left": ["Look left", "View", [KEY_KP_4], AXIS + JOY_AXIS_RIGHT_X * 2],
 	"look_right": ["Look right", "View", [KEY_KP_6], AXIS + JOY_AXIS_RIGHT_X * 2 + 1],
@@ -39,6 +40,8 @@ const TABLE := {
 }
 ## Keys that menus and the window rely on, so they cannot be reassigned.
 const RESERVED := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F11, KEY_F12]
+## Actions that came with later versions, and their usual keys.
+const LATE := [["repair", KEY_G], ["cockpit", KEY_I]]
 const DEADZONES := [0.05, 0.09, 0.13, 0.18, 0.25]
 ## What prompts call the buttons on the screen.
 const TOUCH_NAMES := {"throttle": "Gas", "steer_left": "the left arrow", "steer_right": "the right arrow", "handbrake": "Drift", "interact": "Use",
@@ -49,22 +52,27 @@ static var touch := false
 
 
 static func install(bindings: Dictionary = {}, deadzone: int = 2) -> void:
-	# Older profiles could use G for any action. Keep their keys and give Repair a free one.
-	if not bindings.is_empty() and not (bindings.get("repair") is Dictionary and bindings.repair.has("key")):
-		var used := []
-		for action: String in TABLE:
-			if action != "repair": used.append_array(keys(action, bindings))
-		if KEY_G in used:
-			for spare in [KEY_T, KEY_Y, KEY_I, KEY_O] + range(KEY_A, KEY_Z + 1) + range(KEY_0, KEY_9 + 1):
-				if spare not in used:
-					_assign("repair", "key", spare, bindings)
-					break
+	# Older profiles could use these keys for any action. They keep them, and the newer
+	# action gets a free one.
+	for late: Array in LATE: _make_room(late[0], late[1], bindings)
 	for action: String in TABLE:
 		if InputMap.has_action(action):
 			InputMap.erase_action(action)
 		InputMap.add_action(action, DEADZONES[clampi(deadzone, 0, 4)])
 		for event in events(action, bindings):
 			InputMap.action_add_event(action, event)
+
+
+static func _make_room(late: String, usual: int, bindings: Dictionary) -> void:
+	if bindings.is_empty() or bindings.get(late) is Dictionary and bindings[late].has("key"): return
+	var used := []
+	for action: String in TABLE:
+		if action != late: used.append_array(keys(action, bindings))
+	if usual not in used: return
+	for spare in [KEY_T, KEY_Y, KEY_I, KEY_O] + range(KEY_A, KEY_Z + 1) + range(KEY_0, KEY_9 + 1):
+		if spare not in used:
+			_assign(late, "key", spare, bindings)
+			return
 
 
 static func keys(action: String, bindings: Dictionary) -> Array:

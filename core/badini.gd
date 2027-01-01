@@ -1,789 +1,35 @@
 extends RefCounted
-## Arabic-script Northern Kurdish (Badini). Translate visible text only.
-static var enabled := false
+## Arabic-script Northern Kurdish (Badini). Every visible text passes through
+## localize(), which finds its words in core/badini_text.gd; see that file for how
+## to add some. Text that a player typed goes through raw() and is never translated.
+
+const Words = preload("res://core/badini_text.gd")
 const FACE = preload("res://fonts/badini/NotoSansArabic-Bold.ttf")
-const TEXT := {
-	"language": "زمان",
-	"choose the language for menus and driving instructions.": "زمانێ لیستە و ڕێنماییێن لێخوڕینێ هەلبژێرە.",
-	"graphics": "گرافیک",
-	"display": "شاشە",
-	"world": "جیهان",
-	"driving": "لێخوڕین",
-	"input": "کۆنترۆل",
-	"audio": "دەنگ",
-	"camera and hud": "کامێرا و نیشاندەر",
-	"accessibility": "ئاسانکاری",
-	"touch": "دەستلێدان",
-	"quality preset": "ئاستێ گرافیکێ",
-	"time of day": "دەمێ ڕۆژێ",
-	"weather": "کەش و هەوا",
-	"traffic": "هاتن و چوون",
-	"pedestrians": "پەیادە",
-	"camera view": "دیمەنێ کامێرایێ",
-	"steering response": "بەرسڤا ستێرینگێ",
-	"master volume": "دەنگێ گشتی",
-	"impact shake": "لەرزینا لێکدانێ",
-	"fps counter": "هژمارا فرەیمان",
-	"window mode": "شێوازێ پەنجەرێ",
-	"transmission": "گێڕ",
-	"damage": "زیان",
-	"fuel use": "بکارهینانا سوتەمەنیێ",
-	"anti-lock brakes": "بڕێکا دژەقوفلبوونێ",
-	"traction control": "کۆنترۆلا خلیسکانێ",
-	"stability control": "کۆنترۆلا هاوسەنگیێ",
-	"steering assist": "هاریکاریا ستێرینگێ",
-	"stick dead zone": "ناڤچەیا بێ کاریگەر",
-	"controller vibration": "لەرزینا کۆنترۆلەری",
-	"engine": "ماتۆڕ",
-	"tires and impacts": "تایەر و لێکدان",
-	"environment": "دەوروبەر",
-	"music": "مۆسیقا",
-	"interface": "ڕووکار",
-	"instrument size": "قەبارەیا نیشاندەران",
-	"speed units": "یەکەیا لەزێ",
-	"chase distance": "دویراتیا کامێرایێ",
-	"field of view": "پانتاهیا دیتنێ",
-	"speed effect": "کاریگەریا لەزێ",
-	"cockpit mirrors": "نەینیکێن ترۆمبێلێ",
-	"police": "پۆلیس",
-	"radio and navigation": "ڕادیۆ و ڕێنیشاندان",
-	"opponents": "هەڤڕک",
-	"gps route": "ڕێکا GPS",
-	"route guidance": "ڕێنیشاندان",
-	"car radio": "ڕادیۆیا ترۆمبێلێ",
-	"instruments": "نیشاندەر",
-	"driving tips": "شیرەتێن لێخوڕینێ",
-	"high contrast": "جوداهیا ڕەنگان",
-	"color palette": "کۆمەکا ڕەنگان",
-	"subtitles": "ژێرنڤیس",
-	"reduced motion": "کێمکرنا لڤینێ",
-	"shadows": "سیبەر",
-	"reflections": "ڤەدانا ڕووناهیێ",
-	"ambient occlusion": "سیبەرا گۆشەیان",
-	"anti-aliasing": "نەرمکرنا کەڤیان",
-	"render scale": "پێڤەرا وێنەی",
-	"draw distance": "دویراتیا خویابوونێ",
-	"volumetric fog": "مژا سێ ڕەهەندی",
-	"bloom": "بریسکە",
-	"window size": "قەبارەیا پەنجەرێ",
-	"v-sync": "هەڤدەمیا شاشێ",
-	"frame limit": "سنوورێ فرەیمان",
-	"dynamic resolution": "ڕووناهیا گوهۆڕبار",
-	"particles": "تۆز و پەڕژین",
-	"surface detail": "هویرکاریێن ڕووی",
-	"look sensitivity": "هەستیارییا نێڕینێ",
-	"speed blur": "تەمومژا لەزێ",
-	"brightness": "ڕووناهی",
-	"renderer (restart)": "ڕێبازا وێنەی (ژ نوو)",
-	"day cycle length": "درێژیا ڕۆژێ",
-	"touch controls": "کۆنترۆلا دەستلێدانێ",
-	"steering": "ستێرینگ",
-	"tilt sensitivity": "هەستیارییا لارکرنێ",
-	"accelerator": "گاز",
-	"button size": "قەبارەیا دوگمان",
-	"button opacity": "دیاربوونا دوگمان",
-	"vibration": "لەرزین",
-	"battery saver": "پاراستنا پاتریێ",
-	"flashing effects": "بریسکەدان",
-	"off": "ڤەمراندی",
-	"on": "ڤەکری",
-	"low": "نزم",
-	"medium": "ناڤنجی",
-	"high": "بلند",
-	"ultra": "هەرە بلند",
-	"sunset": "ئاڤابوونا ڕۆژێ",
-	"day": "ڕۆژ",
-	"midnight": "نیڤەشەڤ",
-	"dawn": "بەربەیان",
-	"day cycle": "خولەکا ڕۆژ و شەڤێ",
-	"morning": "سپێدە",
-	"afternoon": "پشتی نیڤڕۆ",
-	"golden hour": "دەمێ زێڕین",
-	"blue hour": "دەمێ شین",
-	"clear": "سامال",
-	"rain": "باران",
-	"fog": "مژ",
-	"partly cloudy": "هندەک عەور",
-	"overcast": "عەور",
-	"light rain": "بارانا سویك",
-	"heavy rain": "بارانا ب هێز",
-	"thunderstorm": "هەورەبروسک",
-	"changing": "گوهۆڕبار",
-	"light": "سڤک",
-	"normal": "ئاسایی",
-	"busy": "قەرەبالغ",
-	"few": "کێم",
-	"many": "گەلەک",
-	"chase": "ژ پشت ڤە",
-	"cockpit": "ژ ناڤ ترۆمبێلێ",
-	"hood": "سەرپۆشا ماتۆڕی",
-	"bumper": "پێشیا ترۆمبێلێ",
-	"far chase": "ژ پشت ڤە دویر",
-	"roof": "بان",
-	"cinematic": "سینەمایی",
-	"gentle": "هێدی",
-	"soft": "نەرم",
-	"standard": "ستاندارد",
-	"quick": "بلەز",
-	"direct": "ڕاستەوخۆ",
-	"windowed": "پەنجەرە",
-	"borderless": "بێ چوارچۆڤە",
-	"exclusive fullscreen": "تەڤایا شاشێ",
-	"automatic": "ئۆتۆماتیک",
-	"manual": "دەستی",
-	"manual + clutch": "دەستی و کلەچ",
-	"arcade": "ئارکەید",
-	"full": "تەڤ",
-	"close": "نێزیک",
-	"far": "دویر",
-	"narrow": "تەسک",
-	"wide": "بەرفرەهـ",
-	"very wide": "گەلەک بەرفرەهـ",
-	"smooth": "نەرم",
-	"relaxed": "ئارام",
-	"strict": "توند",
-	"beginner": "دەستپێکەر",
-	"hard": "دژوار",
-	"expert": "شارەزا",
-	"fastest": "بلەزترین",
-	"shortest": "کورتترین",
-	"tones": "ئاواز",
-	"tones and text": "ئاواز و نڤیسین",
-	"essential": "پێدڤی",
-	"red-green safe": "سۆر و کەسک",
-	"blue-yellow safe": "شین و زەر",
-	"preset": "پێشوەختە",
-	"cars only": "تنێ ترۆمبێل",
-	"sky only": "تنێ ئەسمان",
-	"wet roads": "ڕێکێن تەڕ",
-	"screen space": "ڕوویێ شاشێ",
-	"screen space + probe": "شاشە و پێڤەر",
-	"high + bounce light": "بلند و ڕووناهیا ڤەدای",
-	"temporal": "دەمکی",
-	"near": "نێزیک",
-	"subtle": "کێم",
-	"strong": "ب هێز",
-	"keep": "وەکی خۆ",
-	"adaptive": "گونجای",
-	"mailbox": "سندوقا نامەیان",
-	"none": "چو",
-	"simple": "سادە",
-	"compatibility": "گونجان",
-	"always": "هەردەم",
-	"buttons": "دوگمە",
-	"tilt": "لارکرن",
-	"pedal": "پێپەل",
-	"reduced": "کێمکری",
-	"free drive": "لێخوڕینا ئازاد",
-	"continue drive": "بەردەوام بە",
-	"badinan coast": "کەنارێ بەھدینان",
-	"events": "پێشبڕک",
-	"career": "کارنامە",
-	"garage": "گەرەژ",
-	"dealership": "پێشانگەها ترۆمبێلان",
-	"online": "ئۆنلاین",
-	"replays": "دووبارەدیتن",
-	"world map": "نەخشەیا جیهانێ",
-	"driver": "شوفێر",
-	"settings": "ڕێکخستن",
-	"controls": "کۆنترۆل",
-	"quit game": "دەرکەفتن ژ یاریێ",
-	"quit": "دەرکەفتن",
-	"quit the game?": "تو دێ ژ یاریێ دەرکەڤی؟",
-	"your progress is saved first.": "پێشکەفتنا تە دێ هێتە پاشەکەفتکرن.",
-	"next in career": "پێشبڕکا بهێت",
-	"today's challenges": "تەحەدیێن ئەڤرۆ",
-	"done": "تەواو",
-	"save and return": "پاشەکەفت بکە و ڤەگەڕە",
-	"save": "پاشەکەفت بکە",
-	"change controls": "گوهۆڕینا کۆنترۆلێ",
-	"edit touch buttons": "گوهۆڕینا دوگمەیان",
-	"calibrate tilt": "ڕێکخستنا لارکرنێ",
-	"choose a key and a gamepad button for every action.": "بۆ هەر کارەکی دوگمەیەکێ هەلبژێرە.",
-	"move and resize every driving button.": "جهـ و قەبارەیا دوگمێن لێخوڕینێ بگوهۆڕە.",
-	"hold the phone the way you like to drive and make that the middle.": "مۆبایلێ وەسا بگرە کا تو چەوا دلێ خوڕی و وێ وەک ناڤەڕاست دابنێ.",
-	"opening port azure": "پۆرت ئازور دهێتە ڤەکرن",
-	"mapping the coast": "نەخشەیا کەنارێ دهێتە ئامادەکرن",
-	"lighting the skyline": "ڕووناهیێن باژێڕی دهێنە ڤەکرن",
-	"preparing your garage": "گەرەژا تە دهێتە ئامادەکرن",
-	"starting race control": "پێشبڕک دهێتە ئامادەکرن",
-	"ready to drive": "ئامادەی لێخوڕینێ",
-	"turning on the lights": "گڵۆپ دهێنە ڤەکرن",
-	"paused": "ڕاوه‌ستیای",
-	"resume": "بەردەوام بە",
-	"restart event": "پێشبڕکێ ژ نوو دەست پێ بکە",
-	"return to harbor": "ڤەگەڕە بەندەرگەهێ",
-	"map": "نەخشە",
-	"photo mode": "وێنەگرتن",
-	"save and exit to menu": "پاشەکەفت بکە و ڤەگەڕە لیستێ",
-	"lobby and chat": "ژوور و ئاخفتن",
-	"watch replay": "دووبارە ببینە",
-	"select": "هەلبژێرە",
-	"back": "ڤەگەڕە",
-	"category": "جۆر",
-	"adjust": "ڕێک بخە",
-	"cancel": "پاشگەز بە",
-	"yes": "بەلێ",
-	"no": "نەخێر",
-	"start": "دەست پێ بکە",
-	"drive": "بلێخوڕە",
-	"play": "بلێزە",
-	"restart": "ژ نوو",
-	"continue": "بەردەوام بە",
-	"confirm": "پشتڕاست بکە",
-	"next": "دویڤدا",
-	"previous": "بەری نوکە",
-	"move": "بگوێزە",
-	"zoom": "نێزیککرن",
-	"set destination": "ئارمانجێ دیار بکە",
-	"clear destination": "ئارمانجێ ژێ ببە",
-	"show my car": "ترۆمبێلا من نیشا بدە",
-	"close map": "نەخشەیێ دابخە",
-	"route: fastest": "ڕێکا بلەزترین",
-	"route: shortest": "ڕێکا کورتترین",
-	"harborfront": "کەنارێ بەندەرگەهێ",
-	"city center": "ناڤەڕاستا باژێڕی",
-	"north pass": "دەربازگەها باکووری",
-	"east end": "لایێ ڕۆژهەلاتێ",
-	"south coast": "کەنارێ باشووری",
-	"port azure": "پۆرت ئازور",
-	"car": "ترۆمبێل",
-	"equipped": "هاتییە هەلبژارتن",
-	"equip car": "ترۆمبێلێ هەلبژێرە",
-	"repair car": "ترۆمبێلێ چێکە",
-	"paint, wheels and body": "ڕەنگ و تایەر و جەستە",
-	"workshop and set-up": "کارگەهـ و ڕێکخستن",
-	"garages and property": "گەرەژ و موڵک",
-	"paint": "ڕەنگ",
-	"wheels": "تایەر",
-	"rear wing": "باڵێ پاش",
-	"change car": "ترۆمبێلێ بگوهۆڕە",
-	"customize": "بگوهۆڕە",
-	"customization": "گوهۆڕین",
-	"tuning": "ڕێکخستنا ترۆمبێلێ",
-	"gearbox": "گێڕ",
-	"brakes": "بڕێک",
-	"tires": "تایەر",
-	"suspension": "سیستەمێ هەلاویستنێ",
-	"top speed": "بلندترین لەز",
-	"acceleration": "خێرابوون",
-	"handling": "کۆنترۆلکرن",
-	"power": "هێز",
-	"weight": "کێش",
-	"factory": "کارگەهـ",
-	"test drive": "تاقیکرنا لێخوڕینێ",
-	"action": "کار",
-	"on the screen": "ل سەر شاشێ",
-	"keyboard": "تەختەکلیل",
-	"gamepad": "کۆنترۆلەر",
-	"accelerate": "گاز بدە",
-	"brake / reverse": "بڕێک و پاشڤە",
-	"steer": "ئاراستە بکە",
-	"drift / handbrake": "دریفت و بڕێکا دەستی",
-	"shift gears": "گێڕێ بگوهۆڕە",
-	"camera / look back": "کامێرا و نێڕینا پاشڤە",
-	"return to road": "ڤەگەڕە سەر ڕێکێ",
-	"headlights / horn": "گڵۆپ و بۆری",
-	"radio / use": "ڕادیۆ و بکارئینان",
-	"gas": "گاز",
-	"brake": "بڕێک",
-	"drift": "دریفت",
-	"nitro": "نایترۆ",
-	"clutch": "کلەچ",
-	"use": "بکاربینە",
-	"lights": "گڵۆپ",
-	"hazard": "فلاشر",
-	"wipers": "پاککەر",
-	"radio": "ڕادیۆ",
-	"left": "چەپ",
-	"right": "ڕاست",
-	"gauges": "نیشاندەر",
-	"photo": "وێنە",
-	"lobby": "ژوور",
-	"repair": "چێکرن",
-	"steer left": "بۆ چەپێ",
-	"steer right": "بۆ ڕاستێ",
-	"pause": "ڕاوەستان",
-	"camera": "کامێرا",
-	"more": "زێدەتر",
-	"look back": "ل پاش خۆ بنێرە",
-	"horn": "بۆری",
-	"use / enter": "بکاربینە یان بچۆ ژوور",
-	"shift up": "گێڕ بلند",
-	"shift down": "گێڕ نزم",
-	"limit": "سنوور",
-	"unlimited": "بێ سنوور",
-	"hold still": "نەلڤە",
-	"wrong way": "ئاراستە خەلەتە",
-	"pos": "ڕیز",
-	"lap": "خول",
-	"time": "دەم",
-	"fuel": "سوتەمەنی",
-	"temp": "گەرمی",
-	"temp hot": "گەرمە",
-	"temp ok": "ئاسایی",
-	"hot": "گەرم",
-	"ok": "باشە",
-	"capture": "گرتن",
-	"escape": "ڕەڤین",
-	"noticed": "هاتیتە دیتن",
-	"go!": "بڕۆ!",
-	"racing": "پێشبڕک",
-	"against the clock": "دژی دەمی",
-	"skill": "شیان",
-	"city work": "کارێن باژێڕی",
-	"street race": "پێشبڕکا جاددەیان",
-	"circuit race": "پێشبڕکا گۆڕەپانێ",
-	"elimination": "ژێبرن",
-	"mountain downhill": "داکەتنا ژ چیای",
-	"rival duel": "پێشبڕکا دوو کەسی",
-	"endurance race": "پێشبڕکا بەرگەگرتنێ",
-	"drag race": "پێشبڕکا ڕاست",
-	"time trial": "تاقیکرنا دەمی",
-	"checkpoint sprint": "پێشبڕکا خاڵان",
-	"speed traps": "کامێرایێن لەزێ",
-	"average-speed zone": "ناڤچەیا ناڤنجیا لەزێ",
-	"ghost race": "پێشبڕک دگەل سێبەرا خۆ",
-	"drift challenge": "تەحەدیا دریفتێ",
-	"highway traffic": "هاتن و چوونا ئۆتۆبانێ",
-	"precision parking": "پارککرنا هویر",
-	"street challenges": "تەحەدیێن جاددەیان",
-	"police pursuit": "دووڤچوونا پۆلیسێ",
-	"taxi shift": "کارێ تەکسیێ",
-	"parcel delivery": "گەهاندنا باران",
-	"win": "سەرکەفتن",
-	"lose": "شکەستن",
-	"finish first": "ئێکەم بە",
-	"any other place": "هەر پلەیەکا دی",
-	"time runs out": "دەم ب دوماهی دهێت",
-	"best": "باشترین",
-	"gold": "زێڕ",
-	"silver": "زیڤ",
-	"bronze": "برۆنز",
-	"results": "ئەنجام",
-	"photo studio": "ستۆدیۆیا وێنەیان",
-	"save photo": "وێنەی پاشەکەفت بکە",
-	"exit": "دەرکەڤە",
-	"hide interface": "ڕووکارێ ڤەشێرە",
-	"orbit": "بزڤڕینە",
-	"reset": "ژ نوو",
-	"retry": "تاقی بکەڤە",
-	"hold gas to accelerate and brake to stop. steer with the arrows on the left.": "بۆ لەزێ گازێ بگرە و بۆ ڕاوەستانێ بڕێکێ بگرە. ب تیرێن ل دەستێ چەپێ ئاراستەیێ بگوهۆڕە.",
-	"hold gas to accelerate and brake to stop. steer by turning the phone.": "بۆ لەزێ گازێ بگرە و بۆ ڕاوەستانێ بڕێکێ بگرە. مۆبایلێ لار بکە دا ئاراستەیێ بگوهۆڕی.",
-	"reset puts the car back on the road.": "دوگمەیا ژ نوو ترۆمبێلێ دزڤڕینیتە سەر ڕێکێ.",
-	"nitro is unlimited. hold it with one finger to accelerate and boost.": "نایترۆ بێ سنوورە. ب تلیەکێ بگرە دا لەزا تە زێدە ببیت.",
-	"tap the repair wrench to fix the car while driving.": "د دەما لێخوڕینێ دا ل نیشانا کلیلێ بدە دا ترۆمبێلێ چێکەی.",
-	"tap the minimap to pick a destination. tap x to close the map.": "ل نەخشەیا بچووک بدە و ئارمانجێ هەلبژێرە. بۆ داخستنێ ل X بدە.",
-	"wet roads grip less. brake earlier than you think.": "ل سەر ڕێکا تەڕ ترۆمبێل د خلیسیت. زووتر بڕێکێ بگرە.",
-	"drive through the lit gates. the arrow shows the next turn.": "ژ دەرگەهێن ڕووناک دەرباز ببە. تیر زڤڕینا بهێت نیشا ددەت.",
-	"patrols noticed you. get out of sight and stay there until the bar fills.": "پۆلیسان تو دیتی. خۆ ڤەشێرە هەتا هێل پڕ دبیت.",
-	"hold {handbrake} while turning to slide.": "د دەمێ زڤڕینێ دا {handbrake} بگرە دا دریفتێ بکەی.",
-	"{radio} changes the radio station.": "ب {radio} وێستگەها ڕادیۆیێ بگوهۆڕە.",
-	"shift up with {shift_up} and down with {shift_down}.": "ب {shift_up} گێڕێ بلند بکە و ب {shift_down} نزم بکە.",
-	"fuel is low. stop beside a station and press {interact}.": "سوتەمەنی کێمە. ل وێستگەهێ ڕابوەستە و ل {interact} بدە.",
-	"free roam": "لێخوڕینا ئازاد",
-	"pursuit": "دووڤچوون",
-	"accelerate to break free!": "گاز بدە دا خۆ ڕزگار بکەی!",
-	"stay out of sight": "خۆ ڤەشێرە",
-	"lose the patrol": "ژ پۆلیسان ڕەڤە",
-	"turn around": "بزڤڕە پاشڤە",
-	"straight on": "ڕاستەوخۆ بچۆ",
-	"left turn": "بزڤڕە چەپێ",
-	"right turn": "بزڤڕە ڕاستێ",
-	"skip": "دەرباز ببە",
-	"choose": "هەلبژێرە",
-	"return": "ڤەگەڕە",
-	"tilt steering": "لێخوڕین ب لارکرنێ",
-	"touch buttons": "دوگمێن دەستلێدانێ",
-	"sensitivity": "هەستیاری",
-	"straight ahead is here": "ڤێ ئاراستەیێ ڕاست دابنێ",
-	"straight ahead is level": "ئاستێ ئاسۆیی ڕاست دابنێ",
-	"button": "دوگمە",
-	"size": "قەبارە",
-	"opacity": "دیاربوون",
-	"put this one back": "ڤێ دوگمێ بزڤڕینە",
-	"put all back": "هەمیان بزڤڕینە",
-	"this position now steers straight": "ئەڤ ئاراستەیە نوک یا ڕاستە",
-	"no motion sensor on this device": "ئەڤ ئامیرە هەستەوەرێ لڤینێ نینە",
-	"drag a button to move it.": "دوگمێ بکێشە دا جهێ وێ بگوهۆڕی.",
-	"holding the device level steers straight": "مۆبایلێ ئاسۆیی بگرە دا ڕاست بچی",
-	"driver name": "ناڤێ شوفێری",
-	"server address": "ناڤنیشانێ سێرڤەری",
-	"password": "پەیڤا نهێنی",
-	"password (optional)": "پەیڤا نهێنی (ب دلێ تە)",
-	"join this address": "ب ڤی ناڤنیشانی بچۆ ژوور",
-	"search the local network": "ل تۆڕا ناڤخۆیی بگەڕە",
-	"host a game": "یارییەکێ ڤەکە",
-	"local network": "تۆڕا ناڤخۆیی",
-	"name of the game": "ناڤێ یاریێ",
-	"players": "یاریزان",
-	"player": "یاریزان",
-	"mode": "شێواز",
-	"course": "ڕێکا پێشبڕکێ",
-	"laps": "خول",
-	"minutes": "خولەک",
-	"open the lobby": "ژوورێ ڤەکە",
-	"ready": "ئامادە",
-	"not connected.": "نە هاتییە گرێدان.",
-	"chat": "ئاخفتن",
-	"leave": "دەرکەڤە",
-	"end the race": "پێشبڕکێ بدوماهی بینە",
-	"nothing is sent anywhere until you search, join or host.": "هەتا تو نەگەڕی یان نەچی ژوور یان یارییەکێ ڤەنەکەی، چ تشت ناهێتە هنارتن.",
-	"drive with 2 to 16 players on your network, or over a direct connection.": "دگەل ٢ تا ١٦ یاریزانان ل سەر تۆڕا خۆ یان ب گرێدانا ڕاستەوخۆ بلێخوڕە.",
-	"drive this car": "ب ڤێ ترۆمبێلێ بلێخوڕە",
-	"add to favourites": "زێدەکە بۆ دلبژارتیان",
-	"remove from favourites": "ژ دلبژارتیان ژێ ببە",
-	"my car": "ترۆمبێلا من",
-	"compare with": "بەراورد بکە دگەل",
-	"class": "پۆل",
-	"preview": "پێشبینین",
-	"factory look": "شێوێ کارگەهێ",
-	"fit changes": "گوهۆڕینان جێبەجێ بکە",
-	"fit": "دابمەزرینە",
-	"custom": "تایبەت",
-	"complete": "تەواو",
-	"good as new": "وەکی نوو لێ هات",
-	"no repairs needed": "پێدڤی ب چێکرنێ نینە",
-	"rear-wheel drive": "پالپشتیا تایەرێن پاش",
-	"front-wheel drive": "پالپشتیا تایەرێن پێش",
-	"four-wheel drive": "پالپشتیا هەر چار تایەران",
-	"grip": "گرتنا ڕێکێ",
-	"cornering": "زڤڕین",
-	"induction": "کێشانا هەوای",
-	"engine swap": "گوهۆڕینا ماتۆڕی",
-	"nitrous system": "سیستەمێ نایترۆ",
-	"factory set-up": "ڕێکخستنا کارگەهێ",
-	"parts": "پارچە",
-	"look": "شێوە",
-	"lighting": "ڕووناهی",
-	"mix a colour": "ڕەنگەکی تێکەل بکە",
-	"hue": "ڕەنگ",
-	"collection": "کۆمەکا ترۆمبێلان",
-	"achievements": "دەستکەفت",
-	"challenges": "تەحەدی",
-	"profiles": "پرۆفایل",
-	"credits": "بەشداربوو",
-	"cars owned": "ترۆمبێلێن تە",
-	"challenges done": "تەحەدیێن تەواوبووی",
-	"garage and progress": "گەرەژ و پێشکەفتن",
-	"driver level": "ئاستێ شوفێری",
-	"medals": "میدالیا",
-	"new": "نوو",
-	"in progress": "ئەنجامددەی",
-	"earned": "ب دەست تە ڤە هاتی",
-	"delete": "ژێ ببە",
-	"load": "ڤەکە",
-	"distance": "دویراتی",
-	"modes won": "شێوازێن بری",
-	"drift points": "خالێن دریفتێ",
-	"escapes": "ڕەڤین",
-	"police chases": "دووڤچوونێن پۆلیسێ",
-	"reputation": "ناڤ و دەنگ",
-	"chapters": "بەش",
-	"chapter": "بەش",
-	"career events": "پێشبڕکێن کارنامەیێ",
-	"main menu": "لیستا سەرەکی",
-	"next round": "خولا بهێت",
-	"finished": "تەواو بوو",
-	"new personal best": "باشترین ئەنجامێ تە",
-	"your best": "باشترین ئەنجامێ تە",
-	"lost": "تە دۆڕاند",
-	"won": "تە بر",
-	"your car": "ترۆمبێلا تە",
-	"this event": "ئەڤ پێشبڕکە",
-	"best medal": "باشترین میدالیا",
-	"last result": "ئەنجامێ دوماهیێ",
-	"no medal": "بێ میدالیا",
-	"first light": "تیشکا ئێکێ",
-	"eight gates": "هەشت دەرگەهـ",
-	"sideways": "ب لایەکی ڤە",
-	"over the top": "ژ سەر لوتکێ",
-	"uninvited guests": "میڤانێن بێ دەعوەت",
-	"coastal series": "پێشبڕکێن کەنارێ",
-	"harbor lights": "ڕووناهیێن بەندەرگەهێ",
-	"sunset bay": "کەنداڤا ئاڤابوونێ",
-	"800 metres, three rivals, no corners to hide in.": "٨٠٠ مەتر، سێ هەڤڕک و بێ زڤڕین.",
-	"the full coast to downtown run against the harbor regulars.": "ژ کەنارێ تا ناڤەڕاستا باژێڕی دگەل شوفێرێن بەندەرگەهێ.",
-	"four thousand points in one minute around the center.": "د خولەکەکێ دا ل دەورا ناڤەڕاستێ ٤٠٠٠ خالان کۆم بکە.",
-	"the ridge road, end to end, against the clock.": "ڕێکا چیای ژ دەستپێکێ تا دوماهیێ بەری دەم ب دوماهی بهێت.",
-	"somebody called the patrol. lose them.": "ئێکی گازی پۆلیسان کر. ژ وان ڕەڤە.",
-	"new plates, no reputation, engine still ticking. you must be the one asking about the midnight rush.": "ژمارێن نوو، بێ ناڤ و دەنگ و ماتۆڕ هێشتا دکار کەت. تو یی ئەوێ پرسیارا پێشبڕکا نیڤەشەڤێ دکەت؟",
-	"every crew in port azure keeps the key to one lamp on skyline bridge. hold all of them and you light the bridge. then the city races by your rules for a year.": "هەر گروپەک ل پۆرت ئازور کلیلێ گڵۆپەکا پرا سکایلاین هەیە. هەمیان کۆم بکە و پرێ ڕووناک بکە. پاشی بۆ ساڵەکێ پێشبڕک ل دویڤ یاسایێن تە دێ هێنە کرن.",
-	"nobody has done it in six years. because of sable. sorry, was i not supposed to say that yet?": "شەش سالن کەسی نەکرییە، ژبەر سەیبل. ببۆرە، نەدڤیا من هێشتا ئەو بگۆتا؟",
-	"start small. five events along the coast. finish them and the harbor lights key is yours to earn.": "هێدی دەست پێ بکە. پێنج پێشبڕک ل کەنارێ هەنە. وان تەواو بکە دا بشێی کلیلێ گروپا ڕووناهیێن بەندەرگەهێ ببەی.",
-	"{throttle} accelerates and {brake} brakes. steer with {steer_left} and {steer_right}.": "ب {throttle} گاز بدە و ب {brake} بڕێکێ بگرە. ب {steer_left} و {steer_right} ئاراستەیێ بگوهۆڕە.",
-	"hold {nitro} while accelerating to boost. nitro is unlimited.": "دگەل گازێ {nitro} بگرە. نایترۆ بێ سنوورە.",
-	"{map} opens the map. pick a destination and follow the blue line.": "ب {map} نەخشەیێ ڤەکە. ئارمانجەکی هەلبژێرە و ب دویڤ هێلا شین بچۆ.",
-	"{reset} puts the car back on the road.": "ب {reset} ترۆمبێلێ بزڤڕینە سەر ڕێکێ.",
-	"press {repair} to repair the car while driving.": "د دەمێ لێخوڕینێ دا ل {repair} بدە دا ترۆمبێلێ چێکەی.",
-	"beat three rivals through eight coastal gates.": "ژ هەشت دەرگەهێن کەنارێ دەرباز ببە و سێ هەڤڕکان ببە.",
-	"three laps downtown against four rivals. a podium finish earns a medal.": "سێ خول ل ناڤەڕاستا باژێڕی دگەل چار هەڤڕکان. سێ یێن ئێکێ میدالیایێ دبەن.",
-	"the last car is taken out at every bell. be the one still running.": "هەر جارەکا زەنگ لێ بدەت ترۆمبێلا دوماهیێ دێ هێتە دەرئێخستن. تا دوماهیێ بمینە.",
-	"from the summit bridge to the coast, three abreast.": "ژ پرا لوتکێ تا کەنارێ، سێ ترۆمبێل تەنشت ئێک.",
-	"one rival, one road. lead by 180 m and it is over early.": "ئێک هەڤڕک و ئێک ڕێک. ١٨٠ مەتر پێش بکەڤە دا زوو ببەی.",
-	"four laps of the coastal ring on a light tank. choose your pit stop.": "چار خول ل دەورا کەنارێ ب سوتەمەنیا کێم. دەمێ ڕاوەستانێ هەلبژێرە.",
-	"win an 800 m sprint. use nitro on the straight.": "پێشبڕکا ٨٠٠ مەتران ببە. ل ڕێکا ڕاست نایترۆیێ بکاربینە.",
-	"cross azure ridge in under 115 seconds.": "د کێمتر ژ ١١٥ چرکەیان دا ژ چیایێ ئازور دەرباز ببە.",
-	"the clock starts almost empty. every gate adds a few seconds.": "دەم گەلەک کێمە. هەر دەرگەهەک چەند چرکەیەکان زێدە دکەت.",
-	"five traps on one route. only the sum of your speeds counts.": "پێنج خاڵێن پێڤانا لەزێ ل سەر ئێک ڕێکێ. بتنێ کۆما لەزا تە دهێتە هژمارتن.",
-	"hold a high average through corners, not only on the straights.": "ل زڤڕینان ژی ناڤەندا لەزا خۆ بلند بگرە.",
-	"chase your own best run. the first time, chase the house ghost.": "ب دویڤ باشترین ئەنجامێ خۆ بچۆ. بۆ جارا ئێکێ ب دویڤ سێبەرا یاریێ بچۆ.",
-	"score 4,000 points in 60 seconds. slide past gates for a bonus.": "د ٦٠ چرکەیان دا ٤٠٠٠ خالان کۆم بکە. ل دەرگەهان دریفتێ بکە بۆ خالێن زێدە.",
-	"pass traffic as closely as you dare. contact breaks the combo.": "ژ نێزیکی ترۆمبێلان دەرباز ببە. لێکدان زنجیرا خالان دبڕیت.",
-	"three marked bays: nose in, parallel, and in reverse.": "سێ جهێن دیارکری، ب پێش، ب تەنشت و ب پاش ڤە.",
-	"three surprise tasks, starting wherever you last drove.": "سێ ئەرکێن ژنشکەکێ ل وی جهێ دوماهی جار تە لێخوڕی.",
-	"pull away from the patrols to fill the escape bar.": "ژ پۆلیسان دویر بکەڤە دا هێلا ڕەڤینێ پڕ ببیت.",
-	"three trips. score points for speed and passenger comfort.": "سێ گەشت. ل سەر لەز و ئارامیا ڕێڤینگان خالان وەربگرە.",
-	"four fragile drops in any order before closing time.": "بەری داخستنێ چار بارێن ناسک بگەهینە، ب هەر ڕیزەکا تە بڤێت.",
-	"drive and race with others. opens from the online menu.": "دگەل یێن دی بلێخوڕە و پێشبڕکێ بکە. ژ لیستا ئۆنلاین ڤەدبیت.",
-	"outlast five rivals": "ژ پێنج هەڤڕکان پتر بمینە",
-	"reach the coast first": "ئێکەم بگەهە کەنارێ",
-	"finish first or break away": "ئێکەم بە یان دویر بکەڤە",
-	"reach the far coast in time": "د دەمێ خۆ دا بگەهە کەنارێ دویر",
-	"reach the last gate": "بگەهە دەرگەهێ دوماهیێ",
-	"reach the bronze total": "بگەهە کۆما برۆنزی",
-	"reach the bronze average": "بگەهە ناڤەندا برۆنزی",
-	"beat the ghost": "ژ سێبەرێ پێش بکەڤە",
-	"score 4,000 points": "٤٠٠٠ خالان کۆم بکە",
-	"reach the bronze score": "بگەهە خالێن برۆنزی",
-	"complete at least one": "کێمترین ئێکێ تەواو بکە",
-	"fill the escape bar": "هێلا ڕەڤینێ پڕ بکە",
-	"deliver everything in time": "هەمی باران د دەمێ خۆ دا بگەهینە",
-	"finish first, or simply drive": "ئێکەم بە یان بتنێ بلێخوڕە",
-	"any other place, or 150 s": "هەر پلەیەکا دی یان ١٥٠ چرکە",
-	"being last at the bell": "دەمێ زەنگ لێ ددەت تو یێ دوماهیێ بی",
-	"second, or 180 m behind": "پلەیا دووێ یان ١٨٠ مەتر ل پاش",
-	"any other place, or an empty tank": "هەر پلەیەکا دی یان تانکێ بەتاڵ",
-	"the clock hits zero": "دەم بگەهیتە سفرێ",
-	"a lower total, or time runs out": "کۆمەکا کێمتر یان دەم تەواو ببیت",
-	"a lower average": "ناڤەندەکا کێمتر",
-	"the ghost is quicker": "سێبەر ب لەزترە",
-	"40 s on one bay": "٤٠ چرکە ل ئێک جهی",
-	"fail all three": "هەر سێ ئەرکان نەکەی",
-	"being boxed in": "تە دۆرپێچ بکەن",
-	"fall short of bronze": "نەگەهیە برۆنزی",
-	"late, or broken cargo": "دەرەنگ بگەهی یان بار بشکێت",
-	"depends on the race": "ل دویڤ جۆرێ پێشبڕکێ",
-	"fish market rush": "پەلە ل بازاڕێ ماسیان",
-	"breakwater laps": "خولێن بەندەرگەهێ",
-	"night shift cab": "تەکسیا شەڤێ",
-	"boardwalk clock": "دەمژمێرا کەنارێ",
-	"valet test": "تاقیکرنا پارککرنێ",
-	"nova's key": "کلیلێ نۆڤا",
-	"ridge runners": "لێخوڕێن چیای",
-	"falling water": "ئاڤشار",
-	"the watchmaker": "دەمژمێرچێکەر",
-	"clean sheet": "بێ قڵیش",
-	"west side story": "چیرۆکا ڕۆژئاڤای",
-	"summit average": "ناڤەندا لوتکێ",
-	"fog line": "هێلا مژێ",
-	"slipstream social": "یانەیا سلێپستریم",
-	"on air": "ل سەر هەوای",
-	"rush hour": "دەمێ قەرەبالغیێ",
-	"musical chairs": "کورسیێن موزیکێ",
-	"flash photography": "وێنە ب فلاش",
-	"request line": "هێلا داخوازان",
-	"the late show": "بەرنامەیا درەنگان",
-	"eastside iron": "ئاسنێ ڕۆژهەلاتێ",
-	"heavy industry": "پیشەسازیا گران",
-	"foundry loop": "خولا کارگەهێ",
-	"overtime": "کارێ زێدە",
-	"spare parts": "پارچەیێن یەدەگ",
-	"wrong side of the law": "دژی یاسایێ",
-	"last crane standing": "کرێنا دوماهیێ",
-	"iron cup": "جاما ئاسنی",
-	"glass avenue": "جاددەیا شووشێ",
-	"straight edge": "لێڤێ ڕاست",
-	"private car": "ترۆمبێلا تایبەت",
-	"drawn to scale": "ب پێڤەر",
-	"golden ratio": "ڕێژەیا زێڕین",
-	"quayside duel": "پێشبڕکا کەنارێ",
-	"moving mirrors": "نەینیکێن دجوڵە دا",
-	"the commission": "سپاردە",
-	"storm season": "وەرزێ باهۆزێ",
-	"standing water": "ئاڤا ڕاوەستیای",
-	"zero visibility": "دیتن سفرە",
-	"aftershock": "هەژاندنا پاشی",
-	"emergency parcels": "بارێن پەلە",
-	"blue lights, grey sky": "ڕووناهیێن شین و عەسمانێ خۆڵەمێشی",
-	"storm cup": "جاما باهۆزێ",
-	"the bridge lamps": "گڵۆپێن پرێ",
-	"her ghost": "سێبەرا وێ",
-	"empty tank": "تانکێ بەتاڵ",
-	"everyone is out": "هەمی دەرکەفتنە",
-	"gold standard": "پێڤەرێ زێڕین",
-	"nobody left": "کەس نەما",
-	"midnight rush": "پێشبڕکا نیڤەشەڤێ",
-	"four crates on ice, one hour of patience, compressed.": "چار سندووق ل سەر بەفرێ و دەمەکێ کێم.",
-	"two laps of the harbor against four locals.": "دوو خول ل بەندەرگەهێ دگەل چار شوفێرێن ڤێرێ.",
-	"cover for a sick friend. three fares, no complaints.": "ل جهێ هەڤالەکێ نەخۆش کار بکە. سێ گەشت بێ گازندە.",
-	"keep the clock alive along the southern shore.": "ل کەنارێ باشووری نەهێلە دەم تەواو ببیت.",
-	"the marina needs a valet who can reverse.": "بەندەرگەهـ پێدڤی ب شوفێرەکی یە کو بشێت ب پاش ڤە پارک بکەت.",
-	"one on one, across town. nova has never lost this one.": "د ناڤ باژێڕی دا ئێک ب ئێک. نۆڤایێ چ جاران ئەڤە نەدۆڕاندییە.",
-	"bridge to coast in the rain. the tires will tell you when.": "د بارانێ دا ژ پرێ تا کەنارێ. گوهداریا تایەران بکە.",
-	"chase a phantom from coast to coast over the summit.": "ژ کەنارەکی ب سەر لوتکێ ڕا بۆ یێ دی ب دویڤ سێبەرێ بچۆ.",
-	"the original ridge trial, and not a mark on the car.": "تاقیکرنا چیای بێ قڵیشەکێ ل ترۆمبێلێ.",
-	"the other way down. tighter, darker, no apologies.": "ژ لایێ دی داکەڤە. ڕێک تەنگتر و تاریترە.",
-	"hold your speed over the whole mountain, not just the easy half.": "لەزا خۆ ل سەر هەمی ڕێکا چیای بپارێزە.",
-	"tomas, the full ridge, and visibility best described as a rumor.": "تۆماس و هەمی ڕێکا چیای، ب زەحمەت شت دیارە.",
-	"drift downtown in the wet while cass narrates.": "د بارانێ دا ل ناڤەڕاستا باژێڕی دریفتێ بکە، کاس دێ بەحس کەت.",
-	"thread the traffic. closer is better. touching is not.": "د ناڤ ترۆمبێلان دا دەرباز ببە. نێزیک بە بێی کو ل وان بدەی.",
-	"six cars, one loop, one fewer at every bell.": "شەش ترۆمبێل و ئێک خول. ل هەر زەنگەکێ ئێک دەر دکەڤیت.",
-	"five cameras. smile at two hundred.": "پێنج کامێرا. ل لەزا ٢٠٠ پێبکەنە.",
-	"listeners call in, you do whatever they say.": "گوهدار پەیوەندیێ دکەن، تو داخوازێن وان بجەهـ بینە.",
-	"three laps of the heights, headlights only.": "سێ خول ل بلنداهیان بتنێ ب گڵۆپێن ترۆمبێلێ.",
-	"bruno's strip, bruno's rules, eight hundred metres.": "ڕێکا برۆنۆ و یاسایێن وی. هەشت سەد مەتر.",
-	"four laps of eastside. expect elbows.": "چار خول ل ڕۆژهەلاتێ. یێن دی دێ تە پەل دەن.",
-	"three laps of the ring on fumes. pit when it hurts least.": "سێ خول ب سوتەمەنیا کێم. ل دەمەکێ گونجای ڕاوەستە.",
-	"five gearboxes, five workshops, no dents.": "پێنج گێربۆکس و پێنج وەرشە. بێ زیان.",
-	"mika borrowed something large. three units noticed.": "میکایێ تشتەکێ مەزن ب دەین وەرگرت. سێ دەوریێن پۆلیسێ پێ حەسیان.",
-	"elimination on the eastside loop.": "پێشبڕکا دەرئێخستنێ ل خولا ڕۆژهەلاتێ.",
-	"three rounds, one table. consistency beats horsepower.": "سێ خول و ئێک خشتە. بەردەوامی ژ هێزا ماتۆڕی گرنگترە.",
-	"market street against a clock with no sympathy.": "ل جاددەیا بازاڕێ دەمێ تە کێمە.",
-	"four of orson's guests. they notice everything.": "چار میڤانێن ئۆرسۆنی. ئەو هەر تشتەکی دبینن.",
-	"yuki's own bays, at night, in the rain.": "ل جهێن پارککرنێ یێن یوکی، ب شەڤ د بارانێ دا.",
-	"hold a serious average through downtown.": "ل ناڤەڕاستا باژێڕی ناڤەندا لەزا خۆ بلند بگرە.",
-	"take on orson along his favorite stretch of the quay.": "دگەل ئۆرسۆنی ل ڕێکا دڵخوازا وی ل کەنارێ پێشبڕکێ بکە.",
-	"rush hour again, twice as fast.": "دیسان قەرەبالغی، ب دوو جاران بلەزتر.",
-	"four laps downtown against glass avenue's finest.": "چار خول دگەل باشترین شوفێرێن جاددەیا شووشێ.",
-	"harbor laps in a downpour.": "خول ل بەندەرگەهێ د بارانەکا توند دا.",
-	"trap to trap by memory.": "ژ خاڵەکێ بۆ یا دی ب پشتبەستن ل بیرەوەریا خۆ.",
-	"west descent, four cars, one dry line.": "داکەفتنا ڕۆژئاڤای، چار ترۆمبێل و ئێک هێلا هشك.",
-	"medicine, not lanterns. six stops.": "دەرمانان بگەهینە شەش جهان.",
-	"four units and a wet road.": "چار دەوریێن پۆلیسێ و ڕێکەکا تەڕ.",
-	"four rounds across every district.": "چار خول د هەمی گەڕەکان دا.",
-	"sable's reference lap of the eastside.": "خولا سەیبلێ ل ڕۆژهەلاتێ.",
-	"four laps of the coastal ring. she will not stop for long.": "چار خول ل دەورا کەنارێ. ئەو زۆر ناڕاوەستیت.",
-	"the whole department. no excuses.": "هەمی پۆلیس دەرکەفتنە. چ بێهەژێ نینن.",
-	"the ridge trial at sable's pace.": "تاقیکرنا چیای ب لەزا سەیبلێ.",
-	"elimination with the best of every crew.": "پێشبڕکا دەرئێخستنێ دگەل باشترین شوفێرێن هەر گروپەکی.",
-	"the final championship. four rounds, every lamp, one name.": "پاڵەوانیا دوماهیێ. چار خول، هەمی گڵۆپ و ئێک ناڤ.",
-	"azure ridge": "چیایێ ئازور",
-	"eastside": "ڕۆژهەلات",
-	"all districts": "هەمی گەڕەک",
-	"skyline bridge": "پرا سکایلاین",
-	"so you can drive. can you work? harbor lights keeps the docks moving. parcels, passengers, favors.": "دیارە تو دشێی بلێخوڕی. ئەرێ دشێی کار ژی بکەی؟ گروپا ڕووناهیێن بەندەرگەهێ کارێ بار و ڕێڤینگ و خزمەتان دکەت.",
-	"and we race each other for the dishes. do well and the first key is yours.": "ئەم پێشبڕکێ ژی دکەین دا بزانین کا کی دێ فراقان شۆت. باش بلێخوڕە و کلیلێ ئێکێ دێ بیتە یێ تە.",
-	"last one back does the dishes. i hope you brought gloves.": "یێ دوماهیێ بزڤڕیت دێ فراقان شۆت. هیڤی دکەم تە دەستکێش دگەل خۆ ئینابن.",
-	"do not let the smile fool you. i want to keep this key.": "نەهێلە کەنێ من تە بخاپینیت. ئەز دڤێم ڤی کلیلی بۆ خۆ بهێلم.",
-	"take it. it has been on my hook for nine years, and it always looked borrowed.": "وەربگرە. نەهـ سالن ل من هەڵواسیا بوو، لێ هەردەم وەکی ب دەین ل من بوو.",
-	"people come up here to look at the city. we come up here to leave it.": "خەلک دهێنە ڤێرێ دا باژێڕی ببینن. ئەم دهێین دا ژێ دویر بکەڤین.",
-	"one hundred and four seconds, coast to coast. write that down.": "سەد و چار چرکە، ژ کەنارەکی بۆ یێ دی. بنڤیسە.",
-	"the mountain keeps the second key. rain, fog, night. she does not reschedule.": "کلیلێ دووێ ل چیایە. باران بیت، مژ بیت یان شەڤ بیت، دەم ناهێتە گوهۆڕین.",
-	"it is not me you will be chasing. it is only my patience.": "تو دێ ب دویڤا سەبرا من بچی، نە ب دویڤا من.",
-	"i timed the fog as well. it arrives now.": "من دەمێ هاتنا مژێ ژی پێڤا. نوکە دێ گەهیت.",
-	"he checked his watch twice after you crossed the line. the second key is yours.": "پشتی تو ژ هێلێ دەرباز بووی وی دوو جاران بەری خۆ دا دەمژمێرا خۆ. کلیلێ دووێ یێ تەیە.",
-	"good evening, night owls. we have a guest tonight, and the guest has two keys.": "ئێڤار باش شەڤنشین! ئەڤ شەڤ میڤانەک ل دەف مەیە، دوو کلیل ل دەف هەنە.",
-	"slipstream social is a simple club. be quick, be sideways, be worth talking about.": "یاسایێن یانەیا سلێپستریم ئاسانن. بلەز بە، دریفتێ بکە و بهێلە خەلک بەحسا تە بکەن.",
-	"this one goes out to whoever comes second.": "ئەڤە بۆ وی یێ پلەیا دووێ دئینیت.",
-	"third key. i am going to make you famous, whether you like it or not.": "کلیلێ سێیێ! تە بڤێت یان نەڤێت ئەز دێ تە بناڤ و دەنگ کەم.",
-	"you talk on the radio now. here we do not talk. here we have engines.": "نوکە تو ل ڕادیۆیێ دئاخڤی. ل ڤێرێ ماتۆڕ ل جهێ مە دئاخڤن.",
-	"he means welcome. he also means the drag strip opens in five minutes.": "مەبەستا وی بخێرهاتنە. دڤێت بێژیت پشتی پێنج خولەکان ڕێکا دراگێ دێ ڤەبیت.",
-	"three rounds. if i lose one it is bad luck. if i lose two it is mika's fault.": "سێ خول. ئەگەر من ئێک دۆڕاند بەختێ من خرابە. ئەگەر من دوو دۆڕاندن تاوانا میکایێ یە.",
-	"fourth key. bruno is not crying. it is the exhaust.": "کلیلێ چارێ. برۆنۆ ناگریت، دووکێلا ماتۆڕی یە.",
-	"i drew these streets on paper before you ever drove them. do try to stay between the lines.": "من ئەڤ جاددە ل سەر کاغەزێ کێشان بەری تو ل وان بلێخوڕی. هەول بدە د ناڤبەرا هێلان دا بمینی.",
-	"one evening. beat me and the key is yours.": "ئێک ئێڤار. ژ من ببە و کلیل یێ تەیە.",
-	"turn four has a slight crown. i put it there for people like you.": "ناڤەڕاستا زڤڕینا چارێ هندەک بلندە. من بۆ کەسێن وەکی تە وەسا چێکرییە.",
-	"pay up, old boy, i said to the mirror. your fifth key.": "من گۆتە نەینیکێ، هەڤالێ کەڤن دەینێ خۆ بدە. ئەڤەژی کلیلێ پێنجێ یێ تە.",
-	"every autumn a storm sits on the ridge for a week. the sensible stay home.": "هەر پاییز باهۆزەک بۆ حەفتیەکێ ل چیای دمینیت. یێن ب ئاقل ل مال دمینن.",
-	"so obviously we hold a whole series in it.": "لەوما ئەم د ناڤ وێ باهۆزێ دا پێشبڕکێن خۆ دکەین.",
-	"and somebody new has been setting times at three in the morning. no name on the board. just a line.": "ئێکێ نوو ل دەمژمێر سێیێ سپێدێ دەمان تۆمار دکەت. ل سەر تەختەی ناڤ نینە، بتنێ هێلەکە.",
-	"sixth key, and the storm is leaving with its hat in its hand.": "کلیلێ شەشێ. باهۆز ژی شەرمزار چوو.",
-	"look at the board. the one with no name left you a time and a place.": "بەرێ خۆ بدە تەختەی. یێ بێ ناڤ دەم و جهەک بۆ تە هێلایە.",
-	"six keys. that took me four years.": "شەش کلیل. من چار ساڵ بۆ وان برن.",
-	"the seventh is mine. beat my times first, so that i know it was not the weather.": "یێ حەفتێ یێ منە. پێشی دەمێن من ببەزینە دا بزانم ژبەر کەش و هەوای نەبوو.",
-	"i am glad it is you.": "ئەز کەیفخۆشم کو تو یی.",
-	"the city is yours. look after it.": "باژێڕ یێ تەیە. ئاگەهـ ژێ هەبە.",
-	"go on, then. switch them on.": "دەی داکە، گڵۆپان ڤەکە.",
-	"and that, night owls, is what seven lamps look like from the studio.": "شەڤنشین، ئەڤە دیمەنێ حەفت گڵۆپانە ژ ستۆدیۆیێ.",
-	"all crews": "هەمی گروپ",
-	"the night shift": "دەواما شەڤێ",
-	"hear the story": "گوهداریا چیرۆکێ بکە",
-	"championship cup": "جاما پاڵەوانیێ",
-	"finale": "دوماهی",
-	"classic course": "ڕێکا کلاسیک",
-	"12 min": "١٢ خولەک",
-	"24 min": "٢٤ خولەک",
-	"48 min": "٤٨ خولەک",
-	"96 min": "٩٦ خولەک",
-	"shadows, resolution scale and edge smoothing together. lower it first if the game stutters.": "ئەگەر یاری هێدی بوو، پێشی ئاستێ گرافیکێ کێم بکە.",
-	"shows how many frames are drawn each second.": "هژمارا فرەیمان د چرکەیەکێ دا نیشا ددەت.",
-	"f11 switches at any time.": "ب F11 شێوازێ شاشێ بگوهۆڕە.",
-	"the light in free drive. some career events bring their own.": "دەمێ ڕۆژێ د لێخوڕینا ئازاد دا هەلبژێرە.",
-	"rain costs grip and fog costs sight.": "باران خلیسکانێ زێدە دکەت و مژ دیتنێ کێم دکەت.",
-	"how many cars share the streets in free drive and city work.": "هژمارا ترۆمبێلێن ل سەر جاددەیان دیار بکە.",
-	"manual uses the shift keys. the clutch version stalls nothing, but rewards timing.": "گێڕێ ئۆتۆماتیک یان دەستی، ب کلەچ یان بێ کلەچ هەلبژێرە.",
-	"manual adds buttons to shift with. the clutch version stalls nothing, but rewards timing.": "گێڕێ ئۆتۆماتیک یان دەستی، ب کلەچ یان بێ کلەچ هەلبژێرە.",
-	"arcade heals by itself. full keeps damage between drives. use repair to fix it instantly.": "د ئاستێ تەڤ دا زیان دمینیت هەتا ترۆمبێلێ چێدکەی.",
-	"the tank empties while you drive. endurance races always use fuel.": "د دەمێ لێخوڕینێ دا سوتەمەنی کێم دبیت. د پێشبڕکا بەرگەگرتنێ دا هەردەم پێدڤییە.",
-	"keeps the wheels turning under hard braking, so the car still steers.": "د بڕێکگرتنا ب هێز دا ڕێکێ ل قوفلبوونا تایەران دگریت.",
-	"trims the throttle when the driven wheels spin.": "د دەمێ خلیسکانا تایەران دا گازێ کێم دکەت.",
-	"brakes single wheels to catch a slide early. turn it off for long drifts.": "ب بڕێکگرتنا تایەران ترۆمبێلێ ڕادگریت. بۆ دریفتێ ڤەمرینە.",
-	"helps the steering into a slide.": "د دەمێ خلیسکانێ دا هاریکاریا تە دکەت.",
-	"how quickly opponents corner and brake. they never get extra grip or power.": "لەزا هەڤڕکان د زڤڕین و بڕێکگرتنێ دا دیار بکە.",
-	"how fast the wheels follow the keys or stick.": "تایەر ب چ لەز بەرسڤا دوگمەیان بدەن.",
-	"how fast the wheels follow the buttons or stick.": "تایەر ب چ لەز بەرسڤا دوگمەیان بدەن.",
-	"raise it if the car pulls to one side with the stick released.": "ئەگەر ترۆمبێل ب خۆ دچیتە لایەکی، ڤێ ژمارێ زێدە بکە.",
-	"rumble on kerbs, gear changes and contact.": "د لێکدان و گوهۆڕینا گێڕی دا کۆنترۆلەر دلەرزیت.",
-	"everything together.": "دەنگێ هەمی یاریێ.",
-	"engine, exhaust, turbo and gear changes.": "دەنگێ ماتۆڕ و توربۆ و گێڕی.",
-	"tires, impacts and surfaces.": "دەنگێ تایەران و لێکدانێ.",
-	"wind, rain, thunder, sea and city.": "دەنگێ با و باران و دەریا و باژێڕی.",
-	"the car radio.": "دەنگێ ڕادیۆیا ترۆمبێلێ.",
-	"menu clicks and event signals.": "دەنگێ دوگمە و پێشبڕکان.",
-	"radio voices and navigation.": "دەنگێ ئاخفتن و ڕێنیشاندانێ.",
-	"station to start with. the radio key changes it while driving.": "وێستگەها دەستپێکێ هەلبژێرە. د لێخوڕینێ دا ژی دشی بگوهۆڕی.",
-	"station to start with. the radio button changes it while driving.": "وێستگەها دەستپێکێ هەلبژێرە. د لێخوڕینێ دا ژی دشی بگوهۆڕی.",
-	"off is fastest. cars only keeps the car on the road; higher levels are sharper and reach further.": "ڤەمراندنا سیبەران یاریێ بلەزتر دکەت.",
-	"wet roads mirror lamps cheaply. screen space costs more and also shows cars and buildings.": "ڤەدانا ڕووناهیێ ل سەر ڕێکێن تەڕ و ترۆمبێلان.",
-	"soft shading in corners and under cars.": "سیبەرێن نەرم د گۆشەیان و د بن ترۆمبێلان دا.",
-	"smooths edges. msaa keeps the picture sharp, temporal is smoothest but softer in motion.": "کەڤیێن وێنەی نەرم دکەت.",
-	"draws the 3d picture smaller or larger than the screen. the strongest setting for speed.": "قەبارەیا وێنەی کێم بکە دا یاری بلەزتر ببیت.",
-	"draws the 3d picture smaller than the screen. the strongest setting for speed and battery.": "قەبارەیا وێنەی کێم بکە دا یاری بلەزتر ببیت.",
-	"how far away buildings, trees and lamps are drawn.": "دیار بکە ئاڤاهی و دار و گڵۆپ ژ چ دویراتی بهێنە دیتن.",
-	"light beams in fog and rain. needs a strong graphics card.": "تیشک د مژ و بارانێ دا. پێدڤی ب ئامیرەکێ ب هێزە.",
-	"light beams in fog and rain. too heavy for most phones.": "تیشک د مژ و بارانێ دا. پێدڤی ب ئامیرەکێ ب هێزە.",
-	"how many particles smoke, spray, rain and sparks use.": "ڕێژەیا دووکەل و باران و پەڕژینێ دیار بکە.",
-	"texture layers on roads and walls, and rooms behind windows.": "هویرکاریێن جاددە و دیوار و پەنجەرەیان.",
-	"how far and how fast the view turns when you look around.": "لەز و پانتاهیا زڤڕینا کامێرایێ.",
-	"glow around lamps, neon and the sun.": "بریسکا گڵۆپان و ڕۆژێ.",
-	"size of the window. fullscreen always uses the size of the screen.": "قەبارەیا پەنجەرێ دیار بکە.",
-	"prevents torn pictures. off reacts fastest, mailbox avoids tearing without waiting.": "ڕێکێ ل پچڕینا وێنەی دگریت.",
-	"lowers the 3d picture while driving when the frame rate drops, and restores it when there is time to spare.": "دەمێ لەز کێم دبیت قەبارەیا وێنەی ب خۆ دگوهۆڕیت.",
-	"how many people are on the pavements. fewer come out at night and in rain.": "هژمارا پەیادەیان دیار بکە. ب شەڤ و بارانێ کێمترن.",
-	"fastest prefers highways and open roads. shortest saves distance.": "ڕێکا بلەزترین یان کورتترین هەلبژێرە.",
-	"two notes before each turn on a map route: rising for right, falling for left. text needs subtitles on.": "بەری زڤڕینێ ئاواز بۆ ڕاستێ بلند و بۆ چەپێ نزم دبیت.",
-	"a steady lower rate saves power and noise.": "سنوورەکێ نزمتر پاتریێ دپارێزیت.",
-	"blurs the edges of the view at high speed.": "د لەزا بلند دا کەڤیێن وێنەی تەمومژ دکەت.",
-	"set it so the darkest street corner is just visible.": "وەسا ڕێک بخە کو گۆشەیا هەرە تاری ژی دیار بیت.",
-	"compatibility runs on older graphics cards with fewer effects. takes effect after a restart.": "بۆ ئامیرێن کەڤن گونجانێ هەلبژێرە و یاریێ ژ نوو ڤەکە.",
-	"real time for a full day when the time of day is set to day cycle.": "ماوەیێ ڕاستەقینە یێ ڕۆژ و شەڤەکێ د یاریێ دا.",
-	"how closely patrols watch the streets in free drive.": "پۆلیس چەند ب توندی چاڤدێریا ڕێکان بکەن.",
-	"how far the chase camera follows behind.": "دویراتیا کامێرایێ ژ پشتا ترۆمبێلێ.",
-	"a wider view shows more and feels faster.": "دیمەنێ بەرفرەهـ هەستا لەزێ زێدە دکەت.",
-	"widens the view as you go faster.": "دگەل زێدەبوونا لەزێ دیمەن بەرفرەهتر دبیت.",
-	"smooth updates the mirrors more often and costs some speed.": "نەینیکێن نەرم کارێ زێدە ژ ئامیری دخوازن.",
-	"c, or y on a gamepad, changes it while driving.": "د دەمێ لێخوڕینێ دا ب دوگمەیا کامێرایێ دیمەنی بگوهۆڕە.",
-	"the camera button changes it while driving.": "د دەمێ لێخوڕینێ دا ب دوگمەیا کامێرایێ دیمەنی بگوهۆڕە.",
-	"camera movement when the car hits something.": "د دەمێ لێکدانێ دا کامێرا دلەرزیت.",
-	"essential keeps speed, position and warnings. full adds tires, temperature and rivals.": "هەلبژێرە چ پێزانین ل سەر شاشێ دیار بن.",
-	"short tips the first time something new happens.": "بۆ هەر کارەکێ نوی شیرەتەکا کورت نیشا ددەت.",
-	"size of everything drawn over the road.": "قەبارەیا نیشاندەرێن ل سەر شاشێ دیار بکە.",
-	"used on the speedometer and in results.": "یەکەیا لەزێ بۆ نیشاندەر و ئەنجامان هەلبژێرە.",
-	"solid panels and brighter text.": "پاشبنەمایەکێ تاری و نڤیسینەکا ڕوونتر.",
-	"replaces the red, cyan and gold accents with colors that stay distinct.": "ڕەنگان وەسا دگوهۆڕیت کو ژ ئێک بهێنە جوداکرن.",
-	"text for spoken lines from rivals and passengers.": "ئاخفتنا هەڤڕک و ڕێبواران ب نڤیسین نیشا ددەت.",
-	"no sliding menus, typing text or pulsing instruments.": "لڤینا لیستە و نیشاندەران کێم دکەت.",
-	"automatic shows the driving buttons on phones and tablets and hides them when a gamepad is used.": "د شێوازێ ئۆتۆماتیک دا دەمێ کۆنترۆلەرێ بکار دئینی دوگمە دێ ڤەشێرن.",
-	"buttons steer left and right with the thumb. tilt steers by turning the whole phone.": "ب دوگمێن چەپ و ڕاستێ یان ب لارکرنا مۆبایلێ بلێخوڕە.",
-	"direct reaches full lock with a small turn of the phone, gentle needs a large one.": "دیار بکە پێدڤییە تو مۆبایلێ چەند لار بکەی.",
-	"automatic drives by itself, so only braking and steering are left to do.": "د شێوازێ ئۆتۆماتیک دا ترۆمبێل ب خۆ گازێ ددەت.",
-	"size of all driving buttons. each one can also be changed in the button editor.": "قەبارەیا هەمی دوگمەیان بگوهۆڕە. دشی هەر ئێکێ ژی جودا ڕێک بخەی.",
-	"how clearly the driving buttons stand out from the road.": "دیار بکە دوگمە ل سەر ڕێکێ چەند دیار بن.",
-	"a short buzz for button presses, contact and gear changes.": "لەڤینەکا کورت د دەستلێدان و لێکدان و گوهۆڕینا گێڕی دا.",
-	"fewer frames and simpler effects for longer drives. automatic starts when the battery runs low.": "فرەیم و کاریگەرییان کێم دکەت دا پاتری دیرتر ب دوماهی بهێت.",
-	"turn off to replace blinking warnings with steady ones.": "بریسکەدانێ ڤەمرینە دا ئاگەهداری ب جێگیر بمینن."
-}
+## Invisible marks. MARK starts a translated text that does not begin with an Arabic
+## letter, so that it still runs from right to left and is known to be finished. Latin words and figures with signs are isolated between FROM and
+## TO; what a player typed between ALIEN and TO, where it decides its own direction.
+const MARK := "\u200f"
+const FROM := "\u2066"
+const ALIEN := "\u2068"
+const TO := "\u2069"
+## While a text is looked up, each figure and each typed text is one private character.
+const FIGURE := 0xE000
+const TYPED := 0xE800
+const MOST := 800
+
+static var enabled := false
+## While set to a dictionary, every text that is shown is collected in it: {text: shown}.
+static var heard: Variant = null
+
+static var _done := {} # source text: finished text
+static var _forms := {} # text without its figures: translation without its figures
+static var _patterns: Array = [] # [regex, translation, [name of each group], only for a whole text, across parts]
+static var _names := {} # names that stay in Latin letters
+static var _atom: RegEx
+static var _letters: RegEx
+static var _gaps: Array[RegEx] = []
+static var _run: RegEx
+
 
 static func support(font: Font) -> Font:
 	if not font.fallbacks.has(FACE):
@@ -791,16 +37,221 @@ static func support(font: Font) -> Font:
 	return font
 
 
+## Is this text read from right to left?
 static func rtl(value: String) -> bool:
-	return not value.is_empty() and value.unicode_at(0) >= 0x600 and value.unicode_at(0) < 0x700
+	if value.is_empty(): return false
+	var first := value.unicode_at(0)
+	return first == 0x200f or first >= 0x600 and first < 0x700
+
+
+## Something a player typed (names, chat, rooms, plates) or a key: shown as it is.
+static func raw(value: String) -> String:
+	return ALIEN + value + TO if enabled and not value.is_empty() else value
+
+
+## Names of keys and gamepad buttons stay as they are printed on them; directions do not.
+static func key(name: String) -> String:
+	if not enabled: return name
+	var out := PackedStringArray()
+	for part in name.split(" / "):
+		var words := localize(part) if part.contains(" ") or part in ["Up", "Down", "Left", "Right"] else part
+		out.append(raw(part) if words == part else words)
+	return " / ".join(out)
+
+
+## The unit alone, as it is written behind a figure: "S" is a unit here and a key elsewhere.
+static func unit(name: String) -> String:
+	return Words.TEXT.get("# " + name.to_lower(), name).trim_prefix("# ") if enabled and name in ["S", "M", "KG"] else name
+
+
+## The size in which a finished text fits on a button.
+static func fit(font: Font, text: String, px: int, width: float) -> int:
+	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return px if wide <= width else maxi(11, floori(px * width / wide))
+
+
+## A piece of an already translated text, for callers that break lines themselves.
+static func piece(value: String) -> String:
+	return MARK + value if enabled and not rtl(value) else value
 
 
 static func localize(value: String) -> String:
-	if not enabled or value.is_empty() or rtl(value): return value
-	var key := value.to_lower()
-	if TEXT.has(key): return TEXT[key]
-	if key.begins_with("reset ") and TEXT.has(key.substr(6)):
-		return "ژ نوو ڕێکخستن • " + TEXT[key.substr(6)]
-	if key.begins_with("dmg "): return "زیان " + value.substr(4)
-	if key.begins_with("fuel ") and value.ends_with("%"): return "سوتەمەنی " + value.substr(5)
-	return value
+	if not enabled or rtl(value) or value.is_empty(): return value
+	var text: Variant = _done.get(value)
+	if text == null:
+		if _done.size() >= MOST: _done.clear()
+		text = _translate(value)
+		_done[value] = text
+	if heard != null: heard[value] = text
+	return text
+
+
+static func _translate(value: String) -> String:
+	if _patterns.is_empty(): _prepare()
+	if Words.TEXT.has(value): return piece(_finish(Words.TEXT[value], [])) # exactly these capitals
+	if Words.TEXT.has(value.to_lower()): # with its figures
+		return piece(_finish(Words.TEXT[value.to_lower()], []))
+	# What was typed comes out first, so that no rule below ever sees it.
+	var atoms: Array[String] = []
+	var form := ""
+	var from := 0
+	for hit in _atom.search_all(value):
+		form += value.substr(from, hit.get_start() - from) + String.chr((TYPED if hit.get_string().begins_with(ALIEN) else FIGURE) + atoms.size())
+		atoms.append(hit.get_string())
+		from = hit.get_end()
+	form += value.substr(from)
+	if _letters.search(form) == null: # nothing to translate, or Badini already
+		return piece(value) if _arabic(form) else value
+	var out: Variant = _forms.get(form)
+	if out == null:
+		if _forms.size() >= MOST: _forms.clear()
+		out = _phrase(form, true)
+		_forms[form] = out
+	if out == form and not _arabic(out): return value
+	return piece(_finish(out, atoms))
+
+
+## The translation of a text or part of one. "" when unknown, or with "partly" the
+## text itself, with the parts that are known translated.
+static func _phrase(form: String, partly := false) -> String:
+	var trimmed := form.strip_edges()
+	if trimmed.is_empty() or _letters.search(trimmed) == null: return form
+	if trimmed != form:
+		var inner := _phrase(trimmed, partly)
+		return form.replace(trimmed, inner) if not inner.is_empty() else ""
+	# 1. Word for word
+	var key := ""
+	var order: Array[String] = []
+	for i in form.length():
+		var c := form.unicode_at(i)
+		if c >= FIGURE and c < TYPED + 256:
+			key += "#" if c < TYPED else "@"
+			order.append(form[i])
+		else: key += form[i]
+	if Words.TEXT.has(key): return _fill(Words.TEXT[key], order)
+	key = key.to_lower()
+	if Words.TEXT.has(key): return _fill(Words.TEXT[key], order)
+	if _names.has(key): return form
+	# 2. A sentence with names in it
+	var out := _sentence(form, partly, true)
+	if not out.is_empty(): return out
+	# 3. Parts side by side: "A   /   B", and then "A     B"
+	for gap in _gaps:
+		var gaps := gap.search_all(form)
+		if gaps.is_empty(): continue
+		var from := 0
+		for hit in gaps:
+			out += _part(form.substr(from, hit.get_start() - from), partly) + hit.get_string()
+			from = hit.get_end()
+		return out + _part(form.substr(from), partly)
+	out = _sentence(form, partly, false)
+	if not out.is_empty(): return out
+	# 4. Lists and "label: value"
+	for mark: Array in [[", ", "، "], [": ", ": "]]:
+		if not form.contains(mark[0]): continue
+		var parts := PackedStringArray()
+		for part in form.split(mark[0]): parts.append(_phrase(part))
+		if "" not in parts: return mark[1].join(parts)
+	return form if partly else ""
+
+
+## A text with other texts in it. wide: only those that go across parts side by side.
+static func _sentence(form: String, whole: bool, wide: bool) -> String:
+	for pattern: Array in _patterns:
+		if pattern[4] != wide or pattern[3] and not whole: continue
+		var hit: RegExMatch = pattern[0].search(form)
+		if hit == null: continue
+		var out: String = pattern[1]
+		for name: String in pattern[2]:
+			var inner := hit.get_string("g" + name.trim_prefix("="))
+			inner = ALIEN + inner + TO if name.begins_with("=") else _phrase(inner)
+			if inner.is_empty():
+				out = ""
+				break
+			out = out.replace("{" + name + "}", inner)
+		if out.is_empty(): continue
+		var order: Array[String] = []
+		for i in range(1, hit.get_group_count() + 1):
+			if hit.names.find_key(i) == null: order.append(hit.get_string(i))
+		return _fill(out, order)
+	return ""
+
+
+static func _part(form: String, partly: bool) -> String:
+	var out := _phrase(form, partly)
+	return form if out.is_empty() else out
+
+
+## Put figures and typed texts back in place of # and @, in order or by number (#2).
+static func _fill(text: String, order: Array[String]) -> String:
+	if order.is_empty(): return text
+	var out := ""
+	var next := 0
+	var i := 0
+	while i < text.length():
+		if text[i] in ["#", "@"]:
+			var at := next
+			if i + 1 < text.length() and text.unicode_at(i + 1) >= 49 and text.unicode_at(i + 1) <= 57:
+				at = text.unicode_at(i + 1) - 49
+				i += 1
+			else: next += 1
+			if at < order.size(): out += order[at]
+		else: out += text[i]
+		i += 1
+	return out
+
+
+static func _finish(text: String, atoms: Array[String]) -> String:
+	for i in atoms.size():
+		text = text.replace(String.chr(FIGURE + i), atoms[i])
+	# Isolate everything that is read from left to right.
+	var out := ""
+	var from := 0
+	for hit in _run.search_all(text):
+		var run := hit.get_string()
+		out += text.substr(from, hit.get_start() - from)
+		out += run if run.begins_with(ALIEN) or run.is_valid_float() and run[0] not in ["+", "-"] else FROM + run + TO
+		from = hit.get_end()
+	out += text.substr(from)
+	for i in atoms.size():
+		out = out.replace(String.chr(TYPED + i), atoms[i])
+	return out
+
+
+static func _arabic(text: String) -> bool:
+	for i in text.length():
+		var c := text.unicode_at(i)
+		if c >= 0x600 and c < 0x700: return true
+	return false
+
+
+static func _prepare() -> void:
+	_atom = RegEx.create_from_string("\\x{2068}[^\\x{2069}]*\\x{2069}?|(?<![A-Za-z\\d_/.])[+\\-]?[x×]?\\d+(?:[.,:]\\d+)*(?: ?/ ?\\d+(?:[.,:]\\d+)*)?(?:%|°|x(?![A-Za-z]))?(?![A-Za-z\\d])")
+	_letters = RegEx.create_from_string("[A-Za-z]")
+	_gaps = [RegEx.create_from_string(" {2,}[/|] *| *[/|] {2,}| *[•·] *"), RegEx.create_from_string(" {2,}")]
+	_run = RegEx.create_from_string("\\x{2068}[^\\x{2069}]*\\x{2069}|(?<![{A-Za-z0-9_])[+\\-×#]?[A-Za-z0-9](?:[A-Za-z0-9%°×²+\\-/.,:'&_]| (?=[A-Za-z0-9+/×]))*(?<![,:.'/])")
+	for name: String in Words.KEEP: _names[name.to_lower()] = true
+	# Cars and songs keep the names they have, also those added later.
+	for car: Dictionary in load("res://vehicles/catalog.gd").DATA:
+		for name: String in [car.title, car.get("maker", car.title)]: _names[name.to_lower()] = true
+	for station: Dictionary in load("res://audio/composer.gd").STATIONS:
+		for first: String in station.words[0]:
+			for second: String in station.words[1]: _names[(first + " " + second).to_lower()] = true
+	var slot := RegEx.create_from_string("\\{(=?\\d)\\}")
+	var list := Words.TEXT.keys().filter(func(key: String): return slot.search(key) != null)
+	# The longest first, and last those that begin with a name: they match the most.
+	list.sort_custom(func(a: String, b: String): return a.length() - 1000 * int(a.begins_with("{=")) > b.length() - 1000 * int(b.begins_with("{=")))
+	for key: String in list:
+		var source := "(?i)^"
+		var names: Array = []
+		var from := 0
+		for hit in slot.search_all(key):
+			source += _escape(key.substr(from, hit.get_start() - from)) + "(?<g%s>.+?)" % hit.get_string(1).trim_prefix("=")
+			names.append(hit.get_string(1))
+			from = hit.get_end()
+		_patterns.append([RegEx.create_from_string(source + _escape(key.substr(from)) + "$"), Words.TEXT[key], names, key.begins_with("{="), key.contains("  ")])
+
+
+static func _escape(text: String) -> String:
+	for c in ["\\", ".", "+", "*", "?", "(", ")", "[", "]", "|", "^", "$"]: text = text.replace(c, "\\" + c)
+	return text.replace("#", "([\\x{E000}-\\x{E0FF}])").replace("@", "([\\x{E800}-\\x{E8FF}])")

@@ -380,7 +380,7 @@ func shot_flow() -> void:
 	career.launch("coast1")
 	game.events.clock = 18.4
 	game.events.finish(true, "Won by 1.2 seconds")
-	game._finish(true, "Won by 1.2 seconds", 18.4)
+	game._finish(true, game.activity.result_text if game.activity and game.activity.result_text else "Time up", 18.4)
 	await frames(14)
 	await snap("flow-result")
 
@@ -627,12 +627,121 @@ func shot_picker() -> void:
 		await snap("picker-" + ui.page)
 		if page != "settings": _check_car_view()
 		if page == "settings":
-			ui._tab(5)
+			ui._tab(ui.custom().shown().find("audio"))
 			ui._move(1)
 			await frames(3)
 			await snap("picker-audio")
 		game.back_to_menu()
 	Platform.forced = -1
+
+
+## The game as a phone shows it. Use --size 1600x720, 1280x720 or 1280x960.
+func _phone(on: bool) -> void:
+	const Platform = preload("res://mobile/platform.gd")
+	Platform.forced = int(on) if on else -1
+	Platform.forced_insets = Vector4(48, 0, 20, 14) if on else Vector4(-1, -1, -1, -1)
+	game.interface.touch = on
+	game.interface._layout()
+	game.module("touch").refresh()
+
+
+func finger(index: int, on: String, pressed := true) -> void:
+	var touch = game.module("touch")
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = touch._targets()[on].get_center() if pressed else Vector2.ZERO
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func shot_thumbs() -> void:
+	_phone(true)
+	for look: Array in [["day", 1, 0], ["night", 2, 1], ["sunset", 0, 0]]:
+		await roam(look[1], look[2], 1)
+		place(Vector2(-476.5, 265) if look[0] != "night" else Vector2(3.5, 200), 0)
+		await frames(40)
+		await snap("touch-%s-rest" % look[0])
+		finger(0, "steer_left")
+		finger(1, "gas")
+		await frames(70)
+		await snap("touch-%s-held" % look[0])
+		finger(1, "gas", false)
+		finger(0, "steer_left", false)
+		finger(1, "brake")
+		await frames(20)
+		await snap("touch-%s-brake" % look[0])
+		finger(1, "brake", false)
+		if look[0] == "day":
+			finger(2, "more")
+			finger(2, "more", false)
+			await frames(4)
+			await snap("touch-more")
+			setting("gearbox", 2)
+			setting("camera", 1)
+			game.start_mode("free")
+			finger(1, "gas")
+			await frames(60)
+			await snap("touch-manual-cockpit")
+			finger(1, "gas", false)
+			setting("gearbox", 0)
+			setting("camera", 0)
+			game.start_mode("circuit")
+			for i in 400:
+				await process_frame
+				if game.game_state == "drive": break
+			finger(1, "gas")
+			await frames(90)
+			await snap("touch-race")
+			finger(1, "gas", false)
+	_phone(false)
+
+
+func shot_phone_pages() -> void:
+	_phone(true)
+	setting("graphics", 1)
+	for page in ["menu", "garage", "page:dealership", "settings", "pause", "page:touch_layout", "controls"]:
+		if page == "pause":
+			game.start_mode("free")
+			await frames(10)
+			game.pause_drive()
+		elif page != "menu": game.command(page)
+		await frames(22)
+		await snap("phone-" + game.interface.page)
+		if page == "settings":
+			for i in game.interface.custom().shown().size() - 1:
+				game.interface._tab(1)
+				await frames(2)
+				await snap("phone-settings-%d" % (i + 1))
+		if page != "menu": game.back_to_menu()
+	_phone(false)
+
+
+func shot_desk() -> void:
+	setting("weather", 0)
+	await roam(1, 0, 1)
+	key(KEY_W, true)
+	await frames(130)
+	await snap("desk-free")
+	setting("camera", 1)
+	await frames(30)
+	await snap("desk-cockpit")
+	setting("camera", 0)
+	setting("hud_detail", 2)
+	setting("fuel", 1)
+	game.start_mode("circuit")
+	for i in 400:
+		await process_frame
+		if game.game_state == "drive": break
+	await frames(150)
+	await snap("desk-race")
+	key(KEY_W, false)
+	game.back_to_menu()
+	game.command("settings")
+	for i in game.interface.custom().shown().size():
+		await frames(3 if i else 20)
+		await snap("desk-settings-%d" % i)
+		game.interface._tab(1)
 
 
 ## Pictures of catalog cars alone, from the showroom camera.
@@ -952,6 +1061,123 @@ func shot_hud() -> void:
 	setting("fullscreen", 1)
 	await frames(8)
 	await snap("flow-keep-screen")
+
+## Badini: every kind of page, by touch and by keyboard (scripts/check-render.py --shots badini,badinitouch).
+func shot_badini() -> void: await _badini(false)
+func shot_badinitouch() -> void:
+	load("res://mobile/platform.gd").forced = 1
+	await _badini(true)
+
+## The tab with the essentials, also in the largest text, and the words on the dial.
+func shot_badinidial() -> void:
+	load("res://mobile/platform.gd").forced = 1
+	var ui = game.interface
+	setting("graphics", 0)
+	setting("language", 1)
+	game._apply_settings()
+	for size in [0, 2]:
+		setting("text_size", size)
+		ui._layout()
+		ui.touch = true
+		game.command("settings")
+		ui.touch = true
+		await frames(14)
+		await snap("badini-essentials-%d" % size)
+		ui._move(ui.panel.size() - 1)
+		await frames(14)
+		await snap("badini-essentials-%d-end" % size)
+		game.back_to_menu()
+	setting("text_size", 0)
+	game.start_mode("free")
+	await frames(60)
+	game.set_process(false)
+	game.set_physics_process(false)
+	for word: Array in [["shift", {"gearbox": 1}], ["limit", {"limiter": true}], ["drift", {"drift": 0.7, "rpm": 4600.0}]]:
+		var state: Dictionary = game.hud._state.duplicate()
+		state.merge({"gear": 3, "rpm": 7590.0, "redline": 7600.0, "speed": 128.0, "drift": 0.0, "limiter": false, "gearbox": 0}, true)
+		state.merge(word[1], true)
+		game.hud.update_hud(state)
+		await frames(2)
+		await snap("badini-dial-" + word[0])
+	game.set_process(true)
+	game.set_physics_process(true)
+
+func _badini(touch: bool) -> void:
+	var ui = game.interface
+	var name := "badini-touch-" if touch else "badini-"
+	setting("graphics", 0)
+	setting("language", 1)
+	game._apply_settings()
+	game.profile.xp = 9400
+	ui._layout()
+	ui.touch = touch
+	for page in ["menu", "events", "career", "garage", "settings", "controls", "map", "driver", "customize", "tuning", "dealership", "estate", "multiplayer", "online_host", "bindings", "touch_layout"]:
+		if page == "touch_layout" and not touch: continue
+		if page != "menu": game.command(page if page in ["events", "career", "garage", "settings", "controls", "map"] else "page:" + page)
+		ui.touch = touch
+		await frames(14)
+		await snap(name + page)
+		if page in ["settings", "driver", "customize", "tuning"]:
+			ui._tab(1)
+			await frames(2)
+			await snap(name + page + "-2")
+		game.back_to_menu()
+	game.command("career")
+	ui._activate("story")
+	await frames(200)
+	await snap(name + "story")
+	game.back_to_menu()
+	ui.confirm("Quit the game?", "Your progress is saved first.", "Quit", func(): pass)
+	await frames(3)
+	await snap(name + "question")
+	ui.close_dialog()
+	setting("fuel", 1)
+	setting("damage", 2)
+	setting("hud_detail", 2)
+	game.profile.record("tips")["drive"] = true
+	game.start_mode("circuit")
+	await frames(200)
+	key(KEY_W, true)
+	await frames(200)
+	key(KEY_W, false)
+	game.module("career").speak("tomas", "You brake where the road tells you not to.")
+	game.module("career").notify("ACHIEVEMENT", "Off the Line", "gold")
+	await frames(20)
+	await snap(name + "race")
+	game.pause_drive()
+	ui.touch = touch
+	await frames(14)
+	await snap(name + "pause")
+	game._finish(true, game.activity.result_text if game.activity and game.activity.result_text else "Time up", 18.4)
+	ui.touch = touch
+	await frames(14)
+	await snap(name + "result")
+	game.start_mode("free")
+	game.player.sim.fuel = 0.1
+	game.player.sim.engine_temp = 121.0
+	game.module("coach").reset_drive()
+	game.module("coach")._rest = 0.0
+	game.traffic.start_pursuit(3)
+	await frames(30)
+	await snap(name + "chase")
+	game.start_mode("free")
+	game.nav.navigate(game.player.pos + Vector2(260, -330))
+	await frames(40)
+	game.module("guide").distance = 120.0
+	game.module("career").speak("gps", "Turn right in 120 m onto Harbour Way.")
+	await frames(6)
+	await snap(name + "guide")
+	game.pause_drive()
+	game.command("photo")
+	game.module("photo").open = true
+	ui.touch = touch
+	await frames(4)
+	await snap(name + "photo")
+	game.command("back")
+	game.module("replay").watch()
+	ui.touch = touch
+	await frames(4)
+	await snap(name + "replay")
 
 ## Two extra drivers join a game hosted by this process on 127.0.0.1.
 func shot_online() -> void:

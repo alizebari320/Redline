@@ -25,16 +25,37 @@ static func echo(amount: float) -> void:
 		var index := AudioServer.get_bus_index(bus)
 		if AudioServer.get_bus_effect_count(index) == 0:
 			if amount <= 0.0: continue
-			var room := AudioEffectReverb.new()
-			room.room_size = 0.72
-			room.damping = 0.35
-			room.predelay_msec = 45.0
-			room.hipass = 0.18
-			AudioServer.add_bus_effect(index, room)
+			_room(index)
 		AudioServer.set_bus_effect_enabled(index, 0, amount > 0.0) # costs nothing outside
 		var reverb: AudioEffectReverb = AudioServer.get_bus_effect(index, 0)
 		reverb.wet = amount * 0.34
 		reverb.dry = 1.0 - amount * 0.12
+
+
+## The reverb is always the first effect of its bus.
+static func _room(index: int) -> void:
+	var room := AudioEffectReverb.new()
+	room.room_size = 0.72
+	room.damping = 0.35
+	room.predelay_msec = 45.0
+	room.hipass = 0.18
+	AudioServer.add_bus_effect(index, room)
+	AudioServer.set_bus_effect_enabled(index, 0, false)
+
+
+## Glass and panels between the ears and the car's own sounds, 0..1.
+static func cabin(amount: float) -> void:
+	for bus in ["Engine", "Effects"]:
+		var index := AudioServer.get_bus_index(bus)
+		if AudioServer.get_bus_effect_count(index) < 2:
+			if amount <= 0.0: continue
+			if AudioServer.get_bus_effect_count(index) == 0: _room(index)
+			var glass := AudioEffectLowPassFilter.new()
+			glass.resonance = 0.35
+			AudioServer.add_bus_effect(index, glass)
+		AudioServer.set_bus_effect_enabled(index, 1, amount > 0.0)
+		var filter: AudioEffectLowPassFilter = AudioServer.get_bus_effect(index, 1)
+		filter.cutoff_hz = lerpf(9000.0, 2600.0 if bus == "Engine" else 1700.0, amount)
 
 
 static func apply(settings: Dictionary) -> void:

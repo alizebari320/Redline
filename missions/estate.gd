@@ -36,6 +36,16 @@ const SIGHTS := {
 	"tunnel": ["Corvus Tunnel", Vector2(200, -1420), 90.0],
 	"lookout": ["Corvus Lookout", Vector2(1860, -1930), 60.0],
 	"cape": ["Cape Lookout", Vector2(-780, -1172), 60.0],
+	# Badinan Coast
+	"coast_mosque": ["Great Mosque", Vector2(3032, 2020), 50.0],
+	"coast_bazaar": ["Covered Bazaar", Vector2(3187, 2020), 50.0],
+	"coast_bridge": ["Delal Bridge", Vector2(3568, 2020), 45.0],
+	"coast_castle": ["Bahdinan Castle", Vector2(3854, 2135), 60.0],
+	"coast_dam": ["Khabur Dam", Vector2(3600, 1470), 80.0],
+	"coast_summit": ["Mount Zawa", Vector2(3090, 1290), 60.0],
+	"coast_gorge": ["Sulav Gorge", Vector2(3630, 1660), 60.0],
+	"coast_harbour": ["Fishermen's Harbour", Vector2(3850, 2732), 60.0],
+	"coast_light": ["Headland Lighthouse", Vector2(4238, 2960), 60.0],
 }
 ## Hidden tags, snapped to the closest road.
 const TAGS: PackedVector2Array = [
@@ -45,6 +55,9 @@ const TAGS: PackedVector2Array = [
 	Vector2(0, 2600), Vector2(380, 2540), Vector2(2430, 2100), Vector2(2480, 1430), Vector2(1880, 800), Vector2(2020, 1190),
 	Vector2(3180, 260), Vector2(2380, 240), Vector2(3080, -360), Vector2(1950, -900), Vector2(1595, -1180), Vector2(1390, -1730),
 	Vector2(1440, -2130), Vector2(700, -1840), Vector2(-120, -2040), Vector2(-380, -1900), Vector2(610, -800), Vector2(-580, -1200),
+	# Badinan Coast
+	Vector2(2955, 2200), Vector2(3265, 1870), Vector2(2722, 1850), Vector2(3000, 1652), Vector2(3180, 2400), Vector2(3806, 2040),
+	Vector2(2900, 1400), Vector2(3440, 1290), Vector2(3640, 1850), Vector2(4370, 2600), Vector2(3820, 2700), Vector2(3880, 1780),
 ]
 const SIGHT_XP := 100
 const DISTRICT_XP := 60

@@ -19,4 +19,14 @@ const LIST := [
 	{"title": "Corvus Observatory", "kind": "poi", "road": Vector2(1880, -1930), "side": Vector2(1, 0)},
 	{"title": "Cape Lookout", "kind": "poi", "road": Vector2(-800, -1160), "side": Vector2(-1, 0)},
 	{"title": "بازاڕێ بەھدینان", "kind": "poi", "road": Vector2(3110, 2020), "side": Vector2.ZERO},
+	# More of Badinan Coast
+	{"title": "Great Mosque", "kind": "poi", "road": Vector2(3032, 2020), "side": Vector2(0, -1)},
+	{"title": "Covered Bazaar", "kind": "poi", "road": Vector2(3187, 2020), "side": Vector2(0, 1)},
+	{"title": "Delal Bridge", "kind": "poi", "road": Vector2(3568, 2020), "side": Vector2.ZERO},
+	{"title": "Bahdinan Castle", "kind": "poi", "road": Vector2(3854, 2135), "side": Vector2(0, 1)},
+	{"title": "Khabur Dam", "kind": "poi", "road": Vector2(3600, 1470), "side": Vector2.ZERO},
+	{"title": "Mount Zawa", "kind": "poi", "road": Vector2(3090, 1290), "side": Vector2(0, 1)},
+	{"title": "Sulav Gorge", "kind": "poi", "road": Vector2(3630, 1660), "side": Vector2.ZERO},
+	{"title": "Fishermen's Harbour", "kind": "poi", "road": Vector2(3848, 2728), "side": Vector2.ZERO},
+	{"title": "Headland Lighthouse", "kind": "poi", "road": Vector2(4238, 2960), "side": Vector2.ZERO},
 ]
