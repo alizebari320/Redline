@@ -201,7 +201,7 @@ func _coast_row(link: Network.Link, side: float) -> void:
 			var out: Vector2 = net.sides[at[2]].normalized() * side
 			var pos := Vector2(at[0].x, at[0].z) + out * (link.half + float(choice[3]) + half.y)
 			var yaw := atan2(-out.x, -out.y)
-			var steep := 60.0 if choice[0] == "thicket" else (4.5 if style != Plan.MARKET or beside.x > 3700.0 else 3.0)
+			var steep := 60.0 if choice[0] == "thicket" else (5.6 if style != Plan.MARKET or beside.x > 3700.0 else 3.0)
 			var level := vacant(pos, half, yaw, 4.5 if wild else 3.1, steep)
 			if level < -9.0 or Land.river_gap(pos) < half.length() + 2.0:
 				continue

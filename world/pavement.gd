@@ -7,6 +7,7 @@ const Batch = preload("res://road_mesh.gd")
 const Network = preload("res://world/network.gd")
 const Terrain = preload("res://world/terrain.gd")
 const Plan = preload("res://world/plan.gd")
+const Arches = preload("res://world/arches.gd")
 const U := Vector3.UP
 const TAR := Color("575e70")
 const RUBBER := Color("535a6b")
@@ -137,12 +138,15 @@ func segment(i: int) -> void:
 		return
 	var lift := -0.03 if sunken(link, net) else 0.0
 	for band: Array in bands(link.kind, link.half):
-		_strip(asphalt, i, t0, t1, band[0], band[1], lift, band[2])
-	_markings(i, link, from, span, t0, t1, lift)
+		_strip(asphalt, i, t0, t1, band[0], band[1], lift, band[2] if not link.stone else Arches.SETTS.darkened(0.1 if band[2] == RUBBER else 0.0))
+	if not link.stone:
+		_markings(i, link, from, span, t0, t1, lift)
 	var deck := net.decks[i]
 	for side: float in [-1.0, 1.0]:
 		_edge(i, link, side, t0, t1, deck)
-	if deck == Network.BRIDGE:
+	if deck == Network.BRIDGE and link.stone:
+		if Arches.begins(net, i): Arches.new(net, terrain, stone).build(i, true)
+	elif deck == Network.BRIDGE:
 		_deck(i, link, t0, t1)
 	elif deck == Network.FRAME:
 		_under(i, link, t0, t1)
@@ -207,6 +211,10 @@ func _edge(i: int, link: Network.Link, side: float, t0: float, t1: float, deck: 
 func _side(i: int, link: Network.Link, side: float, u: float, v: float, deck: int, room: float) -> void:
 	var h := link.half * side
 	if deck == Network.TUNNEL:
+		return
+	if link.stone:
+		if deck == Network.GROUND: # low walls lead up to a stone bridge
+			_wall(i, u, v, side, link.half, Arches.SIDE, -0.3, Arches.PARAPET, Arches.PALE)
 		return
 	if deck == Network.BRIDGE or deck == Network.FRAME:
 		_wall(i, u, v, side, link.half + 0.02, 0.34, 0.0, 0.92, CONCRETE)
@@ -751,7 +759,9 @@ func far(i: int) -> void:
 	if link.kind in [Plan.STREET, Plan.AVENUE]:
 		for side: float in [-1.0, 1.0]:
 			_strip(stone, i, 0, 1, side * w, side * (w + WALK), 0.16, STONE)
-	if net.decks[i] in [Network.BRIDGE, Network.FRAME]:
+	if link.stone and net.decks[i] == Network.BRIDGE:
+		if Arches.begins(net, i): Arches.new(net, terrain, stone).build(i, false)
+	elif net.decks[i] in [Network.BRIDGE, Network.FRAME]:
 		for side: float in [-1.0, 1.0]:
 			stone.quad(_p(i, 0, side * w, 1.0), _p(i, 1, side * w, 1.0), _p(i, 1, side * w, -1.7), _p(i, 0, side * w, -1.7), CONCRETE)
 		if i % 2 == 0 and net.decks[i] == Network.BRIDGE:

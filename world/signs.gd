@@ -188,11 +188,20 @@ static func put(kit, chunk, at: Vector3, key: String, width: float, height: floa
 	chunk.add("sign", kit.at * at, atan2(z.x, z.z) + yaw, Vector3(size.x, size.y, 1.0 + _keys.find(key) + (tone + 0.5) / 8.0))
 
 
-## A panel with a rim and the text on it.
+## A panel with a rim and the text on it. Only its front is drawn: it hangs on a wall.
 static func board(kit, chunk, at: Vector3, key: String, width: float, height: float, tone := WHITE, panel := Color("22304a"), rim := Color("d8b46a")) -> void:
-	kit.box(at - Vector3.BACK * 0.07, Vector3(width, height, 0.14), rim)
-	kit.box(at - Vector3.BACK * 0.03, Vector3(width - 0.16, height - 0.16, 0.14), panel)
+	for front: bool in [false, true]:
+		var x := Vector3.RIGHT * (width * 0.5 - (0.08 if front else 0.0))
+		var y := Vector3.UP * (height * 0.5 - (0.08 if front else 0.0))
+		var p := at + Vector3.BACK * (0.05 if front else 0.0)
+		kit.quad(p - x - y, p - x + y, p + x + y, p + x - y, panel if front else rim, 0.06)
 	put(kit, chunk, at + Vector3.BACK * 0.1, key, width * 0.88, height * 0.86, tone)
+
+
+## The same on a slab, for a board that is seen from behind as well.
+static func slab(kit, chunk, at: Vector3, key: String, width: float, height: float, tone := WHITE, panel := Color("22304a"), rim := Color("d8b46a")) -> void:
+	kit.box(at - Vector3.BACK * 0.08, Vector3(width, height, 0.14), rim.darkened(0.2), 0.06, true)
+	board(kit, chunk, at, key, width, height, tone, panel, rim)
 
 
 ## The quad all texts are shown on. Its picture is drawn by scripts/bake-signs.py.

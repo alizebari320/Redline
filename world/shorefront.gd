@@ -7,6 +7,7 @@ const B = preload("res://world/buildings.gd")
 const Stone = preload("res://world/stone.gd")
 const Signs = preload("res://world/signs.gd")
 const Sights = preload("res://world/sights.gd")
+const Land = preload("res://world/coast_land.gd")
 const U := Vector3.UP
 const F := Vector3.BACK
 const R := Vector3.RIGHT
@@ -68,7 +69,7 @@ static func _park(kit: Kit, w: float, d: float, chunk, tea: bool) -> void:
 		Signs.board(kit, chunk, Vector3.ZERO, "tea2", 8.6, 1.4, Signs.GOLD, Color("5a3a1e"))
 		kit.at = stand
 	else:
-		Signs.board(kit, chunk, Vector3(0, 2.4, d * 0.5 - 0.6), "park", 6.0, 1.2, Signs.WHITE, Color("1f5a52"))
+		Signs.slab(kit, chunk, Vector3(0, 2.4, d * 0.5 - 0.6), "park", 6.0, 1.2, Signs.WHITE, Color("1f5a52"))
 		for s: float in [-2.6, 2.6]:
 			kit.box(Vector3(s, 0.95, d * 0.5 - 0.75), Vector3(0.3, 1.9, 0.3), Color("c8b48d"), Stone.PLAIN)
 
@@ -122,7 +123,7 @@ static func make_fishing_quay(kit: Kit, w: float, d: float, chunk) -> void:
 		Stone.crates(kit, Vector3((k - 2.5) * w * 0.15, 1.5, d * 0.5 - 2.2), 2)
 	for k in 3:
 		_lamp(kit, Vector3((k - 1) * w * 0.4, 1.5, d * 0.5 - 6.8))
-	Signs.board(kit, chunk, Vector3(0, 5.4, d * 0.5 - 0.5), "harbour", 9.0, 1.7, Signs.WHITE, Color("1f5a6a"))
+	Signs.slab(kit, chunk, Vector3(0, 5.4, d * 0.5 - 0.5), "harbour", 9.0, 1.7, Signs.WHITE, Color("1f5a6a"))
 	for s: float in [-3.8, 3.8]:
 		kit.box(Vector3(s, 3.2, d * 0.5 - 0.7), Vector3(0.35, 3.6, 0.35), Color("c8b48d"), Stone.PLAIN)
 
@@ -181,34 +182,55 @@ static func make_intake(kit: Kit, w: float, _d: float, chunk) -> void:
 	kit.drum(U * 10.6, w * 0.46, 1.8, Color("9a5a40"), Stone.PLAIN, 0.1, 8, false)
 
 
-## The spillway beside the dam: a stepped chute with water, falling along local -Z.
-static func make_spillway(kit: Kit, w: float, d: float, chunk) -> void:
-	var n := 14 if chunk.detailed else 5
-	var concrete := Color("c6c3b8")
-	var last := Vector3.ZERO
-	for k in n + 1:
-		var z := d * (0.5 - float(k) / n)
-		var p := kit.at * Vector3(0, 0, z)
-		var p1 := kit.at * Vector3(-w * 0.5, 0, z)
-		var p2 := kit.at * Vector3(w * 0.5, 0, z)
-		var level := maxf(chunk.terrain.height(Vector2(p.x, p.z)), maxf(chunk.terrain.height(Vector2(p1.x, p1.z)), chunk.terrain.height(Vector2(p2.x, p2.z))))
-		var at := Vector3(0, minf(level - kit.at.origin.y + 0.5, last.y if k else 999.0), z)
-		if k > 0:
-			var x := R * w * 0.5
-			kit.quad(at - x * 0.8, last - x * 0.8, last + x * 0.8, at + x * 0.8, Color("bfe3ea") if k % 2 else Color("8cc4d4"), Stone.PLAIN)
-			for s: float in [-1.0, 1.0]:
-				var a := last + x * s * 0.8
-				var b := at + x * s * 0.8
-				var o := x * s * 0.2
-				if s > 0.0:
-					kit.quad(b + U * 1.4, b + o + U * 1.4, a + o + U * 1.4, a + U * 1.4, concrete, Stone.PLAIN)
-					kit.quad(b - U, b + U * 1.4, a + U * 1.4, a - U, concrete.darkened(0.12), Stone.PLAIN)
-					kit.quad(a + o - U * 5, a + o + U * 1.4, b + o + U * 1.4, b + o - U * 5, concrete.darkened(0.06), Stone.PLAIN)
-				else:
-					kit.quad(a + U * 1.4, a + o + U * 1.4, b + o + U * 1.4, b + U * 1.4, concrete, Stone.PLAIN)
-					kit.quad(a - U, a + U * 1.4, b + U * 1.4, b - U, concrete.darkened(0.12), Stone.PLAIN)
-					kit.quad(b + o - U * 5, b + o + U * 1.4, a + o + U * 1.4, a + o - U * 5, concrete.darkened(0.06), Stone.PLAIN)
-		last = at
+## The water behind the dam: one shared mesh, see world/props.gd.
+static func make_reservoir(_kit: Kit, _w: float, _d: float, chunk) -> void:
+	chunk.add("reservoir", Vector3(Land.LAKE[0].x, Land.LAKE_LEVEL, Land.LAKE[0].y), 0.0)
+
+
+## The built face of the dam over the slope that world/coast_land.gd shapes: bands of
+## stone with walks between them, a spillway and the power house at its foot. The
+## hillsides on both ends hide what reaches into them. Local -Z is downstream.
+static func make_dam(kit: Kit, w: float, d: float, chunk) -> void:
+	const FALL := 0.56 # as in coast_land.gd
+	var fine: bool = chunk.detailed
+	var bands := 6
+	var stone := Color("cfc8b4")
+	for k in bands:
+		var z0 := d * (0.5 - float(k) / bands)
+		var z1 := d * (0.5 - float(k + 1) / bands)
+		var y0 := 1.3 - (d * 0.5 - z0) * FALL
+		var y1 := 1.3 - (d * 0.5 - z1) * FALL
+		var x := R * w * 0.5
+		var walk := 2.4
+		kit.quad(Vector3(0, y1, z1) + x, Vector3(0, y0 - 1.0, z0 - walk) + x, Vector3(0, y0 - 1.0, z0 - walk) - x, Vector3(0, y1, z1) - x, stone.darkened(0.05 * (k % 2)), Stone.PLAIN)
+		if fine and k > 0:
+			kit.quad(Vector3(0, y0 - 1.0, z0 - walk) + x, Vector3(0, y0 + 0.1, z0) + x, Vector3(0, y0 + 0.1, z0) - x, Vector3(0, y0 - 1.0, z0 - walk) - x, Color("a59c86"), Stone.PLAIN)
+			kit.box(Vector3(0, y0 - 0.5, z0 - walk), Vector3(w, 1.0, 0.35), stone.lightened(0.12), Stone.PLAIN)
+	# The spillway.
+	var chute := -w * 0.3
+	var steps := 12 if fine else 3
+	for k in steps:
+		var z0 := d * (0.5 - float(k) / steps)
+		var z1 := d * (0.5 - float(k + 1) / steps)
+		var y0 := 2.0 - (d * 0.5 - z0) * FALL
+		var y1 := 2.0 - (d * 0.5 - z1) * FALL
+		kit.quad(Vector3(chute + 5.5, y1, z1), Vector3(chute + 5.5, y0, z0), Vector3(chute - 5.5, y0, z0), Vector3(chute - 5.5, y1, z1), Color("d5eef2") if k % 2 else Color("9fd0de"), Stone.PLAIN)
+	var top := Vector3(chute, 2.2, d * 0.5)
+	var foot := Vector3(chute, 2.2 - d * FALL, -d * 0.5)
+	for s: float in [-6.1, 6.1]:
+		kit.beam(top + R * s, foot + R * s, 1.9, Color("dcd6c4"), Stone.PLAIN)
+	# The power house and its name.
+	var base := Vector3(w * 0.06, 2.0 - d * 0.9 * FALL, -d * 0.4)
+	Stone.walls(kit, base - U * 8.0, 46.0, 13.0, 19.0, Color("e0d9c5"), 3.0, 9.5, 5.0)
+	kit.box(base + U * 11.3, Vector3(48.0, 0.8, 15.0), Color("9a5a40"), Stone.PLAIN)
+	if not fine:
+		return
+	var stand := kit.at
+	kit.at = stand * Transform3D(Basis(U, PI), base + Vector3(0, 9.0, -6.6))
+	Signs.board(kit, chunk, Vector3.ZERO, "dam", 26.0, 3.6, Signs.WHITE, Color("1f5a6a"))
+	kit.at = stand
+	for k in 5:
+		kit.box(base + Vector3((k - 2) * 9.0, -1.0, -7.2), Vector3(4.0, 0.6, 1.6), Kit.GLOW, -1.2)
 
 
 # --- Boards beside the road ---------------------------------------------------
@@ -295,7 +317,7 @@ static func make_welcome_stone(kit: Kit, w: float, d: float, chunk) -> void:
 ## Ground and name board of the service stops, which vehicles/service_stops.gd builds.
 static func _stop(kit: Kit, w: float, d: float, chunk, key: String, high: float) -> void:
 	B.slab(kit, w, d, Color("8f897d"))
-	Signs.board(kit, chunk, Vector3(0, high, d * 0.5 + 2.6), key, 9.0, 1.5, Signs.WHITE, Color("1f5a52"))
+	Signs.slab(kit, chunk, Vector3(0, high, d * 0.5 + 2.6), key, 9.0, 1.5, Signs.WHITE, Color("1f5a52"))
 
 
 static func make_coast_fuel(kit: Kit, w: float, d: float, chunk) -> void:

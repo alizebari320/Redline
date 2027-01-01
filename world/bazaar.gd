@@ -76,7 +76,7 @@ static func make_arcade_wide(kit: Kit, w: float, d: float, chunk) -> void:
 static func make_bureau(kit: Kit, w: float, d: float, chunk) -> void:
 	var stone := kit.pick([Color("d9cdb4"), Color("cdbb98"), Color("e2dccd"), Color("c9c2b2")])
 	var glass := kit.pick([Color("416080"), Color("3c6a78"), Color("4e6a78")])
-	var floors := kit.rng.randi_range(3, 6)
+	var floors := kit.rng.randi_range(2, 4)
 	var key: String = OFFICES[kit.rng.randi_range(0, OFFICES.size() - 1)]
 	B.slab(kit, w, d, Stone.PAVING)
 	var bw := w - 3.0
@@ -193,7 +193,6 @@ static func make_shore_flats(kit: Kit, w: float, d: float, chunk) -> void:
 	Stone.awning(kit, 0, z + 0.1, w - 5.0, 3.9, 3.0, kit.pick(Stone.CLOTH))
 	for k in 3:
 		Stone.tea_table(kit, Vector3((k - 1) * 4.4, 0, z + 2.6))
-	B.plant(kit, chunk, "palm", Vector3(w * 0.4, 0, d * 0.38), 0.75)
 	Stone.roof_life(kit, top, w, bd)
 
 
@@ -234,14 +233,14 @@ static func make_market(kit: Kit, w: float, d: float, chunk) -> void:
 		for x: float in [-5.5, 5.5]:
 			kit.box(Vector3(x, 2.6, 0), Vector3(1.0, 5.2, 1.0), Color("c8b48d"), Stone.PLAIN)
 		if fine:
-			Signs.board(kit, chunk, Vector3(0, 5.3, 0.5), "market", 11.0, 1.6, Signs.GOLD, Color("1f5a52"))
+			Signs.slab(kit, chunk, Vector3(0, 5.3, 0.5), "market", 11.0, 1.6, Signs.GOLD, Color("1f5a52"))
 	kit.at = stand
 
 
 ## The covered bazaar: vaulted lanes under rows of small domes behind a tall portal.
 static func make_qaysari(kit: Kit, w: float, d: float, chunk) -> void:
 	var fine: bool = chunk.detailed
-	var stone := Color("cbb68c")
+	var stone := Color("dac69b")
 	B.slab(kit, w, d, Stone.PAVING)
 	var high := 7.2
 	var bw := w - 2.0
@@ -305,7 +304,7 @@ static func make_qaysari(kit: Kit, w: float, d: float, chunk) -> void:
 ## An old inn round a courtyard: blind stone outside, two floors of arches inside.
 static func make_khan(kit: Kit, w: float, d: float, chunk) -> void:
 	var fine: bool = chunk.detailed
-	var stone := Color("bda67b")
+	var stone := Color("cfb98c")
 	B.slab(kit, w, d, Color("b3a17d"))
 	var high := 7.6
 	var deep := 11.0

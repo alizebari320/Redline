@@ -39,7 +39,8 @@ const PLACES := [
 	["view_dam", Vector2(3762, 1418), Vector2(12, 9), -235.0],
 	["view_gorge", Vector2(3606, 1634), Vector2(8, 8), 90.0],
 	["intake", Vector2(3588, 1442), Vector2(5, 5), 0.0, 60.0],
-	["spillway", Vector2(3694, 1526), Vector2(7, 62), 204.0, 65.0],
+	["reservoir", Vector2(3630, 1360), Vector2(4, 4), 0.0, 60.0],
+	["dam", Vector2(3615.8, 1534.7), Vector2(95, 57), 191.6, 65.7],
 	# The sea front
 	["promenade", Vector2(2872, 2592), Vector2(24, 11), 180.0],
 	["promenade", Vector2(2924, 2592), Vector2(24, 11), 180.0],
@@ -100,7 +101,7 @@ const SIGNS := [
 
 ## Rows along the roads: kind, half width, half depth, metres from the road edge, gap to
 ## the next, weight. As in world/lots.gd.
-const TOWN := [["arcade", 10.0, 9.0, 3.2, 0.4, 9.0], ["arcade_wide", 15.0, 9.5, 3.2, 0.4, 6.0], ["bureau", 12.0, 11.0, 3.6, 2.0, 2.4],
+const TOWN := [["arcade", 10.0, 9.0, 3.2, 0.4, 9.0], ["arcade_wide", 15.0, 9.5, 3.2, 0.4, 6.0], ["bureau", 12.0, 11.0, 3.6, 2.0, 1.5],
 	["tea_house", 10.0, 10.0, 3.2, 1.0, 1.5], ["spring_square", 9.0, 9.0, 3.2, 1.0, 1.0]]
 const SIDE := [["stone_house", 8.0, 10.0, 3.3, 0.4, 7.0], ["stone_house_wide", 11.0, 10.0, 3.3, 0.4, 5.0], ["arcade", 10.0, 9.0, 3.2, 0.6, 3.0],
 	["workshop", 11.0, 10.0, 3.3, 1.5, 2.2], ["spring_square", 9.0, 9.0, 3.3, 1.0, 0.6]]

@@ -131,15 +131,15 @@ static func make_terraces(kit: Kit, w: float, d: float, chunk) -> void:
 				kit.quad(a - U * 0.6 + F * 0.3, a + U * 0.8 + F * 0.3, b + U * 0.8 + F * 0.3, b - U * 0.6 + F * 0.3, stone, Stone.PLAIN)
 				kit.quad(b - U * 0.6 - F * 0.3, b + U * 0.8 - F * 0.3, a + U * 0.8 - F * 0.3, a - U * 0.6 - F * 0.3, stone, Stone.PLAIN)
 				kit.quad(a + U * 0.8 + F * 0.3, a + U * 0.8 - F * 0.3, b + U * 0.8 - F * 0.3, b + U * 0.8 + F * 0.3, stone.lightened(0.1), Stone.PLAIN)
-		for k in 5:
-			B.plant(kit, chunk, "tree" if (k + row) % 3 == 0 else "bush", B.settle(kit, chunk, Vector3((k - 2) * w * 0.19, 0, z - d * 0.14)), kit.rng.randf_range(0.45, 0.75))
+		for k in 4:
+			B.plant(kit, chunk, "bush" if (k + row) % 3 == 0 else "tree", B.settle(kit, chunk, Vector3((k - 1.5) * w * 0.24, 0, z - d * 0.14)), kit.rng.randf_range(0.4, 0.6))
 
 
 ## Oaks, scrub and limestone on an open hillside.
 static func make_thicket(kit: Kit, w: float, d: float, chunk) -> void:
-	for k in 9:
+	for k in 7:
 		var at := Vector3(kit.rng.randf_range(-0.5, 0.5) * w, 0, kit.rng.randf_range(-0.5, 0.5) * d)
-		var kind: String = ["tree", "bush", "rock", "tree", "bush", "sage", "tree", "bush", "rock"][k]
+		var kind: String = ["tree", "rock", "tree", "sage", "tree", "bush", "rock"][k]
 		var size := kit.rng.randf_range(0.6, 1.1) * (1.5 if kind == "rock" else 1.0)
 		B.plant(kit, chunk, kind, B.settle(kit, chunk, at) - U * 0.15, size)
 
@@ -161,7 +161,7 @@ static func _tower(kit: Kit, at: Vector3, r: float, h: float, stone: Color, fine
 ## The castle on the end of the rock. Local +Z looks into the old town.
 static func make_castle(kit: Kit, w: float, d: float, chunk) -> void:
 	var fine: bool = chunk.detailed
-	var stone := Color("c3ad80")
+	var stone := Color("d6c194")
 	Stone.base(kit, w, d, Color("b09f78"))
 	var x := w * 0.5 - 4.6
 	var z := d * 0.5 - 4.6

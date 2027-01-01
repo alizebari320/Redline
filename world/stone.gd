@@ -37,11 +37,20 @@ static func base(kit: Kit, w: float, d: float, tint: Color) -> void:
 	kit.box(U * -3.0, Vector3(w, 6.0, d), tint, PLAIN)
 
 
-## A low wall round a flat roof.
+## A low wall round a flat roof: its outside, top and inside, without hidden faces.
 static func parapet(kit: Kit, base: Vector3, w: float, d: float, h: float, tint: Color, thick := 0.3) -> void:
-	for s: float in [-1.0, 1.0]:
-		kit.box(base + Vector3(0, h * 0.5, s * (d - thick) * 0.5), Vector3(w, h, thick), tint, PLAIN)
-		kit.box(base + Vector3(s * (w - thick) * 0.5, h * 0.5, 0), Vector3(thick, h, d - thick * 2.0), tint, PLAIN)
+	var out: Array[Vector3] = [Vector3(-w, 0, d) * 0.5, Vector3(w, 0, d) * 0.5, Vector3(w, 0, -d) * 0.5, Vector3(-w, 0, -d) * 0.5]
+	var t := thick * 2.0
+	var into: Array[Vector3] = [Vector3(t - w, 0, d - t) * 0.5, Vector3(w - t, 0, d - t) * 0.5, Vector3(w - t, 0, t - d) * 0.5, Vector3(t - w, 0, t - d) * 0.5]
+	var rise := U * h
+	for k in 4:
+		var a := base + out[k]
+		var b := base + out[(k + 1) % 4]
+		var c := base + into[k]
+		var e := base + into[(k + 1) % 4]
+		kit.quad(a, a + rise, b + rise, b, tint, PLAIN)
+		kit.quad(a + rise, c + rise, e + rise, b + rise, tint.lightened(0.06), PLAIN)
+		kit.quad(e, e + rise, c + rise, c, tint.darkened(0.06), PLAIN)
 
 
 ## Merlons along a line.
@@ -62,7 +71,7 @@ static func curve(t: float) -> float:
 
 
 ## A wall from "left" to "right" (as seen from outside) with one arched opening.
-static func arch(kit: Kit, left: Vector3, right: Vector3, high: float, gap: float, spring: float, rise: float, tint: Color, depth := 0.5, steps := 6) -> void:
+static func arch(kit: Kit, left: Vector3, right: Vector3, high: float, gap: float, spring: float, rise: float, tint: Color, depth := 0.5, steps := 5) -> void:
 	var along := (right - left).normalized()
 	var wide := left.distance_to(right)
 	var into := U.cross(along) * depth # away from the viewer
@@ -85,7 +94,7 @@ static func arch(kit: Kit, left: Vector3, right: Vector3, high: float, gap: floa
 
 
 ## A row of arches between two points; "every" is the spacing wanted.
-static func arcade(kit: Kit, left: Vector3, right: Vector3, high: float, every: float, tint: Color, depth := 0.5, steps := 6) -> int:
+static func arcade(kit: Kit, left: Vector3, right: Vector3, high: float, every: float, tint: Color, depth := 0.5, steps := 5) -> int:
 	var n := maxi(1, roundi(left.distance_to(right) / every))
 	for k in n:
 		var a := left.lerp(right, float(k) / n)
@@ -132,7 +141,7 @@ static func roof_life(kit: Kit, at: Vector3, w: float, d: float) -> void:
 	var x := kit.rng.randf_range(-0.3, 0.3) * w
 	var z := -kit.rng.randf_range(0.1, 0.32) * d
 	kit.box(at + Vector3(x, 0.5, z), Vector3(1.5, 1.0, 1.5), Color("8c8578"))
-	kit.drum(at + Vector3(x, 1.0, z), 0.75, 1.5, Color("c9ced0"), 0.0, -1.0, 8)
+	kit.drum(at + Vector3(x, 1.0, z), 0.75, 1.5, Color("c9ced0"), 0.0, -1.0, 6)
 	if kit.rng.randf() < 0.6:
 		var p := at + Vector3(-x * 0.8 + 1.0, 0.0, z * 0.4)
 		kit.box(p + U * 0.6, Vector3(0.1, 1.2, 0.1), Kit.STEEL)
@@ -140,22 +149,22 @@ static func roof_life(kit: Kit, at: Vector3, w: float, d: float) -> void:
 		kit.quad(p + Vector3(0.5, 0.9, 0.17), p + Vector3(0.6, 2.0, -0.23), p + Vector3(-0.5, 2.0, -0.23), p + Vector3(-0.6, 0.9, 0.17), Color("9aa1a3"))
 
 
-## Boxes of produce, heaped with fruit.
+## A stand of boxes heaped with fruit.
 static func crates(kit: Kit, at: Vector3, count: int, wide := 1.0) -> void:
+	kit.box(at + U * 0.34, Vector3(wide * count, 0.68, 0.95), Color("a47c4a"))
 	for k in count:
-		var p := at + R * (k - (count - 1) * 0.5) * wide
-		kit.box(p + U * 0.42, Vector3(wide * 0.88, 0.5, 0.85), Color("a47c4a"))
-		kit.box(p + U * 0.7, Vector3(wide * 0.76, 0.16, 0.72), [Color("d2452f"), Color("e49a2e"), Color("7f9b3a"), Color("8a2f45"), Color("e8d24f"), Color("c76a2a")][kit.rng.randi_range(0, 5)], PLAIN)
+		var p := at + R * (k - (count - 1) * 0.5) * wide + U * 0.7
+		var x := R * wide * 0.42
+		kit.quad(p - x + F * 0.42, p - x - F * 0.42 + U * 0.16, p + x - F * 0.42 + U * 0.16, p + x + F * 0.42,
+			[Color("d2452f"), Color("e49a2e"), Color("7f9b3a"), Color("8a2f45"), Color("e8d24f"), Color("c76a2a")][kit.rng.randi_range(0, 5)], PLAIN)
 
 
 ## The low tables and stools of a tea house.
 static func tea_table(kit: Kit, at: Vector3) -> void:
-	kit.box(at + U * 0.48, Vector3(0.9, 0.06, 0.9), Color("8a5a34"))
-	kit.box(at + U * 0.24, Vector3(0.16, 0.48, 0.16), Kit.DARK)
+	kit.box(at + U * 0.25, Vector3(0.86, 0.5, 0.86), Color("8a5a34"))
+	kit.quad(at + Vector3(-0.3, 0.52, 0.3), at + Vector3(-0.3, 0.52, -0.3), at + Vector3(0.3, 0.52, -0.3), at + Vector3(0.3, 0.52, 0.3), Color("d9dcd6"))
 	for s: float in [-1.0, 1.0]:
-		kit.box(at + Vector3(s * 0.85, 0.2, 0), Vector3(0.42, 0.4, 0.42), Color("b5683a"))
-		kit.box(at + Vector3(0, 0.2, s * 0.85), Vector3(0.42, 0.4, 0.42), Color("2f7a78"))
-	kit.drum(at + U * 0.51, 0.13, 0.16, Color("c9ced0"), 0.0, -1.0, 5)
+		kit.box(at + Vector3(s * 0.9, 0.2, 0), Vector3(0.44, 0.4, 0.9), Color("b5683a") if s > 0.0 else Color("2f7a78"))
 
 
 static func bench(kit: Kit, at: Vector3, yaw := 0.0) -> void:
@@ -163,6 +172,5 @@ static func bench(kit: Kit, at: Vector3, yaw := 0.0) -> void:
 	kit.at = stand * Transform3D(Basis(U, yaw), at)
 	kit.box(Vector3(0, 0.46, 0), Vector3(1.9, 0.08, 0.5), Kit.WOOD)
 	kit.box(Vector3(0, 0.82, -0.26), Vector3(1.9, 0.4, 0.07), Kit.WOOD)
-	for s: float in [-0.75, 0.75]:
-		kit.box(Vector3(s, 0.22, 0), Vector3(0.1, 0.44, 0.46), Kit.DARK)
+	kit.box(Vector3(0, 0.21, 0), Vector3(1.5, 0.42, 0.3), Kit.DARK)
 	kit.at = stand
