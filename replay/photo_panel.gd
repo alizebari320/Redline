@@ -84,7 +84,7 @@ func _draw() -> void:
 		if i == studio.row:
 			draw_rect(Rect2(LEFT - 6, y + 1, wide_ + 12, tall - 2), ui.SELECTED)
 		_text(Studio.ROWS[i][1], LEFT + 6, y + tall * 0.5 + 6, 18, ui.WHITE)
-		var value: String = studio.value(Studio.ROWS[i][0])
+		var value: String = Badini.localize(studio.value(Studio.ROWS[i][0]))
 		var wide: float = ui.bold.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 		if ui.touch and Studio.ROWS[i][0] != "reset":
 			for side: float in [-1.0, 1.0]:

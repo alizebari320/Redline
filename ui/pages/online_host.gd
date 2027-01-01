@@ -33,7 +33,7 @@ func build() -> void:
 
 func value(key: String) -> String:
 	if fields.has(key):
-		return fields[key].shown()
+		return ui.Badini.raw(fields[key].shown())
 	return {"players": str(players), "open": "Local network" if open else "This phone" if ui.phone else "This computer"}.get(key, "")
 
 

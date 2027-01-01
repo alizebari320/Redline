@@ -201,7 +201,7 @@ func _draw_touch() -> void:
 	if _state.get("timer", {}).size(): column = 178.0
 	if _state.get("wrong_way", false): column = 210.0
 	if _state.get("big", {}).size(): column = 380.0
-	if target.is_finite() and _state.get("guide", ""): column = clampf(_bold.get_string_size(_state.guide, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 36.0, 190.0, 470.0)
+	if target.is_finite() and _state.get("guide", ""): column = clampf(_bold.get_string_size(Badini.localize(_state.guide), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 36.0, 190.0, 470.0)
 	var top = _place("center", Rect2(mid - column * 0.5, 8, column, _heights.get("center", 60.0)))
 	var room = clampf(top.position.x - map.end.x - 16.0, 250.0, 420.0) if top.position.y < 100.0 else 380.0
 	var status = _place("status", Rect2(map.end.x + 8, 8, room, _heights.get("status", 60.0)))
@@ -595,6 +595,7 @@ func _bottom() -> void:
 	var line: Dictionary = _state.get("subtitle", {})
 	if not line.is_empty():
 		var who: String = Drivers.TABLE.get(line.who, {}).get("name", str(line.who)).get_slice(" ", 0).to_upper()
+		who = Badini.localize(who)
 		var name_width = _bold.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		var rows = _wrap(line.text, 19, minf(520.0, _low().y - name_width - 48.0))
 		var w = 0.0
@@ -634,6 +635,7 @@ func _low() -> Vector2:
 
 
 func _pill(text: String, y: float, px: int, tint: Color) -> void:
+	text = Badini.localize(text)
 	var space = _low()
 	var w = minf(space.y, _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 40)
 	var x = space.x - w * 0.5
@@ -649,7 +651,7 @@ func _hints(y: float) -> void:
 	for item in keys:
 		var key_width = maxi(23, item[0].length() * 9 + 10)
 		_bar(x, y - 15, key_width, 20, 3, Color(INK, 0.78))
-		_text(item[0], x + 1, y, 13, WHITE, false, key_width, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Badini.raw(item[0]), x + 1, y, 13, WHITE, false, key_width, HORIZONTAL_ALIGNMENT_CENTER)
 		_text(item[1], x + key_width + 8, y, 13, WHITE)
 		x += item[2]
 
@@ -672,12 +674,13 @@ func _center() -> void:
 		_center_y += 46.0
 	if not big.is_empty():
 		var note: String = big.get("note", "")
-		var room = maxf(92.0, _italic.get_string_size(big.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 29).x * 0.5 + 18.0)
+		var figure = Badini.localize(big.text)
+		var room = maxf(92.0, _italic.get_string_size(figure, HORIZONTAL_ALIGNMENT_LEFT, -1, 29).x * 0.5 + 18.0)
 		_bar(mid - room, _center_y, room * 2.0, 48, 0, Color(shade, shade.a * 0.75))
 		_text(big.label, mid - 110, _center_y + 13, 12, MUTED, false, 220, HORIZONTAL_ALIGNMENT_CENTER)
 		_text(big.text, mid - 130, _center_y + 41, 29, WHITE, true, 260, HORIZONTAL_ALIGNMENT_CENTER)
 		if not note.is_empty():
-			var w = _italic.get_string_size(big.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 29).x
+			var w = _italic.get_string_size(figure, HORIZONTAL_ALIGNMENT_LEFT, -1, 29).x
 			_text(note, mid + maxf(92.0, w * 0.5 + 18.0) + 10, _center_y + 32, 20, gold, true)
 		_center_y += 56.0
 	var split: String = _state.get("split", "")
@@ -789,6 +792,7 @@ func _navigation(pos: Vector2, target: Vector2, route: PackedVector2Array) -> vo
 
 
 func _pill_line(line: String) -> void:
+	line = Badini.localize(line)
 	var width := clampf(_bold.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 32.0, 180.0, 460.0)
 	_bar(_view.x * 0.5 - width * 0.5, _center_y - 4.0, width, 27, 8, shade)
 	_text(line, _view.x * 0.5 - width * 0.5 + 8.0, _center_y + 15.0, 16, WHITE, false, width - 16.0, HORIZONTAL_ALIGNMENT_CENTER)
@@ -894,7 +898,7 @@ func _radar(pos: Vector2, target: Vector2, route: PackedVector2Array) -> void:
 	_pointer(player, 1.29, INK)
 	_pointer(player, 1.08, WHITE)
 	_pointer(player, 0.76, red)
-	var district = str(_state.get("district", "Port Azure")).to_upper()
+	var district = Badini.localize(str(_state.get("district", "Port Azure")).to_upper())
 	var px = 17 if _italic.get_string_size(district, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x <= 240 else 14
 	if _touch: _text(district, -104, RADIUS + 31, 19, WHITE, true, 208, HORIZONTAL_ALIGNMENT_CENTER)
 	else: _text(district, -127, RADIUS + 31, px, WHITE, true, 254, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1190,7 +1194,7 @@ func _announcement() -> void:
 		_origin(start, k)
 		_digit(number, WHITE, false)
 		return
-	var message: String = _state.get("message", "")
+	var message: String = Badini.localize(_state.get("message", ""))
 	if not message.is_empty() and not _touch:
 		var px = 23 if _italic.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x < 445 else 17
 		var w = minf(460, _italic.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 44)

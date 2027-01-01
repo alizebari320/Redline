@@ -96,7 +96,8 @@ func game_pad() -> bool:
 
 
 func _text(font: Font, text: String, x: float, y: float, px: int, color: Color) -> void:
+	text = Badini.localize(text)
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	if x + wide > 1210.0:
 		px = maxi(11, floori(px * (1210.0 - x) / wide))
-	draw_string(font, Vector2(x, y), Badini.localize(text), HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+	draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
