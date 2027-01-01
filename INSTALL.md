@@ -1,6 +1,6 @@
 # Installation
 
-**[Download REDLINE 2.1.0](https://github.com/alizebari320/alpha-go/releases/tag/v2.1.0):** [AppImage](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-midnight-rush-2.1.0-linux-x86_64.AppImage), [portable archive](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-midnight-rush-2.1.0-linux-x86_64.tar.gz), [Fedora RPM](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-midnight-rush-2.1.0-1.x86_64.rpm), or [Debian / Ubuntu package](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-midnight-rush_2.1.0_amd64.deb).
+**[Download REDLINE 2.2.0](https://github.com/alizebari320/alpha-go/tree/downloads/2.2.0):** [AppImage](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush-2.2.0-linux-x86_64.AppImage), [portable archive](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush-2.2.0-linux-x86_64.tar.gz), [Fedora RPM](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush-2.2.0-1.x86_64.rpm), or [Debian / Ubuntu package](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush_2.2.0_amd64.deb).
 
 REDLINE runs on 64-bit x86 Linux desktops with glibc 2.34 or later (Fedora 35, Ubuntu 22.04, Debian 12 and newer). Every package contains the engine; nothing else needs to be downloaded. Pick one format.
 

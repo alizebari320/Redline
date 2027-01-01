@@ -2,8 +2,8 @@
 
 <p align="center">
   <strong>Open-world arcade racing for Linux and Android</strong><br>
-  <a href="https://raw.githubusercontent.com/alizebari320/alpha-go/9102a38121cf2311dba9929c8a3d07eeebbd5cc9/dist/redline-midnight-rush-2.2.0-android-arm64.apk">Android APK 2.2.0</a> ·
-  <a href="https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-midnight-rush-2.1.0-linux-x86_64.AppImage">Linux AppImage 2.1.0</a> ·
+  <a href="https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush-2.2.0-android-arm64.apk">Android APK 2.2.0</a> ·
+  <a href="https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush-2.2.0-linux-x86_64.AppImage">Linux AppImage 2.2.0</a> ·
   <a href="#downloads">All downloads</a> ·
   <a href="#run-from-source">Run from source</a> ·
   <a href="#your-first-drive">First drive</a> ·
@@ -25,7 +25,7 @@ The public project keeps its original garage. Owners of the private Tourbillon s
 
 ## Run from source
 
-**Version 2.2.0 is available for Android and as source.** The Linux packages are still 2.1.0. All 18 cars are available on new and existing profiles. Upgrades, paint, body parts, services and property claims are free. Nitro is unlimited, and you can repair a moving car. [Download the game](#downloads) or run the same project from source below.
+**Version 2.2.0 is available for Linux and Android.** All 18 cars are available on new and existing profiles. Upgrades, paint, body parts, services and property claims are free. Nitro is unlimited, and you can repair a moving car. [Download the game](#downloads) or run the same project from source below.
 
 On Linux, install the [Godot 4.8 stable editor](https://godotengine.org/download/archive/4.8-stable/) as `godot`. Extract the [source ZIP](https://github.com/alizebari320/alpha-go/archive/refs/heads/main.zip) and run these commands in the folder containing `project.godot`:
 
@@ -38,11 +38,11 @@ To try touch controls on desktop, launch with `godot --path . -- --touch`. To ma
 
 ## Downloads
 
-**REDLINE: Midnight Rush 2.2.0**: better races and handling, a larger Badinan Coast, new car models and the whole game in Badini. All packages include the engine. 2.2.0 and 2.1.0 cannot play online together.
+**[REDLINE: Midnight Rush 2.2.0](https://github.com/alizebari320/alpha-go/tree/downloads/2.2.0)**: better races and handling, a larger Badinan Coast, new car models and the whole game in Badini. All packages include the engine.
 
-- **Linux x86-64, version 2.1.0:** [AppImage](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-midnight-rush-2.1.0-linux-x86_64.AppImage) · [Portable archive](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-midnight-rush-2.1.0-linux-x86_64.tar.gz) · [Fedora RPM](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-midnight-rush-2.1.0-1.x86_64.rpm) · [Debian / Ubuntu](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-midnight-rush_2.1.0_amd64.deb)
-- **Android ARM64:** [Download the 2.2.0 APK](https://raw.githubusercontent.com/alizebari320/alpha-go/9102a38121cf2311dba9929c8a3d07eeebbd5cc9/dist/redline-midnight-rush-2.2.0-android-arm64.apk). **It cannot be installed over 2.0.1 or older**, because it is signed with a new key. [Read this before you remove the old app](ANDROID.md#moving-from-201): removing it deletes its saved progress.
-- **Server and verification, version 2.1.0:** [Linux dedicated server](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-server-2.1.0-linux-x86_64.tar.gz) · [SHA256SUMS](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/SHA256SUMS) · [Previous releases](https://github.com/alizebari320/alpha-go/releases) · [SHA256SUMS of the 2.2.0 APK](https://raw.githubusercontent.com/alizebari320/alpha-go/9102a38121cf2311dba9929c8a3d07eeebbd5cc9/dist/SHA256SUMS)
+- **Linux x86-64:** [AppImage](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush-2.2.0-linux-x86_64.AppImage) · [Portable archive](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush-2.2.0-linux-x86_64.tar.gz) · [Fedora RPM](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush-2.2.0-1.x86_64.rpm) · [Debian / Ubuntu](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush_2.2.0_amd64.deb)
+- **Android ARM64:** [Download the 2.2.0 APK](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush-2.2.0-android-arm64.apk). **It cannot be installed over 2.0.1 or older**, because it is signed with a new key. [Read this before you remove the old app](ANDROID.md#moving-from-201): removing it deletes its saved progress.
+- **Server and verification:** [Linux dedicated server](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-server-2.2.0-linux-x86_64.tar.gz) · [SHA256SUMS](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/SHA256SUMS) · [Previous releases](https://github.com/alizebari320/alpha-go/releases)
 
 **Linux x86-64** requires glibc 2.34 or newer. Extract the portable archive and run `./redline` inside it, or mark the AppImage executable and open it. If FUSE is unavailable, launch the AppImage with `--appimage-extract-and-run`. [Linux installation guide](INSTALL.md)
 
