@@ -627,7 +627,7 @@ func shot_picker() -> void:
 		await snap("picker-" + ui.page)
 		if page != "settings": _check_car_view()
 		if page == "settings":
-			ui._tab(5)
+			ui._tab(ui.custom().shown().find("audio"))
 			ui._move(1)
 			await frames(3)
 			await snap("picker-audio")

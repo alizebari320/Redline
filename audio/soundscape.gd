@@ -107,7 +107,7 @@ func frame(dt: float) -> void:
 	# A voice or a navigation tone is heard over the engine.
 	var voice := AudioServer.get_bus_index("Voice")
 	sound.talking = AudioServer.get_bus_peak_volume_left_db(voice, 0) > -42.0 and not AudioServer.is_bus_mute(voice)
-	var seat := move_toward(_cabin, float(game.game_state in ["drive", "countdown"] and game.camera.camera_mode == 1), dt * 6.0)
+	var seat := move_toward(_cabin, float(game.game_state in ["drive", "countdown"] and game.camera.last_view == 1 and not game.camera.last_rear), dt * 6.0)
 	if seat != _cabin:
 		_cabin = seat
 		Buses.cabin(seat)

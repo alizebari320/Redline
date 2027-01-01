@@ -139,7 +139,6 @@ func _characters() -> void:
 					closest = apart
 					pair = "%s and %s" % [names[i], names[j]]
 		t._check(closest > 3.0, "every engine sounds different in band %d: %s are closest, %.1f dB apart" % [band, pair, closest])
-		print("VOICES band %d closest %s %.2f dB" % [band, pair, closest])
 
 
 func _ambience() -> void:
@@ -308,12 +307,12 @@ func _manners() -> void:
 	t._check(sound._loops[8].volume_linear < 0.8 * loud, "a crash covers the engine for a moment")
 	sound.stop_drive()
 	var bus := AudioServer.get_bus_index("Engine")
-	var view: int = game.camera.camera_mode
+	var view: int = game.camera.last_view
 	game.game_state = "drive"
-	game.camera.camera_mode = 1
+	game.camera.last_view = 1
 	for i in 30: scape.frame(0.05)
 	t._check(AudioServer.is_bus_effect_enabled(bus, 1) and AudioServer.get_bus_effect(bus, 1) is AudioEffectLowPassFilter and not AudioServer.is_bus_effect_enabled(bus, 0), "the cockpit muffles the engine without an echo")
-	game.camera.camera_mode = view
+	game.camera.last_view = view
 	for i in 30: scape.frame(0.05)
 	t._check(not AudioServer.is_bus_effect_enabled(bus, 1), "and the filter is off outside")
 	await t.process_frame
