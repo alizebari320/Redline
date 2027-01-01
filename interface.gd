@@ -598,7 +598,7 @@ func _notice() -> void:
 func _footer(list: Array, text: String) -> void:
 	draw_rect(Rect2(-inset.x/unit,660,size.x/unit,(size.y-inset.y)/unit-656),Color("060e1cef"))
 	draw_line(Vector2(70,660),Vector2(1210,660),Color("718ea64a"),1)
-	if not text.is_empty():
+	if not text.strip_edges().is_empty():
 		_text(bold,text,70,696,16,MUTE,HORIZONTAL_ALIGNMENT_LEFT,975)
 	var x = 70.0
 	for hint in list:
