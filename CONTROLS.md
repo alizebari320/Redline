@@ -14,6 +14,7 @@ Every driving control can be changed under **Settings > Input > Change controls*
 | Shift up, shift down | E, Q | D-pad up, down |
 | Clutch | Ctrl | Left stick press |
 | Change camera | C | Y |
+| Cockpit view and back | I | (unassigned) |
 | Look back | V | LB |
 | Look around | Numpad 4, 6, 8, 2 | Right stick |
 | Headlights | L | D-pad left |
