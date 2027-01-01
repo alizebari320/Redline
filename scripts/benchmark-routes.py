@@ -18,6 +18,9 @@ primitives and video memory; it says nothing about the speed of a graphics chip.
 A phone is assumed (mobile presets, touch controls); --desktop measures the desktop game.
 --root measures another checkout with the scripts of this one.
 
+--also FILE:FUNCTION,... times more functions, and the five slowest pictures of every route are
+kept in the JSON (--slowest prints them): together they show where a spike comes from.
+
 None of these are frame rates of a real phone. They show whether a change made the work
 smaller, with the same command before and after.
 """
@@ -49,10 +52,11 @@ LOOPS = {'module.drive_step(dt)': 'BenchMeter.drive(module, dt)', 'module.frame(
          'module.hud(state)': 'BenchMeter.hud(module, state)'}
 
 
-def instrument(project):
+def instrument(project, also=()):
     """Add a stopwatch to the copy. A part that is not found is reported, not measured."""
     missing = []
-    for name, function, label, exact in PARTS:
+    parts = PARTS + [(*part.split(':'), part, True) for part in also if part]
+    for name, function, label, exact in parts:
         path = project / name
         text = path.read_text() if path.exists() else ''
         found = re.search(rf'^func {function}\((.*?)\)( -> \w+)?:', text, re.M)
@@ -75,7 +79,7 @@ def instrument(project):
             missing.append(call)
         text = text.replace(call, timed)
     main.write_text(text)
-    for name in {part[0] for part in PARTS}:
+    for name in {part[0] for part in parts}:
         path = project / name
         if path.exists() and 'BenchMeter.' in path.read_text():
             path.write_text(path.read_text() + '\n\nconst BenchMeter = preload("res://scripts/meter.gd")\n')
@@ -93,7 +97,7 @@ def measure(args):
         sandbox.copy_project(project)
         for name in OWN:
             shutil.copy(HERE / name, project / 'scripts')
-        missing = instrument(project)
+        missing = instrument(project, args.also.split(','))
         if missing:
             print('Not measured separately:', ', '.join(missing))
         env = sandbox.isolated_env(tmp)
@@ -138,6 +142,10 @@ def measure(args):
         if not passed or not out.exists():
             sys.exit('The benchmark did not finish.')
         result = json.loads(out.read_text())
+        if args.slowest:
+            for route, row in result['routes'].items():
+                for slow in row.get('slowest', []):
+                    print(f"{route} picture {slow['picture']}: {slow['total']:.0f} us ", ', '.join(f'{k} {v:.0f}' for k, v in slow['parts'].items()))
     revision = sp.run(['git', '-C', str(args.root or HERE.parent), 'describe', '--always', '--dirty'], capture_output=True, text=True).stdout.strip()
     result['what'] = {'revision': revision, 'kind': 'software renderer' if args.xvfb else 'headless processor time',
                       'unit': 'allocations' if args.allocations else 'us', 'preset': args.preset, 'phone': not args.desktop, 'fps': args.fps}
@@ -213,6 +221,8 @@ def main():
     parser.add_argument('--size', default='800x360')
     parser.add_argument('--shots', type=Path, help='with --xvfb: save the pictures here')
     parser.add_argument('--root', type=Path)
+    parser.add_argument('--also', default='', help='FILE:FUNCTION,... to time as well')
+    parser.add_argument('--slowest', action='store_true')
     parser.add_argument('--compare', type=Path, nargs=2)
     args = parser.parse_args()
     if args.compare:
