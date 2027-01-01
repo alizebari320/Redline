@@ -55,14 +55,15 @@ Work on the files of a car, outside the game:
 | Eastern loop of the coast | `world/plan.gd`, `world/newtown.gd`, `world/coast*.gd`, signs | main session | `09859d6` |
 | BMW data, protocol 3 | `vehicles/catalog.gd`, `net/protocol.gd` | main session | `cdbfe9f` |
 | A7 logo | `scripts/make-icon.py`, `mobile/icons/`, `ui/brand/` | main session | `1944252` |
-| Conversion of the 15 cars | `scripts/import-series.py`, `vehicles/models/` | main session | open |
-| Wiring of the 15 cars into the game | catalog, bodies, garage | helper agent | open |
-| Remaining gameplay parts of the brief | gameplay files | helper agent | open |
-| Signing and release tools | `scripts/build-android.py` and release scripts; no access to the real key | helper agent | open |
-| Guides and records | this file, `README.md`, `ANDROID.md`, `docs/` | helper agent | open |
-| Full test, signing, release | — | main session | open |
+| Conversion of the 15 cars | `scripts/import-series.py`, `vehicles/models/` | main session | `d0ca0a8`, `0e3b81b`, `c6bcff6` |
+| Wiring of the 15 cars into the game | catalog, bodies, garage | helper agent | `07a0c1a` |
+| Remaining gameplay parts of the brief | gameplay files | helper agent | `0ad39cc` |
+| Signing and release tools | `scripts/build-android.py` and release scripts; no access to the real key | helper agent | `8ac8ad7` |
+| Guides and records | this file, `README.md`, `ANDROID.md`, `docs/` | helper agent | `c6459f5` |
+| Full test and fixes | tests, all files | main session | `a25a8c6`, `5f2da4e`, `c57609f` |
+| Independent review | read only | two helper agents | `1848bdb`, `52bf7fd`, `bf23f43`, `0e3b81b` |
 
-Four helper agents were used, all for the later parts. The real signing key is only handled by the main session.
+Four helper agents did later parts and two more reviewed the changes. The real signing key is only handled by the main session.
 
 ## Decisions
 
@@ -70,6 +71,12 @@ Four helper agents were used, all for the later parts. The real signing key is o
 - New cars take the place of old ones and keep their IDs, so saves, drivers and online play go on working.
 - The app ID, save folder, command names and log markers keep the word `redline`.
 - No Alpha 7 logo was in the repository. The owner supplied the A7 logo during the work; it replaced a temporary drawing.
+
+## Results
+
+- Eastern loop: 4.9 km of road and 19 junctions (18.8 to 23.7 km on the coast).
+- Handling: compared with `tests/handling.gd` for all 18 cars, before and after. Top speed is the same for all. Braking and turning circle are within 3 %. The van changed most, because its new body has other measurements: 0 to 100 km/h in 4.7 s instead of 5.8 s, and it takes longer to settle on dirt (0.4 s instead of 0.2 s). The tuning itself was kept because it was already good and replays and races depend on it; no new assists were added.
+- Speed: see `PERFORMANCE.md`. Not measured on a phone.
 
 ## Commands
 

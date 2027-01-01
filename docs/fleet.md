@@ -95,46 +95,52 @@ Body, glass and four wheels together. Levels 0 to 3 follow the graphics preset; 
 
 | Stable ID | Level 0 | Level 1 | Level 2 | Level 3 | Far | Cockpit |
 |---|---|---|---|---|---|---|
-| `kairo_s1` | <!-- TRIS:kairo_s1 --> | | | | | |
-| `tempest_rs` | <!-- TRIS:tempest_rs --> | | | | | |
-| `vanta_gt` | <!-- TRIS:vanta_gt --> | | | | | |
-| `mistral_x` | <!-- TRIS:mistral_x --> | | | | | |
-| `solstice_r` | <!-- TRIS:solstice_r --> | | | | | |
-| `minnow_pico` | <!-- TRIS:minnow_pico --> | | | | | |
-| `aldine_vela` | <!-- TRIS:aldine_vela --> | | | | | |
-| `brannock_maul` | <!-- TRIS:brannock_maul --> | | | | | |
-| `nordvik_skar` | <!-- TRIS:nordvik_skar --> | | | | | |
-| `terrax_bastion` | <!-- TRIS:terrax_bastion --> | | | | | |
-| `harrow_packhorse` | <!-- TRIS:harrow_packhorse --> | | | | | |
-| `lumen_arc` | <!-- TRIS:lumen_arc --> | | | | | |
-| `castellan_meridian` | <!-- TRIS:castellan_meridian --> | | | | | |
-| `dobbin_haul` | <!-- TRIS:dobbin_haul --> | | | | | |
-| `fennick_splinter` | <!-- TRIS:fennick_splinter --> | | | | | |
-| `auriga_nocturne` | <!-- TRIS:auriga_nocturne --> | | | | | |
-| `veldt_kestrel` | <!-- TRIS:veldt_kestrel --> | | | | | |
-| `cinder_vesper` | <!-- TRIS:cinder_vesper --> | | | | | |
+| `kairo_s1` | 6,880 | 12,881 | 25,380 | 48,825 | 3,506 | 6,898 |
+| `tempest_rs` | 4,426 | 8,749 | 15,986 | 17,662 | 2,644 | 1,933 |
+| `vanta_gt` | 4,596 | 8,914 | 16,132 | 21,843 | 2,658 | 2,578 |
+| `mistral_x` | 4,589 | 8,909 | 16,134 | 21,741 | 2,653 | 1,059 |
+| `solstice_r` | 4,469 | 8,792 | 16,012 | 21,193 | 2,651 | 1,797 |
+| `minnow_pico` | 4,603 | 8,928 | 16,143 | 18,137 | 2,655 | 1,791 |
+| `aldine_vela` | 7,082 | 12,882 | 25,376 | 49,242 | 3,314 | 3,362 |
+| `brannock_maul` | 4,397 | 8,712 | 15,547 | 16,627 | 2,660 | 2,362 |
+| `nordvik_skar` | 4,615 | 8,938 | 13,408 | 15,172 | 2,651 | 947 |
+| `terrax_bastion` | 4,366 | 8,727 | 15,948 | 23,590 | 2,640 | 2,514 |
+| `harrow_packhorse` | 4,468 | 8,765 | 15,982 | 30,501 | 2,580 | 3,704 |
+| `lumen_arc` | 6,643 | 12,882 | 25,385 | 50,389 | 3,549 | 7,135 |
+| `castellan_meridian` | 4,472 | 8,796 | 14,396 | 16,032 | 2,655 | 916 |
+| `dobbin_haul` | 4,433 | 8,755 | 15,840 | 20,282 | 2,604 | 3,062 |
+| `fennick_splinter` | 4,352 | 8,676 | 12,830 | 14,318 | 2,656 | 1,484 |
+| `auriga_nocturne` | 4,604 | 8,927 | 16,152 | 21,310 | 2,659 | 2,416 |
+| `veldt_kestrel` | 4,632 | 8,948 | 14,970 | 15,394 | 2,659 | 1,560 |
+| `cinder_vesper` | 4,530 | 8,858 | 16,077 | 21,165 | 2,656 | 3,304 |
 
 ## Pictures and validation
 
+Drawn by the game on Linux with phone settings. Checked in daylight at 1280 x 720 and at sunset at 1600 x 720 on Low: road in view, dials moving, mirrors, steering wheel, no gaps.
+
+![The eighteen cars from behind](3.0/cars.jpg)
+
+![The eighteen cockpits](3.0/cockpits.jpg)
+
 | Stable ID | Outside | Cockpit | Status |
 |---|---|---|---|
-| `kairo_s1` | <!-- SHOT:kairo_s1 --> | <!-- FPP:kairo_s1 --> | <!-- STATUS:kairo_s1 --> |
-| `tempest_rs` | <!-- SHOT:tempest_rs --> | <!-- FPP:tempest_rs --> | <!-- STATUS:tempest_rs --> |
-| `vanta_gt` | <!-- SHOT:vanta_gt --> | <!-- FPP:vanta_gt --> | <!-- STATUS:vanta_gt --> |
-| `mistral_x` | <!-- SHOT:mistral_x --> | <!-- FPP:mistral_x --> | <!-- STATUS:mistral_x --> |
-| `solstice_r` | <!-- SHOT:solstice_r --> | <!-- FPP:solstice_r --> | <!-- STATUS:solstice_r --> |
-| `minnow_pico` | <!-- SHOT:minnow_pico --> | <!-- FPP:minnow_pico --> | <!-- STATUS:minnow_pico --> |
-| `aldine_vela` | <!-- SHOT:aldine_vela --> | <!-- FPP:aldine_vela --> | <!-- STATUS:aldine_vela --> |
-| `brannock_maul` | <!-- SHOT:brannock_maul --> | <!-- FPP:brannock_maul --> | <!-- STATUS:brannock_maul --> |
-| `nordvik_skar` | <!-- SHOT:nordvik_skar --> | <!-- FPP:nordvik_skar --> | <!-- STATUS:nordvik_skar --> |
-| `terrax_bastion` | <!-- SHOT:terrax_bastion --> | <!-- FPP:terrax_bastion --> | <!-- STATUS:terrax_bastion --> |
-| `harrow_packhorse` | <!-- SHOT:harrow_packhorse --> | <!-- FPP:harrow_packhorse --> | <!-- STATUS:harrow_packhorse --> |
-| `lumen_arc` | <!-- SHOT:lumen_arc --> | <!-- FPP:lumen_arc --> | <!-- STATUS:lumen_arc --> |
-| `castellan_meridian` | <!-- SHOT:castellan_meridian --> | <!-- FPP:castellan_meridian --> | <!-- STATUS:castellan_meridian --> |
-| `dobbin_haul` | <!-- SHOT:dobbin_haul --> | <!-- FPP:dobbin_haul --> | <!-- STATUS:dobbin_haul --> |
-| `fennick_splinter` | <!-- SHOT:fennick_splinter --> | <!-- FPP:fennick_splinter --> | <!-- STATUS:fennick_splinter --> |
-| `auriga_nocturne` | <!-- SHOT:auriga_nocturne --> | <!-- FPP:auriga_nocturne --> | <!-- STATUS:auriga_nocturne --> |
-| `veldt_kestrel` | <!-- SHOT:veldt_kestrel --> | <!-- FPP:veldt_kestrel --> | <!-- STATUS:veldt_kestrel --> |
-| `cinder_vesper` | <!-- SHOT:cinder_vesper --> | <!-- FPP:cinder_vesper --> | <!-- STATUS:cinder_vesper --> |
+| `kairo_s1` | [Picture 1](3.0/cars.jpg) | [Picture 1](3.0/cockpits.jpg) | passed |
+| `tempest_rs` | [Picture 2](3.0/cars.jpg) | [Picture 2](3.0/cockpits.jpg) | passed |
+| `vanta_gt` | [Picture 3](3.0/cars.jpg) | [Picture 3](3.0/cockpits.jpg) | passed |
+| `mistral_x` | [Picture 4](3.0/cars.jpg) | [Picture 4](3.0/cockpits.jpg) | passed |
+| `solstice_r` | [Picture 5](3.0/cars.jpg) | [Picture 5](3.0/cockpits.jpg) | passed |
+| `minnow_pico` | [Picture 6](3.0/cars.jpg) | [Picture 6](3.0/cockpits.jpg) | passed |
+| `aldine_vela` | [Picture 7](3.0/cars.jpg) | [Picture 7](3.0/cockpits.jpg) | passed |
+| `brannock_maul` | [Picture 8](3.0/cars.jpg) | [Picture 8](3.0/cockpits.jpg) | passed |
+| `nordvik_skar` | [Picture 9](3.0/cars.jpg) | [Picture 9](3.0/cockpits.jpg) | passed |
+| `terrax_bastion` | [Picture 10](3.0/cars.jpg) | [Picture 10](3.0/cockpits.jpg) | passed |
+| `harrow_packhorse` | [Picture 11](3.0/cars.jpg) | [Picture 11](3.0/cockpits.jpg) | passed |
+| `lumen_arc` | [Picture 12](3.0/cars.jpg) | [Picture 12](3.0/cockpits.jpg) | passed |
+| `castellan_meridian` | [Picture 13](3.0/cars.jpg) | [Picture 13](3.0/cockpits.jpg) | passed |
+| `dobbin_haul` | [Picture 14](3.0/cars.jpg) | [Picture 14](3.0/cockpits.jpg) | passed |
+| `fennick_splinter` | [Picture 15](3.0/cars.jpg) | [Picture 15](3.0/cockpits.jpg) | passed |
+| `auriga_nocturne` | [Picture 16](3.0/cars.jpg) | [Picture 16](3.0/cockpits.jpg) | passed |
+| `veldt_kestrel` | [Picture 17](3.0/cars.jpg) | [Picture 17](3.0/cockpits.jpg) | passed |
+| `cinder_vesper` | [Picture 18](3.0/cars.jpg) | [Picture 18](3.0/cockpits.jpg) | passed |
 
 Status values: **passed** (fleet and cockpit checks ran and the pictures were looked at), **open** (not checked yet), **failed** with the reason.

@@ -3,6 +3,7 @@
 The game has a new name and the A7 logo. It was called REDLINE: Midnight Rush before.
 
 - **Cars:** 15 new cars by the artist Daniel Zhabotinsky, each with its own cabin, replace every car that was drawn by code. With the BMW M4, BMW M3 E30 and Tesla Model 3 there are 18.
+- **Linux:** the packages below hold the same game. File names keep the word `redline`, so an installed version updates and keeps its saves.
 - **Cockpits:** you sit in the car's own interior and see the road through the windscreen. The BMW and Tesla cabins were cut again from their models, with pillars, doors, roof and mirrors in place. Seat height can be changed.
 - **Smoothness:** saving no longer blocks a drive, shop signs are not rebuilt as you pass, and touch reaches the car in the same step.
 - **Badinan Coast:** a new loop with the shopping avenue of Nizarke, the garden quarter of Malta and the road over Mount Gara, and a race along it.
@@ -10,7 +11,7 @@ The game has a new name and the A7 logo. It was called REDLINE: Midnight Rush be
 
 ### Android: read this before installing
 
-<!-- RELEASE-3.0.0-LINK -->
+**Preview.** Download `alpha-go-3.0.0-android-arm64.apk` below.
 
 For Android 7 or later on a 64-bit ARM phone or tablet.
 

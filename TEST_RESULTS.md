@@ -1,5 +1,17 @@
 # Test results
 
+## 3.0.0 preview verification
+
+No physical phone and no graphics card was available. Nothing here is a frame rate of a phone.
+
+- `./tests/run.sh`: 8,055 checks across 51 suites passed on Linux. The same suites, `scripts/check-server.py` and eight minutes of accelerated play run on GitHub Actions for the pull request.
+- Android emulator on GitHub (software graphics, throwaway key, at `c57609f`): all 38 checks by touch passed, and the ARM64 package drove for 40 seconds through the emulator's translation (4 of 4 checks).
+- A save written by 2.3.0, with upgrades, paint and body parts on all 18 cars, loads with everything kept. All cars were changed twice and the camera 50 times without anything left behind (`tests/suites/swaps.gd`).
+- Pictures of all 18 cars from behind and from the seat at 1280 x 720 by day and 1600 x 720 at sunset on Low were looked at one by one. Faults found that way and fixed: plates and parts inside six bodies, white rings over two instruments, bare panels on the M4's dashboard, dark triangles on its bonnet, and instruments of the E30 that could not be read.
+- Linux packages: checksums, launches, server, install, update, removal and kept saves passed (`scripts/check-packages.py --xvfb`).
+- Handling of all 18 cars before and after: [docs/overhaul-3.0.md](docs/overhaul-3.0.md). Processor time and drawing work before and after: [PERFORMANCE.md](PERFORMANCE.md).
+- Not tested: a real phone, a native speaker's reading of the Badini texts, rain and tunnels in the cockpit of every car.
+
 ## 2.2.0 release verification
 
 Checked on `d3ef1bb`, whose files are identical to the tested commit `8cfe649`. No physical phone and no graphics card was available.

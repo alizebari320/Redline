@@ -27,11 +27,15 @@ Start **Career** with an 800-metre drag race at Sunset Bay, take the mountain pa
 
 [Full changelog](CHANGELOG.md)
 
-<!-- SCREENSHOTS -->
+![Cockpit of the BMW M4](docs/3.0/m4-cockpit.jpg)
+
+![The eastern loop of Badinan Coast](docs/3.0/eastern-loop.jpg)
+
+[All 18 cars](docs/3.0/cars.jpg) · [All 18 cockpits](docs/3.0/cockpits.jpg)
 
 ## Badinan Coast
 
-Choose **کوردی (بادینی)** in the main menu or change **Settings → Accessibility → Language**. Choose **Badinan Coast** (**کەنارێ بەھدینان**) for a direct start at the bazaar. The coast has its own events and landmarks and joins the original world through the airport road. Version 2.2.0 had 18.8 km of road there; 3.0.0 adds the eastern loop. Every text is translated; [notes for a native reviewer](docs/badini-review.md) list the words that need a second look.
+Choose **کوردی (بادینی)** in the main menu or change **Settings → Accessibility → Language**. Choose **Badinan Coast** (**کەنارێ بەھدینان**) for a direct start at the bazaar. The coast has its own events and landmarks and joins the original world through the airport road. Version 2.2.0 had 18.8 km of road there; 3.0.0 adds the eastern loop with 4.9 km of road and 19 junctions. Every text is translated; [notes for a native reviewer](docs/badini-review.md) list the words that need a second look.
 
 On Android, lower graphics presets load a smaller area around the car. Run `bash tests/run.sh badini coast touch_ui world_stream` to check the language, the coast, the touch screen and streaming.
 
@@ -52,16 +56,20 @@ To try touch controls on desktop, launch with `godot --path . -- --touch`. To ma
 
 ## Downloads
 
-<!-- RELEASE-3.0.0-LINK -->
+### Preview: Alpha Go 3.0.0
 
-Version 3.0.0 is for Android. It is signed with a new key, so it is a **fresh installation**: [read this before you remove an older version](ANDROID.md#moving-from-an-older-version). Linux packages remain at 2.2.0; you can run 3.0.0 on Linux [from source](#run-from-source).
+- **Android ARM64:** [Download the 3.0.0 APK](https://github.com/alizebari320/alpha-go/releases/download/v3.0.0/alpha-go-3.0.0-android-arm64.apk)
+- **Linux x86-64:** [AppImage](https://github.com/alizebari320/alpha-go/releases/download/v3.0.0/redline-midnight-rush-3.0.0-linux-x86_64.AppImage) · [Portable archive](https://github.com/alizebari320/alpha-go/releases/download/v3.0.0/redline-midnight-rush-3.0.0-linux-x86_64.tar.gz) · [Fedora RPM](https://github.com/alizebari320/alpha-go/releases/download/v3.0.0/redline-midnight-rush-3.0.0-1.x86_64.rpm) · [Debian / Ubuntu](https://github.com/alizebari320/alpha-go/releases/download/v3.0.0/redline-midnight-rush_3.0.0_amd64.deb) · [Dedicated server](https://github.com/alizebari320/alpha-go/releases/download/v3.0.0/redline-server-3.0.0-linux-x86_64.tar.gz)
+- [SHA256SUMS](https://github.com/alizebari320/alpha-go/releases/download/v3.0.0/SHA256SUMS) · [Release page](https://github.com/alizebari320/alpha-go/releases/tag/v3.0.0)
 
-### Earlier versions
+It is a **preview** because its speed has not been measured on a real phone and no native speaker has reviewed the Badini texts yet. The APK is signed with a new key, so it is a **fresh installation**: [read this before you remove an older version](ANDROID.md#moving-from-an-older-version).
+
+### Stable: 2.3.0 for Android, 2.2.0 for Linux
 
 **[Linux: REDLINE: Midnight Rush 2.2.0](https://github.com/alizebari320/alpha-go/tree/downloads/2.2.0)**: better races and handling, a larger Badinan Coast, new car models and the whole game in Badini. All packages include the engine.
 
 - **Linux x86-64 (2.2.0):** [AppImage](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush-2.2.0-linux-x86_64.AppImage) · [Portable archive](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush-2.2.0-linux-x86_64.tar.gz) · [Fedora RPM](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush-2.2.0-1.x86_64.rpm) · [Debian / Ubuntu](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush_2.2.0_amd64.deb)
-- **Android ARM64 (2.3.0):** Previous version. [Download the 2.3.0 APK](https://raw.githubusercontent.com/alizebari320/alpha-go/5f6de8261232392823add9b010cdfab1a51a9bfa/redline-midnight-rush-2.3.0-android-arm64.apk). It has a different signing key from 3.0.0 and from 2.2.0. · [Android SHA256SUMS](https://raw.githubusercontent.com/alizebari320/alpha-go/5f6de8261232392823add9b010cdfab1a51a9bfa/SHA256SUMS)
+- **Android ARM64 (2.3.0):** [Download the 2.3.0 APK](https://raw.githubusercontent.com/alizebari320/alpha-go/5f6de8261232392823add9b010cdfab1a51a9bfa/redline-midnight-rush-2.3.0-android-arm64.apk). It has a different signing key from 3.0.0 and from 2.2.0. · [Android SHA256SUMS](https://raw.githubusercontent.com/alizebari320/alpha-go/5f6de8261232392823add9b010cdfab1a51a9bfa/SHA256SUMS)
 - **Server and verification:** [Linux dedicated server](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-server-2.2.0-linux-x86_64.tar.gz) · [Linux SHA256SUMS](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/SHA256SUMS) · [Previous releases](https://github.com/alizebari320/alpha-go/releases)
 
 **Linux x86-64** requires glibc 2.34 or newer. Extract the portable archive and run `./redline` inside it, or mark the AppImage executable and open it. If FUSE is unavailable, launch the AppImage with `--appimage-extract-and-run`. [Linux installation guide](INSTALL.md)
