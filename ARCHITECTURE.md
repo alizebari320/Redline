@@ -1,5 +1,7 @@
 # Architecture
 
+A diagram of who owns what while driving is in [docs/overhaul-3.0.md](docs/overhaul-3.0.md#ownership-at-run-time).
+
 Godot 4.8, typed GDScript. `main.tscn` holds one node; `main.gd` builds everything in code.
 There are no physics bodies: cars run a custom simulation against the road network.
 
@@ -49,7 +51,9 @@ All catalog cars are available on creation and restore. Save format 2 preserves 
 3. **New modes extend `missions/mode.gd`** and are listed in `missions/registry.gd`.
 4. **New menu screens extend `ui/page.gd`** and are listed in `ui/pages.gd`.
 5. **Settings** are one line in `core/settings.gd`. Never change what a stored index means; append.
-6. **Cars** are appended to `vehicles/catalog.gd`. Never reorder or rename an id: saves use it.
+6. **Cars** are appended to `vehicles/catalog.gd`. Never reorder or rename an id: saves use it. The model
+   behind an id may change, the id may not. Every playable car is an artist's model with its own cabin in
+   `vehicles/models/<id>/`; record its source in `docs/assets.json`, `ASSET_CREDITS.md` and `docs/fleet.md`.
 7. **Saves:** bump `CURRENT` in `persistence/migrations.gd` and add a step and a fixture. New per-feature
    data goes in `profile.record("<feature>")`, which needs no migration.
 8. Sound goes to a bus from `core/audio_buses.gd`, never to Master.

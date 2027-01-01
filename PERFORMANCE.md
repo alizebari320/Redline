@@ -2,6 +2,26 @@
 
 The target is a laptop with an RTX 4060 at 1920x1080 and 60 frames per second. **This has not been measured yet**: development happens on machines without a graphics card, so this guide gives no frame rates. The benchmark below produces them on your computer.
 
+## Results for 3.0.0
+
+Version 2.3.0 and 3.0.0 are measured one after the other on the same quiet machine, without a phone and without a graphics card.
+
+<!-- PERF-TABLE -->
+
+**Rule: numbers from a desktop, a server or a software renderer are not phone frame rates.** They only show whether one version gives the processor more or less to do than another. A statement about a phone needs a report from that phone, made with the [performance test](ANDROID.md#performance-test). The goal for a mid-range phone on Low or Automatic is a steady 30 frames per second, 95 of 100 pictures within 36 ms, 99 of 100 within 50 ms and no repeated stops of 100 ms. It has not been confirmed on a phone.
+
+## What caused stutter
+
+Found by reading the code and by profiling 2.3.0 on a desktop:
+
+| Cause | Change in 3.0.0 |
+|---|---|
+| Regular saves were written on the main thread | `save_soon()` in `profile.gd` writes on a worker thread. A pause still waits for the disk |
+| Shop signs were dealt out again every ten metres, and shaping Arabic text is slow | `world/streamer.gd` leaves each near sign on its board |
+| Touch was read after the car had moved | `mobile/touch.gd` runs before the driving step |
+| The cockpit's shader was compiled at the first switch of camera | The cockpit is prepared behind the loading screen |
+| The cabin, which can cover half of the picture, used the full car shader | `rendering/cabin.gdshader` does without texture lookups, mirror and clear coat |
+
 ## Measure
 
 **Settings > Display > FPS counter** shows the current rate. For numbers you can compare, run the benchmark from a source checkout:
@@ -52,6 +72,7 @@ No Android device was available, so nothing here has been measured on one.
 - Driving runs at 60 or 30 frames per second, menus at 30 until the screen is touched.
 - **Battery saver** (Automatic: below 20 %, or when Android reports severe heat) limits the game to 30 frames per second, 720 lines and the plainest effects.
 - With **Dynamic resolution** on, a drive that cannot stay above 50 frames per second for eight seconds, even with the smallest picture, continues at a steady 30. The next drive from the menu tries 60 again, until two drives have failed. Changing the frame limit, the preset, the render scale or dynamic resolution also tries again. See `mobile/governor.gd`.
+- **Settings > Display > Performance test** drives a fixed route and writes a report. See [ANDROID.md](ANDROID.md#performance-test) and `mobile/trial.gd`.
 - The first start compiles all shaders behind the loading screen and takes longer than later ones.
 
 ## For developers

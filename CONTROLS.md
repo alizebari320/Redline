@@ -39,6 +39,8 @@ With **Settings > Driving > Transmission** on Manual, downshift into reverse whi
 
 Hold Nitro while accelerating forward for continuous boost. Repair fixes damage and tyres in place, without refuelling or resetting your position. On touchscreens, tap the wrench where the Map button used to be. If you already assigned G to something else, check **Change controls** for your Repair key.
 
+In the cockpit, **Settings > Camera and HUD > Seat height** moves the driver up or down.
+
 Click or tap the round minimap to open the full map. Close it with **X** in the top right. You can also open the map from the pause menu.
 
 ## Menus

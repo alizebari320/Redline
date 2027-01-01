@@ -1,5 +1,46 @@
 # Changelog
 
+## 3.0.0 — Alpha Go
+
+**Android needs a fresh installation** (new signing key). Removing an older version deletes its progress: see [ANDROID.md](ANDROID.md#moving-from-an-older-version). Version code 30000.
+
+### Cars
+- 15 new cars by the artist Daniel Zhabotinsky replace every car that was drawn by code and the three older imported hypercar and off-road models: Asti Stradale '89, Phoenix 455 '71, JDM Sport '99, Cheetah '84, Lasley '67, Duke '69, Sigil '07, Bokaroo '67, Lightbody Lifted '85, Tozzo '98, Shvan '92, Roadster '00, Saba V12 '95, Urban '10 and Hazer Turbo '81. With the BMW M4, BMW M3 E30 and Tesla Model 3 there are 18. [Fleet table](docs/fleet.md)
+- Saved garages keep working: each new car takes the place of one old car and keeps its ID.
+- The BMW M4 and BMW M3 E30 have their real mass and number of cylinders. Engine power is scaled to keep their pace.
+
+### Cockpits
+- BMW M4, BMW M3 E30 and Tesla Model 3: the driver's view is now cut from the car's own body, with pillars, roof lining, doors and mirrors in place. The earlier cabins had missing parts, and the E30 used a shared dashboard.
+- Eye, steering axis, instruments, screen and mirrors were measured on each model. The steering wheel turns on its own column.
+- New setting **Seat height**: Low, Normal, High, Highest. Long phone screens no longer narrow the cockpit view.
+
+### Smoothness
+- Regular saves are written on another thread. Leaving the game still waits until the save is on the disk.
+- Shop signs stay in place while you are near them.
+- Touch reaches the car in the same step.
+- The cockpit has a lighter shader and is prepared behind the loading screen.
+- A phone that is clearly too slow settles on a steady 30 frames per second sooner.
+- New **Performance test** under Settings > Display. Its report stays on the phone until you share it.
+
+### Badinan Coast
+- New eastern loop: the avenue of Nizarke with towers, galleries and corner flats, the garden quarter of Malta, and the road over Mount Gara with a viewpoint, joined to the coast road and the dam road.
+- New race **Gara Run**, two new sights, four more hidden tags, and street signs in Badini.
+
+### City, sound and controls
+- Shops have awnings, doors, window displays and painted upper floors; terraces have bay windows.
+- You hear the nearest car go by.
+- On a phone, **Return to road** and **Repair** act when the finger lifts, so an accidental touch can slide away.
+
+### Name and logo
+- The game is called **Alpha Go** everywhere you can see it, with the A7 logo on the icon, splash, loading screen and main menu. App ID, save folder and command names are unchanged.
+
+### Online
+- All players and servers need 3.0.0. Older versions cannot join.
+
+### Not finished
+- A native speaker has still not reviewed the Badini texts. The open questions are in [docs/badini-review.md](docs/badini-review.md).
+- Frame rates on real phones are not known yet.
+
 ## 2.3.0 — Real-car model update (Android)
 
 - Replaced three catalog models with downloaded BMW M4 Competition, BMW M3 E30, and Tesla Model 3 meshes, with real wheel meshes, animated steering, four graphics levels, and a low-poly traffic version. Existing profile IDs and gameplay tuning are retained.
