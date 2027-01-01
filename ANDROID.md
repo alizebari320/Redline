@@ -4,10 +4,12 @@ REDLINE runs on Android phones and tablets from the same project as the Linux ve
 
 ## Install
 
-Download the **[2.1.0 ARM64 APK](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-midnight-rush-2.1.0-android-arm64.apk)** from [GitHub Releases](https://github.com/alizebari320/alpha-go/releases/tag/v2.1.0). Install it over the previous public version to keep your saves. If Android rejects the update, keep the existing app installed. Private previews use separate app IDs and saves.
+Download the **[2.1.0 ARM64 preview APK](https://raw.githubusercontent.com/alizebari320/alpha-go/e6c14e0c6f4d1a569cb71a622b8078d0222db568/dist/alpha-go-badini-2.1.0-android-arm64.apk)**. This test-signed build installs as **Alpha Go Badini 2.1** with separate saves. Keep the original app installed to retain its progress.
+
+The Android package ID is `io.redline.midnightrush.badini210`. This APK is hosted on the GitHub downloads branch. Its SHA-256 is `c298444cfe71b3da610d3ad5bda507ff7148680e6a3708699a68b5058272c65d`.
 
 1. Needs Android 7.0 or later, a 64-bit ARM processor and OpenGL ES 3.0.
-2. Copy `redline-midnight-rush-<version>-android-arm64.apk` to the phone, or download it there, and open it.
+2. Copy `alpha-go-badini-2.1.0-android-arm64.apk` to the phone, or download it there, and open it.
 3. Android asks once whether your browser or file manager may install apps. Allow it, then install.
 
 An update keeps the saved game as long as it is signed with the same key. Removing the app deletes the saved game.
