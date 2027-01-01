@@ -2,7 +2,6 @@ extends "res://core/module.gd"
 ## Route guidance in free drive: a line with the next street, the distance left and
 ## the time, plus two notes before each turn (rising for right, falling for left).
 
-const Badini = preload("res://core/badini.gd")
 const SOON := 7.0 # seconds before a corner
 
 var turn := 0 # -1 left, 0 straight on, 1 right, 2 turn around
@@ -83,8 +82,6 @@ func far(metres: float) -> String:
 
 
 func instruction() -> String:
-	if Badini.enabled:
-		return "پشتی %s بزڤڕە %s%s" % [far(distance), "ڕاستێ" if turn > 0 else "چەپێ", " • " + street if street else ""]
 	return "Turn %s in %s%s." % ["right" if turn > 0 else "left", far(distance), " onto " + street if street else ""]
 
 
@@ -98,5 +95,5 @@ func hud(state: Dictionary) -> void:
 		var ahead := "Turn around" if turn == 2 else "Straight on"
 		if turn in [-1, 1]:
 			ahead = street if street else ["Left turn", "", "Right turn"][turn + 1]
-		state.guide = ("%s   /   %s   /   %d خولەک" if Badini.enabled else "%s   /   %s   /   %d min") % [Badini.localize(ahead), far(game.nav.distance), maxi(1, roundi(eta / 60.0))]
+		state.guide = "%s   /   %s   /   %d min" % [ahead, far(game.nav.distance), maxi(1, roundi(eta / 60.0))]
 		state.info = ""

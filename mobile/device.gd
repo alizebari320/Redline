@@ -8,21 +8,26 @@ extends "res://core/module.gd"
 const Platform = preload("res://mobile/platform.gd")
 const Budget = preload("res://mobile/budget.gd")
 const Blackbox = preload("res://mobile/blackbox.gd")
+const Governor = preload("res://mobile/governor.gd")
 const Quality = preload("res://rendering/quality.gd")
 const FULL := 60
 const REDUCED := 30
 const LINGER := 1.5 # seconds of the full rate in menus after a touch
 const LOW_CHARGE := 20
-const CHECK := 30.0 # seconds between looks at the battery
+const CHECK := 30.0 # seconds between looks at the battery and the heat
 const DISPLAY_CHECK := 5.0 # phones can switch refresh rates during a drive
 
 var saving := false # the battery saver is at work
+var governor := Governor.new() # falls back to a steady 30 when 60 cannot be held
 var away := false # in the background
 var _silent := false
 var _touched := 0.0
 var _look := 0.0
 var _display_left := 0.0
 var _limit := FULL
+var _low := false # the battery
+var _hot := false # the phone
+var _choices := [] # of the player, that decide what rate is possible
 var _pictures := 0 # drawn since the drive began, for the crash record
 
 
@@ -41,6 +46,10 @@ func _read_display() -> void:
 
 func settings_changed(settings: Dictionary) -> void:
 	if not Platform.mobile(): return
+	var choices := [settings.frame_limit, settings.dynamic, settings.graphics, settings.scale]
+	if choices != _choices:
+		_choices = choices
+		governor.forget()
 	_read_display()
 	# Graphics runs first. A manual switch or a cold start can change the saver here.
 	if _judge(settings): game.module("graphics").settings_changed(settings)
@@ -53,6 +62,8 @@ func state_changed(state: String) -> void:
 		DisplayServer.screen_set_keep_on(state in ["drive", "countdown", "replay"])
 	if state in ["drive", "countdown"]: _pictures = 0
 	if state == "drive": _read_display()
+	if state == "menu": governor.new_drive()
+	else: governor.pause()
 	_pace()
 
 
@@ -61,6 +72,8 @@ func frame(dt: float) -> void:
 	if game.game_state in ["drive", "countdown"] and _pictures < 600:
 		_pictures += 1
 		if _pictures < 20 or _pictures % 20 == 0: Blackbox.mark("drive: picture %d" % _pictures)
+	# Locking the picture's scale means: as I chose it, whatever the rate.
+	if game.game_state == "drive" and game.profile.settings.dynamic == 1 and not saving: governor.watch(dt, _limit)
 	_touched = maxf(0.0, _touched - dt)
 	_display_left -= dt
 	if _display_left <= 0.0: _read_display()
@@ -82,7 +95,10 @@ func _judge(settings: Dictionary) -> bool:
 	if settings.battery == 2:
 		var charge := Budget.charge()
 		# A few percent apart, so it does not flicker around the limit.
-		on = charge >= 0 and charge < LOW_CHARGE + (5 if saving else 0)
+		_low = charge >= 0 and charge < LOW_CHARGE + (5 if _low else 0)
+		# A phone that is too hot slows itself down. Helping early keeps the drive even.
+		_hot = Budget.heat() >= (Budget.SEVERE - 1 if _hot else Budget.SEVERE)
+		on = _low or _hot
 	var changed := on != saving
 	saving = on
 	Quality.saver = on
@@ -92,7 +108,8 @@ func _judge(settings: Dictionary) -> bool:
 ## Frames per second for what is on the screen now.
 func rate() -> int:
 	if saving: return mini(_limit, REDUCED)
-	if game.game_state in ["drive", "countdown", "replay", "photo"] or _touched > 0.0: return _limit
+	if game.game_state in ["drive", "countdown", "replay", "photo"]: return mini(_limit, REDUCED) if governor.steady else _limit
+	if _touched > 0.0: return _limit
 	return mini(_limit, REDUCED)
 
 

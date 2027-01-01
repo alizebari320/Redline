@@ -38,7 +38,7 @@ func build() -> void:
 		ui._add("leave", "Cancel", 200, 40, 430)
 		return
 	_stamp = _signature()
-	title = client.server_name.to_upper().left(22)
+	title = ui.Badini.raw(client.server_name.to_upper().left(22))
 	var rows: Array = [["mode", "Mode"]]
 	var mode: String = client.mode()
 	if mode != "roam":
@@ -96,10 +96,10 @@ func value(key: String) -> String:
 		"upgrades": return "Allowed" if rules.upgrades else "Stock cars"
 		"ready": return "YES" if client.me().get("flags", 0) & P.IS_READY else "No"
 		"watch": return "Yes" if client.spectator else "No"
-		"chat": return chat.shown() if chat.active else ""
+		"chat": return ui.Badini.raw(chat.shown()) if chat.active else ""
 		"player":
 			var others := _others()
-			return others[posmod(chosen, others.size())].name if not others.is_empty() else ""
+			return ui.Badini.raw(others[posmod(chosen, others.size())].name) if not others.is_empty() else ""
 	return ""
 
 
@@ -151,7 +151,7 @@ func activate(key: String, direction: int) -> bool:
 				_doomed = -1
 			else:
 				_doomed = target.id
-				game.toast("%s again to %s %s" % ["Tap" if ui.touch else "Press", "remove" if key == "kick" else "ban", target.name])
+				game.toast("%s again to %s %s" % ["Tap" if ui.touch else "Press", "remove" if key == "kick" else "ban", ui.Badini.raw(target.name)])
 		"leave":
 			game.module("online").leave()
 			game.back_to_menu()
@@ -190,7 +190,7 @@ func draw() -> void:
 		return
 	if _signature() != _stamp:
 		_refresh()
-	ui._text(ui.bold, "DRIVERS   %d / %d" % [client.players.size(), client.rules.max_players], 560, 158, 17, ui.ICE)
+	ui._text(ui.bold, "DRIVERS   %d / %d" % [client.players.size(), client.rules.max_players], 560, 158, 17, ui.tone("ice"))
 	var y := 186
 	var two: bool = client.players.size() > 8
 	for i in client.players.size():
@@ -201,21 +201,22 @@ func draw() -> void:
 		var tint: Color = ui.WHITE if p.id == client.id else Color("cfdcea")
 		if p.flags & P.IS_OFFLINE: tint = Color("6c7b8f")
 		ui.draw_circle(Vector2(x + 6, line - 6), 6, p.look.paint)
-		ui._text(ui.bold, p.name + ("  (host)" if p.flags & P.IS_ADMIN else ""), x + 22, line, 18, tint, HORIZONTAL_ALIGNMENT_LEFT, width - 150)
+		ui._text(ui.bold, ui.Badini.raw(p.name) + ("  (host)" if p.flags & P.IS_ADMIN else ""), x + 22, line, 18, tint, HORIZONTAL_ALIGNMENT_LEFT, width - 150)
 		var state := "LOST" if p.flags & P.IS_OFFLINE else ("WATCHING" if p.flags & P.IS_SPECTATOR else ("READY" if p.flags & P.IS_READY else ("DRIVING" if p.flags & P.IS_DRIVING else "")))
-		ui._right(ui.bold, state if two else "%s    %d PTS    %d ms" % [state, p.points, p.ping], x + width, line, 16, ui.ICE if state == "READY" else ui.MUTE, 260)
+		ui._right(ui.bold, state if two else "%s    %d PTS    %d ms" % [state, p.points, p.ping], x + width, line, 16, ui.tone("ice") if state == "READY" else ui.MUTE, 260)
 	y += (ceili(client.players.size() / 2.0) if two else client.players.size()) * 26 + 16
 	if not client.results.is_empty() and client.phase in [P.Phase.RESULTS, P.Phase.LOBBY]:
-		ui._text(ui.bold, "LAST RESULT", 560, y, 17, ui.ICE)
+		ui._text(ui.bold, "LAST RESULT", 560, y, 17, ui.tone("ice"))
 		for i in mini(client.results.size(), 6):
 			var r: Dictionary = client.results[i]
 			var score := "%.2f s" % r.time if r.time > 0.0 else ("%d pts" % r.score if r.score else "Did not finish")
-			ui._text(ui.bold, "%d   %s" % [i + 1, r.name], 560, y + 25 + i * 23, 17, ui.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 380)
+			ui._text(ui.bold, "%d   %s" % [i + 1, ui.Badini.raw(r.name)], 560, y + 25 + i * 23, 17, ui.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 380)
 			ui._right(ui.bold, score, 1200, y + 25 + i * 23, 17, ui.MUTE)
 		y += 40 + mini(client.results.size(), 6) * 23
 	var lines := clampi((640 - y) / 22, 0, 10)
 	for i in mini(lines, client.chat.size()):
-		ui._text(ui.body, client.chat[client.chat.size() - mini(lines, client.chat.size()) + i], 560, y + i * 22 + 10, 16, ui.MUTE, HORIZONTAL_ALIGNMENT_LEFT, 640)
+		var k: int = client.chat.size() - mini(lines, client.chat.size()) + i
+		ui._text(ui.body, ui.Badini.raw(client.chat[k]) if client.typed[k] else client.chat[k], 560, y + i * 22 + 10, 16, ui.MUTE, HORIZONTAL_ALIGNMENT_LEFT, 640)
 
 
 func _refresh() -> void:

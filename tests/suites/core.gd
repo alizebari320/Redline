@@ -71,6 +71,10 @@ func _bindings(t) -> void:
 	Actions.rebind("repair", press(KEY_G), legacy)
 	Actions.install(legacy)
 	t._check(Actions.pressed(press(KEY_G)) == "repair" and Actions.pressed(press(Actions.keys("map", legacy)[0])) == "map", "Repair can swap keys normally")
+	# The cockpit key came later as well.
+	var older := {"horn": {"key": float(KEY_I)}}
+	Actions.install(older)
+	t._check(Actions.pressed(press(KEY_I)) == "horn" and Actions.pressed(press(Actions.keys("cockpit", older)[0])) == "cockpit", "the cockpit view finds a free key on an old profile")
 	Actions.install()
 
 
@@ -107,7 +111,7 @@ func _game(t) -> void:
 	game.profile.settings.touch_controls = 1 # shows the page about touch as well
 	game.interface._refresh_page()
 	var seen := {}
-	for i in Settings.PAGES.size():
+	for i in game.interface.custom().shown().size():
 		for row in game.interface.panel:
 			seen[row.key] = true
 			t._check(row.rect.end.y <= 650, "settings row fits: " + row.key)

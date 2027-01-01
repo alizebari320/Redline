@@ -124,7 +124,7 @@ func frame(dt: float) -> void:
 		# Look ahead at speed, so detail is ready where the car is going.
 		_plan(p, game.player.velocity.limit_length(90.0) * 1.6)
 	_start()
-	_collect(_budget)
+	_collect(_budget if dt < 0.025 else _budget * 2) # as much in a second at 30 pictures as at 60
 	if _sign_center.distance_squared_to(p) > 100.0:
 		_update_signs(p)
 	if not _solid(p):
@@ -204,6 +204,7 @@ func _finish(p: Vector2, radius: float) -> void:
 			if square.task >= 0:
 				WorkerThreadPool.wait_for_task_completion(square.task)
 				square.task = -1
+				game.roads.adopt(square.builder.lookup)
 			while square.builder != null:
 				_upload(square)
 			if square.shown < square.wanted:
@@ -275,6 +276,7 @@ func _start() -> void:
 func _launch(square: Square) -> void:
 	square.level = square.wanted
 	square.builder = Chunk.new(square.key, square.level == 2, self)
+	square.builder.survey(game.roads)
 	square.step = 0
 	square.task = WorkerThreadPool.add_task(square.builder.run, false, "map square")
 	_busy.append(square)
@@ -288,6 +290,7 @@ func _collect(budget: int) -> void:
 				continue
 			WorkerThreadPool.wait_for_task_completion(square.task)
 			square.task = -1
+			game.roads.adopt(square.builder.lookup)
 		while square.builder != null:
 			var from := Time.get_ticks_usec()
 			_upload(square)
@@ -311,7 +314,9 @@ func _upload(square: Square) -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made.surfaces[step][0])
 		mesh.surface_set_material(0, _materials[made.surfaces[step][1]])
 		var part := _show(square.next, mesh, made.surfaces[step][1])
-		part.cast_shadow = _caster(square.level == 2 and made.surfaces[step][1] in ["city", "stone"])
+		if square.level == 2 and made.surfaces[step][1] in ["city", "stone"]:
+			part.set_meta("casts", true)
+			part.cast_shadow = _caster(true)
 		return
 	step -= made.surfaces.size()
 	if step < made.instances.size():
@@ -361,7 +366,7 @@ func set_shadows(on: bool) -> void:
 		if square.node == null or square.shown != 2:
 			continue
 		for part: GeometryInstance3D in square.node.get_children():
-			if part is MultiMeshInstance3D or part.name in ["city", "stone"]:
+			if part is MultiMeshInstance3D or part.has_meta("casts"):
 				part.cast_shadow = _caster(true)
 
 

@@ -61,6 +61,7 @@ var players: Array[Dictionary] = [] # id, name, flags, ping, points, look
 var standings: Array[Dictionary] = [] # id, next, finish, score in current order
 var results: Array[Dictionary] = []
 var chat: Array[String] = []
+var typed: Array[bool] = [] # for each line of the chat: a player wrote it
 var course: Course
 
 ## The predicted car, or null while watching or in the lobby.
@@ -379,7 +380,7 @@ func _packet(data: PackedByteArray) -> void:
 			var who: String = find(r.u8()).get("name", "?")
 			var text := r.text(P.MAX_CHAT)
 			if r.ok():
-				_line("%s: %s" % [who, text])
+				_line("%s: %s" % [who, text], true)
 				said.emit(who, text)
 		P.NOTICE:
 			var text := r.text(P.MAX_CHAT)
@@ -409,10 +410,12 @@ static func _zeros(n: int) -> PackedByteArray:
 	return out
 
 
-func _line(text: String) -> void:
+func _line(text: String, by_player := false) -> void:
 	chat.append(text)
+	typed.append(by_player)
 	if chat.size() > CHAT_LINES:
 		chat.pop_front()
+		typed.pop_front()
 
 
 func _read_roster(r: P.Reader) -> void:

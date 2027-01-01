@@ -34,7 +34,7 @@ func value(key: String) -> String:
 	if key == waiting:
 		return "..."
 	var bindings: Dictionary = game.profile.record("bindings")
-	return Actions.pad_name(key, bindings) if game.using_pad or ui.touch else Actions.key_name(key, bindings)
+	return ui.Badini.key(Actions.pad_name(key, bindings) if game.using_pad or ui.touch else Actions.key_name(key, bindings))
 
 
 func back() -> bool:

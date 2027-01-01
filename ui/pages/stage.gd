@@ -61,7 +61,7 @@ func reject(text: String) -> void:
 
 func input(event: InputEvent) -> bool:
 	if event is InputEventMouse:
-		var at: Vector2 = (event.position - ui.inset) / ui.unit
+		var at: Vector2 = ui.spot(event.position)
 		if event is InputEventMouseButton:
 			if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and at.x > 590:
 				if event.pressed: room().zoom(-0.4 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 0.4)
@@ -98,9 +98,9 @@ func bars(now: Dictionary, other: Dictionary, x: float, y: float, step: float = 
 		var share := clampf(inverse_lerp(bar[3], bar[4], a), 0.02, 1.0)
 		ui._text(ui.bold, bar[1], x, at + 12, 14, ui.MUTE, HORIZONTAL_ALIGNMENT_LEFT, 108)
 		ui.draw_rect(Rect2(x + 112, at + 3, 210, 8), Color("26364a"))
-		ui.draw_rect(Rect2(x + 112, at + 3, 210 * share, 8), ui.ICE)
+		ui.draw_rect(Rect2(x + 112, at + 3, 210 * share, 8), ui.tone("ice"))
 		ui._right(ui.bold, "--" if a >= 99.0 and bar[0] == "to_100" else number_text(bar[0], a), x + 382, at + 13, 17, ui.WHITE, 54)
-		ui._text(ui.body, bar[2], x + 388, at + 12, 12, ui.MUTE)
+		ui._text(ui.body, ui.Badini.unit(bar[2]), x + 388, at + 12, 12, ui.MUTE)
 		if other.is_empty(): continue
 		var b: float = other.get(bar[0], 99.0)
 		ui.draw_rect(Rect2(x + 112, at + 13, 210 * clampf(inverse_lerp(bar[3], bar[4], b), 0.02, 1.0), 3), Color("f0a65a"))

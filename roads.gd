@@ -256,6 +256,12 @@ func _mountain_path() -> void:
 
 
 func _bin(key: Vector2i) -> PackedInt32Array:
+	_bins[key] = _ridge_in(key)
+	return _bins[key]
+
+
+## Pieces of the mountain road that can be nearest somewhere in a 64 m cell.
+func _ridge_in(key: Vector2i) -> PackedInt32Array:
 	# A segment farther than the nearest + cell diagonal at the cell center
 	# cannot win anywhere in the cell (triangle inequality).
 	var center := (Vector2(key) + Vector2(0.5, 0.5)) * CELL
@@ -270,13 +276,15 @@ func _bin(key: Vector2i) -> PackedInt32Array:
 	for i in distances.size():
 		if distances[i] <= best + CELL * 1.415:
 			entries.append(i)
-	_bins[key] = entries
 	return entries
 
 
 func ridge_segment(p: Vector2) -> int:
 	var key := Vector2i((p / CELL).floor())
-	var candidates := _bins[key] if _bins.has(key) else _bin(key)
+	return _nearest_ridge(p, _bins[key] if _bins.has(key) else _bin(key))
+
+
+func _nearest_ridge(p: Vector2, candidates: PackedInt32Array) -> int:
 	var best := INF
 	var result := 0
 	for i in candidates:
@@ -288,13 +296,14 @@ func ridge_segment(p: Vector2) -> int:
 	return result
 
 
-func _edge(p: Vector2) -> int:
+## "ridge" saves the look into the shared table, which only the main thread may do.
+func _edge(p: Vector2, ridge := PackedInt32Array()) -> int:
 	var tile := ((p + Vector2(LIMIT, LIMIT)) / STEP).clampf(0.0, 6.0)
 	var col := int(roundf(tile.x))
 	var row := int(roundf(tile.y))
 	var horizontal := row * 6 + mini(int(tile.x), 5)
 	if p.y < -LIMIT:
-		var m := ridge_segment(p)
+		var m := ridge_segment(p) if ridge.is_empty() else _nearest_ridge(p, ridge)
 		var q := Geometry2D.get_closest_point_to_segment(p, mountain[m], mountain[m + 1])
 		var north := Vector2(clampf(p.x, -LIMIT, LIMIT), -LIMIT)
 		return _mountain_start + m if p.distance_squared_to(q) < p.distance_squared_to(north) else horizontal
@@ -309,11 +318,36 @@ func _project(p: Vector2, edge: Vector2i) -> Vector2:
 	return Geometry2D.get_closest_point_to_segment(p, nodes[edge.x], nodes[edge.y])
 
 
-## Every network segment that can win somewhere in a 64 m cell. Empty when the
-## original streets are nearest everywhere in it; starts with -1 when they may be.
+## The table for a cell nobody has prepared. world/streamer.gd prepares those around the
+## player on its worker threads, because each takes some tenths of a millisecond.
 func _cell(key: Vector2i) -> PackedInt32Array:
+	adopt({key: look(key)})
+	return _cells[key]
+
+
+func prepared(key: Vector2i) -> bool:
+	return _cells.has(key)
+
+
+## Keep what look() found. Main thread only.
+func adopt(found: Dictionary) -> void:
+	for key: Vector2i in found:
+		if _cells.has(key):
+			continue
+		_cells[key] = found[key][0]
+		_stacked[key] = found[key][1]
+		if not found[key][2].is_empty():
+			_bins[key] = found[key][2]
+
+
+## [every network segment that can win somewhere in a 64 m cell, whether roads cross
+## above each other in it, the same for the mountain road]. The first list is empty when
+## the original streets are nearest everywhere, and starts with -1 when they may be.
+## Changes nothing, so a worker thread may call it.
+func look(key: Vector2i) -> Array:
 	var center := (Vector2(key) + Vector2(0.5, 0.5)) * CELL
-	var original := center.distance_to(_project(center, edges[_edge(center)])) - HALF_WIDTH
+	var ridge := _ridge_in(key) if key.y * CELL < -LIMIT else PackedInt32Array()
+	var original := center.distance_to(_project(center, edges[_edge(center, ridge)])) - HALF_WIDTH
 	var best := original
 	var ids := PackedInt32Array()
 	var gaps := PackedFloat32Array()
@@ -343,9 +377,7 @@ func _cell(key: Vector2i) -> PackedInt32Array:
 				high = maxf(high, h)
 	if entries.size() == 1 and entries[0] == -1:
 		entries.clear()
-	_cells[key] = entries
-	_stacked[key] = high - low > LEVEL
-	return entries
+	return [entries, high - low > LEVEL, ridge]
 
 
 ## The road segment under a point, or the nearest one. Pass the segment the

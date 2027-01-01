@@ -10,7 +10,9 @@ const SIZES := [0.8, 0.9, 1.0, 1.15, 1.3]
 const STEER := ["steer_left", "steer_right"]
 const PEDALS := ["gas", "brake", "handbrake", "nitro"]
 const GEARS := ["shift_up", "shift_down"]
-const TOP := ["pause", "camera", "repair", "reset", "more"]
+const TOP := ["pause", "camera", "repair", "reset", "cockpit", "more"]
+## Buttons added later. They look for room beside a layout somebody made before.
+const LATE := ["cockpit"]
 
 
 ## Canvas units in one millimetre, or 0 where the screen does not tell.
@@ -47,10 +49,11 @@ static func keys(tilt: bool, gearbox: int) -> Array[String]:
 
 
 ## Every button's touch area. Custom entries move or resize single buttons.
-static func arrange(names: Array[String], safe: Rect2, scale: float, smallest: float, custom: Dictionary = {}) -> Dictionary:
+static func arrange(names: Array[String], safe: Rect2, scale: float, smallest: float, custom: Dictionary = {}, mirrored := false) -> Dictionary:
 	var out := {}
 	for attempt in 14:
 		out = _defaults(names, safe, scale, smallest)
+		if mirrored: _mirror(out, safe)
 		if _fits(out, safe):
 			break
 		scale *= 0.93
@@ -60,7 +63,7 @@ static func arrange(names: Array[String], safe: Rect2, scale: float, smallest: f
 		return out
 	var placed := {}
 	for key in names:
-		if key not in changed:
+		if key not in changed and key not in LATE:
 			placed[key] = out[key]
 	for key: String in changed:
 		var entry: Dictionary = custom[key]
@@ -71,7 +74,20 @@ static func arrange(names: Array[String], safe: Rect2, scale: float, smallest: f
 		if not _clear(rect, placed):
 			rect = _free(Rect2(rect.get_center() - Vector2.ONE * smallest * 0.5, Vector2.ONE * smallest), safe, placed)
 		placed[key] = rect
+	for key: String in LATE:
+		if key in names and not placed.has(key):
+			placed[key] = out[key] if _clear(out[key], placed) else _free(out[key], safe, placed)
 	return placed
+
+
+## Steering under the right thumb and the pedals under the left one.
+static func _mirror(rects: Dictionary, safe: Rect2) -> void:
+	for key: String in rects:
+		if key not in TOP: rects[key].position.x = safe.position.x + safe.end.x - rects[key].end.x
+	if rects.has("steer_left"):
+		var left: Rect2 = rects.steer_left
+		rects.steer_left = rects.steer_right
+		rects.steer_right = left
 
 
 ## A position as an offset from the nearest edges, or from the middle.
