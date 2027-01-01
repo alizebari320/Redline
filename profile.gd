@@ -194,7 +194,7 @@ func save_soon() -> bool:
 	if _writing >= 0 and not WorkerThreadPool.is_task_completed(_writing): return true # the next one is soon
 	var fine = _settle()
 	_outcome = {"ok": true}
-	_writing = WorkerThreadPool.add_task(_replace.bind(_data().duplicate(true), file, _outcome), false, "save")
+	_writing = WorkerThreadPool.add_task(_replace.bind(_data().duplicate(true), file, _outcome), true, "save") # before the songs and squares that are also made on those threads
 	return fine or _failed()
 
 ## Wait for a save on the other thread. False when it went wrong.
