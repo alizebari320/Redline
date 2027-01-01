@@ -135,6 +135,18 @@ const TABLE := {
 	"st_plane": ["کۆلانا چنارێ", "Plane Tree Lane"],
 	"st_shore": ["کۆلانا کەنارێ", "Shore Lane"],
 	"st_river": ["کۆرنیشا خابووری", "Khabur Corniche"],
+	# The eastern loop
+	"nizarke": ["نزارکێ", "Nizarke"],
+	"malta": ["مالتا", "Malta, a quarter"],
+	"gara": ["چیایێ گارەی", "Mount Gara", "گارەی / گارا"],
+	"st_nizarke": ["جاددەیا نزارکێ", "Nizarke Avenue"],
+	"st_malta": ["جاددەیا مالتا", "Malta Street"],
+	"st_olive": ["کۆلانا زەیتوونێ", "Olive Lane", "زەیتوونێ / زەیتوینێ"],
+	"st_sea": ["کۆلانا دەریایێ", "Sea Lane"],
+	"st_pomegranate": ["کۆلانا هنارێ", "Pomegranate Lane"],
+	"st_narcissus": ["کۆلانا نێرگزێ", "Narcissus Lane"],
+	"st_chamomile": ["کۆلانا بەیبوونێ", "Chamomile Lane", "بەیبوون / بەیبین"],
+	"st_spring": ["کۆلانا کانیێ", "Spring Lane"],
 }
 ## Names that only appear on the map, in the satnav and on the HUD, for the same review.
 const MAP_NAMES := {
@@ -144,6 +156,8 @@ const MAP_NAMES := {
 	"سکرێ خابووری": "Khabur Dam", "پرا دەلال": "Delal Bridge", "ڕێکا ئاشی": "Mill Road", "ڕێکا گەلی": "Gorge Road", "کۆلانێن کەلێ": "Castle Lanes",
 	"ڕێکا فانۆسێ": "Lighthouse Road", "ڕێکا بەندەری": "Harbour Road", "دیمەنگەها زاوا": "Zawa Viewpoint", "دیمەنگەها سکری": "Dam Viewpoint",
 	"گەلیێ سولاڤ": "Sulav Gorge", "فانۆسا دەریایێ": "Lighthouse", "بەندەرێ ماسیگران": "Fishermen's Harbour",
+	"بازاڕێ نزارکێ": "Nizarke Bazaar; review", "تاخێ مالتا": "The Malta quarter; review", "ڕێکا نزارکێ": "Nizarke Road; review",
+	"ڕێکا چیایێ گارەی": "Mount Gara Road; review", "دیمەنگەها گارەی": "Gara Viewpoint; review",
 }
 const SHADER := """shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled;

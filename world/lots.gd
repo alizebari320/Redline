@@ -142,7 +142,7 @@ func _board(board: Array) -> void:
 
 ## Names of the streets that meet here, on a post at one corner.
 func _plates(joint: Network.Joint) -> void:
-	if joint.kind != Network.CROSSING or joint.arms.size() < 3 or not Plan.BAZAAR.grow(260.0).has_point(joint.pos):
+	if joint.kind != Network.CROSSING or joint.arms.size() < 3 or not (Plan.BAZAAR.grow(260.0).has_point(joint.pos) or Plan.NIZARKE.merge(Plan.MALTA).grow(20.0).has_point(joint.pos)):
 		return
 	var names := []
 	var seen := {}

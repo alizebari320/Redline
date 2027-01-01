@@ -22,7 +22,7 @@ const Driver = preload("res://vehicles/ai_driver.gd")
 const Catalog = preload("res://vehicles/catalog.gd")
 const Routes = preload("res://missions/routes.gd")
 const Font_ = preload("res://fonts/badini/NotoSansArabic-Bold.ttf")
-const EVENTS := ["bazaar_circuit", "shore_sprint", "hill_climb", "bread_round", "coast_tour"]
+const EVENTS := ["bazaar_circuit", "shore_sprint", "hill_climb", "bread_round", "coast_tour", "gara_run"]
 ## Measured on the release before the coast grew (without the three plots along its
 ## approach road, which belongs to the coast): plots, and a weighted sum of their
 ## positions, levels and seeds; the same for road points and for the height of the land.
@@ -366,7 +366,7 @@ func _life() -> void:
 ## Fast and slow drivers hold the narrow roads of the coast: none cuts a corner over the
 ## kerb and ends up on another road.
 func _line() -> void:
-	for route: String in ["shore", "bazaar", "zawa"]:
+	for route: String in ["shore", "bazaar", "zawa", "gara"]:
 		var course = Routes.build(roads, route)
 		for skill: float in [0.3, 0.8]:
 			for id: int in [0, 4, 9]:
@@ -388,7 +388,7 @@ func _line() -> void:
 ## Every event is driven to its end by the computer on its own tires. The player's car
 ## follows that car, so gates, laps, stops and judges see a real run.
 func _events() -> void:
-	t._check(Registry.in_category("Badinan Coast") == EVENTS, "five events of its own")
+	t._check(Registry.in_category("Badinan Coast") == EVENTS, "six events of its own")
 	for id: String in EVENTS:
 		game.start_mode(id)
 		game.countdown = 0.0

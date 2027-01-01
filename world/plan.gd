@@ -89,10 +89,19 @@ const NODES := {
 	"ko_j": Vector3(3988, 52, 1992), "ko_1": Vector3(3900, 56, 2003), "ko_3": Vector3(3808, 56, 2135),
 	# the headland
 	"kl_c": Vector3(3702, 9.1, 2506), "kl_h": Vector3(3812, 8, 2566), "kl_q": Vector3(3850, 3, 2732), "kl_1": Vector3(4200, 28, 2850), "kl_2": Vector3(4238, 32, 2960), "kl_e": Vector3(3999, 23.6, 2298),
+	# Nizarke: a dense bazaar above the eastern shore, its avenue W C E and the lanes 1 and 2 between
+	"kn_j": Vector3(4345, 40, 2680),
+	"kn_w": Vector3(4620, 15.5, 2530), "kn_1": Vector3(4692, 15.5, 2530), "kn_c": Vector3(4765, 15.5, 2530), "kn_2": Vector3(4838, 15.5, 2530), "kn_e": Vector3(4910, 15.5, 2530),
+	"kn_n1": Vector3(4692, 19, 2420), "kn_nc": Vector3(4765, 19, 2420), "kn_n2": Vector3(4838, 19, 2420),
+	"kn_s1": Vector3(4692, 12.5, 2640), "kn_sc": Vector3(4765, 12.5, 2640), "kn_s2": Vector3(4838, 12.5, 2640),
+	# Malta: the quiet streets above it
+	"kq_s": Vector3(4765, 30, 2295), "kq_m": Vector3(4765, 38, 2200), "kq_n": Vector3(4765, 47, 2110), "kq_w": Vector3(4640, 38, 2200), "kq_e": Vector3(4890, 38, 2200),
+	# Mount Gara
+	"kg_v": Vector3(4500, 104, 1655), "km_x": Vector3(3865, 59.5, 1700),
 }
 const ROUNDABOUTS := {"s2": 30.0, "sn": 34.0, "ss": 34.0, "c1": 28.0, "m1": 30.0, "b11": 26.0, "a1": 32.0, "kh_r": 26.0}
 ## Junctions with traffic lights. Every other crossing gives way by road class.
-const SIGNALS := ["ew", "ee", "mall", "s1", "mk", "mk2", "h1", "ax", "av1", "a2", "a3", "b20", "h5", "bz_c"]
+const SIGNALS := ["ew", "ee", "mall", "s1", "mk", "mk2", "h1", "ax", "av1", "a2", "a3", "b20", "h5", "bz_c", "kn_c"]
 
 ## kind, name, chain, options (half: width override, r: bend radius, one_way, loop)
 const ROADS := [
@@ -232,6 +241,27 @@ const COAST_ROADS := [
 	[LOT, "بەندەرێ ماسیگران", ["kl_q", Vector3(3871, 3, 2745), Vector3(3896, 3, 2761)], {"half": 18.0}],
 ]
 
+## The same once more for the eastern loop: Nizarke, Malta and the road over Mount Gara
+## join the headland to the dam road. Laid out last, so the coast keeps its numbers too.
+const EAST_JOINS := ["kn_j", "km_x"]
+const EAST_ROADS := [
+	[COUNTRY, "ڕێکا نزارکێ", ["kn_j", Vector3(4430, 32.5, 2690), Vector3(4530, 22, 2605), "kn_w"], {"r": 70.0}],
+	[AVENUE, "جاددەیا نزارکێ", ["kn_w", "kn_1", "kn_c", "kn_2", "kn_e"], {}],
+	[STREET, "کۆلانا زەیتوونێ", ["kn_w", Vector3(4620, 19, 2420), "kn_n1", "kn_nc", "kn_n2", Vector3(4910, 19, 2420), "kn_e"], {"r": 48.0}],
+	[STREET, "کۆلانا دەریایێ", ["kn_w", Vector3(4620, 12.5, 2640), "kn_s1", "kn_sc", "kn_s2", Vector3(4910, 12.5, 2640), "kn_e"], {"r": 48.0}],
+	[STREET, "کۆلانا هنارێ", ["kn_n1", "kn_1", "kn_s1"], {}],
+	[STREET, "جاددەیا مالتا", ["kn_sc", "kn_c", "kn_nc", "kq_s", "kq_m", "kq_n"], {}],
+	[STREET, "کۆلانا نێرگزێ", ["kn_n2", "kn_2", "kn_s2"], {}],
+	[STREET, "کۆلانا بەیبوونێ", ["kq_s", Vector3(4640, 30.5, 2290), "kq_w", Vector3(4640, 46, 2110), "kq_n"], {"r": 40.0}],
+	[STREET, "کۆلانا بەیبوونێ", ["kq_s", Vector3(4890, 30.5, 2290), "kq_e", Vector3(4890, 46, 2110), "kq_n"], {"r": 40.0}],
+	[STREET, "کۆلانا کانیێ", ["kq_w", "kq_m", "kq_e"], {}],
+	[MOUNTAIN, "ڕێکا چیایێ گارەی", ["kq_n", Vector3(4790, 59, 2010), Vector3(4720, 74, 1890), Vector3(4650, 88, 1760), Vector3(4600, 101, 1620), "kg_v",
+		Vector3(4400, 102, 1690), Vector3(4260, 99, 1740), Vector3(4140, 90, 1760), Vector3(4000, 75.5, 1740), "km_x"], {"r": 90.0}],
+	[LOT, "دیمەنگەها گارەی", ["kg_v", Vector3(4508.9, 104, 1680.5), Vector3(4513.5, 104, 1693.7)], {"half": 16.0}],
+]
+const NIZARKE := Rect2(4590, 2390, 350, 300)
+const MALTA := Rect2(4600, 2070, 335, 250)
+
 ## Multi-storey car parks: identical floors joined by ramps that climb beside them, so
 ## every road here lies a full "rise" above the one below. "at" is the near end of the
 ## ground floor, "way" the direction from there to its far end.
@@ -284,6 +314,8 @@ const DISTRICTS := [
 	["تاخێ چیای", Rect2(2690, 1600, 760, 160), SUBURB],
 	["کەلا بەھدینان", Rect2(3745, 1950, 215, 250), MARKET],
 	["کەنارێ دەریایێ", Rect2(2720, 2360, 840, 330), BEACH],
+	["بازاڕێ نزارکێ", NIZARKE, MARKET],
+	["تاخێ مالتا", MALTA, SUBURB],
 	["چیایێن بەھدینان", Rect2(2690, 1170, 1790, 740), FARM],
 	["سەرێ دەریایێ", Rect2(3560, 1910, 1700, 1300), FARM],
 	["Redrock Canyon", CANYON, DESERT],

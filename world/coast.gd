@@ -55,6 +55,13 @@ const PLACES := [
 	["beach", Vector2(2950, 2632), Vector2(38, 22), 180.0],
 	["beach", Vector2(3160, 2626), Vector2(38, 22), 180.0],
 	["fishing_quay", Vector2(3860, 2813), Vector2(34, 22), 200.0, -1.6],
+	["town_school", Vector2(4702.5, 2230.5), Vector2(38, 20), 180.0],
+	["promenade", Vector2(4674, 2663), Vector2(24, 11), 180.0],
+	["promenade", Vector2(4726, 2663), Vector2(24, 11), 180.0],
+	["promenade", Vector2(4778, 2663), Vector2(24, 11), 180.0],
+	["promenade", Vector2(4830, 2663), Vector2(24, 11), 180.0],
+	["promenade", Vector2(4882, 2663), Vector2(24, 11), 180.0],
+	["view_gara", Vector2(4523.5, 1722), Vector2(12, 10), -160.7],
 	["fish_hall", Vector2(3905, 2728), Vector2(15, 9), -30.0],
 	["lighthouse", Vector2(4240, 3040), Vector2(8, 8), 0.0],
 	# The welcome arches: a post with the beam, then the post it rests on
@@ -98,6 +105,15 @@ const SIGNS := [
 	[Vector2(3230, 1830), Vector2(1, 0), [["children_go", 2], ["slow", 2]]],
 	[Vector2(2722, 1810), Vector2(0, 1), [["batifa", 0], ["centre", -1]]],
 	[Vector2(2850, 1745), Vector2(1, 0), [["zawa", -1], ["dam", -1]]],
+	# The eastern loop
+	[Vector2(4328, 2734), Vector2(50, -160), [["nizarke", 1], ["old_town", 0]]],
+	[Vector2(4358, 2638), Vector2(-50, 160), [["nizarke", -1], ["lighthouse", 0]]],
+	[Vector2(4480, 2648), Vector2(100, -85), [["nizarke", 0], ["malta", 0], ["gara", 0]]],
+	[Vector2(4730, 2530), Vector2(-1, 0), [["lighthouse", 0], ["harbour", 0]]],
+	[Vector2(4765, 2375), Vector2(0, -1), [["malta", 0], ["gara", 0]]],
+	[Vector2(4782, 2040), Vector2(0, -1), [["gara", 0], ["bend", 2]]],
+	[Vector2(4430, 1680), Vector2(200, -70), [["view", 1], ["malta", 0]]],
+	[Vector2(3940, 1721), Vector2(-1, 0), [["dam", 1], ["old_town", -1]]],
 ]
 
 ## Rows along the roads: kind, half width, half depth, metres from the road edge, gap to
@@ -108,12 +124,18 @@ const SIDE := [["stone_house", 8.0, 10.0, 3.3, 0.4, 7.0], ["stone_house_wide", 1
 	["workshop", 11.0, 10.0, 3.3, 1.5, 2.2], ["spring_square", 9.0, 9.0, 3.3, 1.0, 0.6]]
 const HILL := [["stone_house", 8.0, 10.0, 3.3, 0.6, 8.0], ["stone_house_wide", 11.0, 10.0, 3.3, 0.6, 6.0], ["terraces", 13.0, 10.0, 4.0, 1.0, 1.0], ["tea_house", 10.0, 10.0, 3.3, 1.0, 0.6]]
 const SHORE := [["shore_flats", 12.0, 12.0, 3.3, 4.0, 5.0], ["stone_house_wide", 11.0, 10.0, 3.3, 1.5, 4.0], ["tea_house", 10.0, 10.0, 3.3, 1.5, 2.5], ["arcade", 10.0, 9.0, 3.2, 1.0, 1.5]]
+# The newer, denser bazaar and the gardens above it
+const NEW_TOWN := [["shop_tower", 11.0, 10.0, 3.2, 0.3, 9.0], ["gallery", 16.0, 11.0, 3.2, 0.5, 3.0], ["arcade_wide", 15.0, 9.5, 3.2, 0.4, 3.0], ["corner_flats", 9.0, 10.0, 3.2, 0.3, 5.0],
+	["bureau", 12.0, 11.0, 3.6, 1.5, 1.5], ["tea_house", 10.0, 10.0, 3.2, 0.8, 1.0], ["spring_square", 9.0, 9.0, 3.2, 0.8, 0.8]]
+const GARDENS := [["garden_house", 9.5, 11.0, 3.3, 1.0, 9.0], ["stone_house_wide", 11.0, 10.0, 3.3, 1.0, 4.0], ["stone_house", 8.0, 10.0, 3.3, 0.8, 3.0], ["spring_square", 9.0, 9.0, 3.3, 1.0, 0.5]]
 const ROCK := [["lane_house", 7.0, 6.5, 3.2, 0.2, 9.0], ["lane_house", 5.6, 6.0, 3.2, 0.2, 5.0]]
 const WILD := [["hill_farm", 13.0, 11.0, 7.0, 150.0, 3.0], ["terraces", 15.0, 11.0, 7.0, 60.0, 4.0], ["orchard", 20.0, 16.0, 8.0, 90.0, 1.5], ["thicket", 13.0, 12.0, 6.5, 24.0, 7.0]]
 
 
 ## What lines a road at this point, and how steep its plots may be.
 static func rows(p: Vector2, style: int) -> Array:
+	if p.x > 4560.0 and style in [Plan.MARKET, Plan.SUBURB]:
+		return NEW_TOWN if style == Plan.MARKET else GARDENS
 	if p.x > 3700.0 and style == Plan.MARKET:
 		return ROCK
 	match style:
