@@ -15,6 +15,7 @@ class Vehicle extends Node3D:
 	var shell: MeshInstance3D
 	var ride := 0.0 # suspension height, see vehicles/customization.gd
 
+static var _bodies := {} # shared meshes by (model, wing, level, bare): the replay recorder reads models from it
 static var _wheels := {}
 static var _glass: ShaderMaterial
 static var _shadow: PlaneMesh
@@ -66,8 +67,10 @@ static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, det
 	if Extra.MODELS.has(id):
 		var path := "%s-%d.scn" % [Extra.MODELS[id], clampi(level, 0, 3) if detail else 0]
 		return _from_scene(path, paint)
-	if load(IMPORTED).has(id): return load(IMPORTED).build(id, paint, wheel, wing, detail, bare, level)
-	return load("res://vehicles/bodies/factory.gd").build(id, paint, wheel, wing, detail, bare, level)
+	var maker = load(IMPORTED) if load(IMPORTED).has(id) else load("res://vehicles/bodies/factory.gd")
+	var car: Node3D = maker.build(id, paint, wheel, wing, detail, bare, level)
+	_bodies[Vector4i(id, int(wing), level if detail else -1, int(bare))] = car.shell.mesh
+	return car
 
 
 ## One of the four original wheels.
