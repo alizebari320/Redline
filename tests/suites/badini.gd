@@ -229,6 +229,14 @@ func _walk() -> void:
 					if page in ["events", "settings", "tuning"]: await look((label % page) + " %d %s" % [tab, ui.panel[i].key])
 			ui.end_typing()
 			game.back_to_menu()
+		game.change_setting("text_size", 2)
+		for page in ["settings", "garage", "career", "events", "driver"]:
+			await _open(page)
+			for tab in ui._tabs[0].size() if not ui._tabs.is_empty() else 1:
+				if tab: ui._tab(1)
+				await look((label % page) + " %d in the largest text" % tab)
+			game.back_to_menu()
+		game.change_setting("text_size", -2)
 		await _career_pages(label)
 		await _questions(label)
 	await _drives()
@@ -421,6 +429,24 @@ func _instruments() -> void:
 				for k in i:
 					if texts[k][1].grow(-1.0).intersects(area.grow(-1.0)): problems += "overlap: %s | %s   " % [texts[k][0], texts[i][0]]
 			t._check(texts.size() > 8 and problems.is_empty(), "instruments in Badini, %s %s: %s" % ["touch" if touch else "keys", state.mode, problems.left(900)])
+			# The words on the dial: large enough, inside the ring and clear of its numbers.
+			for word: Array in [["SHIFT UP", {"gearbox": 1}], ["LIMIT", {"limiter": true}], ["DRIFT", {"drift": 0.7, "rpm": 4000.0}]]:
+				var now: Dictionary = state.duplicate()
+				now.merge({"rpm": 7590.0, "redline": 7600.0}, true)
+				now.merge(word[1], true)
+				hud.audit = []
+				hud.update_hud(now)
+				await t.process_frame
+				await t.process_frame
+				var at: int = hud.audit.find_custom(func(item): return item[0] == Lang.localize(word[0]))
+				t._check(at >= 0 and Lang.rtl(hud.audit[at][0]), "the dial says %s in Badini" % word[0])
+				if at < 0: continue
+				var area: Rect2 = hud.audit[at][1]
+				var center: Vector2 = hud._dial_at * hud._scale + hud._base
+				var hit := ""
+				for k in hud.audit.size():
+					if k != at and hud.audit[k][1].size.x > 3.0 and hud.audit[k][1].grow(-1.0).intersects(area.grow(-1.0)): hit += hud.audit[k][0] + " "
+				t._check(area.size.y >= 0.74 * 12.0 and hit.is_empty(), "%s on the dial by %s is %.1f high at %s of %s, over: %s" % [word[0], "touch" if touch else "keys", area.size.y, area, center, hit])
 	Platform.forced_insets = Vector4(-1, -1, -1, -1)
 	view.free()
 	Lang.enabled = false

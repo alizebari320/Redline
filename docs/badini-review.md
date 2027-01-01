@@ -133,6 +133,15 @@ sees a place in `UNSEEN`; both are in `tests/badini_audit.gd`.
 | "Breakfast is on you" | تێشت ل سەر تەیە | تەعزیمە | |
 | "Hm." / "Ha!" | هم. / ها! | | |
 | Story jokes ("It is the exhaust", "I had lunch in it") | word for word | | Please check that they are still funny. |
+| Essentials (settings tab) | گرنگترین | یێن پێدڤی، بنەڕەت | "The most important". پێدڤی is already the smallest choice for the instruments. |
+| Hold or tap | گرتن یان دەستلێدان | پەستاندن یان لێدان | "Tap" is دەست لێ بدە everywhere; for a button people may say پێڤەنان. |
+| Tap for nitro | نایترۆ ب دەستلێدانێ | | Without a verb, as a choice in a list. |
+| Steering side | لایێ ستێرینگێ | ڕەخێ ستێرینگێ | ڕەخ may be more usual for "side". |
+| Thumb | تلا مەزن | تبلا مەزن، بەرانک | Names of fingers differ from place to place. |
+| Inside (camera button) | ژ ناڤدا | ناڤخۆ | Has to be one short word under a button. |
+| SHIFT UP (on the dial) | گێڕ بلند | گێڕێ بلند بکە | The short form, so that it can be read at a glance. |
+| LIMIT (on the dial) | سنوور | پڕ، زێدە | The engine is at its highest speed; سنوور is also a border between countries. |
+| Smoothest (frames) | ژ هەمیان نەرمترە | ژ هەمیان ڕەوانترە | نەرم is "soft". |
 | Canyon | گەلی | نهال | Redrock Canyon and the passes. |
 | Heights, ridge | بلنداهی, چیا | | Names of districts. |
 | Quay, pier | بەندەر, پێر | ڕەسیف، ئەسکەلە | بەندەر for the quay and بەندەرگەهـ for the harbor are close. |

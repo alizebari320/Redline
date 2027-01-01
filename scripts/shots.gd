@@ -1068,6 +1068,40 @@ func shot_badinitouch() -> void:
 	load("res://mobile/platform.gd").forced = 1
 	await _badini(true)
 
+## The tab with the essentials, also in the largest text, and the words on the dial.
+func shot_badinidial() -> void:
+	load("res://mobile/platform.gd").forced = 1
+	var ui = game.interface
+	setting("graphics", 0)
+	setting("language", 1)
+	game._apply_settings()
+	for size in [0, 2]:
+		setting("text_size", size)
+		ui._layout()
+		ui.touch = true
+		game.command("settings")
+		ui.touch = true
+		await frames(14)
+		await snap("badini-essentials-%d" % size)
+		ui._move(ui.panel.size() - 1)
+		await frames(14)
+		await snap("badini-essentials-%d-end" % size)
+		game.back_to_menu()
+	setting("text_size", 0)
+	game.start_mode("free")
+	await frames(60)
+	game.set_process(false)
+	game.set_physics_process(false)
+	for word: Array in [["shift", {"gearbox": 1}], ["limit", {"limiter": true}], ["drift", {"drift": 0.7, "rpm": 4600.0}]]:
+		var state: Dictionary = game.hud._state.duplicate()
+		state.merge({"gear": 3, "rpm": 7590.0, "redline": 7600.0, "speed": 128.0, "drift": 0.0, "limiter": false, "gearbox": 0}, true)
+		state.merge(word[1], true)
+		game.hud.update_hud(state)
+		await frames(2)
+		await snap("badini-dial-" + word[0])
+	game.set_process(true)
+	game.set_physics_process(true)
+
 func _badini(touch: bool) -> void:
 	var ui = game.interface
 	var name := "badini-touch-" if touch else "badini-"
