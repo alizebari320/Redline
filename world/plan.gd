@@ -174,7 +174,7 @@ const ROADS := [
 	[LOT, "Cape Lookout", ["cape", Vector3(-760, 16, -1175), Vector3(-790, 16, -1170)], {"half": 22.0}],
 	[COUNTRY, "ڕێکا بەھدینان", ["a5", Vector3(2600, 8, 1580), Vector3(2660, 9, 2020), "bz_w"], {"r": 95.0}],
 	[AVENUE, "جاددەیا بازاڕێ", ["bz_w", "bz_c", "bz_e"], {}],
-	[STREET, "کۆلانا دهوکێ", ["bz_w", Vector3(2800, 9, 1830), "bz_n", Vector3(3420, 9, 1830), "bz_e"], {"r": 48.0}],
+	[STREET, "کۆلانا دهۆکێ", ["bz_w", Vector3(2800, 9, 1830), "bz_n", Vector3(3420, 9, 1830), "bz_e"], {"r": 48.0}],
 	[STREET, "جاددەیا زاخۆ", ["bz_n", "bz_c", "bz_s"], {}],
 	[STREET, "کۆلانا گوڵان", ["bz_w", "bz_sw", "bz_s", "bz_se", "bz_e"], {"r": 48.0}],
 	[COUNTRY, "ڕێکا کەنارێ", ["bz_sw", Vector3(2800, 4, 2520), Vector3(3140, 4, 2560),

@@ -27,8 +27,14 @@ const PLACES := [
 	{"kind": "repair", "title": "Northgate Garage", "road": Vector2(990, -320), "side": Vector2(0, -1)},
 	{"kind": "repair", "title": "Airport Garage", "road": Vector2(620, 1580), "side": Vector2(0, 1)},
 	{"kind": "repair", "title": "Sands Garage", "road": Vector2(-540, 2262), "side": Vector2(1, 0), "kerb": 7.0},
+	# Badinan Coast: the boards come from world/shorefront.gd.
+	{"kind": "fuel", "title": "Bazaar Fuel", "road": Vector2(3350, 2020), "side": Vector2(0, 1), "coast": true},
+	{"kind": "fuel", "title": "Shore Fuel", "road": Vector2(3370, 2551), "side": Vector2(0, 1), "kerb": 6.0, "coast": true},
+	{"kind": "repair", "title": "Newroz Garage", "road": Vector2(2800, 2200), "side": Vector2(-1, 0), "kerb": 7.0, "coast": true},
+	{"kind": "repair", "title": "Hillside Garage", "road": Vector2(3260, 1745), "side": Vector2(0, 1), "kerb": 7.0, "coast": true},
 ]
 
+var _lettered := true
 var _glow: StandardMaterial3D
 var _solid: StandardMaterial3D
 
@@ -41,9 +47,11 @@ func setup(roads) -> void:
 	_glow = _solid.duplicate()
 	_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var meshes := {"fuel": _build(_fuel), "repair": _build(_repair)}
+	_lettered = false
+	var plain := {"fuel": _build(_fuel), "repair": _build(_repair)}
 	for place: Dictionary in PLACES:
 		var at := MeshInstance3D.new()
-		at.mesh = meshes[place.kind]
+		at.mesh = (plain if place.has("coast") else meshes)[place.kind]
 		at.name = place.title.validate_node_name()
 		var kerb := kerb_of(place)
 		# Local -Z looks from the building to the road.
@@ -116,7 +124,7 @@ func _fuel(s: Panels, g: Panels) -> void:
 		g.box(Vector3(x, 4.92, 3.9), Vector3(0.05, 0.22, 7.44), accent)
 	for x: float in [-4.6, 0.0, 4.6]:
 		g.box(Vector3(x, 4.59, 3.7), Vector3(1.7, 0.05, 1.7), Color("fff3dc"))
-	g.letters("FUEL", Vector3(0, 4.93, 0.12), -X, Y, 2.6, 0.42, Color("ffffff"), 0, 0.2)
+	if _lettered: g.letters("FUEL", Vector3(0, 4.93, 0.12), -X, Y, 2.6, 0.42, Color("ffffff"), 0, 0.2)
 	for x: float in [-3.4, 3.4]:
 		var p := Vector3(x, 0, 3.0)
 		s.box(p + Y * 0.24, Vector3(2.6, 0.16, 1.1), Color("c2b06a"))
@@ -160,7 +168,7 @@ func _repair(s: Panels, g: Panels) -> void:
 	s.box(Vector3(0, 5.2, 6.5), Vector3(18.0, 0.4, 5.2), Color("454e5e"))
 	s.box(Vector3(0, 4.62, 4.3), Vector3(17.8, 0.86, 0.34), Color("1a2230"))
 	g.box(Vector3(0, 4.13, 4.1), Vector3(17.8, 0.09, 0.05), accent)
-	g.letters("REPAIR", Vector3(0, 4.64, 4.11), -X, Y, 5.4, 0.56, accent, 0, 0.2)
+	if _lettered: g.letters("REPAIR", Vector3(0, 4.64, 4.11), -X, Y, 5.4, 0.56, accent, 0, 0.2)
 	# Left bay: open, with a lift, tool wall and light strips. Right bay: roller door.
 	for z: float in [5.4, 7.4]:
 		g.box(Vector3(4.4, 4.92, z), Vector3(5.6, 0.06, 0.16), Color("eaf4ff"))
