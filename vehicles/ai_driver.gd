@@ -55,7 +55,7 @@ var _replan := 0.0
 var _shift := 0.0 # current sideways offset, moves smoothly
 var _stuck := 0.0
 var _reverse := 0.0
-var _blocks := PackedVector2Array() # metres ahead and beside of cars to get past
+var _blocks := PackedVector3Array() # cars to get past: metres ahead, beside, speed that avoids them
 var _free_left := -99.0 # how far the cars alongside let us move
 var _free_right := 99.0
 var _caution := INF # m/s, highest speed that still avoids the cars ahead
@@ -442,7 +442,10 @@ func _drive(dt: float, others: Array) -> Dictionary:
 				if left > right_side: # squeezed: the middle of what there is, but never the kerb
 					left = clampf((left + right_side) * 0.5, -kerb.x, maxf(-kerb.x, kerb.y))
 					right_side = left
-				want = off + _dodge(want - off, left, right_side)
+				var move := _dodge(want - off, left, right_side)
+				for block in _blocks: # no way past: fall in behind
+					if absf(move - block.y) < TOUCHING: _caution = minf(_caution, block.z)
+				want = off + move
 				# No time for a gentle change of lane where a car is beside us already.
 				_shift = clampf(_shift, off + left, off + right_side)
 		ideal = minf(ideal, _caution)
@@ -576,14 +579,15 @@ func _look_around(others: Array, here: Vector2, off: float, on_line: bool) -> vo
 			var rate := closing if ahead > 0.0 else -closing
 			time = space / rate if rate > 0.1 else INF
 		if ahead > 0.0:
+			var most := maxf(0.0, along) + sqrt(2.0 * spare * maxf(0.0, space - 1.0)) if space > 0.0 else along - 2.0
+			most = maxf(CREEP, most)
 			if time < 2.6 or space < 4.0:
-				_blocks.append(Vector2(ahead, beside + clampf(drift, -6.0, 6.0) * minf(time, 0.5)))
+				_blocks.append(Vector3(ahead, beside + clampf(drift, -6.0, 6.0) * minf(time, 0.5), most))
 			# Sideways distance that will be left once both stop moving closer.
 			var nearing := (slip - drift) * side
 			var left := apart - (nearing * (0.15 + nearing / 16.0) if nearing > 0.0 else maxf(-1.2, nearing * minf(time, 0.35)))
 			if left < TOUCHING:
-				var most := maxf(0.0, along) + sqrt(2.0 * spare * maxf(0.0, space - 1.0)) if space > 0.0 else along - 2.0
-				_caution = minf(_caution, maxf(CREEP, most))
+				_caution = minf(_caution, most)
 		if time < 0.8 and (ahead < 0.0 or apart > 1.6 or space < 0.0):
 			var edge := beside + side * minf(0.0, clampf(drift * side, -7.0, 7.0) * 0.3)
 			var free := edge - side * CAR_WIDTH
@@ -620,7 +624,7 @@ func _dodge(wish: float, left: float, right: float) -> float:
 
 func _clear(move: float) -> bool:
 	for block in _blocks:
-		if absf(move - block.y) < CAR_WIDTH:
+		if absf(move - block.y) < TOUCHING + 0.1:
 			return false
 	return true
 
