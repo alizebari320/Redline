@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0 — Badinan Coast
+
+- Start at Badinan Coast from the main menu. Follow the bazaar and coastal roads, or drive back to Port Azure through the airport junction.
+- Select **کوردی (بادینی)** for Badini Kurdish menus, settings, event briefings, story dialogue and driving guidance. The game remembers your selection. Some live and online messages still appear in English.
+- Try transparent touch buttons, a circular speed and RPM display and gentler assisted steering at speed.
+- Lower mobile graphics presets stream fewer distant map sections. The public garage retains all 18 cars.
+
 ## 2.0.1 — Free driving and one-tap Garage
 
 - Tap or click a Garage picture to equip and save the car immediately. Swiping scrolls through the pictures. Dealership pictures still preview cars.
