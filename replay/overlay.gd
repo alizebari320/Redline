@@ -87,7 +87,8 @@ func _buttons() -> void:
 	for item: Array in buttons():
 		draw_rect(Rect2(x, 650, item[1], 50), Color("1c2b44"))
 		draw_rect(Rect2(x, 650, 3, 50), RED if item[2] == KEY_ESCAPE else ICE)
-		draw_string(ui.bold, Vector2(x + 5, 681), Badini.localize(item[0]), HORIZONTAL_ALIGNMENT_CENTER, item[1] - 6, 18, WHITE)
+		var words := Badini.localize(item[0])
+		draw_string(ui.bold, Vector2(x + 5, 681), words, HORIZONTAL_ALIGNMENT_CENTER, item[1] - 6, Badini.fit(ui.bold, words, 18, item[1] - 8), WHITE)
 		x += item[1] + 18
 
 

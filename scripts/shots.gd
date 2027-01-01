@@ -380,7 +380,7 @@ func shot_flow() -> void:
 	career.launch("coast1")
 	game.events.clock = 18.4
 	game.events.finish(true, "Won by 1.2 seconds")
-	game._finish(true, "Won by 1.2 seconds", 18.4)
+	game._finish(true, game.activity.result_text if game.activity and game.activity.result_text else "Time up", 18.4)
 	await frames(14)
 	await snap("flow-result")
 
@@ -1005,7 +1005,7 @@ func _badini(touch: bool) -> void:
 	ui.touch = touch
 	await frames(14)
 	await snap(name + "pause")
-	game._finish(true, "Won by 1.2 seconds", 18.4)
+	game._finish(true, game.activity.result_text if game.activity and game.activity.result_text else "Time up", 18.4)
 	ui.touch = touch
 	await frames(14)
 	await snap(name + "result")

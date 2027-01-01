@@ -516,7 +516,8 @@ func _draw() -> void:
 	else:
 		_stripe(70,49,32,5,tone("red"),3)
 		_text(bold,"REDLINE     /     MIDNIGHT RUSH",116,58,15,MUTE)
-		_text(condensed,screen.title,68,125,68,WHITE,HORIZONTAL_ALIGNMENT_LEFT,820)
+		# Arabic letters reach further below the line.
+		_text(condensed,screen.title,68,113 if Badini.enabled else 125,50 if Badini.enabled else 68,WHITE,HORIZONTAL_ALIGNMENT_LEFT,820)
 	if screen.show_level: _driver_level()
 	_draw_tabs()
 	screen.draw()
@@ -605,7 +606,7 @@ func _buttons(list: Array, note_text: String="") -> void:
 
 ## A key or pad button. Returns its width.
 func _keycap(key: String, x: float, y: float) -> float:
-	var shown = Badini.localize(key)
+	var shown = Badini.localize(key) if key.length() > 1 else Badini.raw(key)
 	var w = bold.get_string_size(shown,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+16
 	if app.using_pad and key in ["A","B","X","Y"]:
 		var color = {"A":Color("4cc26a"),"B":Color("e0524a"),"X":Color("4b8fe6"),"Y":Color("e6b43c")}[key]

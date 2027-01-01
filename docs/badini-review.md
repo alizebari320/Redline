@@ -101,7 +101,7 @@ sees a place in `UNSEEN`; both are in `tests/badini_audit.gd`.
 | Old Barto | مام بارتۆ | بارتۆیێ پیر | مام is warmer but adds respect that English does not have. |
 | Mrs. | خاتوو | | |
 | Ghost | سێبەر | تارمایی، خەیالەت | سێبەر is a shadow. |
-| Win / Lose (rule) | بردن / شکەستن | سەرکەفتن / دۆڕاندن | Short, because the label has little room. |
+| Win / Lose (rule) | بردن / دۆڕان | سەرکەفتن / شکەستن | Short, because the label has little room. |
 | Win, beat | ببە, ژ … ببە | ب سەر بکەڤە | From برن. Written the same as ببە "become"; the sentence has to tell them apart. |
 | Won by you | تە بر | تو سەرکەفتی | |
 | Gold, silver, bronze | زێڕ، زیڤ، برۆنز | زێڕین، زیڤین، برۆنزی | Nouns alone, adjectives with "medal". |
@@ -156,6 +156,7 @@ Radio stations and people are written in Badini letters (نیۆن تاید، ن�
 ## Layout
 
 Badini menus are mirrored: rows, tabs, numbers and arrows begin on the right, and the left
-arrow key goes forward. The map, the button editor, the photo panel, the replay bar and the
+arrow key goes forward. The list of the photo
+studio is mirrored too. The map, the button editor, the replay bar and the
 instruments keep their places, because they show real directions or are learned by hand;
 only their text runs from right to left.

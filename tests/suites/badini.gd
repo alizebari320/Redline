@@ -179,6 +179,8 @@ func look(name: String, over := "") -> void:
 		if texts[i][0].ends_with("…"): problems += "cut: %s   " % texts[i][0]
 		for k in i:
 			if texts[k][1].grow(-1.5).intersects(area.grow(-1.5)): problems += "overlap: %s | %s   " % [texts[k][0], texts[i][0]]
+		# A title has letters that reach below the line, and tabs follow close to it.
+		if i == 1 and not over and ui.page != "menu" and ui._tabs.size() > 0 and area.size.y > 30.0 and area.end.y + area.size.y * 0.42 > ui._tab_rects()[0].position.y: problems += "title on the tabs   "
 	t._check(texts.size() > 0 and problems.is_empty(), "%s in Badini: %s" % [name, problems.left(900)])
 
 
@@ -302,6 +304,10 @@ func _drives() -> void:
 			for i in 6: studio.adjust(studio.ROWS[row][0], 1)
 			studio._panel.queue_redraw()
 			await t.process_frame
+	for item: Array in studio._panel.BUTTONS: _fits(item)
+	# The list is mirrored: the left arrow goes on, a name at the right does nothing.
+	var at := func(x: float) -> Vector2: return ui.inset + Vector2(studio._panel.LEFT + x, 100) * ui.unit
+	t._check(studio._panel.direction_at(at.call(30.0)) == 1 and studio._panel.direction_at(at.call(240.0)) == -1 and studio._panel.direction_at(at.call(400.0)) == 0, "the photo list is mirrored for fingers")
 	ui.touch = false
 	game.command("back")
 	await t.process_frame
@@ -312,8 +318,16 @@ func _drives() -> void:
 		for view in replay.viewer.VIEWS.size():
 			replay.viewer.change_view(1)
 			for i in 2: await t.process_frame
+	for item: Array in replay.viewer._overlay.buttons(): _fits(item)
 	ui.touch = false
 	game.back_to_menu()
+
+
+## The words of a button in the photo studio or the replay can be read.
+func _fits(item: Array) -> void:
+	var words := Lang.localize(item[0])
+	var px := Lang.fit(ui.bold, words, 18, item[1] - 10.0)
+	t._check(px >= 13 and ui.bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= item[1] - 8.0, "button %s is %d px" % [item[0], px])
 
 
 ## The lobby with two drivers whose names are words of the game.

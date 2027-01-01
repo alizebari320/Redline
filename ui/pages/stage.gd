@@ -100,7 +100,7 @@ func bars(now: Dictionary, other: Dictionary, x: float, y: float, step: float = 
 		ui.draw_rect(Rect2(x + 112, at + 3, 210, 8), Color("26364a"))
 		ui.draw_rect(Rect2(x + 112, at + 3, 210 * share, 8), ui.ICE)
 		ui._right(ui.bold, "--" if a >= 99.0 and bar[0] == "to_100" else number_text(bar[0], a), x + 382, at + 13, 17, ui.WHITE, 54)
-		ui._text(ui.body, bar[2], x + 388, at + 12, 12, ui.MUTE)
+		ui._text(ui.body, ui.Badini.unit(bar[2]), x + 388, at + 12, 12, ui.MUTE)
 		if other.is_empty(): continue
 		var b: float = other.get(bar[0], 99.0)
 		ui.draw_rect(Rect2(x + 112, at + 13, 210 * clampf(inverse_lerp(bar[3], bar[4], b), 0.02, 1.0), 3), Color("f0a65a"))

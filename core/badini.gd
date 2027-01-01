@@ -59,6 +59,17 @@ static func key(name: String) -> String:
 	return " / ".join(out)
 
 
+## The unit alone, as it is written behind a figure: "S" is a unit here and a key elsewhere.
+static func unit(name: String) -> String:
+	return Words.TEXT.get("# " + name.to_lower(), name).trim_prefix("# ") if enabled and name in ["S", "M", "KG"] else name
+
+
+## The size in which a finished text fits on a button.
+static func fit(font: Font, text: String, px: int, width: float) -> int:
+	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return px if wide <= width else maxi(11, floori(px * width / wide))
+
+
 ## A piece of an already translated text, for callers that break lines themselves.
 static func piece(value: String) -> String:
 	return MARK + value if enabled and not rtl(value) else value

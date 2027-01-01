@@ -43,6 +43,7 @@ func row_at(point: Vector2) -> int:
 ## For fingers: the left half of the value steps back, the right half forward.
 func direction_at(point: Vector2) -> int:
 	var x: float = (point.x - ui.inset.x) / ui.unit - LEFT
+	if Badini.enabled: x = _wide() - x # the list is mirrored
 	return 0 if x < 170.0 else (-1 if x < 305.0 else 1)
 
 
@@ -78,20 +79,23 @@ func _draw() -> void:
 		_text(("X" if pad else "TAB") + "    Photo studio", LEFT, 640, 17, ui.WHITE)
 		return
 	draw_rect(Rect2(LEFT - 14, top - 52, wide_ + 28, tall * Studio.ROWS.size() + (58 if ui.touch else 66)), Color("060e1cd2"))
-	draw_string(ui.condensed, Vector2(LEFT, top - 14), Badini.localize("PHOTO STUDIO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 32, ui.WHITE)
+	var right := Badini.enabled # names on the right, values on the left
+	draw_string(ui.condensed, Vector2(LEFT, top - 14), Badini.localize("PHOTO STUDIO"), HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT, wide_ if right else -1.0, 32, ui.WHITE)
+	var middle := LEFT + (wide_ - 305.0 if right else 305.0)
 	for i in Studio.ROWS.size():
 		var y := top + i * tall
 		if i == studio.row:
 			draw_rect(Rect2(LEFT - 6, y + 1, wide_ + 12, tall - 2), ui.SELECTED)
-		_text(Studio.ROWS[i][1], LEFT + 6, y + tall * 0.5 + 6, 18, ui.WHITE)
+		var title := Badini.localize(Studio.ROWS[i][1])
+		_text(title, LEFT + (wide_ - 6 - ui.bold.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x if right else 6.0), y + tall * 0.5 + 6, 18, ui.WHITE)
 		var value: String = Badini.localize(studio.value(Studio.ROWS[i][0]))
 		var wide: float = ui.bold.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 		if ui.touch and Studio.ROWS[i][0] != "reset":
 			for side: float in [-1.0, 1.0]:
-				var c := Vector2(LEFT + 305 + side * 112, y + tall * 0.5)
+				var c := Vector2(middle + side * 112, y + tall * 0.5)
 				draw_polyline(PackedVector2Array([c + Vector2(-5 * side, -8), c + Vector2(5 * side, 0), c + Vector2(-5 * side, 8)]), ui.WHITE, 3.0, true)
-			_text(value, LEFT + 305 - wide * 0.5, y + 28, 18, ui.WHITE if i == studio.row else ui.ICE)
-		else: _text(value, LEFT + wide_ - 8 - wide, y + tall * 0.5 + 6, 18, ui.WHITE if i == studio.row else ui.ICE)
+			_text(value, middle - wide * 0.5, y + 28, 18, ui.WHITE if i == studio.row else ui.ICE)
+		else: _text(value, LEFT + 8 if right else LEFT + wide_ - 8 - wide, y + tall * 0.5 + 6, 18, ui.WHITE if i == studio.row else ui.ICE)
 	if ui.touch: return
 	var side := inset.x / unit
 	draw_rect(Rect2(-side, 660, 1280 + side * 2.0, 60 + inset.y / unit), Color("060e1cef"))
@@ -111,7 +115,8 @@ func _buttons() -> void:
 	for item: Array in BUTTONS:
 		var on: bool = item[2] == "studio" and studio.open
 		draw_rect(Rect2(x, 662, item[1], 50), ui.SELECTED if on else Color("1c2b44"))
-		draw_string(ui.bold, Vector2(x + 4, 693), Badini.localize(item[0]), HORIZONTAL_ALIGNMENT_CENTER, item[1] - 8, 18, ui.WHITE)
+		var words := Badini.localize(item[0])
+		draw_string(ui.bold, Vector2(x + 4, 693), words, HORIZONTAL_ALIGNMENT_CENTER, item[1] - 8, Badini.fit(ui.bold, words, 18, item[1] - 10), ui.WHITE)
 		x += item[1] + 12
 	var help := "Drag to look, two fingers to move" if studio.free else "Drag to turn, pinch to zoom"
 	_text(help, x + 14, 693, 17, ui.MUTE)

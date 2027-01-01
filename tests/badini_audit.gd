@@ -105,6 +105,7 @@ static var _whole := {}
 
 ## The English that a shown text still has, "" when it is fine.
 static func left(shown: String) -> String:
+	if shown in ["S", "M"]: return shown # seconds and meters; keys are raw
 	if _run == null:
 		_run = RegEx.create_from_string("[A-Za-z][A-Za-z0-9_.+/&'’\\-]*(?: [A-Za-z0-9+/][A-Za-z0-9_.+/&'’\\-]*)*")
 		Lang.localize("?a") # fills the names of cars and songs
