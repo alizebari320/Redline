@@ -88,6 +88,7 @@ static func localize(value: String) -> String:
 
 static func _translate(value: String) -> String:
 	if _patterns.is_empty(): _prepare()
+	if Words.TEXT.has(value): return piece(_finish(Words.TEXT[value], [])) # exactly these capitals
 	if Words.TEXT.has(value.to_lower()): # with its figures
 		return piece(_finish(Words.TEXT[value.to_lower()], []))
 	# What was typed comes out first, so that no rule below ever sees it.

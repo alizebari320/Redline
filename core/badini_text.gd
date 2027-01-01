@@ -294,7 +294,6 @@ const TEXT := {
 	"gearbox": "گێڕ",
 	"brakes": "بڕێک",
 	"tires": "تایەر",
-	"suspension": "سیستەمێ هەلاویستنێ",
 	"top speed": "بلندترین لەز",
 	"acceleration": "لەزبوون",
 	"handling": "کۆنترۆلکرن",
@@ -850,7 +849,7 @@ const TEXT := {
 	"type": "بنڤیسە",
 	"paste": "دانان",
 	"drag": "بکێشە",
-	"scroll": "بزڤڕینە",
+	"scroll": "چەرخ",
 	"click": "کلیک",
 	"wheel": "چەرخ",
 	"tap": "دەست لێ بدە",
@@ -2151,4 +2150,5 @@ const TEXT := {
 	"lose": "دۆڕان",
 	"orbit": "زڤڕین",
 	"save": "پاشەکەفت",
+	"suspension": "هەلاویستن",
 }

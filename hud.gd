@@ -604,9 +604,11 @@ func _bottom() -> void:
 		var x = _low().x - (w + name_width + 14) * 0.5
 		var top = y - 24.0 * (rows.size() - 1)
 		_bar(x - 16, top - 22, w + name_width + 46, 32 + 24 * (rows.size() - 1), 0, shade)
-		_text(who, x, top, 15, gold)
+		var right := Badini.enabled # the name comes first, so it stands on the right
+		_text(who, x + w + 14 if right else x, top, 15, gold)
 		for i in rows.size():
-			_text(rows[i], x + name_width + 14, top + i * 24, 19, WHITE)
+			if right: _text(Badini.piece(rows[i]), x, top + i * 24, 19, WHITE, false, w + 1.0, HORIZONTAL_ALIGNMENT_RIGHT)
+			else: _text(rows[i], x + name_width + 14, top + i * 24, 19, WHITE)
 		y = top - 40
 	var tip: String = _state.get("tip", "")
 	if not tip.is_empty():
@@ -652,7 +654,7 @@ func _hints(y: float) -> void:
 		var key_width = maxi(23, item[0].length() * 9 + 10)
 		_bar(x, y - 15, key_width, 20, 3, Color(INK, 0.78))
 		_text(Badini.raw(item[0]), x + 1, y, 13, WHITE, false, key_width, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(item[1], x + key_width + 8, y, 13, WHITE)
+		_text(item[1], x + key_width + 8, y, 13, WHITE, false, item[2] - key_width - 17.0 if Badini.enabled else -1.0)
 		x += item[2]
 
 
@@ -1165,7 +1167,7 @@ func _nitro(y: float, boosting: bool) -> void:
 
 
 func _meter(label: String, y: float, fraction: float, tint: Color) -> void:
-	_text(label, 0, y, 14, tint if fraction > 0.0 else MUTED, true)
+	_text(label, 0, y, 14, tint if fraction > 0.0 else MUTED, true, 53.0 if Badini.enabled else -1.0)
 	for i in 10:
 		var x = 56.0 + i * 16.0
 		var amount = clampf(fraction * 10 - i, 0.0, 1.0)

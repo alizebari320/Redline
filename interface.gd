@@ -661,6 +661,7 @@ func _row(i: int, row: Dictionary) -> void:
 	var room = right-left-24
 	if value: room = minf(room,w*.53)
 	if phone and row.adjustable: room = _stepper(row).x-left-8
+	if row.has("level"): room = minf(room,134) # up to the three steps
 	_text(condensed if large else bold,title.to_upper() if large else title,left,py,mini(28,int(h*.62)) if large else (22 if h >= 50 and not row.subtitle and room > 150 else (20 if h >= 38 else 18)),tint,HORIZONTAL_ALIGNMENT_RIGHT if Badini.rtl(title) and not _mirror else HORIZONTAL_ALIGNMENT_LEFT,room)
 	if row.subtitle: _text(body,row.subtitle,left,y+h*.5+18,16,WHITE if active else MUTE,HORIZONTAL_ALIGNMENT_LEFT,right-left-24)
 	if row.has("level"):

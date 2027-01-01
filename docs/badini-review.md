@@ -121,7 +121,7 @@ sees a place in `UNSEEN`; both are in `tests/badini_audit.gd`.
 | Hue, saturation | ڕەنگ, تێریا ڕەنگی | | Colour mixer. |
 | Spoiler, diffuser, splitter | سپۆیلەر، دیفیوزەر، سپلیتەر | | English words in Kurdish letters, as at a tuning shop. |
 | Torque | هێزا زڤڕینێ | عەزم، تۆرک | |
-| Suspension | سیستەمێ هەلاویستنێ | دۆبلێن، تەعلیق | In short places only هەلاویستن. |
+| Suspension | هەلاویستن | سیستەمێ هەلاویستنێ، دۆبلێن، تەعلیق | The short form, because the label has little room. |
 | Differential | دیفرێنشیەل | دەفرنسی | |
 | Camber | لاریا تایەران | کامبەر | |
 | V-Sync "Mailbox" | مەیلبۆکس | | A technical name. |
