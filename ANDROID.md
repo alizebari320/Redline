@@ -4,13 +4,13 @@ REDLINE runs on Android phones and tablets from the same project as the Linux ve
 
 ## Install
 
-Download the **[2.2.0 APK for ARM64](https://raw.githubusercontent.com/alizebari320/alpha-go/9102a38121cf2311dba9929c8a3d07eeebbd5cc9/dist/redline-midnight-rush-2.2.0-android-arm64.apk)**. Its package ID is `io.redline.midnightrush`, the same as the original app.
+Download the **[2.2.0 APK for ARM64](https://github.com/alizebari320/alpha-go/releases/download/v2.2.0/redline-midnight-rush-2.2.0-android-arm64.apk)**. Its package ID is `io.redline.midnightrush`, the same as the original app.
 
 1. Needs Android 7.0 or later, a 64-bit ARM processor and OpenGL ES 3.0.
 2. Copy `redline-midnight-rush-2.2.0-android-arm64.apk` to the phone, or download it there, and open it.
 3. Android asks once whether your browser or file manager may install apps. Allow it, then install.
 
-To check the file, compare it with [SHA256SUMS](https://raw.githubusercontent.com/alizebari320/alpha-go/9102a38121cf2311dba9929c8a3d07eeebbd5cc9/dist/SHA256SUMS). `apksigner verify --print-certs` must show the certificate `5366e4a52190865ca584c5b1cbba61f747c91197397f15ad39e308d9c39b588d` (SHA-256).
+To check the file, compare it with [SHA256SUMS](https://github.com/alizebari320/alpha-go/releases/download/v2.2.0/SHA256SUMS). `apksigner verify --print-certs` must show the certificate `5366e4a52190865ca584c5b1cbba61f747c91197397f15ad39e308d9c39b588d` (SHA-256).
 
 ### Moving from 2.0.1
 
