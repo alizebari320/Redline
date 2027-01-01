@@ -52,7 +52,7 @@ const TABLE := {
 	"shore_sprint": {"title": "Shore sprint", "about": "From the bazaar to the lighthouse, first along the sea and then over the headland.", "script": RACES, "traffic": false, "police": false,
 		"category": "Badinan Coast", "unit": "time", "win": "Finish first", "lose": "Any other place", "route": "shore", "field": 3},
 	"hill_climb": {"title": "Zawa hill climb", "about": "Alone against the clock, from the hill quarter to the summit of Mount Zawa.", "script": "res://missions/hill_climb.gd", "traffic": false, "police": false,
-		"category": "Badinan Coast", "unit": "time", "win": "Reach the bronze time", "lose": "Time runs out", "route": "zawa", "medals": [78.0, 90.0, 110.0]},
+		"category": "Badinan Coast", "unit": "time", "win": "Reach the bronze time", "lose": "Time runs out", "route": "zawa", "medals": [50.0, 60.0, 75.0]},
 	"bread_round": {"title": "Bread round", "about": "Five homes wait for warm bread. Deliver in any order, before it gets cold.", "script": "res://missions/coast_jobs.gd", "traffic": true, "police": false,
 		"category": "Badinan Coast", "unit": "time", "win": "Deliver everything in time", "lose": "Late, or broken cargo", "from": Vector2(3020, 2020),
 		"stops": [Vector2(3010, 1745), Vector2(3190, 2400), Vector2(3806, 2655), Vector2(3850, 2135), Vector2(3645, 2090)]},
