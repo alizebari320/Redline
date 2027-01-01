@@ -32,6 +32,8 @@ Every driving control can be changed under **Settings > Input > Change controls*
 | Pause | Esc | Menu |
 | Fullscreen | F11 | none |
 
+With the automatic, the brake stops the car and holds it for a moment. To reverse at once, let go and press the brake again; holding it on reverses after about a second.
+
 With **Settings > Driving > Transmission** on Manual, downshift into reverse while stopped. Manual + clutch also requires the clutch to shift.
 
 Hold Nitro while accelerating forward for continuous boost. Repair fixes damage and tyres in place, without refuelling or resetting your position. On touchscreens, tap the wrench where the Map button used to be. If you already assigned G to something else, check **Change controls** for your Repair key.

@@ -33,8 +33,11 @@ All catalog cars are available on creation and restore. Save format 2 preserves 
 ## Rules
 
 1. **Vehicle simulation is deterministic.** `vehicle_sim.gd` has no nodes, no randomness and a fixed
-   1/120 s step with an accumulator. `snapshot()`/`restore()` hold the complete state. Replays, ghosts,
-   network prediction and the server depend on this.
+   1/120 s step with an accumulator. `snapshot()`/`restore()` hold the complete state. Network
+   prediction and the server depend on this: append new variables to `STATE`, and bump `VERSION` in
+   `net/protocol.gd` when the same controls drive differently. Replays and ghosts store positions.
+   Measure every car before and after a handling change:
+   `godot --headless --path . --script res://tests/handling.gd -- after.json --base before.json --laps`.
 2. **New systems are modules.** Extend `core/module.gd`, add one line to `core/modules.gd`. Do not add branches to `main.gd`.
 3. **New modes extend `missions/mode.gd`** and are listed in `missions/registry.gd`.
 4. **New menu screens extend `ui/page.gd`** and are listed in `ui/pages.gd`.
