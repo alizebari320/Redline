@@ -119,10 +119,12 @@ func _report(found: PackedStringArray, all: int, what: String) -> void:
 
 func _source() -> void:
 	Lang.enabled = true
+	Lang.localize("?a") # reads the table
+	t._check(Audit.entry("Tow %s in 7.5 km   /   F11") == "\"tow {0} in # km   /   f11\": \"\",", "a missing text is listed as the line to add: " + Audit.entry("Tow %s in 7.5 km   /   F11"))
 	var texts: Dictionary = Audit.scan()
 	var found := PackedStringArray()
 	for text: String in texts:
-		if Audit.left(Lang.localize(text)): found.append("%s   \"%s\": \"\"," % [texts[text], text.to_lower()])
+		if Audit.left(Lang.localize(text)): found.append("%s   %s" % [texts[text], Audit.entry(text)])
 	t._check(texts.size() > 1900, "the scripts were read")
 	_report(found, texts.size(), "texts in scripts")
 	# Nothing may be drawn past the translation.
@@ -233,7 +235,7 @@ func _walk() -> void:
 	await _online_pages()
 	var found := PackedStringArray()
 	for text: String in shown:
-		if Audit.left(shown[text]): found.append("\"%s\": \"\",   (shown: %s)" % [text.to_lower(), bare(shown[text])])
+		if Audit.left(shown[text]): found.append("%s   (shown: %s)" % [Audit.entry(text), bare(shown[text])])
 	_report(found, shown.size(), "texts shown by the running game")
 	t._check(shown.size() > 900, "the walk saw the game (%d texts)" % shown.size())
 	Lang.heard = null

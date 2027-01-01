@@ -125,6 +125,16 @@ static func left(shown: String) -> String:
 	return ", ".join(out)
 
 
+## The line to add to core/badini_text.gd for a text: its figures are #, what is put in is {0}.
+static func entry(text: String) -> String:
+	var form := Lang._atom.sub(text, "#", true)
+	for i in 10:
+		var at := form.find("%s")
+		if at < 0: break
+		form = form.left(at) + "{%d}" % i + form.substr(at + 2)
+	return "\"%s\": \"\"," % form.to_lower().c_escape().replace("\\'", "'")
+
+
 ## Every text in the scripts as it is drawn: {text: "file:line"}.
 static func scan() -> Dictionary:
 	var out := {}
