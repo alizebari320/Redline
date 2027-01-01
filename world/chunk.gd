@@ -28,6 +28,10 @@ var lenses: Array = []
 var signs: Array = [] # world transform, Badini title, tint
 ## Instance kind -> MultiMesh buffer of 12 floats each.
 var instances: Dictionary[String, PackedFloat32Array] = {}
+## Road lookups of the 64 m cells in this square, for roads.adopt().
+var lookup: Dictionary[Vector2i, Array] = {}
+var _roads
+var _cells: Array[Vector2i] = []
 var _bored := false # a tunnel runs through
 var cost := 0 # microseconds spent
 
@@ -40,8 +44,19 @@ func _init(chunk: Vector2i, near: bool, world) -> void:
 	lots = world.lots
 
 
+## Prepare the road lookups of this square too. Call before run().
+func survey(roads) -> void:
+	_roads = roads
+	var many := int(SIZE / roads.CELL)
+	for x in many:
+		for y in many:
+			var cell := key * many + Vector2i(x, y)
+			if not roads.prepared(cell): _cells.append(cell)
+
+
 func run() -> void:
 	var began := Time.get_ticks_usec()
+	for cell in _cells: lookup[cell] = _roads.look(cell)
 	var corner := Vector2(key) * SIZE
 	var ground := Batch.new()
 	_land(ground, corner)

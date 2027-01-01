@@ -204,6 +204,7 @@ func _finish(p: Vector2, radius: float) -> void:
 			if square.task >= 0:
 				WorkerThreadPool.wait_for_task_completion(square.task)
 				square.task = -1
+				game.roads.adopt(square.builder.lookup)
 			while square.builder != null:
 				_upload(square)
 			if square.shown < square.wanted:
@@ -275,6 +276,7 @@ func _start() -> void:
 func _launch(square: Square) -> void:
 	square.level = square.wanted
 	square.builder = Chunk.new(square.key, square.level == 2, self)
+	square.builder.survey(game.roads)
 	square.step = 0
 	square.task = WorkerThreadPool.add_task(square.builder.run, false, "map square")
 	_busy.append(square)
@@ -288,6 +290,7 @@ func _collect(budget: int) -> void:
 				continue
 			WorkerThreadPool.wait_for_task_completion(square.task)
 			square.task = -1
+			game.roads.adopt(square.builder.lookup)
 		while square.builder != null:
 			var from := Time.get_ticks_usec()
 			_upload(square)
