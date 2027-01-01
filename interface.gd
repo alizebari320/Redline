@@ -78,6 +78,8 @@ var _typing = {} # label, shown, alive: the field being typed into
 var _typed_at = -10.0
 var _fingers = Fingers.new()
 var _look_in = 0.0
+var _slide = 0.0 # pixels that a new page still has to travel
+var _mirror = false # what the next shape is drawn in
 
 func _face(path: String, heavy: bool, italic: bool) -> Font:
 	if ResourceLoader.exists(path):
@@ -119,6 +121,7 @@ func _notification(what: int) -> void:
 func _layout() -> void:
 	phone = Platform.mobile()
 	var safe = Platform.safe_rect(size) if phone else Rect2(Vector2.ZERO,size)
+	if Badini.enabled: safe = safe.intersection(Rect2(size.x-safe.end.x,safe.position.y,safe.size.x,safe.size.y)) # for the mirror
 	unit = minf(safe.size.x/1280,safe.size.y/720)
 	inset = safe.position+(safe.size-Vector2(1280,720)*unit)*.5
 	if unit <= 0: unit = 1.0
@@ -146,7 +149,7 @@ func action_name(action: String) -> String:
 	if touch: return {"throttle":"GAS","brake":"BRAKE","steer_left":"LEFT","steer_right":"RIGHT","handbrake":"DRIFT","nitro":"NITRO","shift_up":"+",
 		"shift_down":"-","reset":"RESET","repair":"REPAIR","map":"MINIMAP","interact":"USE","radio":"RADIO","pause":"PAUSE","camera":"CAMERA"}.get(action,Actions.TABLE[action][0].to_upper())
 	var bindings: Dictionary = app.profile.record("bindings")
-	return Actions.pad_name(action,bindings) if app.using_pad else Actions.key_name(action,bindings)
+	return Badini.key(Actions.pad_name(action,bindings) if app.using_pad else Actions.key_name(action,bindings))
 
 func has_page(key: String) -> bool:
 	return Pages.TABLE.has(key)
@@ -167,7 +170,7 @@ func page_input(event: InputEvent) -> bool:
 	if _gesture(event): return true
 	if not _dialog.is_empty() or not _story.is_empty(): return false
 	# Buttons of the menu come before anything a page does with the same place.
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _on_button((event.position-inset)/unit): return false
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _on_button(spot(event.position)): return false
 	if not visible or not _dialog.is_empty() or not _story.is_empty(): return false
 	var screen = custom()
 	return screen != null and screen.input(event)
@@ -308,6 +311,33 @@ func _stepper(row: Dictionary) -> Vector3:
 	var arrow = 56.0 if w >= 400 else 42.0
 	return Vector3(row.rect.end.x-arrow*2-minf(190.0,w*.36),row.rect.end.x,arrow)
 
+# --- Right to left ----------------------------------------------------------
+
+## Badini pages are drawn in a mirror, with the letters turned back: rows begin on the
+## right. Pages keep their positions from left to right. What shows real places stays.
+func mirrored() -> bool:
+	return Badini.enabled and page not in ["map","touch_layout","photo"]
+
+## The place on the page under a point of the window, and the other way around.
+func spot(point: Vector2) -> Vector2:
+	var at: Vector2 = (point-inset)/unit
+	return Vector2(1280-at.x,at.y) if mirrored() else at
+
+func point_of(at: Vector2) -> Vector2:
+	return inset+(Vector2(1280-at.x,at.y) if mirrored() else at)*unit
+
+## Draw as in a mirror, or as it is from here on.
+func mirror(on: bool) -> void:
+	_mirror = on
+	draw_set_transform(inset+Vector2(1280*unit-_slide if on else (-_slide if mirrored() else _slide),0),0,Vector2(-unit if on else unit,unit))
+
+## A picture that must not be turned around, such as a map, is drawn between upright()
+## and mirror(mirrored()). Returns where its area is meanwhile.
+func upright(area: Rect2) -> Rect2:
+	if not _mirror: return area
+	mirror(false)
+	return Rect2(1280-area.end.x,area.position.y,area.size.x,area.size.y)
+
 # --- Text -------------------------------------------------------------------
 
 ## Text never leaves its width: it shrinks a little first, then ends in dots.
@@ -324,12 +354,19 @@ func _text(f: Font, text: String, x: float, y: float, px: int=20, color: Color=W
 				text = text.left(-1)
 			text = text.strip_edges(false)+"…"
 			measured = f.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+	var turned = _mirror
+	if turned:
+		x = 1280-x-(width if width > 0 else measured)
+		if align == HORIZONTAL_ALIGNMENT_LEFT: align = HORIZONTAL_ALIGNMENT_RIGHT if width > 0 else align
+		elif align == HORIZONTAL_ALIGNMENT_RIGHT: align = HORIZONTAL_ALIGNMENT_LEFT
+		mirror(false)
 	if audit != null:
 		var left = x
 		if align == HORIZONTAL_ALIGNMENT_RIGHT and width > 0: left = x+width-measured
 		elif align == HORIZONTAL_ALIGNMENT_CENTER and width > 0: left = x+(width-measured)*.5
 		audit.append([text,Rect2(left,y-font_size*.72,measured,font_size*.74)])
 	draw_string(f,Vector2(x,y),text,align,width,font_size,color)
+	if turned: mirror(true)
 
 func _right(f: Font, text: String, x: float, y: float, px: int, color: Color=WHITE, width: float=400) -> void:
 	_text(f,text,x-width,y,px,color,HORIZONTAL_ALIGNMENT_RIGHT,width)
@@ -337,6 +374,7 @@ func _right(f: Font, text: String, x: float, y: float, px: int, color: Color=WHI
 ## Wrapped text. Returns the baseline below the last line.
 func _para(f: Font, text: String, x: float, y: float, px: int, color: Color, width: float, lines: int=6) -> float:
 	text = Badini.localize(text)
+	var side = HORIZONTAL_ALIGNMENT_RIGHT if Badini.rtl(text) and not _mirror else HORIZONTAL_ALIGNMENT_LEFT
 	var line = ""
 	var used = 0
 	for word in text.split(" ",false):
@@ -346,13 +384,13 @@ func _para(f: Font, text: String, x: float, y: float, px: int, color: Color, wid
 			continue
 		used += 1
 		if used == lines:
-			_text(f,line+" …",x,y,px,color,HORIZONTAL_ALIGNMENT_LEFT,width)
+			_text(f,Badini.piece(line+" …"),x,y,px,color,side,width)
 			return y+px*1.38
-		_text(f,line,x,y,px,color,HORIZONTAL_ALIGNMENT_LEFT,width)
+		_text(f,Badini.piece(line),x,y,px,color,side,width)
 		y += px*1.38
 		line = word
 	if not line.is_empty():
-		_text(f,line,x,y,px,color,HORIZONTAL_ALIGNMENT_LEFT,width)
+		_text(f,Badini.piece(line),x,y,px,color,side,width)
 		y += px*1.38
 	return y
 
@@ -387,10 +425,12 @@ func _lock(at: Vector2, color: Color) -> void:
 	draw_arc(at+Vector2(0,-1),4.2,PI,TAU,12,color,2.0,true)
 
 func _logo(x: float,y: float) -> void:
+	x = upright(Rect2(x,y,470,120)).position.x
 	for i in 3: _stripe(x+i*16,y+20,12-i*2,65,tone("red"),16)
 	_text(display,"REDLINE",x+54,y+85,94,WHITE,HORIZONTAL_ALIGNMENT_LEFT,405)
 	_text(bold,"M  I  D  N  I  G  H  T      R  U  S  H",x+62,y+118,20,WHITE)
 	_stripe(x+344,y+105,75,3,tone("red"),2)
+	mirror(mirrored())
 
 ## Clickable tabs across the page. Q and E, or LB and RB, call the page's tab().
 func tabs(names: Array, index: int, y: float=146.0, width: float=1140.0) -> void:
@@ -446,8 +486,8 @@ func _draw() -> void:
 	if audit != null: audit.clear()
 	# Map gestures and the close target must line up from the very first frame.
 	var ease_in = 1.0 if page == "map" or option("reduced_motion") else clampf(_age/.14,0.0,1.0)
-	var slide = (1.0-ease_in)*(1.0-ease_in)*-22.0
-	draw_set_transform(inset,0,Vector2(unit,unit))
+	_slide = 0.0
+	mirror(mirrored())
 	var extent = Rect2(-inset/unit,size/unit)
 	_hints.clear()
 	if page == "loading":
@@ -470,7 +510,8 @@ func _draw() -> void:
 	else:
 		draw_texture_rect(vignette,extent,false)
 		if page != "menu": draw_rect(extent,Color("07132866") if option("contrast") else Color("07132830"))
-	draw_set_transform(inset+Vector2(slide*unit,0),0,Vector2(unit,unit))
+	_slide = (1.0-ease_in)*(1.0-ease_in)*-22.0*unit
+	mirror(mirrored())
 	if page == "menu": _logo(66,34)
 	else:
 		_stripe(70,49,32,5,tone("red"),3)
@@ -482,7 +523,8 @@ func _draw() -> void:
 	for i in panel.size():
 		if row_shown(panel[i]) or (phone or touch) and row_partly(panel[i]): _row(i,panel[i])
 	_scrollbar()
-	draw_set_transform(inset,0,Vector2(unit,unit))
+	_slide = 0.0
+	mirror(mirrored())
 	if touch and screen.footer != " ": _buttons(screen.touch_buttons(),screen.touch_note) # " " keeps the bottom free
 	else: _footer(screen.hints if not screen.hints.is_empty() else ([] if not screen.footer.is_empty() else _default_hints()),screen.footer)
 	_notice()
@@ -502,7 +544,7 @@ func _driver_level() -> void:
 	_stripe(1199,41,4,44,tone("ice"))
 	var level = p.level()
 	var base = 250.0*level*(level-1)
-	_text(bold,("ئاست %d" if Badini.enabled else "LEVEL %d") % level,952,60,14,MUTE)
+	_text(bold,"LEVEL %d" % level,952,60,14,MUTE)
 	_meter(952,67,84,6,(p.xp-base)/(500.0*level),tone("ice"))
 	_right(display,"%d XP" % p.xp,1186,71,23,WHITE,140)
 
@@ -518,7 +560,7 @@ func _scrollbar() -> void:
 func _notice() -> void:
 	if app.message_time <= 0: return
 	# Between the title and the level, where no page puts anything.
-	var w = minf(410.0 if page == "menu" else 556.0,bold.get_string_size(app.message,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+46.0)
+	var w = minf(410.0 if page == "menu" else 556.0,bold.get_string_size(Badini.localize(app.message),HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+46.0)
 	_stripe(906-w,45,w,36,Color("071326f4"))
 	_stripe(906-w,45,4,36,tone("red"))
 	_right(bold,app.message,888,70,18,tone("ice"),w-34)
@@ -563,15 +605,16 @@ func _buttons(list: Array, note_text: String="") -> void:
 
 ## A key or pad button. Returns its width.
 func _keycap(key: String, x: float, y: float) -> float:
-	var w = bold.get_string_size(key,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+16
+	var shown = Badini.localize(key)
+	var w = bold.get_string_size(shown,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+16
 	if app.using_pad and key in ["A","B","X","Y"]:
 		var color = {"A":Color("4cc26a"),"B":Color("e0524a"),"X":Color("4b8fe6"),"Y":Color("e6b43c")}[key]
 		draw_circle(Vector2(x+12,y-5.5),12,color.darkened(.35),true,-1.0,true)
-		_text(bold,key,x,y,15,WHITE,HORIZONTAL_ALIGNMENT_CENTER,24)
+		_text(bold,shown,x,y,15,WHITE,HORIZONTAL_ALIGNMENT_CENTER,24)
 		return 24.0
 	draw_rect(Rect2(x,y-17,w,23),Color("1c2b44"))
 	draw_rect(Rect2(x,y+4,w,2),Color("3d5273"))
-	_text(bold,key,x,y-1,14,WHITE,HORIZONTAL_ALIGNMENT_CENTER,w)
+	_text(bold,shown,x,y-1,14,WHITE,HORIZONTAL_ALIGNMENT_CENTER,w)
 	return w
 
 func _value(key: String) -> String:
@@ -609,7 +652,7 @@ func _row(i: int, row: Dictionary) -> void:
 		_lock(Vector2(right-8,y+h*.5),WHITE if active else MUTE)
 		right -= 26
 	if row.has("badge"):
-		var badge: String = row.badge
+		var badge: String = Badini.localize(row.badge)
 		_right(bold,badge,right,y+h*.5+6,16,WHITE if active else tone("ice"),150)
 		right -= minf(150.0,bold.get_string_size(badge,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+12
 	var py = y+h*.5-3 if row.subtitle else y+h*.5+(9 if large else 7)
@@ -617,7 +660,7 @@ func _row(i: int, row: Dictionary) -> void:
 	var room = right-left-24
 	if value: room = minf(room,w*.53)
 	if phone and row.adjustable: room = _stepper(row).x-left-8
-	_text(condensed if large else bold,title.to_upper() if large else title,left,py,mini(28,int(h*.62)) if large else (22 if h >= 50 and not row.subtitle and room > 150 else (20 if h >= 38 else 18)),tint,HORIZONTAL_ALIGNMENT_RIGHT if Badini.rtl(title) else HORIZONTAL_ALIGNMENT_LEFT,room)
+	_text(condensed if large else bold,title.to_upper() if large else title,left,py,mini(28,int(h*.62)) if large else (22 if h >= 50 and not row.subtitle and room > 150 else (20 if h >= 38 else 18)),tint,HORIZONTAL_ALIGNMENT_RIGHT if Badini.rtl(title) and not _mirror else HORIZONTAL_ALIGNMENT_LEFT,room)
 	if row.subtitle: _text(body,row.subtitle,left,y+h*.5+18,16,WHITE if active else MUTE,HORIZONTAL_ALIGNMENT_LEFT,right-left-24)
 	if row.has("level"):
 		for k in 3:
@@ -782,7 +825,7 @@ func _move(idx: int) -> void:
 	app.effects.cue("tick")
 
 func _pointer(event: InputEventMouse) -> void:
-	var at: Vector2 = (event.position-inset)/unit
+	var at: Vector2 = spot(event.position)
 	var clicked = event is InputEventMouseButton and event.pressed
 	var left = clicked and event.button_index == MOUSE_BUTTON_LEFT
 	if touch:
@@ -934,7 +977,7 @@ func _gesture(event: InputEvent) -> bool:
 		_press = {}
 		if custom(): custom().let_go()
 	if moved and _fingers.busy and custom() and _dialog.is_empty() and _story.is_empty():
-		custom().pinch((_fingers.center-inset)/unit,_fingers.pinch,_fingers.slide/unit)
+		custom().pinch(spot(_fingers.center),_fingers.pinch,_fingers.slide/unit)
 	return event is InputEventScreenTouch or event is InputEventScreenDrag or _fingers.busy and event is InputEventMouse
 
 # --- Typing -----------------------------------------------------------------
@@ -966,7 +1009,7 @@ func _draw_typing() -> void:
 	# The end of a long line is what is being typed.
 	var line: String = _typing.shown.call()
 	while line.length() > 1 and body.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,26).x > 780: line = line.right(-1)
-	_text(body,line,88,84,26,WHITE,HORIZONTAL_ALIGNMENT_LEFT,790)
+	_text(body,Badini.raw(line),88,84,26,WHITE,HORIZONTAL_ALIGNMENT_LEFT,790)
 	var rects = typing_rects()
 	for i in 2:
 		draw_rect(rects[i],tone("selected") if i else Color("16263d"))
@@ -976,7 +1019,7 @@ func _draw_typing() -> void:
 func _type_input(event: InputEvent) -> bool:
 	if _typing.is_empty() or not touch or not event is InputEventMouse: return false
 	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT: return true
-	var at: Vector2 = (event.position-inset)/unit
+	var at: Vector2 = spot(event.position)
 	var rects = typing_rects()
 	for i in 2:
 		if rects[i].has_point(at):
@@ -1042,7 +1085,7 @@ func _code(code: int) -> void:
 		KEY_ESCAPE,KEY_BACKSPACE: _activate("back")
 		KEY_M:
 			if page == "map": _activate("back")
-		KEY_Q,KEY_E: if custom(): _tab(-1 if code==KEY_Q else 1)
+		KEY_Q,KEY_E: if custom(): _tab(-1 if (code==KEY_Q) != mirrored() else 1)
 	if panel.is_empty(): return
 	match code:
 		KEY_UP,KEY_W: _move(focus-1)
@@ -1052,7 +1095,7 @@ func _code(code: int) -> void:
 		KEY_HOME: _move(0)
 		KEY_END: _move(panel.size()-1)
 		KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D:
-			var step = -1 if code in [KEY_LEFT,KEY_A] else 1
+			var step = -1 if (code in [KEY_LEFT,KEY_A]) != mirrored() else 1
 			if panel[focus].adjustable: _activate(panel[focus].key,step)
 			elif custom(): custom().sideways(step)
 		KEY_ENTER,KEY_KP_ENTER,KEY_SPACE: _activate(panel[focus].key)

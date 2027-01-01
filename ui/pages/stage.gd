@@ -61,7 +61,7 @@ func reject(text: String) -> void:
 
 func input(event: InputEvent) -> bool:
 	if event is InputEventMouse:
-		var at: Vector2 = (event.position - ui.inset) / ui.unit
+		var at: Vector2 = ui.spot(event.position)
 		if event is InputEventMouseButton:
 			if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and at.x > 590:
 				if event.pressed: room().zoom(-0.4 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 0.4)
