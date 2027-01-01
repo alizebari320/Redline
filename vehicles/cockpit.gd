@@ -900,7 +900,7 @@ func _cut_nose(shell: MeshInstance3D) -> void:
 		_nose.mesh = mesh
 	_nose.layers = CABIN_LAYER
 	_nose.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_nose.set_surface_override_material(0, coat)
+	if _nose.mesh.get_surface_count() > 0: _nose.set_surface_override_material(0, coat) # some bonnets are out of sight
 	for key: String in ["paint", "finish", "pearl"]:
 		var value: Variant = coat.get_shader_parameter(key)
 		if value != null: _finish.set_shader_parameter(key, value)

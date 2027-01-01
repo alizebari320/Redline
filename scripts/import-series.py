@@ -55,9 +55,9 @@ CARS = {
     'castellan_meridian': (13, 'd43bb748', {}),
     # The cabin of the van points at the wrong places of the picture in the artist's file, and the Urban '10
     # has no dials: both get plain trim, and the place of the panel was measured.
-    'dobbin_haul': (14, '09d718c9', {'eye': (0, .05, 0), 'plain': True, 'cluster': [[-0.570, 1.288, -1.358], [-0.230, 1.288, -1.358], [-0.230, 1.196, -1.358], [-0.570, 1.196, -1.358]]}),
+    'dobbin_haul': (14, '09d718c9', {'roof': [[-1.705, 1.387], [-1.26, 1.901], [2.3, 1.905], [2.5, 1.387]], 'eye': (0, .05, 0), 'plain': True, 'cluster': [[-0.570, 1.288, -1.358], [-0.230, 1.288, -1.358], [-0.230, 1.196, -1.358], [-0.570, 1.196, -1.358]]}),
     'fennick_splinter': (15, '82fd2008', {'left': [[-.905, .828, -.298], [-.763, .836, -.335], [-.762, .752, -.335], [-.903, .745, -.297]]}),
-    'auriga_nocturne': (16, '3ab97705', {'cluster': [[-0.5384, 0.9053, -0.8533], [-0.2192, 0.899, -0.8525], [-0.2219, 0.7607, -0.9109], [-0.5411, 0.7671, -0.9118]], 'eye': (0, .015, 0), 'left': [[-1.060, .977, -.650], [-.982, .979, -.681], [-.984, .916, -.680], [-1.059, .911, -.648]], 'aero': [1.12, 1.6]}),
+    'auriga_nocturne': (16, '3ab97705', {'roof': [[-1.317, .913], [-.45, 1.255], [.8, 1.27], [1.55, 1.125]], 'cluster': [[-0.5384, 0.9053, -0.8533], [-0.2192, 0.899, -0.8525], [-0.2219, 0.7607, -0.9109], [-0.5411, 0.7671, -0.9118]], 'eye': (0, .015, 0), 'left': [[-1.060, .977, -.650], [-.982, .979, -.681], [-.984, .916, -.680], [-1.059, .911, -.648]], 'aero': [1.12, 1.6]}),
     'veldt_kestrel': (17, '2866efdf', {'plain': True, 'cluster': [[-0.505, 1.048, -0.775], [-0.317, 1.048, -0.775], [-0.317, 0.985, -0.772], [-0.505, 0.985, -0.772]]}),
     'cinder_vesper': (18, 'ef641186', {'eye': (0, .02, 0), 'aero': [0.98, 1.76]}),
 }
@@ -404,10 +404,21 @@ def raster(sx, sy, height, f, size):
     return np.unique(owner[owner >= 0])
 
 
+def spread(mesh, pitch=.018):
+    """Points all over the surfaces: the panels of these cars are larger than the cells they are measured in."""
+    p, f = mesh[0], mesh[4]
+    a, b, c = p[f[:, 0]], p[f[:, 1]], p[f[:, 2]]
+    count = np.clip(np.ceil(np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2 / pitch ** 2), 1, 20000).astype(int)
+    owner = np.repeat(np.arange(len(f)), count)
+    u, v = np.random.default_rng(7).random((2, len(owner)))
+    over = u + v > 1
+    u[over], v[over] = 1 - u[over], 1 - v[over]
+    return np.concatenate([p, a[owner] + (b - a)[owner] * u[:, None] + (c - a)[owner] * v[:, None]])
+
+
 def maps(mesh, half, height):
     """Height fields for body kits, see vehicles/bodies/imported.gd."""
-    p, f = mesh[0], mesh[4]
-    pts = np.concatenate([p, p[f].mean(1)])
+    pts = spread(mesh)
     pts[:, 0] = abs(pts[:, 0])
     out = {}
     long = (-half - .1, half + .1)
@@ -512,7 +523,8 @@ def profile(glass, body, cabin):
     screen = p[np.unique(f[ahead & (c[:, 2] < np.average(c[:, 2], weights=size))])]
     behind = (way[:, 2] > .25) & (c[:, 2] > screen[:, 2].max() + .5)
     tail = p[np.unique(f[behind])] if behind.any() else None
-    mid = body[0][np.abs(body[0][:, 0]) < .45]
+    mid = spread(body)
+    mid = mid[np.abs(mid[:, 0]) < .45]
     foot, top = screen[:, 2].min(), screen[:, 2].max()
     low = float(screen[np.argmin(screen[:, 2]), 1])
     if tail is not None:
@@ -537,6 +549,7 @@ def process(job):
     wheels = groups['wheels']
     assert len(wheels) == 4 and len(steer[4]) > 100, car
     roof_line, cant, roof, screen_top = profile(glass, weld([body, inside]), inside)
+    roof_line = extra.get('roof', roof_line)
     # --- the cabin ---
     axis, hub, rim_radius = bake.column(steer[0])
     up, back = extra.get('seat', (.265, .43))
