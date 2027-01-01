@@ -180,16 +180,24 @@ static func _prepare(path: PackedVector2Array, loop: bool, room: float) -> Array
 	return [line, station, _directions(line, loop), _curvature(line, loop), total]
 
 
+## Averages every point with its neighbours. The three points in hand are carried
+## along: this is most of the work of preparing a course.
 static func _soften(line: PackedVector2Array, loop: bool, rounds: int) -> void:
-	var n := line.size()
+	var last := line.size() - 1
 	for pass_index in rounds:
-		var before := line[n - 1]
 		var first := line[0]
-		for i in n:
-			var here := line[i]
-			if loop or (i > 0 and i < n - 1):
-				line[i] = here * 0.5 + (before + (line[i + 1] if i < n - 1 else first)) * 0.25
+		var before := line[last]
+		var here := first
+		if not loop: # the ends stay where they are
+			before = first
+			here = line[1]
+		for i in range(0 if loop else 1, last):
+			var next := line[i + 1]
+			line[i] = here * 0.5 + (before + next) * 0.25
 			before = here
+			here = next
+		if loop:
+			line[last] = here * 0.5 + (before + first) * 0.25
 
 
 ## Relax the bending energy, coarse to fine, without leaving the allowed band.
@@ -466,11 +474,13 @@ func _drive(dt: float, others: Array) -> Dictionary:
 	if u < 6.0 and absf(body) > 1.3:
 		curve = signf(body) * 0.25
 	var press := Sim.G + sim.spec.downforce * u * u / sim._mass
-	var hold := Sim.TIRE * sim._grip * (1.0 - wet * sim._wet_loss)
+	var loose := _loose(sim.surface)
+	var hold := _hold(loose)
+	var peak := Sim.PEAK_FRONT * (1.0 + Sim.LOOSE_PEAK * loose)
 	var tightest := hold * press / maxf(9.0, u * u)
-	var lock := minf(sim.spec.steer_lock, atan(sim.spec.wheelbase * tightest) + Sim.PEAK_FRONT * 1.15)
+	var lock := minf(sim.spec.steer_lock, atan(sim.spec.wheelbase * tightest) + peak * 1.15)
 	var effort := minf(0.97, absf(curve) / tightest)
-	var slip := Sim.PEAK_FRONT * (1.0 - sqrt(1.0 - effort))
+	var slip := peak * (1.0 - sqrt(1.0 - effort))
 	var steer := (atan(sim.spec.wheelbase * curve) + signf(curve) * slip) / lock
 	# Turn in as fast as asked and no faster. Measured against the quickest turn the
 	# tyres allow: a fixed amount is lost at speed, where the car then weaves.
@@ -599,8 +609,19 @@ func _look_around(others: Array, here: Vector2, off: float, on_line: bool) -> vo
 
 ## Deceleration in m/s^2 that the brakes and tyres of this car manage now.
 func _braking() -> float:
-	var hold: float = Sim.TIRE * sim._grip * sim.surface * (1.0 - wet * sim._wet_loss)
-	return minf(sim._brakes * minf(1.0, hold / (Sim.TIRE * 0.92)), hold * Sim.G * 0.94)
+	var loose := _loose(sim.surface)
+	var hold := _hold(loose)
+	return minf(sim._brakes * minf(1.0, hold / (Sim.TIRE * 0.92)), hold * Sim.G * (0.94 - Sim.LOOSE_BRAKE * loose))
+
+
+## Grip of the tyres on the ground under the car, and how loose that ground is, both
+## as the car itself works them out.
+func _hold(loose: float) -> float:
+	return Sim.TIRE * sim._grip * sim.surface * (1.0 - wet * sim._wet_loss) * (1.0 - loose * sim._road_tread)
+
+
+static func _loose(surface: float) -> float:
+	return clampf((0.96 - surface) * 4.6, 0.0, 1.0)
 
 
 ## Sideways move that clears the cars around, starting from the move the course
