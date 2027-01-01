@@ -4,22 +4,27 @@ REDLINE runs on Android phones and tablets from the same project as the Linux ve
 
 ## Install
 
-Download the **[2.0.1 ARM64 APK](https://github.com/alizebari320/Redline/releases/download/v2.0.1/redline-midnight-rush-2.0.1-android-arm64.apk)** from [GitHub Releases](https://github.com/alizebari320/Redline/releases/tag/v2.0.1). It uses the same signing certificate as the published 1.10.0 APK, so install it over that release to keep your saves. Private previews use separate app IDs and saves.
+Download the **[2.1.0 ARM64 preview APK](https://raw.githubusercontent.com/alizebari320/alpha-go/e6c14e0c6f4d1a569cb71a622b8078d0222db568/dist/alpha-go-badini-2.1.0-android-arm64.apk)**. This test-signed build installs as **Alpha Go Badini 2.1** with separate saves. Keep the original app installed to retain its progress.
+
+The Android package ID is `io.redline.midnightrush.badini210`. This APK is hosted on the GitHub downloads branch. Its SHA-256 is `c298444cfe71b3da610d3ad5bda507ff7148680e6a3708699a68b5058272c65d`.
 
 1. Needs Android 7.0 or later, a 64-bit ARM processor and OpenGL ES 3.0.
-2. Copy `redline-midnight-rush-<version>-android-arm64.apk` to the phone, or download it there, and open it.
+2. Copy `alpha-go-badini-2.1.0-android-arm64.apk` to the phone, or download it there, and open it.
 3. Android asks once whether your browser or file manager may install apps. Allow it, then install.
 
 An update keeps the saved game as long as it is signed with the same key. Removing the app deletes the saved game.
 
-## Touch controls in 2.0.1
+## Touch controls in 2.1.0
+
+- Use **کوردی (بادینی)** on the main menu to switch languages. Select **Badinan Coast** for the new bazaar and coast road.
+- The circular gauge shows speed, gear and engine revs. Assisted steering softens short taps at speed. Lower graphics presets load less distant scenery.
 
 - Hold **Nitro** with one finger to accelerate and boost. Nitro is unlimited. Release it to stop boosting.
 - Tap the **wrench** to repair the car immediately, even while moving. It replaces the old Map button and keeps its position and size. Repair leaves your fuel and speed alone.
 - Tap the round **minimap** to open the map. Pinch to zoom in, then drag to pan. Tap **X** in the upper right to close it. The pause menu also has a Map entry.
 - In the Garage, swipe through the 18 cars and tap a picture once to equip and save that car. Swiping only scrolls. To preview a car first, tap its picture in the Dealership. All cars, parts and services are free.
 
-These controls are included in the 2.0.1 download. Physical-device performance remains unverified.
+These controls are included in the 2.1.0 download. Physical-device performance remains unverified.
 
 ## Build
 

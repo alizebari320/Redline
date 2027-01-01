@@ -2,6 +2,7 @@ extends Control
 ## Drive overlay. Everything is drawn in a 1280 x 720 design space; wide and
 ## tall viewports get extra room between the instruments, never cropped edges.
 
+const Badini = preload("res://core/badini.gd")
 const Registry = preload("res://missions/registry.gd")
 const Drivers = preload("res://missions/drivers.gd")
 const MapArt = preload("res://ui/map_art.gd")
@@ -62,6 +63,8 @@ var _heights = {} # block: height when it was last drawn
 
 
 func setup(roads) -> void:
+	Badini.support(_bold)
+	Badini.support(_italic)
 	_roads = roads
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	focus_mode = Control.FOCUS_NONE
@@ -293,30 +296,40 @@ func _touch_pill(block: String, text: String, edge: float, below: bool, px: int,
 func _touch_gauge(area: Rect2) -> void:
 	_shift = area.position + Vector2(44, 6)
 	_origin(Vector2.ZERO)
-	_bar(-10, -5, 288, 126, 0, shade if _state.get("contrast", false) else Color(shade, 0.5))
-	var redline = maxf(1000.0, float(_state.get("redline", 7600.0)))
-	var top = ceilf(redline * 1.08 / 1000.0) * 1000.0
-	var rpm = clampf(float(_state.get("rpm", 0.0)), 0.0, top)
-	var boosting = bool(_state.get("boosting", false))
-	for i in 36:
-		var from = top * i / 36.0
-		var hot = from >= redline * 0.93 - 1.0
-		var color = red if hot else (ice if boosting else WHITE)
-		if rpm < from + top / 72.0: color.a = 0.42 if hot else 0.23
-		_bar(1.0 + 7.3 * i, 0, 5.4, 11, 3.6, color)
-	var gear = int(_state.get("gear", 0))
-	_bar(152, 20, 46, 46, 8, ice if boosting else red)
-	_text("R" if gear < 0 else ("N" if gear == 0 else str(gear)), 154, 55, 36, INK if boosting else WHITE, true, 50, HORIZONTAL_ALIGNMENT_CENTER)
-	_text("MPH" if _state.get("mph", false) else "KM/H", 212, 38, 18, WHITE, true)
-	var manual = int(_state.get("gearbox", 0)) > 0
-	var drift = clampf(float(_state.get("drift", 0.0)), 0.0, 1.0)
+	# Keep the gauge inside the existing safe area, including at 130% scale.
+	var center := Vector2(127, 45)
+	var redline := maxf(1000.0, float(_state.get("redline", 7600.0)))
+	var top := ceilf(redline * 1.08 / 1000.0) * 1000.0
+	var rpm := clampf(float(_state.get("rpm", 0.0)), 0.0, top)
+	var boosting := bool(_state.get("boosting", false))
+	var gear := int(_state.get("gear", 0))
+	var a := PI * 0.75
+	var sweep := PI * 1.5
+	var hot := a + sweep * redline * 0.93 / top
+	var hand := a + sweep * rpm / top
+	var accent := red if hand >= hot else (gold if boosting else ice)
+	draw_circle(center, 49.0, shade, true, -1.0, true)
+	draw_arc(center, 47, a, a + sweep, 48, Color(WHITE, 0.22), 4, true)
+	draw_arc(center, 47, hot, a + sweep, 12, Color(red, 0.7), 4, true)
+	if rpm > 0: draw_arc(center, 47, a, hand, 48, accent, 4, true)
+	for i in 13:
+		var direction := Vector2.from_angle(a + sweep * i / 12)
+		draw_line(center + direction * (36 if i % 3 == 0 else 39), center + direction * 42, WHITE, 1.4, true)
+	draw_circle(center + Vector2.from_angle(hand) * 47, 3.0, WHITE)
+	var mph := bool(_state.get("mph", false))
+	var speed := clampi(roundi(float(_state.get("speed", 0.0)) * (0.621371 if mph else 1.0)), 0, 999)
+	_text(str(speed), 92, 51, 34, WHITE, true, 70, HORIZONTAL_ALIGNMENT_CENTER)
+	_text("MPH" if mph else "KM/H", 99, 66, 13, MUTED, false, 56, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_circle(Vector2(127, 82), 12.0, accent)
+	_text("R" if gear < 0 else ("N" if gear == 0 else str(gear)), 116, 88, 17, INK, true, 22, HORIZONTAL_ALIGNMENT_CENTER)
+	_text("NITRO", 187, 39, 15, ice, true, 82, HORIZONTAL_ALIGNMENT_CENTER)
+	_bar(191, 45, 74, 4, 2, WHITE if boosting else ice)
+	_text("UNLIMITED", 187, 66, 14, WHITE, true, 82, HORIZONTAL_ALIGNMENT_CENTER)
+	var manual := int(_state.get("gearbox", 0)) > 0
 	if gear > 0 and not _state.get("electric", false) and (_state.get("limiter", false) or manual and rpm > redline * 0.94):
-		_text("SHIFT UP" if manual else "LIMIT", 212, 60, 15, red if _blink(5.0) else WHITE, true, 58)
-	elif drift > 0.08:
-		_text("DRIFT", 212, 56, 15, gold, true)
-		_bar(212, 60, 52, 6, 2, Color(WHITE, 0.28))
-		_bar(212, 60, 52 * drift, 6, 2, gold)
-	_nitro(90, boosting)
+		_text("SHIFT UP" if manual else "LIMIT", 0, 49, 16, red if _blink(5.0) else WHITE, true, 72, HORIZONTAL_ALIGNMENT_CENTER)
+	elif float(_state.get("drift", 0.0)) > 0.08:
+		_text("DRIFT", 0, 49, 16, gold, true, 72, HORIZONTAL_ALIGNMENT_CENTER)
 	var damage = clampf(float(_state.get("damage", 0.0)), 0.0, 1.0)
 	var fuel = float(_state.get("fuel", -1.0))
 	var heat = float(_state.get("engine_temp", -1.0))
@@ -329,11 +342,6 @@ func _touch_gauge(area: Rect2) -> void:
 	_signals()
 	_origin(Vector2(46, -24))
 	_tires()
-	var kmh = clampi(roundi(float(_state.get("speed", 0.0)) * (0.621371 if _state.get("mph", false) else 1.0)), 0, 999)
-	for i in 3:
-		var divisor = [100, 10, 1][i]
-		_origin(Vector2(4 + 46 * i, 20), 0.6)
-		_digit(int(kmh / divisor) % 10 if i == 2 or kmh >= divisor else -1, WHITE)
 
 
 ## The free place nearest to the wanted one, clear of the buttons and of the blocks
@@ -386,6 +394,7 @@ func _corner(p: Vector2, extent: Vector2, flip: Vector2) -> void:
 # it shrinks, so event names and translations never run into the next item.
 func _text(s: String, x: float, y: float, px: int, tint: Color = WHITE,
 		italic: bool = false, width: float = -1.0, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	s = Badini.localize(s)
 	var font = _italic if italic else _bold
 	var length = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	if width > 0.0 and length > width:
@@ -604,6 +613,7 @@ func _bottom() -> void:
 
 
 func _wrap(text: String, px: int, width: float) -> Array[String]:
+	text = Badini.localize(text)
 	var rows: Array[String] = [""]
 	for word in text.split(" ", false):
 		var longer = word if rows[-1].is_empty() else rows[-1] + " " + word

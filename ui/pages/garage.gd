@@ -118,7 +118,7 @@ func draw() -> void:
 	ui._right(ui.bold, "%d / %d" % [id + 1, ui.P.NAMES.size()], 1182, 131, 16, ui.MUTE, 90)
 	var layout := "Four-wheel drive" if spec.front_drive > 0.05 and spec.front_drive < 0.95 else ("Front-wheel drive" if spec.front_drive >= 0.95 else "Rear-wheel drive")
 	var now: Dictionary = room().figures(id, selected)
-	ui._text(ui.bold, "%s   /   %s   /   %d hp   /   %d kg" % [ui.P.STYLES[id], layout, roundi(now.power * 1.341), roundi(now.mass)], 712, 156, 14, ui.tone("ice"), HORIZONTAL_ALIGNMENT_LEFT, 470)
+	ui._text(ui.bold, "%s   /   %s   /   %d hp   /   %d kg" % [ui.P.STYLES[id], preload("res://core/badini.gd").localize(layout), roundi(now.power * 1.341), roundi(now.mass)], 712, 156, 14, ui.tone("ice"), HORIZONTAL_ALIGNMENT_LEFT, 470)
 	# White mark: the car you drive. Bright extension: what the selected part adds.
 	var with: Dictionary = now
 	if ui.P.PARTS.has(focused) and selected[focused] < ui.P.PARTS[focused]:

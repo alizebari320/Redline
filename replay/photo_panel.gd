@@ -1,6 +1,7 @@
 extends Control
 ## The photo studio's option list and composition grid.
 
+const Badini = preload("res://core/badini.gd")
 const Studio = preload("res://replay/photo.gd")
 const ROW := 34.0
 const TOP := 112.0
@@ -77,7 +78,7 @@ func _draw() -> void:
 		_text(("X" if pad else "TAB") + "    Photo studio", LEFT, 640, 17, ui.WHITE)
 		return
 	draw_rect(Rect2(LEFT - 14, top - 52, wide_ + 28, tall * Studio.ROWS.size() + (58 if ui.touch else 66)), Color("060e1cd2"))
-	draw_string(ui.condensed, Vector2(LEFT, top - 14), "PHOTO STUDIO", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, ui.WHITE)
+	draw_string(ui.condensed, Vector2(LEFT, top - 14), Badini.localize("PHOTO STUDIO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 32, ui.WHITE)
 	for i in Studio.ROWS.size():
 		var y := top + i * tall
 		if i == studio.row:
@@ -110,7 +111,7 @@ func _buttons() -> void:
 	for item: Array in BUTTONS:
 		var on: bool = item[2] == "studio" and studio.open
 		draw_rect(Rect2(x, 662, item[1], 50), ui.SELECTED if on else Color("1c2b44"))
-		draw_string(ui.bold, Vector2(x + 4, 693), item[0], HORIZONTAL_ALIGNMENT_CENTER, item[1] - 8, 18, ui.WHITE)
+		draw_string(ui.bold, Vector2(x + 4, 693), Badini.localize(item[0]), HORIZONTAL_ALIGNMENT_CENTER, item[1] - 8, 18, ui.WHITE)
 		x += item[1] + 12
 	var help := "Drag to look, two fingers to move" if studio.free else "Drag to turn, pinch to zoom"
 	_text(help, x + 14, 693, 17, ui.MUTE)
@@ -118,4 +119,4 @@ func _buttons() -> void:
 
 
 func _text(text: String, x: float, y: float, px: int, color: Color) -> void:
-	draw_string(ui.bold, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+	draw_string(ui.bold, Vector2(x, y), Badini.localize(text), HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)

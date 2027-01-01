@@ -15,7 +15,7 @@ func build() -> void:
 	for extra: Array in Pages.EXTRAS:
 		if Pages.TABLE.has(extra[0]):
 			rows.append(["page:" + extra[0], extra[1]])
-	rows.append_array([["map", "World map"], ["page:driver", "Driver"], ["settings", "Settings"], ["controls", "Controls"], ["quit", "Quit game"]])
+	rows.append_array([["badinan", "Badinan Coast"], ["map", "World map"], ["page:driver", "Driver"], ["settings", "Settings"], ["controls", "Controls"], ["locale", "English" if game.profile.settings.language else "کوردی (بادینی)"], ["quit", "Quit game"]])
 	var step := mini(48, 450 / rows.size())
 	for i in rows.size():
 		ui._add(rows[i][0], rows[i][1], 188 + i * step, step - 7)
@@ -45,6 +45,12 @@ func draw() -> void:
 
 
 func activate(key: String, _direction: int) -> bool:
+	if key == "locale":
+		game.change_setting("language", 1)
+		return true
+	if key == "badinan":
+		game.start_mode("free", false, preload("res://world/plan.gd").START)
+		return true
 	if key == "quit":
 		ui.confirm("Quit the game?", "Your progress is saved first.", "Quit", func(): game.command("quit"))
 		return true

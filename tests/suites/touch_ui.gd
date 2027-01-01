@@ -350,9 +350,12 @@ func _settings() -> void:
 	var page = ui.custom()
 	await tap(ui._tab_rects()[page.shown().find("graphics")].get_center())
 	await row("graphics")
+	# Low-end phones can start below the registry default. A canceled press
+	# must preserve the actual preset, while Reset uses the registry default.
+	var before_press: int = game.profile.settings.graphics
 	finger(page._button(2).get_center(), true)
 	finger(page._button(2).get_center(), false, 0, true)
-	t._check(game.profile.settings.graphics == page.Settings.TABLE.graphics[2], "a canceled press leaves the graphics preset alone")
+	t._check(game.profile.settings.graphics == before_press, "a canceled press leaves the graphics preset alone")
 	await tap(page._button(2).get_center())
 	t._check(game.profile.settings.graphics == 2, "choose a graphics preset directly")
 	await tap(page.RESET.get_center())

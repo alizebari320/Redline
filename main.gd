@@ -25,6 +25,7 @@ var navigation:
 	get: return nav
 var game_state = "loading"
 var mode = "free"
+var _hud_wait := 0.0
 var career_mode = false
 var garage_id = 0
 var last_page = "menu"
@@ -85,6 +86,7 @@ func _ready() -> void:
 	if Platform.mobile() and not FileAccess.file_exists(profile.file) and not FileAccess.file_exists(profile.file+".bak"):
 		profile.settings.merge(Budget.first_settings(Budget.device_class()),true)
 	profile.restore()
+	preload("res://core/badini.gd").enabled = profile.settings.language == 1
 	if Blackbox.failed_driving(): profile.settings.merge(Budget.gentle_settings(),true)
 	Buses.install()
 	_bind_controls()
@@ -241,6 +243,7 @@ func _fullscreen(mode_index: int) -> void:
 
 func _apply_settings() -> void:
 	var s = profile.settings
+	preload("res://core/badini.gd").enabled = s.language == 1
 	climate.apply(s)
 	Buses.apply(s)
 	_drive_rules()
@@ -331,7 +334,7 @@ func _runner(id: String):
 		_modes[path].setup(self)
 	return _modes[path]
 
-func start_mode(next: String, contract: bool = false) -> void:
+func start_mode(next: String, contract: bool = false, spawn := Vector2.INF) -> void:
 	if not world_ready or (next != "free" and not Registry.TABLE.has(next)): return
 	if free_restore: _save()
 	free_restore = false
@@ -350,7 +353,10 @@ func start_mode(next: String, contract: bool = false) -> void:
 	if activity:
 		activity.start(mode)
 	elif mode == "free":
-		if profile.saved_pos.is_finite(): player.teleport(roads.confine(profile.saved_pos),profile.saved_yaw)
+		if spawn.is_finite():
+			player.teleport(spawn, -PI * 0.5)
+			profile.waypoint = Vector2.INF
+		elif profile.saved_pos.is_finite(): player.teleport(roads.confine(profile.saved_pos),profile.saved_yaw)
 		nav.navigate(profile.waypoint)
 		nav.refresh(player.pos)
 		free_restore = true
@@ -370,6 +376,7 @@ func start_mode(next: String, contract: bool = false) -> void:
 		Blackbox.mark("drive: ready "+key)
 		modules[key].reset_drive()
 	hud_enabled = true
+	_hud_wait = 0.0
 	countdown = 0.0 if mode == "free" else 3.0
 	_screen("drive" if mode=="free" else "countdown")
 	if mode == "free" and not Actions.touch:
@@ -738,7 +745,12 @@ func _process(dt: float) -> void:
 		camera.drive(dt,profile.settings.camera,Input.is_action_pressed("look_back"),profile.settings.shake==1)
 		if game_state == "drive":
 			effects.step(minf(dt,.05),climate.wet,1.0 if profile.settings.sound else 0.0)
-		if hud_enabled or game_state=="countdown": _update_hud()
+		# The minimap and captions need no more than 30 Hz on phones.
+		# Preserve the full rate for physics, input, camera and countdown.
+		_hud_wait -= dt
+		if game_state == "countdown" or (hud_enabled and (not Platform.mobile() or _hud_wait <= 0.00001)):
+			_update_hud()
+			_hud_wait = maxf(0.0, _hud_wait + 1.0 / 30.0) if Platform.mobile() and game_state == "drive" else 0.0
 	elif game_state == "photo":
 		camera.zoom = clampf(camera.zoom + (_controller_axis(JOY_AXIS_TRIGGER_LEFT)-_controller_axis(JOY_AXIS_TRIGGER_RIGHT))*dt*6.0,3.4,13.5)
 		camera.orbit += (_key(KEY_RIGHT)-_key(KEY_LEFT)+_controller_axis(JOY_AXIS_LEFT_X))*dt*1.5

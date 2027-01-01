@@ -129,7 +129,7 @@ def build(abi, test_key, verbose, trial=False):
         if trial:
             android = re.sub(r"(?m)^package/unique_name=.*$", f'package/unique_name="{TRIAL_ID}"', android)
             android = re.sub(r"(?m)^package/name=.*$", f'package/name="{TRIAL_NAME}"', android)
-            android = re.sub(r"(?m)^include_filter=.*$", 'include_filter="trial/CREDITS.txt"', android)
+            android = re.sub(r"(?m)^include_filter=.*$", 'include_filter="trial/CREDITS.txt,fonts/*/OFL.txt"', android)
         if verbose:
             android += 'command_line/extra_args="--verbose"\n'
         presets.write_text(head + "[preset.2]" + android)

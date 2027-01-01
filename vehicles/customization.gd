@@ -75,6 +75,7 @@ static func offered(id: int, key: String) -> bool:
 	return true
 
 static func _open(id: int) -> bool:
+	if Catalog.preview(id): return false
 	var model: int = Catalog.DATA[id].model
 	return model >= Designs.FIRST and not Designs.DATA[model - Designs.FIRST].has("roof")
 

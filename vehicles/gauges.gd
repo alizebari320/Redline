@@ -2,6 +2,7 @@ extends Control
 ## Instrument cluster (left 512 x 224) and centre screen (right 256 x 224) of the
 ## cockpit. Drawn into a small viewport; see vehicles/cockpit.gd.
 
+const Badini = preload("res://core/badini.gd")
 const CLUSTER := Vector2(512, 224)
 const SCREEN := Rect2(512, 0, 256, 224)
 const WARN := Color("ff4a3d")
@@ -23,6 +24,8 @@ func setup(style: Dictionary, roads) -> void:
 	size = Vector2(768, 224)
 	_bold = load("res://fonts/barlowcondensed/BarlowCondensed-ExtraBoldItalic.ttf")
 	_wide = load("res://fonts/barlow/Barlow-Bold.ttf")
+	Badini.support(_bold)
+	Badini.support(_wide)
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
@@ -46,6 +49,7 @@ func _draw() -> void:
 
 func _text(at: Vector2, text: String, height: int, tint: Color, align: int = 0, font: Font = null) -> void:
 	var face := font if font else _bold
+	text = Badini.localize(text)
 	var width := face.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x
 	draw_string(face, at - Vector2(width * [0.0, 0.5, 1.0][align], 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, height, tint)
 

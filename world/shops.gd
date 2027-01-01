@@ -3,6 +3,12 @@ extends RefCounted
 
 const Kit = preload("res://world/kit.gd")
 const B = preload("res://world/buildings.gd")
+const Plan = preload("res://world/plan.gd")
+const STORES := ["چایخانا دهوکێ", "نانپێژخانا زاخۆ", "پەرتووکخانا هێڤی", "دەرمانخانا ژیان",
+	"خوارنگەها گولان", "فرۆشگەها دیار", "کافێیا ئاڤا", "شیریناهیێن لالەش",
+	"جل و بەرگێن کوردی", "میوە و کەسکاتی", "قوتابخانا زمانان", "مۆبایلێن زاگرۆس",
+	"گوڵفرۆشیا ڕۆژ", "قەسابخانا شێروان", "بازاڕێ شارێ", "کەبابخانا چیایێ"]
+const OFFICES := ["بانکا بەھدینان", "ئاڤاهیێ هەتاڤ", "کۆمپانیا زاخۆ", "نڤیسینگەها دهوکێ"]
 const U := Vector3.UP
 const F := Vector3.BACK
 const NAMES := ["CAFE", "RECORDS", "NOODLES", "BOOKS", "ARCADE", "PIZZA", "TAILOR", "MARKET", "OPTICS", "GALLERY", "HARDWARE", "DINER", "TOYS", "MUSIC", "PHARMACY", "SNEAKERS"]
@@ -18,6 +24,18 @@ static func _roof_gear(kit: Kit, at: Vector3, w: float, d: float) -> void:
 	if kit.rng.randf() < 0.4:
 		kit.drum(at + Vector3(w * 0.28, 0.0, -d * 0.24), 1.3, 2.4, Color("8a6a52"))
 		kit.drum(at + Vector3(w * 0.28, 2.4, -d * 0.24), 1.45, 0.9, Color("5b4a40"), 0.0, 0.05)
+
+
+static func _board(kit: Kit, chunk, at: Vector3, w: float, h: float, title: String, tint: Color, office := false) -> void:
+	var p := kit.at.origin
+	if not Plan.BAZAAR.has_point(Vector2(p.x, p.z)):
+		kit.sign_board(at, F, w, h, title, tint)
+		return
+	var names := OFFICES if office else STORES
+	var name: String = names[abs(int(p.x * 11 + p.z * 7)) % names.size()]
+	kit.sign_board(at, F, w, 1.65, "", tint)
+	kit.box(at + U * 0.83, Vector3(w, 0.07, 0.14), tint, -1.3)
+	chunk.signs.append([kit.at.translated_local(at + F * 0.09), name, tint])
 
 
 static func _shop(kit: Kit, w: float, d: float, chunk, floors: int) -> void:
@@ -36,7 +54,7 @@ static func _shop(kit: Kit, w: float, d: float, chunk, floors: int) -> void:
 	if not fine:
 		return
 	var z := bd * 0.5 - 1.2
-	kit.sign_board(Vector3(0, 4.35, z + 0.3), F, w * 0.62, 1.15, title, bright)
+	_board(kit, chunk, Vector3(0, 4.45, z + 0.3), w * 0.62, 1.15, title, bright)
 	var strips := int(w / 2.0)
 	var cloth := kit.pick([Color("c8503f"), Color("2f7a78"), Color("35597f"), Color("d59a3c")])
 	for k in strips:
@@ -73,7 +91,7 @@ static func make_office(kit: Kit, w: float, d: float, chunk) -> void:
 	kit.box(top + U * 1.8, Vector3(w * 0.4, 2.6, d * 0.3), Color("6c7783"))
 	if chunk.detailed:
 		var z := (d - 4) * 0.5 - 1.0
-		kit.sign_board(top + Vector3(0, -1.6, (d - 4) * 0.5 + 0.2), F, w * 0.5, 1.7, kit.word(["NOVA", "ORBIT", "VERTEX", "HELIO", "MERIDIAN", "ATLAS"]), Kit.ICE)
+		_board(kit, chunk, top + Vector3(0, -1.6, (d - 4) * 0.5 + 0.2), w * 0.5, 1.7, kit.word(["NOVA", "ORBIT", "VERTEX", "HELIO", "MERIDIAN", "ATLAS"]), Kit.ICE, true)
 		kit.box(Vector3(0, 3.6, z + 1.2), Vector3(6, 0.2, 2.6), Color("c4cad0"))
 		_roof_gear(kit, top + U * 0.8, w * 0.8, d * 0.8)
 		for s: float in [-1.0, 1.0]:

@@ -25,6 +25,7 @@ var lots: Lots
 ## [surface arrays, material name], ready for ArrayMesh.
 var surfaces: Array = []
 var lenses: Array = []
+var signs: Array = [] # world transform, Badini title, tint
 ## Instance kind -> MultiMesh buffer of 12 floats each.
 var instances: Dictionary[String, PackedFloat32Array] = {}
 var _bored := false # a tunnel runs through

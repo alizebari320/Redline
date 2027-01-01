@@ -2,6 +2,7 @@ extends "res://core/module.gd"
 ## Gives the drive overlay its display options and teaches the controls: one short
 ## tip the first time a situation comes up, remembered per driver.
 
+const Badini = preload("res://core/badini.gd")
 const Palette = preload("res://ui/palette.gd")
 const Actions = preload("res://core/input_actions.gd")
 
@@ -100,6 +101,7 @@ func text(id: String) -> String:
 	if id == "dent" and game.using_pad and game.interface.action_name("repair") == "--":
 		return "Assign a button to Repair car in Change controls to fix damage while driving."
 	if game.interface.touch: line = TOUCH_TIPS.get("tilt" if id == "drive" and game.profile.settings.touch_steering == 1 else id, line)
+	line = Badini.localize(line)
 	for name: String in Actions.TABLE:
 		if line.contains("{" + name + "}"):
 			var key: String = game.interface.action_name(name)
