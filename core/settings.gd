@@ -4,7 +4,11 @@ extends RefCounted
 ## never change the meaning of an existing index, because saves store it.
 
 const PAGES := ["graphics", "display", "world", "driving", "controls", "audio", "camera", "accessibility", "touch"]
-const PAGE_TITLES := {"graphics": "Graphics", "display": "Display", "world": "World", "driving": "Driving", "controls": "Input",
+## What most people look for, gathered on the first tab. The same settings stay in their
+## own categories.
+const ESSENTIALS := ["language", "graphics", "frame_limit", "camera", "units", "text_size", "sound", "gearbox"]
+const ESSENTIALS_TOUCH := ["language", "graphics", "frame_limit", "touch_steering", "touch_size", "touch_opacity", "page:touch_layout", "sound", "units", "text_size"]
+const PAGE_TITLES := {"quick": "Essentials", "graphics": "Graphics", "display": "Display", "world": "World", "driving": "Driving", "controls": "Input",
 	"audio": "Audio", "camera": "Camera and HUD", "accessibility": "Accessibility", "touch": "Touch"}
 const ONOFF := ["Off", "On"]
 const QUALITY := ["Low", "Medium", "High", "Ultra"]
@@ -38,7 +42,7 @@ const TABLE := {
 	"music_volume": ["audio", "Music", 5, 10],
 	"ui_volume": ["audio", "Interface", 7, 10],
 	"hud_scale": ["accessibility", "Instrument size", 1, ["90%", "100%", "115%", "130%"]],
-	"units": ["accessibility", "Speed units", 0, ["km/h", "mph"]],
+	"units": ["driving", "Speed units", 0, ["km/h", "mph"]],
 	"camera_distance": ["camera", "Chase distance", 1, ["Close", "Normal", "Far"]],
 	"fov": ["camera", "Field of view", 1, ["Narrow", "Normal", "Wide", "Very wide"]],
 	"speed_effect": ["camera", "Speed effect", 1, ONOFF],
@@ -87,7 +91,7 @@ const TABLE := {
 	"language": ["accessibility", "Language", 0, ["English", "کوردی (بادینی)"]],
 	"flashes": ["accessibility", "Flashing effects", 1, ["Reduced", "Full"]],
 	"text_size": ["accessibility", "Text size", 0, ["Normal", "Large", "Largest"]],
-	"holding": ["accessibility", "Hold or tap", 0, ["Hold", "Tap for nitro", "Tap for nitro and gas"]],
+	"holding": ["controls", "Hold or tap", 0, ["Hold", "Tap for nitro", "Tap for nitro and gas"]],
 	"touch_side": ["touch", "Steering side", 0, ["Left", "Right"]],
 }
 

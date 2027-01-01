@@ -376,6 +376,7 @@ func _touch_words(bottom: float) -> void:
 
 # Text on a dark ground, wrapped rather than shrunk. "edge" is its top or its bottom.
 func _touch_pill(block: String, text: String, edge: float, below: bool, px: int, tint: Color, who: String = "") -> Rect2:
+	px = _large(px)
 	var rows = _wrap(text, px, minf(500.0, _view.x * 0.44))
 	var wide = 0.0
 	for row: String in rows: wide = maxf(wide, _bold.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
@@ -665,16 +666,18 @@ func _bottom() -> void:
 	if not line.is_empty():
 		var who: String = Drivers.TABLE.get(line.who, {}).get("name", str(line.who)).get_slice(" ", 0).to_upper()
 		var name_width = _bold.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		var rows = _wrap(line.text, 19, minf(520.0, _low().y - name_width - 48.0))
+		var px = _large(19)
+		var step = px + 5.0
+		var rows = _wrap(line.text, px, minf(520.0, _low().y - name_width - 48.0))
 		var w = 0.0
 		for row: String in rows:
-			w = maxf(w, _bold.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x)
+			w = maxf(w, _bold.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
 		var x = _low().x - (w + name_width + 14) * 0.5
-		var top = y - 24.0 * (rows.size() - 1)
-		_bar(x - 16, top - 22, w + name_width + 46, 32 + 24 * (rows.size() - 1), 0, shade)
+		var top = y - step * (rows.size() - 1)
+		_bar(x - 16, top - 22, w + name_width + 46, 32 + step * (rows.size() - 1), 0, shade)
 		_text(who, x, top, 15, gold)
 		for i in rows.size():
-			_text(rows[i], x + name_width + 14, top + i * 24, 19, WHITE)
+			_text(rows[i], x + name_width + 14, top + i * step, px, WHITE)
 		y = top - 40
 	var tip: String = _state.get("tip", "")
 	if not tip.is_empty():
@@ -702,7 +705,13 @@ func _low() -> Vector2:
 	return Vector2(_view.x * 0.5, minf(_view.x * 0.5 - left, right - _view.x * 0.5) * 2.0)
 
 
+## Captions follow the text size from the accessibility settings.
+func _large(px: int) -> int:
+	return roundi(px * [1.0, 1.15, 1.3][clampi(_state.get("text_size", 0), 0, 2)])
+
+
 func _pill(text: String, y: float, px: int, tint: Color) -> void:
+	px = _large(px)
 	var space = _low()
 	var w = minf(space.y, _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 40)
 	var x = space.x - w * 0.5

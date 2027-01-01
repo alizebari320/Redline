@@ -36,6 +36,15 @@ func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT]: _drop_all()
 
 
+func hud(state: Dictionary) -> void:
+	state.text_size = game.profile.settings.text_size
+
+
+## "Reduced" keeps a hint of every impact.
+func frame(_dt: float) -> void:
+	if game.profile.settings.shake == 2: game.camera.shake = minf(game.camera.shake, 0.07)
+
+
 func action(name: String) -> bool:
 	if name != "cockpit": return false
 	var now: int = game.profile.settings.camera

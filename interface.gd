@@ -69,6 +69,7 @@ var _hints: Array = [] # [rect, key]
 var _dialog = {}
 var _story = {}
 var _age = 1.0
+var _growing = true # texts follow the text size
 var _held = 0 # key code repeated while a pad button stays down
 var _held_time = 0.0
 var _tabs: Array = []
@@ -314,7 +315,7 @@ func _stepper(row: Dictionary) -> Vector3:
 func _text(f: Font, text: String, x: float, y: float, px: int=20, color: Color=WHITE, align: int=HORIZONTAL_ALIGNMENT_LEFT, width: float=-1) -> void:
 	text = Badini.localize(text)
 	# Larger text where a width keeps it from running into its neighbour.
-	if width > 0 and px <= 24: px = roundi(px*text_scale())
+	if width > 0 and _growing: px = roundi(px*_growth(px))
 	var font_size = px
 	var measured = f.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
 	if width > 0 and measured > width:
@@ -336,12 +337,33 @@ func _text(f: Font, text: String, x: float, y: float, px: int=20, color: Color=W
 func _right(f: Font, text: String, x: float, y: float, px: int, color: Color=WHITE, width: float=400) -> void:
 	_text(f,text,x-width,y,px,color,HORIZONTAL_ALIGNMENT_RIGHT,width)
 
-## The text size from the accessibility settings.
-func text_scale() -> float:
-	return [1.0,1.12,1.25][option("text_size")] if app and app.world_ready else 1.0
+## The text size from the accessibility settings. Titles are large enough already.
+func _growth(px: int) -> float:
+	return [1.0,1.12,1.25][option("text_size")] if px <= 24 and app and app.world_ready else 1.0
+
+## A block of larger text may use the free lines below it, but no more height than it has.
+func _para_large(f: Font, text: String, x: float, y: float, px: int, color: Color, width: float, lines: int) -> float:
+	var words = Badini.localize(text).split(" ",false)
+	var large = roundi(px*_growth(px))
+	while large > px:
+		var rows = 0
+		var line = ""
+		for word in words:
+			var longer = word if line.is_empty() else line+" "+word
+			if line.is_empty() or f.get_string_size(longer,HORIZONTAL_ALIGNMENT_LEFT,-1,large).x > width:
+				rows += 1
+				longer = word
+			line = longer
+		if rows*large <= lines*px: break
+		large -= 1
+	_growing = false
+	var end = _para(f,text,x,y,large,color,width,lines)
+	_growing = true
+	return end
 
 ## Wrapped text. Returns the baseline below the last line.
 func _para(f: Font, text: String, x: float, y: float, px: int, color: Color, width: float, lines: int=6) -> float:
+	if _growing and _growth(px) > 1.0: return _para_large(f,text,x,y,px,color,width,lines)
 	text = Badini.localize(text)
 	var line = ""
 	var used = 0
