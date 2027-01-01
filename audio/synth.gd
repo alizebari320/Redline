@@ -4,7 +4,7 @@ extends RefCounted
 
 const RATE := 24000
 const PERIOD := 7680 # 0.32 s; whole four-stroke cycles at each band speed close the loop
-const BANDS := [1500.0, 3750.0, 7500.0, 5625.0, 3750.0] # idle, mid, high, open throttle, overrun
+const BANDS := [1500.0, 3750.0, 7500.0, 5625.0, 5625.0] # idle, mid, high, open throttle, overrun
 const LOUDNESS := 0.27
 
 
@@ -68,7 +68,7 @@ static func character(cylinders: int, pitch: float) -> Dictionary:
 				return {"hit": [1.0, 0.80, 0.94, 0.74], "uneven": 0.05, "width": 0.95, "pipes": [[240, 1.6, 2.2], [610, 1.5, 3.2], [3300, 0.5, 2.0]],
 					"open": 0.42, "grit": 0.85, "hiss": 0.55, "beat": [[1.0, 0.24]], "intake": 540.0}
 			if pitch > 1.15: # track car: four open throttles
-				return {"hit": [1.0, 0.95, 0.98, 0.92], "uneven": 0.0, "width": 0.34, "pipes": [[420, 0.9, 3.0], [1150, 1.9, 4.5], [2900, 1.2, 5.0]],
+				return {"hit": [1.0, 0.95, 0.98, 0.92], "uneven": 0.0, "width": 0.34, "pipes": [[330, 0.9, 3.0], [1080, 2.3, 4.5], [2500, 1.4, 5.0]],
 					"open": 0.86, "grit": 0.55, "hiss": 0.20, "beat": [], "intake": 1020.0}
 			return {"hit": [1.0, 0.87, 0.96, 0.82], "uneven": 0.0, "width": 0.58, "pipes": [[150, 1.9, 2.5], [890, 1.7, 4.0], [1700, 0.7, 5.0]],
 				"open": 0.60, "grit": 0.45, "hiss": 0.15, "beat": [[1.0, 0.10]], "intake": 760.0}
@@ -82,7 +82,7 @@ static func character(cylinders: int, pitch: float) -> Dictionary:
 			if pitch < 1.03: # a classic straight six on carburettors: smooth, hollow, breathing hard
 				return {"hit": [1.0, 0.95, 0.98, 0.92, 0.99, 0.94], "uneven": 0.0, "width": 0.85, "pipes": [[225, 1.5, 2.6], [520, 2.0, 5.0], [1150, 0.35, 4.0]],
 					"open": 0.45, "grit": 0.20, "hiss": 0.42, "beat": [[1.5, 0.16]], "intake": 470.0}
-			return {"hit": [1.0, 0.90, 0.97, 0.86, 0.99, 0.88], "uneven": 0.04, "width": 0.38, "pipes": [[360, 0.9, 3.0], [1320, 2.1, 5.0], [2700, 1.1, 5.0]],
+			return {"hit": [1.0, 0.90, 0.97, 0.86, 0.99, 0.88], "uneven": 0.04, "width": 0.38, "pipes": [[360, 0.8, 3.0], [1420, 2.5, 5.0], [2900, 1.2, 5.0]],
 				"open": 0.80, "grit": 0.60, "hiss": 0.14, "beat": [[1.5, 0.10]], "intake": 880.0}
 		8:
 			if pitch < 0.64: # a pickup through one large silencer
@@ -100,7 +100,7 @@ static func character(cylinders: int, pitch: float) -> Dictionary:
 			return {"hit": [1.0, 0.9, 0.97, 0.88, 1.0, 0.91, 0.96, 0.89], "uneven": 0.0, "width": 0.36, "pipes": [[480, 1.1, 3.0], [1450, 1.8, 4.5], [2800, 1.0, 5.0]],
 				"open": 0.82, "grit": 0.70, "hiss": 0.14, "beat": [[1.0, 0.08]], "intake": 900.0}
 		10: # a V10 that fires in pairs: a hard edge over two and a half beats per turn
-			return {"hit": [1.0, 0.76, 0.95, 0.80, 0.98, 0.74, 0.96, 0.82, 0.99, 0.78], "uneven": 0.17, "width": 0.34, "pipes": [[520, 1.0, 3.0], [1250, 2.2, 4.5], [3100, 1.0, 5.0]],
+			return {"hit": [1.0, 0.76, 0.95, 0.80, 0.98, 0.74, 0.96, 0.82, 0.99, 0.78], "uneven": 0.17, "width": 0.34, "pipes": [[590, 2.4, 3.0], [1750, 1.5, 4.5], [3300, 1.2, 5.0]],
 				"open": 0.84, "grit": 0.95, "hiss": 0.18, "beat": [[2.5, 0.22]], "intake": 960.0}
 		12:
 			if pitch < 0.95: # a saloon that whispers
@@ -269,6 +269,10 @@ static func ambience(kind: String, seconds: float) -> AudioStreamWAV:
 	match kind:
 		"birds":
 			for i in int(seconds * 1.6): calls.append([random.randi_range(0, size - 9000), random.randf_range(2300.0, 4600.0), random.randi_range(2, 5), random.randf_range(0.10, 0.34)])
+		"gulls":
+			for i in int(seconds * 0.7): calls.append([random.randi_range(0, size - 9000), random.randf_range(1150.0, 1500.0), random.randi_range(2, 4), random.randf_range(0.10, 0.26)])
+		"rain":
+			for i in int(seconds * 260.0): calls.append([random.randi_range(0, size - 400), random.randf_range(900.0, 4200.0), 1, random.randf_range(0.05, 0.5)])
 		"city":
 			for i in 5: calls.append([random.randi_range(0, size), random.randf_range(90.0, 150.0), random.randf_range(0.7, 1.5), random.randf_range(0.2, 0.5)])
 	for i in raw.size():
@@ -301,6 +305,23 @@ static func ambience(kind: String, seconds: float) -> AudioStreamWAV:
 			"birds":
 				a = lerpf(a, noise, 0.06)
 				s = a * 0.30
+			"gulls": # halyards against a mast and water under a quay
+				a = lerpf(a, noise, 0.03)
+				b = lerpf(b, noise, 0.16)
+				var lap := pow(0.5 + 0.5 * sin(TAU * t * 4.0 / seconds), 4.0)
+				var ring := fmod(t + 0.3 * sin(TAU * t / seconds), 1.75)
+				s = a * 0.5 + (b - a) * 0.30 * lap + 0.05 * exp(-ring * 16.0) * sin(TAU * 1830.0 * ring)
+			"hills": # gusts move through the trees; the rocks answer with a faint whistle
+				a = lerpf(a, noise, 0.10)
+				b = lerpf(b, noise, 0.28)
+				c = lerpf(c, noise, 0.012)
+				var gust := 0.5 + 0.3 * sin(TAU * t / seconds) + 0.2 * sin(TAU * t * 3.0 / seconds + 1.0)
+				s = (b - a) * (0.2 + 1.3 * gust * gust) + c * 2.2 * gust
+				s += 0.035 * gust * gust * sin(TAU * 611.0 * t + 5.0 * sin(TAU * t * 2.0 / seconds))
+			"rain":
+				a = lerpf(a, noise, 0.10)
+				b = lerpf(b, noise, 0.55)
+				s = (b - a) * 0.34 + a * 0.18
 		raw[i] = s
 	if kind == "birds":
 		for call: Array in calls:
@@ -310,6 +331,20 @@ static func ambience(kind: String, seconds: float) -> AudioStreamWAV:
 					if start + i >= raw.size(): break
 					var u := i / 1500.0
 					raw[start + i] += call[3] * sin(PI * u) * sin(TAU * i * (call[1] * (1.0 + 0.18 * sin(PI * u * 2.0 + note))) / RATE)
+	elif kind == "gulls":
+		for call: Array in calls: # a falling, slightly hoarse cry
+			for note: int in call[2]:
+				var start: int = call[0] + note * 7600
+				var phase := 0.0
+				for i in 5200:
+					if start + i >= raw.size(): break
+					var u := i / 5200.0
+					phase += TAU * call[1] * (1.0 + 0.35 * sin(PI * minf(1.0, u * 1.6)) - 0.25 * u) / RATE
+					raw[start + i] += call[3] * sin(PI * u) * (sin(phase) + 0.5 * sin(2.0 * phase) + 0.3 * sin(3.0 * phase)) * (1.0 + 0.3 * sin(TAU * i * 62.0 / RATE)) * 0.6
+	elif kind == "rain":
+		for call: Array in calls: # single drops
+			for i in 220:
+				raw[call[0] + i] += call[3] * exp(-i / 34.0) * sin(TAU * i * call[1] / RATE) * minf(1.0, i / 6.0)
 	var out := raw.slice(0, size)
 	for i in fade:
 		var k := float(i) / fade
