@@ -18,6 +18,7 @@ const START := Vector2(-476.5, 265.0)
 const LOSE_CONTACT := 1.6 # seconds without any crew seeing the player before the search begins
 const FAR := 270.0 # beyond this nothing is drawn, so units may appear in plain view
 const COVERED_SIGHT := 15.0
+const ERRANDS := 8 # destinations compared for a unit that has nowhere to go
 
 var heat := 0
 var busted := false
@@ -53,6 +54,7 @@ var _traffic
 var _roads
 var _player
 var _leaving: Array[Unit] = []
+var _errands: Array[Unit] = [] # waiting for somewhere to go
 var _pool := {}
 var _serial := 0 # call signs of this drive
 var _clock := 0.0
@@ -106,6 +108,7 @@ func reset() -> void:
 	units.clear()
 	patrols.clear()
 	_leaving.clear()
+	_errands.clear()
 	helicopter.retire()
 	for block in blocks:
 		block.remove()
@@ -243,6 +246,8 @@ func step(dt: float, night: float) -> void:
 			_pursuit(dt)
 		else:
 			_routine(dt)
+	if not _errands.is_empty():
+		_find_errand()
 	if not busted:
 		_drive(dt)
 		_contacts()
@@ -300,21 +305,36 @@ func _beat(dt: float, wanted: int) -> void:
 
 
 ## Give a unit somewhere to go at an easy pace, starting more or less straight on.
+## Searching the map takes long, so each step looks at one destination for one unit.
 func _send_off(unit: Unit) -> void:
-	var best := PackedVector2Array()
-	var score := -INF
+	if unit not in _errands:
+		unit.tries = 0
+		unit.errand.clear()
+		unit.fit = -INF
+		_errands.append(unit)
+
+
+func _find_errand() -> void:
+	var unit := _errands[0]
+	if unit.job != Job.CRUISE and unit.job != Job.LEAVE:
+		_errands.remove_at(0) # called to something else meanwhile
+		return
 	var from: Vector2 = unit.pos
 	var choices := streets.around(_player.pos if unit.job == Job.CRUISE else from, 90.0, 330.0)
-	for i in mini(8, choices.size()):
+	if not choices.is_empty():
 		var path: PackedVector2Array = _roads.route(from, streets.nodes[choices[random.randi_range(0, choices.size() - 1)]], unit.ai.sim.segment)
-		if path.size() < 2:
-			continue
-		var fit: float = unit.heading.dot(path[0].direction_to(path[1])) + minf(path.size(), 5) * 0.1
-		if fit > score:
-			score = fit
-			best = path
-	if best.is_empty():
+		if path.size() > 1:
+			var fit: float = unit.heading.dot(path[0].direction_to(path[1])) + minf(path.size(), 5) * 0.1
+			if fit > unit.fit:
+				unit.fit = fit
+				unit.errand = path
+	unit.tries += 1
+	if unit.tries < ERRANDS and unit.fit < 1.2 and not choices.is_empty():
 		return
+	_errands.remove_at(0)
+	if unit.errand.is_empty():
+		return
+	var best := unit.errand
 	unit.ai.lane = streets.lane_offset(unit.ai.sim.segment)
 	unit.ai.pace = 1.0
 	unit.ai.speed_limit = 13.0
@@ -557,21 +577,19 @@ func _reinforce() -> void:
 ## A junction where a car can appear without the player seeing it happen.
 func _arrival(near: float, far: float, center: Vector2 = _player.pos) -> Vector2:
 	var options := streets.around(center, near, far)
-	var best := Vector2.INF
-	var score := -INF
 	var way: Vector2 = _player.velocity.normalized() if _player.speed > 20.0 else Vector2.ZERO
+	var places := []
 	for attempt in mini(10, options.size()):
 		var node := streets.nodes[options[random.randi_range(0, options.size() - 1)]]
-		var course := streets.along(node, _player.pos)
-		var p: Vector2 = streets.lane_at(node, course)
-		if not _unnoticed(p) or not _room(p, 12.0) or p.distance_squared_to(START) < 30.0 * 30.0:
-			continue
 		# Ahead of the player rather than behind, and not too far.
-		var merit: float = _player.pos.direction_to(p).dot(way) * 60.0 - p.distance_to(center) * 0.4 + random.randf() * 40.0
-		if merit > score:
-			score = merit
-			best = p
-	return best
+		places.append([_player.pos.direction_to(node).dot(way) * 60.0 - node.distance_to(center) * 0.4 + random.randf() * 40.0, node])
+	# Looking whether the player would see it is the slow part: begin with the best place.
+	places.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for place: Array in places:
+		var p: Vector2 = streets.lane_at(place[1], streets.along(place[1], _player.pos))
+		if p.distance_squared_to(START) >= 30.0 * 30.0 and _room(p, 12.0) and _unnoticed(p):
+			return p
+	return Vector2.INF
 
 
 func _unnoticed(p: Vector2) -> bool:
@@ -625,6 +643,7 @@ func _dismiss(unit: Unit) -> void:
 
 
 func _retire(unit: Unit) -> void:
+	_errands.erase(unit)
 	unit.model.visible = false
 	unit.lights = false
 	if not _pool.has(unit.type):
