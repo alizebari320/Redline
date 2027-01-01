@@ -1,16 +1,18 @@
 name: Publish
 
 # Puts the Linux packages and the Android APK on the Releases page as a pre-release.
-# The owner starts it, by putting the label "publish" on the pull request or by hand.
+# The owner starts it by hand on the default branch. It never runs for a pull request, whose code
+# could otherwise reach the signing key or the token that writes releases.
 # The version comes from project.godot; an existing release is never changed.
 #
-# The APK is signed with two repository secrets (Settings > Secrets and variables > Actions):
+# The APK is signed with two secrets of the environment "release" (Settings > Environments). Let only
+# the default branch use that environment and require a review. Do not store them as repository
+# secrets: workflows on every branch can read those.
 #   REDLINE_KEYSTORE_BASE64    the keystore, as text from "base64 -w0 redline-release.p12"
 #   REDLINE_KEYSTORE_PASSWORD  its password
-# Without them only the Linux files are published.
+# Without them only the Linux files are published. A key other than the one named in
+# scripts/release-certificate.json stops the run.
 on:
-  pull_request:
-    types: [labeled]
   workflow_dispatch:
 
 permissions:
@@ -20,13 +22,14 @@ concurrency: publish
 
 jobs:
   publish:
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'publish'
+    if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
       contents: write
     env:
-      COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -41,16 +44,13 @@ jobs:
         run: |
           python3 scripts/build-linux.py
           python3 scripts/check-packages.py --xvfb
-      # A pull request could change the scripts that see the key, so only the default branch,
-      # started by hand, is ever signed.
       - name: Android package
-        if: github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch
         env:
           KEYSTORE: ${{ secrets.REDLINE_KEYSTORE_BASE64 }}
           REDLINE_KEYSTORE_PASSWORD: ${{ secrets.REDLINE_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE" ]; then
-            echo "::warning::No signing key in the repository secrets: the APK is left out."
+            echo "::warning::No signing key in the environment secrets: the APK is left out."
             exit 0
           fi
           umask 077
