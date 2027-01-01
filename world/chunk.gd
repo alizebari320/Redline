@@ -14,6 +14,8 @@ const SIZE := 256.0
 const FINE := 20 # terrain cells across a near chunk
 const COARSE := 6
 const CLIFFS := 34 # a finer grid where the canyon walls stand
+## The main thread hands over one surface at a time, so none may be larger than this.
+const MOST_VERTICES := 10000
 ## Trees tried per chunk, by district style.
 const PLANTS := [0, 5, 34, 30, 10, 62, 26, 150, 210, 70]
 
@@ -101,13 +103,57 @@ func run() -> void:
 			lenses.append(lens.surface())
 	_store(road.stone, "stone")
 	if not kit.empty():
-		surfaces.append([kit.take(), "city"])
+		_hand_over(kit.take(), "city")
 	cost = Time.get_ticks_usec() - began
 
 
 func _store(batch: Batch, material: String) -> void:
 	if not batch.is_empty():
-		surfaces.append([batch.surface(material == "asphalt"), material])
+		_hand_over(batch.surface(material == "asphalt"), material)
+
+
+func _hand_over(arrays: Array, material: String) -> void:
+	for piece: Array in split(arrays, MOST_VERTICES):
+		surfaces.append([piece, material])
+
+
+## The same triangles in the same order, in pieces of at most "most" vertices. Geometry
+## is appended object by object, so a run of triangles uses a run of vertices.
+static func split(arrays: Array, most: int) -> Array:
+	var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+	if count <= most:
+		return [arrays]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var out := []
+	var from := 0
+	var low := count
+	var high := -1
+	for k in range(0, indices.size() + 1, 3):
+		var least := count
+		var greatest := -1
+		if k < indices.size():
+			least = mini(indices[k], mini(indices[k + 1], indices[k + 2]))
+			greatest = maxi(indices[k], maxi(indices[k + 1], indices[k + 2]))
+		if k == indices.size() or maxi(high, greatest) - mini(low, least) >= most and k > from:
+			if k > from: out.append(_part(arrays, count, indices.slice(from, k), low, high + 1))
+			from = k
+			low = count
+			high = -1
+		low = mini(low, least)
+		high = maxi(high, greatest)
+	return out
+
+
+static func _part(arrays: Array, count: int, indices: PackedInt32Array, low: int, high: int) -> Array:
+	var piece := []
+	piece.resize(Mesh.ARRAY_MAX)
+	for k in arrays.size():
+		if k == Mesh.ARRAY_INDEX or arrays[k] == null: continue
+		var each: int = arrays[k].size() / count # values for one vertex
+		piece[k] = arrays[k].slice(low * each, high * each)
+	for k in indices.size(): indices[k] -= low
+	piece[Mesh.ARRAY_INDEX] = indices
+	return piece
 
 
 ## Place one instance of a shared model.
