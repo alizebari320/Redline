@@ -137,9 +137,11 @@ func _outside(t, id: String, model: int, data: Dictionary) -> void:
 	for p: Array in data.plates:
 		var at: Vector3 = kit.face(p[3], p[1], p[0])
 		t._check(signf(at.z) == signf(p[3]) and absf(at.z) > data.size[0] - 0.45, "%s: the plate is on the outside, %.2f of %.2f m" % [id, at.z, data.size[0]])
-	var body: TriangleMesh = load("res://vehicles/bodies/imported.gd").mesh(model, "body-2").generate_triangle_mesh()
+	var shape: Mesh = load("res://vehicles/bodies/imported.gd").mesh(model, "body-2")
+	var nose := shape.get_aabb().position.z # centred between the axles, so not always as far out as the tail
+	var body := shape.generate_triangle_mesh()
 	var off := ""
-	for z: float in [lerpf(-data.size[0], data.roof[0][0], 0.35), lerpf(-data.size[0], data.roof[0][0], 0.7), data.roof[1][0] + 0.25]:
+	for z: float in [lerpf(nose, data.roof[0][0], 0.35), lerpf(nose, data.roof[0][0], 0.7), data.roof[1][0] + 0.25]:
 		var hit := body.intersect_ray(Vector3(0.2, 4.0, z), Vector3.DOWN)
 		if hit.is_empty() or absf(hit.position.y - kit.surface(0.2, z)) > 0.09: off += " %.2f: %.2f for %s" % [z, kit.surface(0.2, z), hit.get("position")]
 	t._check(off == "", "%s: the bonnet and roof are measured right%s" % [id, off])
