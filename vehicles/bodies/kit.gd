@@ -7,14 +7,22 @@ extends "res://vehicles/bodies/coach.gd"
 const Designs = preload("res://vehicles/bodies/designs.gd")
 const Fleet = preload("res://vehicles/bodies/fleet.gd")
 const Classic = preload("res://car_body.gd")
+const Imported = preload("res://vehicles/bodies/imported.gd")
 const TITANIUM = Color("7f8fd0")
 
 var old: Classic
+var map := {} # height fields of an imported body
 var model: int
 
 
 func _init(index: int) -> void:
 	model = index
+	if Imported.has(index):
+		var d: Dictionary = Imported.DATA[index]
+		map = Imported.info(index).gauge
+		super({"id": d.id, "plate": d.plate, "size": [d.size[0], d.size[1], d.axles[0], d.axles[1], d.radius], "gap": 0.041, "round": 0.10,
+			"roof": d.roof, "glass": d.glass, "cant": [[-9.0, d.cant], [9.0, d.cant]]}, true)
+		return
 	if index >= Designs.FIRST:
 		super(Designs.DATA[index - Designs.FIRST], true)
 		return
@@ -28,15 +36,19 @@ func _init(index: int) -> void:
 # --- Measuring the original cars
 
 func half(z: float) -> float:
+	if map: return maxf(Imported.read(map.side, 0.42, z), Imported.read(map.side, 0.58, z))
 	return old._width(z) if old else super(z)
 
 func floor_at(z: float) -> float:
+	if map: return 0.15
 	return 0.154 if old else super(z)
 
 func shoulder(z: float) -> float:
+	if map: return Imported.read(map.top, half(z) * 0.90, z)
 	return old._section(1.0, z)[3].y if old else super(z)
 
 func surface(x: float, z: float) -> float:
+	if map: return Imported.read(map.top, absf(x), z)
 	if not old: return super(x, z)
 	var row := old._section(1.0, z)
 	for j in 6:
@@ -44,14 +56,26 @@ func surface(x: float, z: float) -> float:
 	return row[5].y
 
 func top(x: float, z: float, lift: float = 0.008) -> Vector3:
-	return Vector3(x, surface(x, z) + lift, z) if old else super(x, z, lift)
+	return Vector3(x, surface(x, z) + lift, z) if old or map else super(x, z, lift)
 
 func side(s: float, z: float, y: float, lift: float = 0.008) -> Vector3:
+	if map: return Vector3(s * (Imported.read(map.side, y, z) + lift), y, z)
 	return old._side(s, z, y, lift) if old else super(s, z, y, lift)
 
 func face(end: float, x: float, y: float, lift: float = 0.0) -> Vector3:
+	if map: return Vector3(x, y, end * (Imported.read(map.front if end < 0.0 else map.back, absf(x), y) + lift))
 	if not old: return super(end, x, y, lift)
 	return Vector3(x, y, old._cut(absf(x) / old._width(end * length), end * length) + end * lift)
+
+
+## What a modelled body lacks of the game's own: plates, name and exhausts.
+## scripts/pack-cars.gd adds them to the near levels once and for all.
+func fittings() -> void:
+	var d: Dictionary = Imported.DATA[model]
+	for p: Array in d.plates: plate(d.plate, p[0], p[1], p[2], p[3], p[4])
+	if d.has("script"): script(d.script[0], d.script[1], d.script[2], d.script[3])
+	for p: Array in d.get("pipes", []):
+		for s in ([-1.0, 1.0] if p[0] > 0.0 else [1.0]): pipe(s, p[0], p[1], p[2], 1.0, p[3])
 
 
 func cowl() -> float:
@@ -396,6 +420,7 @@ func _plates(text: String) -> void:
 		_tag(text, old._f(1, 1, 0.0, 0.445, 0.084), 0.515, 0.176, 1.0)
 		return
 	var id: String = design.id
+	if map: Fleet.plates[id] = Imported.DATA[model].plates
 	if not Fleet.plates.has(id): Fleet.new(model - Designs.FIRST, true).construct(false)
 	for p: Array in Fleet.plates.get(id, []):
 		_tag(text, face(p[3], p[1], p[0], 0.036 + p[4]), p[2], 0.128, p[3])

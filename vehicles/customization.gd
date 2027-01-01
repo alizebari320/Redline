@@ -10,6 +10,7 @@ const Cars = preload("res://cars.gd")
 const Designs = preload("res://vehicles/bodies/designs.gd")
 const Wheels = preload("res://vehicles/bodies/wheels.gd")
 const Kit = preload("res://vehicles/bodies/kit.gd")
+const Imported = preload("res://vehicles/bodies/imported.gd")
 const Paint = preload("res://rendering/paint.gd")
 const Tuning = preload("res://vehicles/tuning.gd")
 
@@ -156,6 +157,7 @@ static func text(key: String, value: Variant) -> String:
 static func _factory(id: int, car: Dictionary) -> Array:
 	var model: int = Catalog.DATA[id].model
 	var wheel := posmod(int(Tuning.number(car.get("wheel"), 0, 63, 0)), 4)
+	if Imported.has(model): return [wheel, 1, Imported.DATA[model].tyre]
 	if model < Designs.FIRST or Catalog.Extra.MODELS.has(model): return [wheel, 1, 0]
 	var design: Dictionary = Designs.DATA[model - Designs.FIRST]
 	return [wheel if wheel > 0 else design.get("wheel", 0), design.get("size_step", 1), design.get("tyre", 0)]
@@ -205,6 +207,9 @@ static func dimensions(id: int) -> Vector4:
 	if Catalog.Extra.MODELS.has(model):
 		var spec := Catalog.spec(id)
 		return Vector4(spec.half_width, spec.half_length, 0.79, 1.30)
+	if Imported.has(model):
+		var s: Array = Imported.DATA[model].size
+		return Vector4(s[1], s[0], s[2], s[3])
 	if model < Designs.FIRST:
 		var d: Array = Cars.Body.MODELS[model]
 		return Vector4(d[1], d[0], d[6], d[8])
@@ -219,7 +224,10 @@ static func _fit_wheels(body: Node3D, id: int, car: Dictionary, look: Dictionary
 	var imported := Catalog.Extra.MODELS.has(Catalog.DATA[id].model)
 	var changed: bool = look.wheel > 0 or look.wheel_size > 0 or look.tyre > 0 or (not imported and not look.wheel_paint.is_empty())
 	var mesh: Mesh = null
-	if changed or (not imported and Catalog.DATA[id].model >= Designs.FIRST): mesh = rim(style[0], style[1], style[2])
+	# A modelled rim stays in any tyre until another design or size is chosen.
+	if Imported.has(Catalog.DATA[id].model) and look.wheel == 0 and look.wheel_size == 0 and stock[0] == 0:
+		mesh = Imported.factory_wheel(Catalog.DATA[id].model, body.get_meta("level"), style[2])
+	elif changed or (not imported and Catalog.DATA[id].model >= Designs.FIRST): mesh = rim(style[0], style[1], style[2])
 	elif body.has_meta("stock_wheel"): mesh = body.get_meta("stock_wheel")
 	if not body.has_meta("stock_wheel"): body.set_meta("stock_wheel", body.wheels[0].mesh)
 	var push: float = 0.030 if look.wide > 0 else 0.0
