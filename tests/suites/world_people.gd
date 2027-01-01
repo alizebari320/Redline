@@ -193,5 +193,4 @@ func _leaks() -> void:
 	for person in people.walkers:
 		if person.pos.is_finite() and not box.has_point(person.pos): hidden = false
 	t._check(hidden, "the crowd is inside its drawing bounds")
-	game.back_to_menu()
-	await t.process_frame
+	await t.close(game)
