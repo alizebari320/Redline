@@ -953,6 +953,89 @@ func shot_hud() -> void:
 	await frames(8)
 	await snap("flow-keep-screen")
 
+## Badini: every kind of page, by touch and by keyboard (scripts/check-render.py --shots badini,badinitouch).
+func shot_badini() -> void: await _badini(false)
+func shot_badinitouch() -> void:
+	load("res://mobile/platform.gd").forced = 1
+	await _badini(true)
+
+func _badini(touch: bool) -> void:
+	var ui = game.interface
+	var name := "badini-touch-" if touch else "badini-"
+	setting("graphics", 0)
+	setting("language", 1)
+	game._apply_settings()
+	game.profile.xp = 9400
+	ui._layout()
+	ui.touch = touch
+	for page in ["menu", "events", "career", "garage", "settings", "controls", "map", "driver", "customize", "tuning", "dealership", "estate", "multiplayer", "online_host", "bindings", "touch_layout"]:
+		if page == "touch_layout" and not touch: continue
+		if page != "menu": game.command(page if page in ["events", "career", "garage", "settings", "controls", "map"] else "page:" + page)
+		ui.touch = touch
+		await frames(14)
+		await snap(name + page)
+		if page in ["settings", "driver", "customize", "tuning"]:
+			ui._tab(1)
+			await frames(2)
+			await snap(name + page + "-2")
+		game.back_to_menu()
+	game.command("career")
+	ui._activate("story")
+	await frames(200)
+	await snap(name + "story")
+	game.back_to_menu()
+	ui.confirm("Quit the game?", "Your progress is saved first.", "Quit", func(): pass)
+	await frames(3)
+	await snap(name + "question")
+	ui.close_dialog()
+	setting("fuel", 1)
+	setting("damage", 2)
+	setting("hud_detail", 2)
+	game.profile.record("tips")["drive"] = true
+	game.start_mode("circuit")
+	await frames(200)
+	key(KEY_W, true)
+	await frames(200)
+	key(KEY_W, false)
+	game.module("career").speak("tomas", "You brake where the road tells you not to.")
+	game.module("career").notify("ACHIEVEMENT", "Off the Line", "gold")
+	await frames(20)
+	await snap(name + "race")
+	game.pause_drive()
+	ui.touch = touch
+	await frames(14)
+	await snap(name + "pause")
+	game._finish(true, "Won by 1.2 seconds", 18.4)
+	ui.touch = touch
+	await frames(14)
+	await snap(name + "result")
+	game.start_mode("free")
+	game.player.sim.fuel = 0.1
+	game.player.sim.engine_temp = 121.0
+	game.module("coach").reset_drive()
+	game.module("coach")._rest = 0.0
+	game.traffic.start_pursuit(3)
+	await frames(30)
+	await snap(name + "chase")
+	game.start_mode("free")
+	game.nav.navigate(game.player.pos + Vector2(260, -330))
+	await frames(40)
+	game.module("guide").distance = 120.0
+	game.module("career").speak("gps", "Turn right in 120 m onto Harbour Way.")
+	await frames(6)
+	await snap(name + "guide")
+	game.pause_drive()
+	game.command("photo")
+	game.module("photo").open = true
+	ui.touch = touch
+	await frames(4)
+	await snap(name + "photo")
+	game.command("back")
+	game.module("replay").watch()
+	ui.touch = touch
+	await frames(4)
+	await snap(name + "replay")
+
 ## Two extra drivers join a game hosted by this process on 127.0.0.1.
 func shot_online() -> void:
 	const P = preload("res://net/protocol.gd")

@@ -56,7 +56,7 @@ const TEXT := {
 	"fuel use": "بکارئینانا سۆتەمەنیێ",
 	"anti-lock brakes": "بڕێکا دژەقوفلبوونێ",
 	"traction control": "کۆنترۆلا خلیسکانێ",
-	"stability control": "کۆنترۆلا هاوسەنگیێ",
+	"stability control": "کۆنترۆلا هەڤسەنگیێ",
 	"steering assist": "هاریکاریا ستێرینگێ",
 	"stick dead zone": "ناڤچەیا بێ کاریگەر",
 	"controller vibration": "لەرزینا کۆنترۆلەری",
@@ -559,7 +559,7 @@ const TEXT := {
 	"press {repair} to repair the car while driving.": "د دەمێ لێخوڕینێ دا ل {repair} بدە دا ترۆمبێلێ چێکەی.",
 
 	# Events: rules
-	"beat three rivals through eight coastal gates.": "ژ هەشت دەرگەهێن کەنارێ دەرباز ببە و سێ هەڤڕکان ببە.",
+	"beat three rivals through eight coastal gates.": "ژ هەشت دەرگەهێن کەنارێ دەرباز ببە و ژ سێ هەڤڕکان ببە.",
 	"three laps downtown against four rivals. a podium finish earns a medal.": "سێ خول ل ناڤەڕاستا باژێڕی دگەل چار هەڤڕکان. سێ یێن ئێکێ میدالیایێ دبەن.",
 	"the last car is taken out at every bell. be the one still running.": "هەر جارەکا زەنگ لێ بدەت ترۆمبێلا دوماهیێ دێ هێتە دەرئێخستن. تا دوماهیێ بمینە.",
 	"from the summit bridge to the coast, three abreast.": "ژ پرا لوتکێ تا کەنارێ، سێ ترۆمبێل تەنشت ئێک.",
@@ -1432,7 +1432,7 @@ const TEXT := {
 	"the car was heavy. i had lunch in it.": "ترۆمبێل گران بوو. فراڤینا من تێدا بوو.",
 	"ines varga": "ئینێس ڤارگا",
 	"ines": "ئینێس",
-	"surveyed the summit road for the city, then learned every bump of it at night.": "ڕێکا لوتکێ بۆ باژێڕی پێڤایە، پاشی ب شەڤ هەر چاڵەکا وێ نیاسیە.",
+	"surveyed the summit road for the city, then learned every bump of it at night.": "ڕێکا لوتکێ بۆ باژێڕی پێڤایە، پاشی ب شەڤ هەر چالەکا وێ نیاسیە.",
 	"the mountain decides who wins. i only listen.": "چیا دبێژیت کی دێ بەت. ئەز بتنێ گوهداریێ دکەم.",
 	"you brake where the road tells you not to.": "تو ل وی جهی بڕێکێ دگری یێ ڕێک دبێژیتە تە نەگرە.",
 	"good. you heard it too.": "باشە. تە ژی گوه لێ بوو.",
