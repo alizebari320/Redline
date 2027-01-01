@@ -190,7 +190,7 @@ func draw() -> void:
 		return
 	if _signature() != _stamp:
 		_refresh()
-	ui._text(ui.bold, "DRIVERS   %d / %d" % [client.players.size(), client.rules.max_players], 560, 158, 17, ui.ICE)
+	ui._text(ui.bold, "DRIVERS   %d / %d" % [client.players.size(), client.rules.max_players], 560, 158, 17, ui.tone("ice"))
 	var y := 186
 	var two: bool = client.players.size() > 8
 	for i in client.players.size():
@@ -203,10 +203,10 @@ func draw() -> void:
 		ui.draw_circle(Vector2(x + 6, line - 6), 6, p.look.paint)
 		ui._text(ui.bold, ui.Badini.raw(p.name) + ("  (host)" if p.flags & P.IS_ADMIN else ""), x + 22, line, 18, tint, HORIZONTAL_ALIGNMENT_LEFT, width - 150)
 		var state := "LOST" if p.flags & P.IS_OFFLINE else ("WATCHING" if p.flags & P.IS_SPECTATOR else ("READY" if p.flags & P.IS_READY else ("DRIVING" if p.flags & P.IS_DRIVING else "")))
-		ui._right(ui.bold, state if two else "%s    %d PTS    %d ms" % [state, p.points, p.ping], x + width, line, 16, ui.ICE if state == "READY" else ui.MUTE, 260)
+		ui._right(ui.bold, state if two else "%s    %d PTS    %d ms" % [state, p.points, p.ping], x + width, line, 16, ui.tone("ice") if state == "READY" else ui.MUTE, 260)
 	y += (ceili(client.players.size() / 2.0) if two else client.players.size()) * 26 + 16
 	if not client.results.is_empty() and client.phase in [P.Phase.RESULTS, P.Phase.LOBBY]:
-		ui._text(ui.bold, "LAST RESULT", 560, y, 17, ui.ICE)
+		ui._text(ui.bold, "LAST RESULT", 560, y, 17, ui.tone("ice"))
 		for i in mini(client.results.size(), 6):
 			var r: Dictionary = client.results[i]
 			var score := "%.2f s" % r.time if r.time > 0.0 else ("%d pts" % r.score if r.score else "Did not finish")

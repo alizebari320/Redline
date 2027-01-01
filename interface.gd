@@ -69,6 +69,7 @@ var _hints: Array = [] # [rect, key]
 var _dialog = {}
 var _story = {}
 var _age = 1.0
+var _growing = true # texts follow the text size
 var _held = 0 # key code repeated while a pad button stays down
 var _held_time = 0.0
 var _tabs: Array = []
@@ -343,6 +344,8 @@ func upright(area: Rect2) -> Rect2:
 ## Text never leaves its width: it shrinks a little first, then ends in dots.
 func _text(f: Font, text: String, x: float, y: float, px: int=20, color: Color=WHITE, align: int=HORIZONTAL_ALIGNMENT_LEFT, width: float=-1) -> void:
 	text = Badini.localize(text)
+	# Larger text where a width keeps it from running into its neighbour.
+	if width > 0 and _growing: px = roundi(px*_growth(px))
 	var font_size = px
 	var measured = f.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
 	if width > 0 and measured > width:
@@ -371,8 +374,33 @@ func _text(f: Font, text: String, x: float, y: float, px: int=20, color: Color=W
 func _right(f: Font, text: String, x: float, y: float, px: int, color: Color=WHITE, width: float=400) -> void:
 	_text(f,text,x-width,y,px,color,HORIZONTAL_ALIGNMENT_RIGHT,width)
 
+## The text size from the accessibility settings. Titles are large enough already.
+func _growth(px: int) -> float:
+	return [1.0,1.12,1.25][option("text_size")] if px <= 24 and app and app.world_ready else 1.0
+
+## A block of larger text may use the free lines below it, but no more height than it has.
+func _para_large(f: Font, text: String, x: float, y: float, px: int, color: Color, width: float, lines: int) -> float:
+	var words = Badini.localize(text).split(" ",false)
+	var large = roundi(px*_growth(px))
+	while large > px:
+		var rows = 0
+		var line = ""
+		for word in words:
+			var longer = word if line.is_empty() else line+" "+word
+			if line.is_empty() or f.get_string_size(longer,HORIZONTAL_ALIGNMENT_LEFT,-1,large).x > width:
+				rows += 1
+				longer = word
+			line = longer
+		if rows*large <= lines*px: break
+		large -= 1
+	_growing = false
+	var end = _para(f,text,x,y,large,color,width,lines)
+	_growing = true
+	return end
+
 ## Wrapped text. Returns the baseline below the last line.
 func _para(f: Font, text: String, x: float, y: float, px: int, color: Color, width: float, lines: int=6) -> float:
+	if _growing and _growth(px) > 1.0: return _para_large(f,text,x,y,px,color,width,lines)
 	text = Badini.localize(text)
 	var side = HORIZONTAL_ALIGNMENT_RIGHT if Badini.rtl(text) and not _mirror else HORIZONTAL_ALIGNMENT_LEFT
 	var line = ""
@@ -570,7 +598,7 @@ func _notice() -> void:
 func _footer(list: Array, text: String) -> void:
 	draw_rect(Rect2(-inset.x/unit,660,size.x/unit,(size.y-inset.y)/unit-656),Color("060e1cef"))
 	draw_line(Vector2(70,660),Vector2(1210,660),Color("718ea64a"),1)
-	if not text.is_empty():
+	if not text.strip_edges().is_empty():
 		_text(bold,text,70,696,16,MUTE,HORIZONTAL_ALIGNMENT_LEFT,975)
 	var x = 70.0
 	for hint in list:
@@ -582,7 +610,7 @@ func _footer(list: Array, text: String) -> void:
 		x += bold.get_string_size(Badini.localize(hint[2]),HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
 		if hint.size() > 3 and not hint[3].is_empty(): _hints.append([Rect2(start-6,672,x-start+12,34),hint[3]])
 		x += 30
-	_right(bold,"PORT AZURE",1210,696,15,MUTE,161)
+	if text != " ": _right(bold,"PORT AZURE",1210,696,15,MUTE,161) # " " keeps the bottom free
 
 ## The footer for fingers: [label, row key] as buttons, the way back first.
 func _buttons(list: Array, note_text: String="") -> void:
@@ -1100,5 +1128,6 @@ func _code(code: int) -> void:
 			var step = -1 if (code in [KEY_LEFT,KEY_A]) != mirrored() else 1
 			if panel[focus].adjustable: _activate(panel[focus].key,step)
 			elif custom(): custom().sideways(step)
-		KEY_ENTER,KEY_KP_ENTER,KEY_SPACE: _activate(panel[focus].key)
+		KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:
+			if not (panel[focus].adjustable and _choose(panel[focus].key)): _activate(panel[focus].key)
 		KEY_X,KEY_Y: if custom(): custom().extra("X" if code == KEY_X else "Y")
