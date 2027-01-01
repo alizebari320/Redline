@@ -1,12 +1,16 @@
 extends Control
 ## Drive overlay. Everything is drawn in a 1280 x 720 design space; wide and
 ## tall viewports get extra room between the instruments, never cropped edges.
+## Three layers keep it cheap. This node draws words, meters and warnings, and only
+## again when one of them changes. _live has what moves all the time: the minimap, the
+## next turn and the clock. ui/speedometer.gd looks after itself.
 
 const Badini = preload("res://core/badini.gd")
 const Registry = preload("res://missions/registry.gd")
 const Drivers = preload("res://missions/drivers.gd")
 const MapArt = preload("res://ui/map_art.gd")
 const Platform = preload("res://mobile/platform.gd")
+const Speedometer = preload("res://ui/speedometer.gd")
 const WHITE = Color("f4f9ff")
 const MUTED = Color("c5d3e3")
 ## Accents for each color setting: standard, red-green safe, blue-yellow safe.
@@ -24,6 +28,13 @@ const RADAR_RIM = RADIUS + 4.0
 # Seven-segment order: top, upper right, lower right, bottom, lower left,
 # upper left, middle. The polygons have a built-in 10-degree forward lean.
 const MASKS = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f]
+
+## Entries that change all the time and belong to the other layers.
+const MOVING = {"pos": 1, "yaw": 1, "speed": 1, "rpm": 1, "gear": 1, "nitro": 1, "drift": 1, "boosting": 1, "limiter": 1, "clutch": 1,
+	"clock": 1, "info": 1, "target": 1, "route": 1, "traffic": 1, "cops": 1, "rivals": 1, "places": 1, "hideouts": 1, "roadblocks": 1,
+	"helicopter": 1, "search_center": 1, "search_radius": 1, "district": 1, "notice_time": 1, "gearbox": 1, "redline": 1}
+const DIAL = 104.0 # radius of the speedometer on a desktop
+const TOUCH_DIAL = 70.0
 
 ## While set, drawn texts are recorded as [text, rect] in the design space.
 var audit = null
@@ -52,6 +63,7 @@ var _map_center = Vector2.ZERO
 var _map_zoom = 0.35
 var _heading = 0.0
 var _empty = PackedVector2Array()
+var _nothing = {}
 var _base = Vector2.ZERO # corner of the safe area in pixels
 var _shift = Vector2.ZERO # how far the current block moved from its usual place
 var _grow = 1.0
@@ -60,6 +72,19 @@ var _touch = false
 var _taken: Array[Rect2] = []
 var _spots = {} # block: [wanted, taken, found]
 var _heights = {} # block: height when it was last drawn
+var words := 0 # redraws of this layer, for tests and benchmarks
+var dial := Speedometer.new()
+var _live := Control.new()
+var _pen: CanvasItem = self # the layer that is being drawn
+var _shown := 0 # fingerprint of everything in this layer
+var _again := true # something moves by itself or has not settled yet
+var _blinks := false
+var _dial_at := Vector2.ZERO
+var _map_shift := Vector2.ZERO
+var _turn_shift := Vector2.ZERO
+var _clock_at := Vector2.INF
+var _info_at := Vector2.INF
+var _info_room := 0.0
 
 
 func setup(roads) -> void:
@@ -79,6 +104,12 @@ func setup(roads) -> void:
 	_fade.gradient.offsets = PackedFloat32Array([0.0, 0.52, 0.76, 1.0])
 	_fade.gradient.colors = PackedColorArray([Color(INK, 0.86), Color(INK, 0.65), Color(INK, 0.45), Color(INK, 0.0)])
 	_make_segments()
+	_live.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_live.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_live.draw.connect(_draw_live)
+	add_child(_live)
+	dial.setup(self)
+	add_child(dial)
 	# Cache endpoint pairs once. The grid and winding pass can share the
 	# same graph, so only append a separate mountain polyline when needed.
 	_streets.clear()
@@ -106,7 +137,52 @@ func update_hud(d: Dictionary) -> void:
 	ice = ACCENTS.ice[palette]
 	gold = ACCENTS.gold[palette]
 	shade = Color(0.012, 0.025, 0.06, 0.95 if d.get("contrast", false) else 0.76)
-	queue_redraw()
+	_time = Time.get_ticks_msec() * 0.001
+	var now := _fingerprint(d)
+	var all: bool = audit != null
+	if all: audit.clear()
+	if all or _again or now != _shown:
+		_shown = now
+		queue_redraw()
+	_live.queue_redraw()
+	if words > 0: dial.update(_dial_at, TOUCH_DIAL if _touch else DIAL, d, all)
+
+
+## One number for everything this layer shows, without creating any objects.
+func _fingerprint(d: Dictionary) -> int:
+	var h := 17
+	for key: Variant in d:
+		if not MOVING.has(key): h = _mix(h, d[key])
+	h = _mix(h, (d.get("target", Vector2.INF) as Vector2).is_finite())
+	h = _mix(h, str(d.get("info", "")).is_empty())
+	if _blinks: h = _mix(h, int(_time * 10.0))
+	if d.get("countdown", 0.0) > 0.0 or (not d.get("notice", _nothing).is_empty() and float(d.get("notice_time", 1.0)) < 0.3): h = _mix(h, _time)
+	return h
+
+
+# Figures are shown in whole percent or tenths, so smaller changes do not count.
+static func _mix(h: int, value: Variant) -> int:
+	match typeof(value):
+		TYPE_FLOAT:
+			return (h * 31 + (int(value * 100.0) if absf(value) < 1e9 else 1)) & 0x7fffffffffff
+		TYPE_ARRAY:
+			for item: Variant in value: h = _mix(h, item)
+			return (h * 31 + value.size()) & 0x7fffffffffff
+		TYPE_DICTIONARY:
+			for key: Variant in value: h = _mix(h, value[key])
+			return (h * 31 + value.size()) & 0x7fffffffffff
+	return (h * 31 + hash(value)) & 0x7fffffffffff
+
+
+## Let another layer draw with _text and _bar around a point of the design space.
+func pen_to(layer: CanvasItem, center: Vector2) -> void:
+	_pen = layer
+	_shift = Vector2.ZERO
+	_origin(center)
+
+
+func pen_back() -> void:
+	_pen = self
 
 
 ## The pointer is in window pixels, as reported by the touch controls' spots().
@@ -119,6 +195,7 @@ func minimap_contains(window_position: Vector2) -> bool:
 
 ## Something that blinks, or stays on when flashing effects are turned off.
 func _blink(rate: float = 2.6) -> bool:
+	if _pen == self: _blinks = true
 	return _state.get("steady", false) or fmod(_time * rate, 1.0) < 0.62
 
 
@@ -131,12 +208,15 @@ func _medal_tint(medal: int) -> Color:
 
 
 func _draw() -> void:
-	minimap_center = Vector2.INF
 	if _state.is_empty() or _bold == null or size.x <= 0.0 or size.y <= 0.0:
+		minimap_center = Vector2.INF
 		return
-	if audit != null:
-		audit.clear()
-	_time = Time.get_ticks_msec() * 0.001
+	words += 1
+	_blinks = false
+	_again = false
+	_pen = self
+	_clock_at = Vector2.INF
+	_info_at = Vector2.INF
 	var safe = Platform.safe_rect(size) if Platform.mobile() else Rect2(Vector2.ZERO, size)
 	_base = safe.position
 	_shift = Vector2.ZERO
@@ -150,7 +230,10 @@ func _draw() -> void:
 	_corner(Vector2.ZERO, Vector2(490, 182) + cut, Vector2.ONE)
 	_corner(Vector2(size.x, 0) / _scale, Vector2(330 + far.x, 185 + cut.y), Vector2(-1, 1))
 	if _touch:
+		var before: Dictionary = _heights.duplicate()
 		_draw_touch()
+		_again = before != _heights # the blocks below move on the next draw
+		dial.update(_dial_at, TOUCH_DIAL, _state)
 		return
 	_corner(Vector2(0, size.y) / _scale, Vector2(340 + cut.x, 324 + far.y), Vector2(1, -1))
 	_corner(size / _scale, Vector2(435, 302) + far, Vector2(-1, -1))
@@ -158,9 +241,8 @@ func _draw() -> void:
 	if _state.get("contrast", false):
 		_bar(MARGIN - 14, 20, 356, 90, 0, shade)
 	var target: Vector2 = _state.get("target", Vector2.INF)
-	var route: PackedVector2Array = _state.get("route", _empty)
-	var pos: Vector2 = _state.get("pos", Vector2.ZERO)
-	_heading = _state.get("yaw", 0.0)
+	_map_shift = Vector2.ZERO
+	_turn_shift = Vector2.ZERO
 	_status()
 	_police()
 	if _detail > 0:
@@ -168,17 +250,39 @@ func _draw() -> void:
 	_bottom()
 	_center_y = 26.0
 	if target.is_finite():
-		_navigation(pos, target, route)
 		_center_y += 48.0
 		if _state.get("guide", ""):
 			_pill_line(_state.guide)
 	_center()
-	_radar(pos, target, route)
 	if _state.has("limit") and _detail > 0:
 		_limit_sign()
 	_meters()
 	_instruments()
 	_announcement()
+	dial.update(_dial_at, DIAL, _state)
+
+
+## What moves with every frame: the map, the way to the next turn and the running clock.
+func _draw_live() -> void:
+	if _state.is_empty() or words == 0: return
+	_pen = _live
+	var target: Vector2 = _state.get("target", Vector2.INF)
+	var route: PackedVector2Array = _state.get("route", _empty)
+	var pos: Vector2 = _state.get("pos", Vector2.ZERO)
+	_heading = _state.get("yaw", 0.0)
+	_shift = _map_shift
+	_radar(pos, target, route)
+	_shift = _turn_shift
+	_origin(Vector2.ZERO)
+	if target.is_finite(): _navigation(pos, target, route)
+	_shift = Vector2.ZERO
+	_origin(Vector2.ZERO)
+	if _clock_at.is_finite():
+		var cs = maxi(0, int(float(_state.get("clock", 0.0)) * 100.0))
+		_text("%02d:%02d.%02d" % [cs / 6000, cs / 100 % 60, cs % 100], _clock_at.x, _clock_at.y, 20, WHITE, true)
+	var info: String = _state.get("info", "")
+	if _info_at.is_finite() and not info.is_empty(): _text(info, _info_at.x, _info_at.y, 17, WHITE, false, _info_room)
+	_pen = self
 
 
 # --- Driving by touch -------------------------------------------------------
@@ -190,13 +294,10 @@ func _draw_touch() -> void:
 	for area: Rect2 in _state.occupied:
 		_taken.append(Rect2((area.position - _base) / _scale, area.size / _scale).grow(5.0))
 	var target: Vector2 = _state.get("target", Vector2.INF)
-	var route: PackedVector2Array = _state.get("route", _empty)
-	var pos: Vector2 = _state.get("pos", Vector2.ZERO)
 	var mid = _view.x * 0.5
-	_heading = _state.get("yaw", 0.0)
 	var limited: bool = _state.has("limit") and _detail > 0
 	var map = _place("radar", Rect2(8, 8, 232 if limited else 184, 206))
-	var gauge = _place("gauge", Rect2(mid - 178, _view.y - 134, 356, 128))
+	var gauge = _place("gauge", Rect2(mid - 172, _view.y - 150, 344, 142))
 	var column = 146.0
 	if _state.get("timer", {}).size(): column = 178.0
 	if _state.get("wrong_way", false): column = 210.0
@@ -207,7 +308,7 @@ func _draw_touch() -> void:
 	var status = _place("status", Rect2(map.end.x + 8, 8, room, _heights.get("status", 60.0)))
 	var police = _place("police", Rect2(_view.x - 218, 8, 210, _heights.get("police", 32.0)))
 	_shift = map.position
-	_radar(pos, target, route)
+	_map_shift = map.position
 	if limited: _limit_sign()
 	_shift = status.position - Vector2(MARGIN, 26)
 	_origin(Vector2.ZERO)
@@ -224,10 +325,10 @@ func _draw_touch() -> void:
 		_origin(Vector2.ZERO)
 		_standings()
 	_shift = Vector2(top.get_center().x - mid, top.position.y - 26.0)
+	_turn_shift = _shift
 	_origin(Vector2.ZERO)
 	_center_y = 26.0
 	if target.is_finite():
-		_navigation(pos, target, route)
 		_center_y += 48.0
 		if _state.get("guide", ""): _pill_line(_state.guide)
 	_center()
@@ -292,56 +393,24 @@ func _touch_pill(block: String, text: String, edge: float, below: bool, px: int,
 	return area
 
 
-# Speed, gear and vehicle condition in the space between the thumbs.
+# Speedometer, vehicle condition and nitrous in the space between the thumbs.
 func _touch_gauge(area: Rect2) -> void:
-	_shift = area.position + Vector2(44, 6)
+	_shift = area.position
 	_origin(Vector2.ZERO)
-	# Keep the gauge inside the existing safe area, including at 130% scale.
-	var center := Vector2(127, 45)
-	var redline := maxf(1000.0, float(_state.get("redline", 7600.0)))
-	var top := ceilf(redline * 1.08 / 1000.0) * 1000.0
-	var rpm := clampf(float(_state.get("rpm", 0.0)), 0.0, top)
-	var boosting := bool(_state.get("boosting", false))
-	var gear := int(_state.get("gear", 0))
-	var a := PI * 0.75
-	var sweep := PI * 1.5
-	var hot := a + sweep * redline * 0.93 / top
-	var hand := a + sweep * rpm / top
-	var accent := red if hand >= hot else (gold if boosting else ice)
-	draw_circle(center, 49.0, shade, true, -1.0, true)
-	draw_arc(center, 47, a, a + sweep, 48, Color(WHITE, 0.22), 4, true)
-	draw_arc(center, 47, hot, a + sweep, 12, Color(red, 0.7), 4, true)
-	if rpm > 0: draw_arc(center, 47, a, hand, 48, accent, 4, true)
-	for i in 13:
-		var direction := Vector2.from_angle(a + sweep * i / 12)
-		draw_line(center + direction * (36 if i % 3 == 0 else 39), center + direction * 42, WHITE, 1.4, true)
-	draw_circle(center + Vector2.from_angle(hand) * 47, 3.0, WHITE)
-	var mph := bool(_state.get("mph", false))
-	var speed := clampi(roundi(float(_state.get("speed", 0.0)) * (0.621371 if mph else 1.0)), 0, 999)
-	_text(str(speed), 92, 51, 34, WHITE, true, 70, HORIZONTAL_ALIGNMENT_CENTER)
-	_text("MPH" if mph else "KM/H", 99, 66, 13, MUTED, false, 56, HORIZONTAL_ALIGNMENT_CENTER)
-	draw_circle(Vector2(127, 82), 12.0, accent)
-	_text("R" if gear < 0 else ("N" if gear == 0 else str(gear)), 116, 88, 17, INK, true, 22, HORIZONTAL_ALIGNMENT_CENTER)
-	_text("NITRO", 187, 39, 15, ice, true, 82, HORIZONTAL_ALIGNMENT_CENTER)
-	_bar(191, 45, 74, 4, 2, WHITE if boosting else ice)
-	_text("UNLIMITED", 187, 66, 14, WHITE, true, 82, HORIZONTAL_ALIGNMENT_CENTER)
-	var manual := int(_state.get("gearbox", 0)) > 0
-	if gear > 0 and not _state.get("electric", false) and (_state.get("limiter", false) or manual and rpm > redline * 0.94):
-		_text("SHIFT UP" if manual else "LIMIT", 0, 49, 16, red if _blink(5.0) else WHITE, true, 72, HORIZONTAL_ALIGNMENT_CENTER)
-	elif float(_state.get("drift", 0.0)) > 0.08:
-		_text("DRIFT", 0, 49, 16, gold, true, 72, HORIZONTAL_ALIGNMENT_CENTER)
+	_dial_at = area.position + Vector2(172, 71)
 	var damage = clampf(float(_state.get("damage", 0.0)), 0.0, 1.0)
 	var fuel = float(_state.get("fuel", -1.0))
 	var heat = float(_state.get("engine_temp", -1.0))
+	_text("NITRO", 252, 62, 15, ice, true, 88, HORIZONTAL_ALIGNMENT_CENTER)
+	_bar(258, 68, 74, 4, 2, ice)
+	_text("UNLIMITED", 252, 88, 14, WHITE, true, 88, HORIZONTAL_ALIGNMENT_CENTER)
 	var small: Array = []
-	if _detail > 0 or damage > 0.0: small.append(["DMG %d%%" % roundi(damage * 100.0), red if damage >= 0.5 else (gold if damage > 0.0 else MUTED)])
+	if _detail > 0 or damage > 0.0: small.append(["DMG %d%%" % roundi(damage * 100.0), red if damage >= 0.5 else (gold if damage > 0.0 else WHITE)])
 	if fuel >= 0.0: small.append(["FUEL %d%%" % roundi(fuel * 100.0), red if _state.get("low_fuel", fuel < 0.15) else WHITE])
 	if heat >= 0.0 and (_detail == 2 or heat > 0.72): small.append(["TEMP " + ("HOT" if heat > 0.76 else "OK"), red if heat > 0.76 else WHITE])
-	for i in small.size(): _text(small[i][0], i * 92, 114, 15, small[i][1], true, 86)
-	_origin(Vector2(0, -56))
-	_signals()
-	_origin(Vector2(46, -24))
-	_tires()
+	for i in small.size(): _text(small[i][0], 6, 134 - 21 * (small.size() - 1 - i), 15, small[i][1], true, 92, HORIZONTAL_ALIGNMENT_RIGHT if i == small.size() - 2 else HORIZONTAL_ALIGNMENT_LEFT)
+	_signals(Vector2(172, 71), 86.0)
+	_tires(Vector2(58, 34))
 
 
 ## The free place nearest to the wanted one, clear of the buttons and of the blocks
@@ -382,12 +451,12 @@ func _origin(p: Vector2, factor: float = 1.0) -> void:
 	p += _shift
 	_at = p
 	_grow = factor
-	draw_set_transform(_base + p * _scale, 0.0, Vector2.ONE * _scale * factor)
+	_pen.draw_set_transform(_base + p * _scale, 0.0, Vector2.ONE * _scale * factor)
 
 
 func _corner(p: Vector2, extent: Vector2, flip: Vector2) -> void:
-	draw_set_transform(p * _scale, 0.0, flip * _scale)
-	draw_texture_rect(_fade, Rect2(Vector2.ZERO, extent), false)
+	_pen.draw_set_transform(p * _scale, 0.0, flip * _scale)
+	_pen.draw_texture_rect(_fade, Rect2(Vector2.ZERO, extent), false)
 
 
 # Position is the baseline. Width reserves an alignment box; text too long for
@@ -406,14 +475,14 @@ func _text(s: String, x: float, y: float, px: int, tint: Color = WHITE,
 		elif width > 0.0 and align == HORIZONTAL_ALIGNMENT_CENTER: left += (width - length) * 0.5
 		audit.append([s, Rect2(_at + Vector2(left, y - px * 0.72) * _grow, Vector2(length, px * 0.74) * _grow)])
 	var p = Vector2(x, y)
-	draw_string(font, p + Vector2(0, 1.6), s, align, width, px, shade)
-	draw_string(font, p, s, align, width, px, tint)
+	_pen.draw_string(font, p + Vector2(0, 1.6), s, align, width, px, shade)
+	_pen.draw_string(font, p, s, align, width, px, tint)
 
 
 func _bar(x: float, y: float, w: float, h: float, slant: float, tint: Color) -> void:
 	if w < 0.05 or h < 0.05: # nothing to see, and the engine rejects empty shapes
 		return
-	draw_colored_polygon(PackedVector2Array([Vector2(x + slant, y), Vector2(x + w + slant, y),
+	_pen.draw_colored_polygon(PackedVector2Array([Vector2(x + slant, y), Vector2(x + w + slant, y),
 		Vector2(x + w, y + h), Vector2(x, y + h)]), tint)
 
 
@@ -445,15 +514,15 @@ func _status(room: float = 0.0) -> float:
 			if room > 0.0 and left + 128 > MARGIN + room:
 				left = MARGIN
 				baseline += 24
-			var cs = maxi(0, int(float(_state.get("clock", 0.0)) * 100.0))
 			_text("TIME", left, baseline, 13, MUTED)
-			_text("%02d:%02d.%02d" % [cs / 6000, cs / 100 % 60, cs % 100], left + 42, baseline, 20, WHITE, true)
+			_clock_at = _at + Vector2(left + 42, baseline)
 			left += 1
 		if left > MARGIN: baseline += 24
 	if room <= 0.0: room = minf(420.0, _view.x * 0.5 - 140 - MARGIN)
 	var info: String = _state.get("info", "")
 	if not info.is_empty():
-		_text(info, MARGIN, baseline, 17, WHITE, false, room)
+		_info_at = _at + Vector2(MARGIN, baseline)
+		_info_room = room
 		baseline += 23
 	var need: String = _state.get("need", "")
 	if not need.is_empty():
@@ -487,10 +556,10 @@ func _medal_line(y: float) -> void:
 		text = "%s AT %s" % [["BRONZE", "SILVER", "GOLD"][held], Registry.figure(marks[2 - held], unit)]
 	var shown = held if falling or held > 0 else 0
 	var at = Vector2(MARGIN + 9, y - 5)
-	draw_circle(at, 9, shade, true, -1.0, true)
-	draw_arc(at, 7.5, 0, TAU, 24, _medal_tint(shown), 2.0, true)
+	_pen.draw_circle(at, 9, shade, true, -1.0, true)
+	_pen.draw_arc(at, 7.5, 0, TAU, 24, _medal_tint(shown), 2.0, true)
 	if shown > 0:
-		draw_circle(at, 7.5, _medal_tint(shown), true, -1.0, true)
+		_pen.draw_circle(at, 7.5, _medal_tint(shown), true, -1.0, true)
 		for i in shown:
 			_bar(at.x - shown * 1.75 + i * 3.5, at.y - 4, 2, 8, 1, INK)
 	_text(text.to_upper(), MARGIN + 27, y, 14, MUTED, false, 222.0 if _touch else minf(390.0, _view.x * 0.5 - 170 - MARGIN))
@@ -688,7 +757,7 @@ func _center() -> void:
 		# A triangle as well as a color says whether the split is ahead or behind.
 		var c = Vector2(mid - w * 0.5 + 15, _center_y + 15)
 		var up = -1.0 if good else 1.0
-		draw_colored_polygon(PackedVector2Array([c + Vector2(0, 6 * up), c + Vector2(6, -5 * up), c + Vector2(-6, -5 * up)]), ice if good else red)
+		_pen.draw_colored_polygon(PackedVector2Array([c + Vector2(0, 6 * up), c + Vector2(6, -5 * up), c + Vector2(-6, -5 * up)]), ice if good else red)
 		_text(split, mid - w * 0.5 + 28, _center_y + 22, 20, ice if good else red, true, w - 34)
 		_center_y += 38.0
 	if _state.get("wrong_way", false):
@@ -758,7 +827,7 @@ func _navigation(pos: Vector2, target: Vector2, route: PackedVector2Array) -> vo
 		var way = Vector2.UP.rotated(turn)
 		var c = Vector2(x - 40, 46)
 		var side = way.orthogonal() * 9.0
-		draw_colored_polygon(PackedVector2Array([c + way * 14.0, c - way * 11.0 + side, c - way * 5.0, c - way * 11.0 - side]), ice)
+		_pen.draw_colored_polygon(PackedVector2Array([c + way * 14.0, c - way * 11.0 + side, c - way * 5.0, c - way * 11.0 - side]), ice)
 		_text("%.1f KM" % (distance / 1000.0) if distance >= 1000 else "%d M" % roundi(distance), x - 19, 53, 19, WHITE, true, 78, HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	var base = Vector2(x - 40, 55)
@@ -768,20 +837,20 @@ func _navigation(pos: Vector2, target: Vector2, route: PackedVector2Array) -> vo
 		var side = signf(turn)
 		base.x -= side * 7.0
 		var corner = base + Vector2.UP * 15.0
-		draw_line(base, corner, ice, 4.0, true)
+		_pen.draw_line(base, corner, ice, 4.0, true)
 		stem = Vector2.RIGHT * side
 		tip = corner + stem * 16.0
-		draw_line(corner + Vector2.DOWN * 2, tip + Vector2.DOWN * 2, ice, 4.0, true)
+		_pen.draw_line(corner + Vector2.DOWN * 2, tip + Vector2.DOWN * 2, ice, 4.0, true)
 		if absf(turn) > 2.40:
 			stem = Vector2.DOWN
 			tip += stem * 16.0
-			draw_line(tip - stem * 16.0, tip, ice, 4.0, true)
+			_pen.draw_line(tip - stem * 16.0, tip, ice, 4.0, true)
 		else:
 			tip.y += 2.0
 	else:
-		draw_line(base, tip, ice, 4.0, true)
+		_pen.draw_line(base, tip, ice, 4.0, true)
 	var wing = stem.orthogonal() * 7.5
-	draw_colored_polygon(PackedVector2Array([tip + stem * 3.0, tip - stem * 6.0 + wing, tip - stem * 6.0 - wing]), ice)
+	_pen.draw_colored_polygon(PackedVector2Array([tip + stem * 3.0, tip - stem * 6.0 + wing, tip - stem * 6.0 - wing]), ice)
 	var distance_text = "%.1f KM" % (distance / 1000.0) if distance >= 1000 else "%d M" % roundi(distance)
 	if distance < 4.0 and absf(turn) > 0.65:
 		distance_text = "NOW"
@@ -799,8 +868,8 @@ func _pill_line(line: String) -> void:
 func _limit_sign() -> void:
 	var fast: bool = _state.get("speeding", false)
 	_origin(Vector2(208, 160) if _touch else Vector2(MARGIN + RADIUS * 2.0 + 40.0, _view.y - 74.0))
-	draw_circle(Vector2.ZERO, 21.0, Color("f4f9ff"), true, -1.0, true)
-	draw_arc(Vector2.ZERO, 18.5, 0.0, TAU, 40, red, 5.0, true)
+	_pen.draw_circle(Vector2.ZERO, 21.0, Color("f4f9ff"), true, -1.0, true)
+	_pen.draw_arc(Vector2.ZERO, 18.5, 0.0, TAU, 40, red, 5.0, true)
 	_text(str(int(_state.limit)), -17, 7, 19, Color("101c35"), true, 34, HORIZONTAL_ALIGNMENT_CENTER)
 	if fast:
 		_bar(-21, 26, 42, 5, 2, red)
@@ -815,8 +884,8 @@ func _radar(pos: Vector2, target: Vector2, route: PackedVector2Array) -> void:
 	# The player sits just below center to give the road ahead more space.
 	_map_zoom = lerpf(0.37, 0.275, clampf(float(_state.get("speed", 0.0)) / 250.0, 0.0, 1.0))
 	_map_center = pos + Vector2.UP.rotated(-_heading) * (16.0 / _map_zoom)
-	draw_circle(Vector2.ZERO, RADAR_RIM, shade, true, -1.0, true)
-	draw_circle(Vector2.ZERO, RADIUS, Color("192940de"), true, -1.0, true)
+	_pen.draw_circle(Vector2.ZERO, RADAR_RIM, shade, true, -1.0, true)
+	_pen.draw_circle(Vector2.ZERO, RADIUS, Color("192940de"), true, -1.0, true)
 	var wide: bool = _roads != null and _roads.has_method("map_near")
 	if not wide: # the original city ends at a straight coast and mountain foot
 		_region(Vector2.LEFT.rotated(_heading), (_map_center.x + 502) * _map_zoom, false)
@@ -824,17 +893,17 @@ func _radar(pos: Vector2, target: Vector2, route: PackedVector2Array) -> void:
 	_search_area()
 	var streets = _project_lines(MapArt.near(_roads, _map_center, RADIUS / _map_zoom) if wide else _streets, 2)
 	if not streets.is_empty():
-		draw_multiline(streets, Color("0d1b2c"), 10.0, true)
-		draw_multiline(streets, Color("718498"), 6.8, true)
+		_pen.draw_multiline(streets, Color("0d1b2c"), 10.0, true)
+		_pen.draw_multiline(streets, Color("718498"), 6.8, true)
 	var path = _project_lines(route, 1)
 	if not path.is_empty():
-		draw_multiline(path, Color("093a4e"), 9.0, true)
-		draw_multiline(path, ice, 4.5, true)
+		_pen.draw_multiline(path, Color("093a4e"), 9.0, true)
+		_pen.draw_multiline(path, ice, 4.5, true)
 	for t in _state.get("traffic", _empty):
 		var p = _project(t)
 		if p.length_squared() < 91.0 * 91.0:
-			draw_circle(p, 2.2, INK)
-			draw_circle(p, 1.5, MUTED)
+			_pen.draw_circle(p, 2.2, INK)
+			_pen.draw_circle(p, 1.5, MUTED)
 	for place: Variant in _state.get("places", []):
 		var p = _project(MapArt.spot(place))
 		if p.length() < RADIUS - 6.0:
@@ -844,7 +913,7 @@ func _radar(pos: Vector2, target: Vector2, route: PackedVector2Array) -> void:
 	for p in _state.get("hideouts", _empty):
 		var at = _project(p)
 		if at.length() < RADIUS - 6.0:
-			draw_arc(at, 5.0, 0, TAU, 16, ice, 2.5, true)
+			_pen.draw_arc(at, 5.0, 0, TAU, 16, ice, 2.5, true)
 	for p in _state.get("roadblocks", _empty):
 		var at = _project(p)
 		if at.length() < RADIUS - 6.0:
@@ -858,26 +927,26 @@ func _radar(pos: Vector2, target: Vector2, route: PackedVector2Array) -> void:
 		_diamond(p, 4.5, gold)
 	for t in _state.get("cops", _empty):
 		var p = _marker(_project(t), player, nearby)
-		draw_circle(p, 5.6, INK, true, -1.0, true)
-		draw_circle(p, 4.4, Color("4a91ff"), true, -1.0, true)
-		draw_arc(p, 2.5, -PI * 0.5, PI * 0.5, 10, red, 4.0, true)
+		_pen.draw_circle(p, 5.6, INK, true, -1.0, true)
+		_pen.draw_circle(p, 4.4, Color("4a91ff"), true, -1.0, true)
+		_pen.draw_arc(p, 2.5, -PI * 0.5, PI * 0.5, 10, red, 4.0, true)
 	var air: Vector2 = _state.get("helicopter", Vector2.INF)
 	if air.is_finite():
 		var p = _project(air).limit_length(RADIUS - 8.0)
 		var turn = Vector2.RIGHT.rotated(0.0 if _state.get("calm", false) else _time * 9.0) * 8.0
-		draw_circle(p, 4.0, INK, true, -1.0, true)
-		draw_line(p - turn, p + turn, WHITE, 2.0, true)
-		draw_line(p - turn.orthogonal(), p + turn.orthogonal(), WHITE, 2.0, true)
-		draw_circle(p, 2.6, Color("4a91ff"), true, -1.0, true)
+		_pen.draw_circle(p, 4.0, INK, true, -1.0, true)
+		_pen.draw_line(p - turn, p + turn, WHITE, 2.0, true)
+		_pen.draw_line(p - turn.orthogonal(), p + turn.orthogonal(), WHITE, 2.0, true)
+		_pen.draw_circle(p, 2.6, Color("4a91ff"), true, -1.0, true)
 	# Finish the rim after drawing the clipped road strokes.
-	draw_arc(Vector2.ZERO, RADIUS + 1.0, 0, TAU, 100, INK, 4.0, true)
-	draw_arc(Vector2.ZERO, RADIUS + 1.5, 0, TAU, 100, Color(WHITE, 0.63), 1.4, true)
+	_pen.draw_arc(Vector2.ZERO, RADIUS + 1.0, 0, TAU, 100, INK, 4.0, true)
+	_pen.draw_arc(Vector2.ZERO, RADIUS + 1.5, 0, TAU, 100, Color(WHITE, 0.63), 1.4, true)
 	var north = Vector2.UP.rotated(_heading)
 	for i in range(1, 12):
 		var v = north.rotated(i * TAU / 12.0)
-		draw_line(v * (RADIUS - (6 if i % 3 == 0 else 3)), v * RADIUS, Color(WHITE, 0.68), 1.6, true)
+		_pen.draw_line(v * (RADIUS - (6 if i % 3 == 0 else 3)), v * RADIUS, Color(WHITE, 0.68), 1.6, true)
 	var n = north * (RADIUS + 1.0)
-	draw_circle(n, 9.5, INK, true, -1.0, true)
+	_pen.draw_circle(n, 9.5, INK, true, -1.0, true)
 	_text("N", n.x - 8, n.y + 4.5, 12, WHITE, false, 16, HORIZONTAL_ALIGNMENT_CENTER)
 	if target.is_finite():
 		var pin = _project(target)
@@ -916,9 +985,9 @@ func _search_area() -> void:
 	for part in Geometry2D.intersect_polygons(area, rim):
 		if Geometry2D.triangulate_polygon(part).is_empty(): # a sliver at the rim
 			continue
-		draw_colored_polygon(part, Color(red, 0.22))
+		_pen.draw_colored_polygon(part, Color(red, 0.22))
 		part.append(part[0])
-		draw_polyline(part, Color(red, 0.75), 1.6, true)
+		_pen.draw_polyline(part, Color(red, 0.75), 1.6, true)
 
 
 # Keep a nearby car's bearing while moving its icon clear of the player's
@@ -947,26 +1016,26 @@ func _region(normal: Vector2, boundary: float, mountain: bool) -> void:
 	var fill = Color("1e414b") if mountain else Color("115574")
 	var outline = Color("5e858b") if mountain else Color("479bbc")
 	if boundary <= -RADIUS + 0.25:
-		draw_circle(Vector2.ZERO, RADIUS, fill)
+		_pen.draw_circle(Vector2.ZERO, RADIUS, fill)
 		return
 	var half = acos(boundary / RADIUS)
 	var points = PackedVector2Array()
 	var count = maxi(4, ceili(half * 23.0))
 	for i in count + 1:
 		points.append(normal.rotated(half * (2.0 * i / count - 1.0)) * RADIUS)
-	draw_colored_polygon(points, fill)
-	draw_line(points[0], points[-1], outline, 1.5, true)
+	_pen.draw_colored_polygon(points, fill)
+	_pen.draw_line(points[0], points[-1], outline, 1.5, true)
 	if boundary > 58 or boundary < -78:
 		return
 	var p = normal * (RADIUS + maxf(boundary, 10)) * 0.5
 	if mountain:
-		draw_polyline(PackedVector2Array([p + Vector2(-12, 5), p + Vector2(-4, -7),
+		_pen.draw_polyline(PackedVector2Array([p + Vector2(-12, 5), p + Vector2(-4, -7),
 			p + Vector2(4, 5), p + Vector2(-12, 5)]), outline, 1.5, true)
-		draw_polyline(PackedVector2Array([p + Vector2(1, 0), p + Vector2(6, -5),
+		_pen.draw_polyline(PackedVector2Array([p + Vector2(1, 0), p + Vector2(6, -5),
 			p + Vector2(12, 5), p + Vector2(4, 5)]), outline, 1.5, true)
 	else:
 		for y in [-3.0, 3.0]:
-			draw_polyline(PackedVector2Array([p + Vector2(-11, y), p + Vector2(-6, y - 2),
+			_pen.draw_polyline(PackedVector2Array([p + Vector2(-11, y), p + Vector2(-6, y - 2),
 				p + Vector2(0, y), p + Vector2(6, y - 2), p + Vector2(11, y)]), outline, 1.6, true)
 
 
@@ -1002,12 +1071,12 @@ func _project_lines(source: PackedVector2Array, stride: int) -> PackedVector2Arr
 
 
 func _diamond(p: Vector2, r: float, tint: Color) -> void:
-	draw_colored_polygon(PackedVector2Array([p + Vector2.UP * r, p + Vector2.RIGHT * r,
+	_pen.draw_colored_polygon(PackedVector2Array([p + Vector2.UP * r, p + Vector2.RIGHT * r,
 		p + Vector2.DOWN * r, p + Vector2.LEFT * r]), tint)
 
 
 func _pointer(p: Vector2, k: float, tint: Color) -> void:
-	draw_colored_polygon(PackedVector2Array([p + Vector2(0, -14) * k, p + Vector2(9.5, 10) * k,
+	_pen.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -14) * k, p + Vector2(9.5, 10) * k,
 		p + Vector2(0, 6) * k, p + Vector2(-9.5, 10) * k]), tint)
 
 
@@ -1035,11 +1104,12 @@ func _digit(value: int, tint: Color, ghost: bool = true) -> void:
 	var mask = int(MASKS[value]) if value >= 0 else 0
 	for i in 7:
 		if mask & (1 << i):
-			draw_colored_polygon(_segments[i], tint)
+			_pen.draw_colored_polygon(_segments[i], tint)
 		elif ghost:
-			draw_colored_polygon(_segments[i], Color(WHITE, 0.105))
+			_pen.draw_colored_polygon(_segments[i], Color(WHITE, 0.105))
 
 
+# The speedometer at the bottom right and the condition of the car beside it.
 func _instruments() -> void:
 	var fuel = float(_state.get("fuel", -1.0))
 	var heat = float(_state.get("engine_temp", -1.0))
@@ -1051,88 +1121,49 @@ func _instruments() -> void:
 		rows.append(["FUEL", clampf(fuel, 0.0, 1.0), red if _state.get("low_fuel", fuel < 0.15) else WHITE])
 	if heat >= 0.0 and (_detail == 2 or heat > 0.72):
 		rows.append(["TEMP", clampf(heat, 0.0, 1.0), red if heat > 0.76 else WHITE])
-	var meters_height = 26 * (1 + rows.size()) # nitro plus the condition meters
-	var anchor = _view - Vector2(MARGIN + 264, 153 + meters_height)
+	_dial_at = _view - Vector2(MARGIN + DIAL - 4.0, MARGIN + DIAL - 10.0)
+	var height = 30.0 * (rows.size() + 1)
+	var anchor = Vector2(_dial_at.x - DIAL - 146.0, _view.y - MARGIN - height + 8.0)
 	_origin(anchor)
 	if _state.get("contrast", false):
-		_bar(-12, -24, 286, 163 + meters_height, 0, shade)
-	var redline = maxf(1000.0, float(_state.get("redline", 7600.0)))
-	var top = ceilf(redline * 1.08 / 1000.0) * 1000.0
-	var rpm = clampf(float(_state.get("rpm", 0.0)), 0.0, top)
-	var boosting = bool(_state.get("boosting", false))
-	var drift = clampf(float(_state.get("drift", 0.0)), 0.0, 1.0)
-	if drift > 0.08:
-		_text("DRIFT", 162, -6, 15, gold, true)
-		_bar(216, -16, 45, 8, 3, Color(WHITE, 0.28))
-		_bar(216, -16, 45 * drift, 8, 3, gold)
-	# Swept, 36-segment tachometer that always ends just above this engine's limit.
-	var manual = int(_state.get("gearbox", 0)) > 0
-	var upshift: bool = _state.get("limiter", false) or (manual and rpm > redline * 0.94)
-	if upshift and int(_state.get("gear", 0)) > 0 and not _state.get("electric", false):
-		_text("SHIFT UP" if manual else "LIMIT", 0, -6, 15, red if _blink(5.0) else WHITE, true)
-	var step = 2 if top > 11000.0 else 1
-	var labels = int(top / 1000.0)
-	for i in 36:
-		var x = 1.0 + 7.18 * i
-		var y = _rise(i)
-		var from = top * i / 36.0
-		var hot = from >= redline * 0.93 - 1.0
-		var color = red if hot else (ice if boosting else WHITE)
-		if rpm < from + top / 72.0:
-			color.a = 0.42 if hot else 0.23
-		_bar(x, y, 5.35, 13, 4.4, color)
-	for n in range(step, labels + 1, step):
-		var i = n * 36.0 / labels - 1.0
-		if n >= 10: i -= 0.6
-		_text(str(n), 1.0 + 7.18 * i - 2, _rise(i) - 5, 13, red if n * 1000.0 >= redline * 0.93 else MUTED, true)
-	var gear = int(_state.get("gear", 0))
-	var gear_text = "R" if gear < 0 else ("N" if gear == 0 else str(gear))
-	_bar(203, 49, 51, 47, 9, ice if boosting else red)
-	_text(gear_text, 205, 86, 38, INK if boosting else WHITE, true, 54, HORIZONTAL_ALIGNMENT_CENTER)
-	if _state.has("clutch"):
-		_bar(262, 49, 6, 47, 0, Color(WHITE, 0.25))
-		var press = 47.0 * clampf(_state.clutch, 0.0, 1.0)
-		_bar(262, 96 - press, 6, press, 0, WHITE)
-	_text("MPH" if _state.get("mph", false) else "KM/H", 195, 123, 18, WHITE, true, 61, HORIZONTAL_ALIGNMENT_CENTER)
-	_signals()
-	_tires()
-	var kmh = clampi(roundi(float(_state.get("speed", 0.0)) * (0.621371 if _state.get("mph", false) else 1.0)), 0, 999)
-	for i in 3:
-		var divisor = [100, 10, 1][i]
-		var digit = int(kmh / divisor) % 10 if i == 2 or kmh >= divisor else -1
-		_origin(anchor + Vector2(9 + 61 * i, 50))
-		_digit(digit, WHITE)
-	_origin(anchor)
-	_nitro(155, boosting)
+		_bar(-10, -18, 142, height + 12, 0, shade)
+	_text("NITRO", 0, 0, 14, ice, true, 48)
+	_text("UNLIMITED", 50, 0, 14, WHITE, true, 78, HORIZONTAL_ALIGNMENT_RIGHT)
+	_bar(0, 5, 126, 5, 2, ice)
 	for i in rows.size():
-		_meter(rows[i][0], 181 + i * 26, rows[i][1], rows[i][2])
+		var y = 30.0 * (i + 1)
+		var tint: Color = rows[i][2]
+		_text(rows[i][0], 0, y, 14, tint if rows[i][1] > 0.0 else MUTED, true, 60)
+		_text(("HOT" if rows[i][1] > 0.76 else "OK") if rows[i][0] == "TEMP" else "%d%%" % roundi(rows[i][1] * 100.0), 62, y, 14, WHITE, true, 66, HORIZONTAL_ALIGNMENT_RIGHT)
+		_bar(0, y + 5, 126, 5, 2, Color(WHITE, 0.25))
+		_bar(0, y + 5, 126 * rows[i][1], 5, 2, tint)
+	_tires(Vector2(64, -50))
+	_origin(Vector2.ZERO)
+	_signals(_dial_at, DIAL - 8.0)
 
 
-func _rise(i: float) -> float:
-	var rise = maxf(0.0, 1.0 - i / 14.0)
-	return 23.0 + 20.0 * rise * rise
-
-
-# Turn signals beside the digits: -1 left, 1 right, 2 both. The lamps themselves
+# Turn signals above the shoulders of the dial: -1 left, 1 right, 2 both. The lamps themselves
 # decide when they are lit, so the arrows blink with the car.
-func _signals() -> void:
+func _signals(c: Vector2, reach: float) -> void:
 	var signals = int(_state.get("signals", 0))
 	var lit: bool = _state.get("signal_lit", true) or _state.get("steady", false)
 	for side in [-1, 1]:
 		if signals != side and signals != 2:
 			continue
-		var x = -22.0 if side < 0 else 280.0
-		var points = PackedVector2Array([Vector2(x + 11 * side, 72), Vector2(x - 2 * side, 61), Vector2(x - 2 * side, 67),
-			Vector2(x - 11 * side, 67), Vector2(x - 11 * side, 77), Vector2(x - 2 * side, 77), Vector2(x - 2 * side, 83)])
-		draw_colored_polygon(points, Color("5fe39a") if lit else Color(WHITE, 0.25))
+		var x = c.x + side * reach
+		var y = c.y - reach * 0.66
+		var points = PackedVector2Array([Vector2(x + 11 * side, y), Vector2(x - 2 * side, y - 11), Vector2(x - 2 * side, y - 5),
+			Vector2(x - 11 * side, y - 5), Vector2(x - 11 * side, y + 5), Vector2(x - 2 * side, y + 5), Vector2(x - 2 * side, y + 11)])
+		_pen.draw_colored_polygon(points, Color("5fe39a") if lit else Color(WHITE, 0.25))
 	if _state.get("high_beam", false):
-		draw_arc(Vector2(-22, 104), 7, -PI * 0.5, PI * 0.5, 12, Color("6fa8ff"), 3.0, true)
+		var at = c + Vector2(reach * 1.0, reach * 0.80)
+		_pen.draw_arc(at, 7, -PI * 0.5, PI * 0.5, 12, Color("6fa8ff"), 3.0, true)
 		for i in 3:
-			draw_line(Vector2(-27, 99 + i * 5), Vector2(-37, 99 + i * 5), Color("6fa8ff"), 2.0, true)
+			_pen.draw_line(at + Vector2(-5, -5 + i * 5), at + Vector2(-15, -5 + i * 5), Color("6fa8ff"), 2.0, true)
 
 
 # Four tires seen from above. A flat one is red, crossed out and never the only cue.
-func _tires() -> void:
+func _tires(c: Vector2) -> void:
 	var tires: Variant = _state.get("tires")
 	if tires == null or tires.size() != 4:
 		return
@@ -1140,37 +1171,16 @@ func _tires() -> void:
 	for i in 4: worst = minf(worst, tires[i])
 	if worst > 0.75 and _detail < 2:
 		return
-	var c = Vector2(-72, 86)
-	draw_rect(Rect2(c - Vector2(10, 22), Vector2(20, 44)), Color(WHITE, 0.16))
-	draw_rect(Rect2(c - Vector2(7, 6), Vector2(14, 16)), Color(WHITE, 0.22))
+	_pen.draw_rect(Rect2(c - Vector2(10, 22), Vector2(20, 44)), Color(WHITE, 0.16))
+	_pen.draw_rect(Rect2(c - Vector2(7, 6), Vector2(14, 16)), Color(WHITE, 0.22))
 	for i in 4:
 		var at = c + Vector2(-14 if i % 2 == 0 else 14, -15 if i < 2 else 15)
 		var good = float(tires[i])
 		var tint = WHITE.lerp(gold, clampf((1.0 - good) * 3.0, 0.0, 1.0)) if good > 0.5 else red
-		draw_rect(Rect2(at - Vector2(4, 8), Vector2(8, 16)), tint)
+		_pen.draw_rect(Rect2(at - Vector2(4, 8), Vector2(8, 16)), tint)
 		if good <= 0.5:
-			draw_line(at + Vector2(-7, -7), at + Vector2(7, 7), WHITE, 2.0, true)
-			draw_line(at + Vector2(7, -7), at + Vector2(-7, 7), WHITE, 2.0, true)
-
-
-func _nitro(y: float, boosting: bool) -> void:
-	var tint := WHITE if boosting else ice
-	_text("NITRO", 0, y, 15, ice, true)
-	_bar(56, y - 11, 112, 11, 4, tint)
-	_text("UNLIMITED", 176, y, 15, tint, true, 88, HORIZONTAL_ALIGNMENT_RIGHT)
-
-
-func _meter(label: String, y: float, fraction: float, tint: Color) -> void:
-	_text(label, 0, y, 14, tint if fraction > 0.0 else MUTED, true)
-	for i in 10:
-		var x = 56.0 + i * 16.0
-		var amount = clampf(fraction * 10 - i, 0.0, 1.0)
-		_bar(x, y - 10, 13.5, 10, 3.5, Color(WHITE, 0.23))
-		_bar(x, y - 10, 13.5 * amount, 10, 3.5, tint)
-	if label == "TEMP":
-		_text("HOT" if fraction > 0.76 else "OK", 218, y, 14, WHITE, true, 46, HORIZONTAL_ALIGNMENT_RIGHT)
-	else:
-		_text("%d%%" % roundi(fraction * 100.0), 218, y, 14, WHITE, true, 46, HORIZONTAL_ALIGNMENT_RIGHT)
+			_pen.draw_line(at + Vector2(-7, -7), at + Vector2(7, 7), WHITE, 2.0, true)
+			_pen.draw_line(at + Vector2(7, -7), at + Vector2(-7, 7), WHITE, 2.0, true)
 
 
 func _announcement() -> void:

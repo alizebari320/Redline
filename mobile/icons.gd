@@ -26,6 +26,11 @@ static func draw(on: CanvasItem, name: String, at: Vector2, r: float, tint: Colo
 			on.draw_arc(Vector2(0, 0.08), 0.26, 0, TAU, 20, tint, w, true)
 			if name == "photo":
 				on.draw_circle(Vector2(0, 0.08), 0.12, tint)
+		"cockpit": # a steering wheel
+			on.draw_arc(Vector2.ZERO, 0.62, 0, TAU, 32, tint, w * 1.3, true)
+			on.draw_circle(Vector2.ZERO, 0.17, tint)
+			on.draw_line(Vector2(-0.56, -0.04), Vector2(0.56, -0.04), tint, w * 1.2)
+			on.draw_line(Vector2(0, 0.1), Vector2(0, 0.56), tint, w * 1.2)
 		"look_back":
 			on.draw_arc(Vector2(0, -0.05), 0.5, PI, TAU, 16, tint, w * 1.2, true)
 			on.draw_line(Vector2(0.5, -0.07), Vector2(0.5, 0.55), tint, w * 1.2)

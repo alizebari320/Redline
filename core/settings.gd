@@ -19,7 +19,7 @@ const TABLE := {
 	"camera": ["camera", "Camera view", 0, ["Chase", "Cockpit", "Hood", "Bumper", "Far chase", "Roof", "Cinematic"]],
 	"steering": ["controls", "Steering response", 2, ["Gentle", "Soft", "Standard", "Quick", "Direct"]],
 	"sound": ["audio", "Master volume", 7, 10],
-	"shake": ["camera", "Impact shake", 1, ONOFF],
+	"shake": ["camera", "Impact shake", 1, ["Off", "On", "Reduced"]],
 	"fps": ["camera", "FPS counter", 0, ONOFF],
 	"fullscreen": ["display", "Window mode", 0, ["Windowed", "Borderless", "Exclusive fullscreen"]],
 	# Version 2
@@ -86,6 +86,9 @@ const TABLE := {
 	"battery": ["touch", "Battery saver", 0, ["Off", "On", "Automatic"]],
 	"language": ["accessibility", "Language", 0, ["English", "کوردی (بادینی)"]],
 	"flashes": ["accessibility", "Flashing effects", 1, ["Reduced", "Full"]],
+	"text_size": ["accessibility", "Text size", 0, ["Normal", "Large", "Largest"]],
+	"holding": ["accessibility", "Hold or tap", 0, ["Hold", "Tap for nitro", "Tap for nitro and gas"]],
+	"touch_side": ["touch", "Steering side", 0, ["Left", "Right"]],
 }
 
 

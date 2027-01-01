@@ -42,6 +42,7 @@ func closed() -> void:
 	strip.cancel()
 	strip.ids = []
 	strip.offset = 0.0
+	strip.shown = 0.0
 
 
 func build() -> void:
@@ -97,6 +98,13 @@ func touch_buttons() -> Array:
 	var key: String = ui.panel[ui.focus].key if ui.focus < ui.panel.size() else ""
 	if previews(key) and car()[key] < ui.P.PARTS[key]: out.append(["Fit " + PART_NAMES.get(key, key).to_lower(), "choose"])
 	return out
+
+
+## Enter on the name of a car drives it; the arrows look at the next one.
+func choose(key: String) -> bool:
+	if key != "car" or game.garage_id == game.profile.active: return false
+	game.garage_action("equip", 0)
+	return true
 
 
 func activate(key: String, _direction: int) -> bool:

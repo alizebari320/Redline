@@ -313,6 +313,8 @@ func _stepper(row: Dictionary) -> Vector3:
 ## Text never leaves its width: it shrinks a little first, then ends in dots.
 func _text(f: Font, text: String, x: float, y: float, px: int=20, color: Color=WHITE, align: int=HORIZONTAL_ALIGNMENT_LEFT, width: float=-1) -> void:
 	text = Badini.localize(text)
+	# Larger text where a width keeps it from running into its neighbour.
+	if width > 0 and px <= 24: px = roundi(px*text_scale())
 	var font_size = px
 	var measured = f.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
 	if width > 0 and measured > width:
@@ -333,6 +335,10 @@ func _text(f: Font, text: String, x: float, y: float, px: int=20, color: Color=W
 
 func _right(f: Font, text: String, x: float, y: float, px: int, color: Color=WHITE, width: float=400) -> void:
 	_text(f,text,x-width,y,px,color,HORIZONTAL_ALIGNMENT_RIGHT,width)
+
+## The text size from the accessibility settings.
+func text_scale() -> float:
+	return [1.0,1.12,1.25][option("text_size")] if app and app.world_ready else 1.0
 
 ## Wrapped text. Returns the baseline below the last line.
 func _para(f: Font, text: String, x: float, y: float, px: int, color: Color, width: float, lines: int=6) -> float:
@@ -1055,5 +1061,6 @@ func _code(code: int) -> void:
 			var step = -1 if code in [KEY_LEFT,KEY_A] else 1
 			if panel[focus].adjustable: _activate(panel[focus].key,step)
 			elif custom(): custom().sideways(step)
-		KEY_ENTER,KEY_KP_ENTER,KEY_SPACE: _activate(panel[focus].key)
+		KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:
+			if not (panel[focus].adjustable and _choose(panel[focus].key)): _activate(panel[focus].key)
 		KEY_X,KEY_Y: if custom(): custom().extra("X" if code == KEY_X else "Y")
