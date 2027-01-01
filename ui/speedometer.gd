@@ -48,7 +48,7 @@ func update(center: Vector2, radius: float, state: Dictionary, force := false) -
 		_radius = radius
 		_top = limit(redline)
 		_red_from = redline * 0.93
-		_place = [center, radius, redline, _hud._scale, _hud._base, _hud.red, _hud.shade, state.get("mph", false), state.get("electric", false)]
+		_place = [center, radius, redline, _hud._scale, _hud._base, _hud.red, _hud.shade, state.get("mph", false), state.get("electric", false), _hud.Badini.enabled]
 		_ring.clear()
 		_first_red = STEPS
 		for i in STEPS:
@@ -80,7 +80,7 @@ func update(center: Vector2, radius: float, state: Dictionary, force := false) -
 
 func _stale(center: Vector2, radius: float, redline: float, state: Dictionary) -> bool:
 	return _place.is_empty() or _place[0] != center or _place[1] != radius or _place[2] != redline or _place[3] != _hud._scale \
-		or _place[4] != _hud._base or _place[5] != _hud.red or _place[6] != _hud.shade or _place[7] != state.get("mph", false) or _place[8] != state.get("electric", false)
+		or _place[4] != _hud._base or _place[5] != _hud.red or _place[6] != _hud.shade or _place[7] != state.get("mph", false) or _place[8] != state.get("electric", false) or _place[9] != _hud.Badini.enabled
 
 
 func _reads(index: int, value: Variant) -> bool:

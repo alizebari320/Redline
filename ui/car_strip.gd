@@ -76,7 +76,7 @@ func _track(x: float, now: float) -> void:
 
 func input(ui, event: InputEvent, pick: Callable, allow_current := false) -> bool:
 	if not event is InputEventMouse: return false
-	var at: Vector2 = (event.position - ui.inset) / ui.unit
+	var at: Vector2 = ui.spot(event.position)
 	if event is InputEventMouseMotion:
 		if not _down: return false
 		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:

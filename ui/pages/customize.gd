@@ -90,7 +90,7 @@ func value(key: String) -> String:
 		"slot": return "%d %s" % [slot + 1, "saved" if not _stored(slot).is_empty() else "empty"]
 	key = key.trim_prefix("look_")
 	if not Dress.OPTIONS.has(key) or draft.is_empty(): return ""
-	if key == "plate" and typing: return typed + "_"
+	if key == "plate": return ui.Badini.raw(typed + "_" if typing else Dress.text(key, draft[key]))
 	return Dress.text(key, draft[key])
 
 
@@ -167,7 +167,7 @@ func _step(key: String, direction: int) -> void:
 func input(event: InputEvent) -> bool:
 	if typing: return _type(event)
 	if not mixing.is_empty() and event is InputEventMouse:
-		var at: Vector2 = (event.position - ui.inset) / ui.unit
+		var at: Vector2 = ui.spot(event.position)
 		var pressed: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
 			or event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT
 		for i in 3:

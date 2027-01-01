@@ -451,6 +451,18 @@ func _settings() -> void:
 	if Pages.TABLE.has("touch_layout"):
 		await row("page:touch_layout")
 		t._check(game.game_state == "touch_layout", "the button editor opens")
+		ui.audit = []
+		ui.queue_redraw()
+		await t.process_frame
+		await t.process_frame
+		var covered := ""
+		var buttons: Dictionary = game.module("touch").rects
+		for item: Array in ui.audit:
+			var place := Rect2(ui.point_of(item[1].position), item[1].size * ui.unit)
+			for key: String in buttons:
+				if place.intersects(buttons[key]): covered += "%s: %s   " % [key, item[0]]
+		t._check(ui.audit.size() > 8 and covered.is_empty(), "no text of the editor lies under a button %s" % covered)
+		ui.audit = null
 		await row("done")
 		t._check(game.game_state == "settings", "and returns")
 	if game.game_state != "menu": await button("back")

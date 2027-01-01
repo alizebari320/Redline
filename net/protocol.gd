@@ -9,7 +9,7 @@ const Settings = preload("res://core/settings.gd")
 const Dress = preload("res://vehicles/customization.gd")
 const Flat = preload("res://vehicles/performance.gd")
 
-const VERSION := 1
+const VERSION := 2 # 2: the handling of 2.2, so the cars of older builds drive differently
 const MAGIC := 0x4e4c4452 # "RDLN"
 const PORT := 27460
 const DISCOVERY_PORT := 27461
@@ -186,12 +186,18 @@ static func same(a: PackedByteArray, b: PackedByteArray) -> bool:
 ## a short drive, the car data and samples of the road network, rounded to centimetres.
 static func fingerprint(roads) -> int:
 	var parts := PackedStringArray([str(VERSION), ",".join(Sim.STATE), str(Catalog.DATA).md5_text()])
-	var car := Sim.new()
-	car.setup(Flat.FlatRoad.new(), Catalog.spec(0))
-	car.place(Vector2.ZERO, 0.0)
-	for i in 180:
-		car.advance(TICK, {"gas": 1.0, "steer": 0.5 if i % 90 > 60 else -0.2, "handbrake": i > 150, "boost": i > 60 and i < 100})
-	parts.append("%d %d %d" % [roundi(car.pos.x * 100.0), roundi(car.pos.y * 100.0), roundi(car.yaw * 100.0)])
+	# Rear drive in the dry with every aid, then front drive in the rain with none.
+	for id: int in [0, 5]:
+		var car := Sim.new()
+		car.setup(Flat.FlatRoad.new(), Catalog.spec(id))
+		car.abs_on = id == 0
+		car.traction_control = id == 0
+		car.stability_control = id == 0
+		car.steering_assist = id == 0
+		car.place(Vector2.ZERO, 0.0)
+		for i in 180:
+			car.advance(TICK, {"gas": 1.0, "steer": 0.5 if i % 90 > 60 else -0.2, "handbrake": i > 150, "boost": i > 60 and i < 100, "brake": 0.5 if i > 100 and i < 130 else 0.0, "wet": float(id > 0)})
+		parts.append("%d %d %d" % [roundi(car.pos.x * 100.0), roundi(car.pos.y * 100.0), roundi(car.yaw * 100.0)])
 	for i in 48:
 		var p := Vector2.from_angle(i * 2.4) * i * 17.0
 		var q: Vector2 = roads.confine(p)

@@ -193,7 +193,7 @@ func closed() -> void: let_go()
 
 func input(event: InputEvent) -> bool:
 	if not event is InputEventMouse or ui.panel.is_empty(): return false
-	var at: Vector2 = (event.position - ui.inset) / ui.unit
+	var at: Vector2 = ui.spot(event.position)
 	var key: String = ui.panel[ui.focus].key
 	if event is InputEventMouseMotion:
 		if _pressed.is_empty(): return false
