@@ -1,6 +1,6 @@
 # Continue here
 
-- **Branch:** `main`, version 2.0.0, including the driving fixes and next-generation development work.
+- **Branch:** `main`, version 2.2.0.
 - **Verified state:** the newest commit with a green "Tests" run on GitHub Actions. `TEST_RESULTS.md` records what else was checked.
 - **Phase:** every phase has been built. What is left needs a real computer; see below and the table in `DEVELOPMENT_PLAN.md`.
 - **Dependencies:** Godot 4.8 stable only. Xvfb and Mesa for render checks. No addons.
@@ -11,7 +11,7 @@
 1. The owner plays the same build on the Fedora laptop: frame rates (`python3 scripts/benchmark.py`), Wayland, controller, sound, and a game between two computers.
 3. Fix what that finds. Likely candidates are listed under "Known gaps" in `PROGRESS.md`: balance of heat 4 and 5, volumes, quality presets.
 3. After every change to the Android version, put the label `android-drive` (first drive) or `android` (whole tour by touch) on the pull request. After every larger change, put the label `long-run` on the pull request for the 64-minute stress run and the package check.
-4. Use the existing release certificate for Android updates. Never upload a throwaway-key build or a private vehicle trial. A licence for the game itself still has to be chosen.
+4. Sign Android updates with the key made for 2.2.0 (certificate SHA-256 starting `5366e4a5`). Only the owner has it, never the repository. Never upload a throwaway-key build or a private vehicle trial. A licence for the game itself still has to be chosen.
 
 ## Instructions for the next session
 

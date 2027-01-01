@@ -2,8 +2,8 @@
 
 <p align="center">
   <strong>Open-world arcade racing for Linux and Android</strong><br>
-  <a href="https://raw.githubusercontent.com/alizebari320/alpha-go/e6c14e0c6f4d1a569cb71a622b8078d0222db568/dist/alpha-go-badini-2.1.0-android-arm64.apk">Android APK 2.1.0 (separate preview)</a> ·
-  <a href="https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-midnight-rush-2.1.0-linux-x86_64.AppImage">Linux AppImage 2.1.0</a> ·
+  <a href="https://github.com/alizebari320/alpha-go/releases/download/v2.2.0/redline-midnight-rush-2.2.0-android-arm64.apk">Android APK 2.2.0</a> ·
+  <a href="https://github.com/alizebari320/alpha-go/releases/download/v2.2.0/redline-midnight-rush-2.2.0-linux-x86_64.AppImage">Linux AppImage 2.2.0</a> ·
   <a href="#downloads">All downloads</a> ·
   <a href="#run-from-source">Run from source</a> ·
   <a href="#your-first-drive">First drive</a> ·
@@ -17,15 +17,15 @@ Start **Career** with an 800-metre drag race at Sunset Bay, take the mountain pa
 
 ## Badinan Coast
 
-Choose **کوردی (بادینی)** in the main menu or change **Settings → Accessibility → Language**. Choose **Badinan Coast** (**کەنارێ بەھدینان**) for a direct start at the bazaar. The coastal loop connects to the original world through the airport road. Some live messages and online screens still use English.
+Choose **کوردی (بادینی)** in the main menu or change **Settings → Accessibility → Language**. Choose **Badinan Coast** (**کەنارێ بەھدینان**) for a direct start at the bazaar. The coast has 18.8 km of road, its own events and landmarks, and joins the original world through the airport road. Every text is translated; [notes for a native reviewer](docs/badini-review.md) list the words that need a second look.
 
-On Android, lower graphics presets load a smaller area around the car. The touch HUD uses a circular gauge. Run `bash tests/run.sh badini touch_ui world_stream` to check the language toggle, road connections, sign limits and streaming.
+On Android, lower graphics presets load a smaller area around the car. Run `bash tests/run.sh badini coast touch_ui world_stream` to check the language, the coast, the touch screen and streaming.
 
 The public project keeps its original garage. Owners of the private Tourbillon starter can run `python3 scripts/tourbillon.py STARTER.zip ../private-preview` with NumPy and Godot 4.8. This creates a separate local project with a custom cockpit, estimated handling, four exterior detail levels and separate saves. Keep the generated project and builds private. The Arabic-script font is Noto Sans Arabic Bold, distributed under the [SIL Open Font License](fonts/badini/OFL.txt).
 
 ## Run from source
 
-**Version 2.1.0 is available for Linux and as a separate Android preview.** All 18 cars are available on new and existing profiles. Upgrades, paint, body parts, services and property claims are free. Nitro is unlimited, and you can repair a moving car. [Download the game](#downloads) or run the same project from source below.
+**Version 2.2.0 is available for Linux and Android.** All 18 cars are available on new and existing profiles. Upgrades, paint, body parts, services and property claims are free. Nitro is unlimited, and you can repair a moving car. [Download the game](#downloads) or run the same project from source below.
 
 On Linux, install the [Godot 4.8 stable editor](https://godotengine.org/download/archive/4.8-stable/) as `godot`. Extract the [source ZIP](https://github.com/alizebari320/alpha-go/archive/refs/heads/main.zip) and run these commands in the folder containing `project.godot`:
 
@@ -38,11 +38,11 @@ To try touch controls on desktop, launch with `godot --path . -- --touch`. To ma
 
 ## Downloads
 
-**[REDLINE: Midnight Rush 2.1.0 for Linux](https://github.com/alizebari320/alpha-go/releases/tag/v2.1.0)** — the Badinan Coast update. All packages include the engine.
+**[REDLINE: Midnight Rush 2.2.0](https://github.com/alizebari320/alpha-go/releases/tag/v2.2.0)**: better races and handling, a larger Badinan Coast, new car models and the whole game in Badini. All packages include the engine.
 
-- **Linux x86-64:** [AppImage](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-midnight-rush-2.1.0-linux-x86_64.AppImage) · [Portable archive](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-midnight-rush-2.1.0-linux-x86_64.tar.gz) · [Fedora RPM](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-midnight-rush-2.1.0-1.x86_64.rpm) · [Debian / Ubuntu](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-midnight-rush_2.1.0_amd64.deb)
-- **Android ARM64** — [Download 2.1.0 preview APK](https://raw.githubusercontent.com/alizebari320/alpha-go/e6c14e0c6f4d1a569cb71a622b8078d0222db568/dist/alpha-go-badini-2.1.0-android-arm64.apk). This test-signed build installs as **Alpha Go Badini 2.1** with separate saves. Keep the original app installed to retain its progress. [APK checksum and instructions](ANDROID.md#install)
-- **Server and verification:** [Linux dedicated server](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/redline-server-2.1.0-linux-x86_64.tar.gz) · [SHA256SUMS](https://github.com/alizebari320/alpha-go/releases/download/v2.1.0/SHA256SUMS) · [Previous releases](https://github.com/alizebari320/alpha-go/releases)
+- **Linux x86-64:** [AppImage](https://github.com/alizebari320/alpha-go/releases/download/v2.2.0/redline-midnight-rush-2.2.0-linux-x86_64.AppImage) · [Portable archive](https://github.com/alizebari320/alpha-go/releases/download/v2.2.0/redline-midnight-rush-2.2.0-linux-x86_64.tar.gz) · [Fedora RPM](https://github.com/alizebari320/alpha-go/releases/download/v2.2.0/redline-midnight-rush-2.2.0-1.x86_64.rpm) · [Debian / Ubuntu](https://github.com/alizebari320/alpha-go/releases/download/v2.2.0/redline-midnight-rush_2.2.0_amd64.deb)
+- **Android ARM64:** [Download the 2.2.0 APK](https://github.com/alizebari320/alpha-go/releases/download/v2.2.0/redline-midnight-rush-2.2.0-android-arm64.apk). **It cannot be installed over 2.0.1 or older**, because it is signed with a new key. [Read this before you remove the old app](ANDROID.md#moving-from-201): removing it deletes its saved progress.
+- **Server and verification:** [Linux dedicated server](https://github.com/alizebari320/alpha-go/releases/download/v2.2.0/redline-server-2.2.0-linux-x86_64.tar.gz) · [SHA256SUMS](https://github.com/alizebari320/alpha-go/releases/download/v2.2.0/SHA256SUMS) · [Previous releases](https://github.com/alizebari320/alpha-go/releases)
 
 **Linux x86-64** requires glibc 2.34 or newer. Extract the portable archive and run `./redline` inside it, or mark the AppImage executable and open it. If FUSE is unavailable, launch the AppImage with `--appimage-extract-and-run`. [Linux installation guide](INSTALL.md)
 
@@ -74,7 +74,7 @@ To verify a Linux download, put its release’s `SHA256SUMS` beside it and run `
 ## Around Port Azure
 
 - **Career:** race through 49 events in eight chapters. Earn XP, medals and reputation, then challenge each crew for its key.
-- **Events:** pick from 19 disciplines. Chase your best lap in a ghost race, escape a police roadblock, or try to deliver four fragile parcels before closing time.
+- **Events:** pick from 24 events. Chase your best lap in a ghost race, escape a police roadblock, or try to deliver four fragile parcels before closing time.
 - **Free drive:** find hidden tags, claim a garage as a starting point and explore Redrock Canyon. Save the last five minutes of a drive in **Replays** or frame a shot in **Photo mode**.
 - **Online:** [host or join a game](MULTIPLAYER.md) for 2–16 players. Choose free roam, street races, time trials, drag races or drift battles. Use matching game and [server](SERVER.md) builds.
 
@@ -107,4 +107,6 @@ To capture the two interface screenshots with Mutter and D-Bus, run `python3 scr
 
 ## Credits
 
-REDLINE: Midnight Rush runs on [Godot Engine](https://godotengine.org/license/) and uses [Barlow](fonts/barlow/OFL.txt) and [Barlow Condensed](fonts/barlowcondensed/OFL.txt) by the Barlow Project Authors. Packages include engine and third-party notices in `copyright`. The AppImage also includes its [runtime notices](linux/AppImage-LICENSE).
+REDLINE: Midnight Rush runs on [Godot Engine](https://godotengine.org/license/) and uses [Barlow](fonts/barlow/OFL.txt), [Barlow Condensed](fonts/barlowcondensed/OFL.txt) and [Noto Sans Arabic](fonts/badini/OFL.txt). Packages include engine and third-party notices in `copyright`. The AppImage also includes its [runtime notices](linux/AppImage-LICENSE).
+
+The Kairo S1 is based on **Car Concept** by Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. The Solstice R, Auriga Nocturne and Terrax Bastion are based on **Collect Cars** by drcollect. Both are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and were reshaped, simplified and repainted for this game. [All asset credits](ASSET_CREDITS.md)

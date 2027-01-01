@@ -1,5 +1,18 @@
 # Test results
 
+## 2.2.0 release verification
+
+Checked on `d3ef1bb`, whose files are identical to the tested commit `8cfe649`. No physical phone and no graphics card was available.
+
+- `./tests/run.sh`: 7,146 checks across 50 suites passed on Linux, and again on GitHub Actions. `scripts/check-server.py` passed.
+- Race collisions: 205 varied starts of computer drivers, none above 9 m/s (147 before, worst 41.5 m/s; now 6.7 m/s). With six cars and an obstacle, 4 of 41 runs on the drift loop and 1 of 41 on the ridge still had a hard hit, up to 21 m/s.
+- Android emulator on GitHub (software graphics, 1 to 3 frames per second, throwaway key): all 38 checks by touch passed, and the ARM64 package ran for 40 seconds through the emulator's translation. This says nothing about speed on a phone.
+- 64 minutes of accelerated play and ten minutes with sixteen players on a bad network passed on GitHub.
+- Linux packages: checksums, launches, server, install, update, removal and kept saves passed on the released files.
+- Released APK: signature, alignment, app ID, version code 20200, the same permissions as 2.0.1 and no private files. Its certificate is new, so it cannot update 2.0.1 in place; that update was not possible to test.
+- Processor time per picture on nine routes, phone settings without drawing, against 2.1.0 on the same machine: 2 to 46 % lower on average (race -10 %, old city -16 %, top speed -21 %, map -46 %). The slowest steady pictures rose on two routes (coast +23 %, top speed +14 %). The menu appears after 3.2 s instead of 2.2 s and the game needs about 15 MB more.
+- Drawing steps with phone settings at 1600 x 720 (software renderer): 611 to 162 in free drive, 694 to 220 in a race.
+
 ## 2.0.1 release verification
 
 - Rebuilt all five public Linux x86-64 packages and the public ARM64 Android APK with version 2.0.1.

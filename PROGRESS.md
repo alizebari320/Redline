@@ -1,6 +1,11 @@
 # Progress
 
-## Current source (unreleased)
+## Version 2.2.0
+
+- See [CHANGELOG.md](CHANGELOG.md) for what is new and [TEST_RESULTS.md](TEST_RESULTS.md) for what was checked.
+- Known gaps: speed on real phones, a native review of the Badini texts, hard hits in crowded races on the drift loop, 17 cockpits on one layout, no interiors on the coast.
+
+## Garage and driving controls
 
 - A tap or click on a Garage picture equips and saves the car. Dragging scrolls the pictures, and the Dealership still supports previews.
 - All 18 cars are available on new and restored profiles. Garage changes, fuel, repairs and property claims are free. Event results show progression and scores. Collection milestones use per-car distance.
