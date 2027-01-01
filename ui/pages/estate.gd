@@ -71,14 +71,16 @@ func _found(estate) -> void:
 		ui._card(Rect2(group[3], 200, 364, 440))
 		ui._text(ui.bold, group[0], group[3] + 22, 234, 14, ui.MUTE)
 		ui._text(ui.condensed, "%d / %d" % [group[1], group[2]], group[3] + 21, 276, 36)
-	var y := 306.0
-	for id: String in Estate.SIGHTS:
-		var seen: bool = id in book.sights
-		ui._text(ui.body, Estate.SIGHTS[id][0] if seen else "Not found yet", 92, y, 16, ui.WHITE if seen else ui.MUTE, HORIZONTAL_ALIGNMENT_LEFT, 330)
-		y += 23
-	y = 306.0
-	for name: String in Estate.districts():
-		var seen: bool = name in book.districts
-		ui._text(ui.body, name if seen else "Not visited yet", 476, y, 16, ui.WHITE if seen else ui.MUTE, HORIZONTAL_ALIGNMENT_LEFT, 330)
-		y += 20.5
+	_names(Estate.SIGHTS.keys().map(func(id): return Estate.SIGHTS[id][0] if id in book.sights else ""), "Not found yet", 92.0)
+	_names(Estate.districts().map(func(name): return name if name in book.districts else ""), "Not visited yet", 476.0)
 	ui._para(ui.body, "Red emblems float above roads all over the bay. Drive through each one to collect it and earn %d XP." % Estate.TAG_XP, 860, 314, 17, ui.MUTE, 320, 8)
+
+
+## Names already found, in two columns when one would leave the card.
+func _names(names: Array, unknown: String, x: float) -> void:
+	var rows := 16 if names.size() <= 16 else ceili(names.size() * 0.5)
+	var wide := 330.0 if names.size() <= 16 else 162.0
+	var step := minf(23.0, 320.0 / rows)
+	for i in names.size():
+		var found: bool = not names[i].is_empty()
+		ui._text(ui.body, names[i] if found else unknown, x + (i / rows) * (wide + 6.0), 306.0 + (i % rows) * step, 16 if wide > 200.0 else 13, ui.WHITE if found else ui.MUTE, HORIZONTAL_ALIGNMENT_LEFT, wide)

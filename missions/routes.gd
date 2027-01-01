@@ -12,6 +12,7 @@ const TABLE := {
 	"quay": {"title": "Quay Kart Run", "loop": true, "stops": [Vector2(0, 400), Vector2(0, 160), Vector2(160, 160), Vector2(160, 320), Vector2(320, 320), Vector2(320, 480), Vector2(0, 480)]},
 	"ring": {"title": "Coastal Ring", "loop": true, "stops": [Vector2(-480, 200), Vector2(-480, -480), Vector2(480, -480), Vector2(480, 480), Vector2(-480, 480)]},
 	"grand": {"title": "Grand Tour", "loop": true, "stops": [Vector2(-480, 200), Vector2(-480, -480), "bridge", Vector2(480, -480), Vector2(480, 160), Vector2(0, 160), Vector2(0, 320), Vector2(-480, 320)]},
+	"bazaar": {"title": "Bazaar Circuit", "loop": true, "stops": [Vector2(2990, 2020), Vector2(3265, 2020), Vector2(3265, 1906), Vector2(3490, 1906), Vector2(3490, 2257), Vector2(3265, 2270), Vector2(3110, 2270), Vector2(3110, 2134), Vector2(2955, 2134), Vector2(2955, 2020)]},
 	# Point to point. The last metres are the braking area after the finish.
 	"coast": {"title": "Coast Highway", "stops": [Vector2(-300, 480), Vector2(-480, 480), Vector2(-480, -480), Vector2(140, -480)]},
 	"crosstown": {"title": "Crosstown Dash", "stops": [Vector2(-460, 320), Vector2(-160, 320), Vector2(-160, 0), Vector2(160, 0), Vector2(160, -320), Vector2(460, -320)]},
@@ -21,6 +22,8 @@ const TABLE := {
 	"descent": {"title": "East Descent", "stops": ["bridge", Vector2(480, -480), Vector2(480, 215)]},
 	"west_descent": {"title": "West Descent", "stops": ["bridge", Vector2(-480, -480), Vector2(-480, 215)]},
 	"summit": {"title": "Summit Attack", "stops": [Vector2(-480, -200), Vector2(-480, -480), "bridge", Vector2(480, -480), Vector2(480, -330)]},
+	"shore": {"title": "Shore Sprint", "stops": [Vector2(3060, 2020), Vector2(2800, 2020), Vector2(2800, 2270), Vector2(3110, 2556), Vector2(3490, 2546), Vector2(3812, 2566), Vector2(4110, 2720), Vector2(4200, 2850), Vector2(4238, 2960)]},
+	"zawa": {"title": "Zawa Hill Climb", "stops": [Vector2(3110, 1690), Vector2(3110, 1650), Vector2(2795, 1560), Vector2(3100, 1492), Vector2(3100, 1408), Vector2(2807, 1370), Vector2(3060, 1297), Vector2(3180, 1276)]},
 }
 
 

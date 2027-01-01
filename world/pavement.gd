@@ -7,6 +7,7 @@ const Batch = preload("res://road_mesh.gd")
 const Network = preload("res://world/network.gd")
 const Terrain = preload("res://world/terrain.gd")
 const Plan = preload("res://world/plan.gd")
+const Arches = preload("res://world/arches.gd")
 const U := Vector3.UP
 const TAR := Color("575e70")
 const RUBBER := Color("535a6b")
@@ -137,12 +138,15 @@ func segment(i: int) -> void:
 		return
 	var lift := -0.03 if sunken(link, net) else 0.0
 	for band: Array in bands(link.kind, link.half):
-		_strip(asphalt, i, t0, t1, band[0], band[1], lift, band[2])
-	_markings(i, link, from, span, t0, t1, lift)
+		_strip(asphalt, i, t0, t1, band[0], band[1], lift, band[2] if not link.stone else Arches.SETTS.darkened(0.1 if band[2] == RUBBER else 0.0))
+	if not link.stone:
+		_markings(i, link, from, span, t0, t1, lift)
 	var deck := net.decks[i]
 	for side: float in [-1.0, 1.0]:
 		_edge(i, link, side, t0, t1, deck)
-	if deck == Network.BRIDGE:
+	if deck == Network.BRIDGE and link.stone:
+		if Arches.begins(net, i): Arches.new(net, terrain, stone).build(i, true)
+	elif deck == Network.BRIDGE:
 		_deck(i, link, t0, t1)
 	elif deck == Network.FRAME:
 		_under(i, link, t0, t1)
@@ -207,6 +211,10 @@ func _edge(i: int, link: Network.Link, side: float, t0: float, t1: float, deck: 
 func _side(i: int, link: Network.Link, side: float, u: float, v: float, deck: int, room: float) -> void:
 	var h := link.half * side
 	if deck == Network.TUNNEL:
+		return
+	if link.stone:
+		if deck == Network.GROUND: # low walls lead up to a stone bridge
+			_wall(i, u, v, side, link.half, Arches.SIDE, -0.3, Arches.PARAPET, Arches.PALE)
 		return
 	if deck == Network.BRIDGE or deck == Network.FRAME:
 		_wall(i, u, v, side, link.half + 0.02, 0.34, 0.0, 0.92, CONCRETE)
@@ -404,14 +412,18 @@ func joint(joint: Network.Joint) -> void:
 		var r := Vector3(-d.z, 0, d.x)
 		var link := net.links[arms[i][0]]
 		var trim: float = link.trim_b if arms[i][1] else link.trim_a
-		rim.append(center + d * trim - r * link.half)
-		rim.append(center + d * trim + r * link.half)
+		# Most arms are level here; on the coast some leave with a slope.
+		var level := _level(arms[i], trim)
+		var rise := U * (level - center.y)
+		rim.append(center + d * trim - r * link.half + rise)
+		rim.append(center + d * trim + r * link.half + rise)
 		var next: Array = arms[(i + 1) % n]
 		var corner := _corner(center, arms[i], next, 0.0)
 		if corner.is_finite():
-			rim.append(corner)
+			rim.append(corner + (rise + U * (_level(next, net.links[next[0]].trim_b if next[1] else net.links[next[0]].trim_a) - center.y)) * 0.5)
 		_kerb(center, arms[i], next, trim)
-		_approach(center, joint, arms[i], d, r, trim)
+		var grade := (_level(arms[i], trim + 8.0) - level) / 8.0
+		_approach(center + U * (level - center.y - grade * trim), joint, arms[i], d + U * grade, r, trim)
 	for i in rim.size():
 		var a := rim[i]
 		var b := rim[(i + 1) % rim.size()]
@@ -424,6 +436,14 @@ func _up(batch: Batch, a: Vector3, b: Vector3, c: Vector3, tint: Color) -> void:
 		batch.triangle(a, c, b, tint)
 	else:
 		batch.triangle(a, b, c, tint)
+
+
+## Height of the road this far along an arm. Only on the coast do arms slope.
+func _level(arm: Array, far: float) -> float:
+	var link := net.links[arm[0]]
+	if not link.coast:
+		return net.joints[link.b if arm[1] else link.a].height
+	return net.along(link, link.length - far if arm[1] else far)[0].y
 
 
 func _out(arm: Array) -> Vector3:
@@ -465,6 +485,13 @@ func _kerb(center: Vector3, a: Array, b: Array, trim: float) -> void:
 		outer.append(c1)
 	inner.append(center + db * trim_b - Vector3(-db.z, 0, db.x) * lb.half)
 	outer.append(center + db * trim_b - Vector3(-db.z, 0, db.x) * (lb.half + reach))
+	var from := _level(a, trim) - center.y
+	var to := _level(b, trim_b) - center.y
+	if absf(from) + absf(to) > 0.001:
+		for k in inner.size():
+			var rise := U * lerpf(from, to, float(k) / (inner.size() - 1))
+			inner[k] += rise
+			outer[k] += rise
 	for k in inner.size() - 1:
 		var p := inner[k]
 		var q := inner[k + 1]
@@ -732,7 +759,9 @@ func far(i: int) -> void:
 	if link.kind in [Plan.STREET, Plan.AVENUE]:
 		for side: float in [-1.0, 1.0]:
 			_strip(stone, i, 0, 1, side * w, side * (w + WALK), 0.16, STONE)
-	if net.decks[i] in [Network.BRIDGE, Network.FRAME]:
+	if link.stone and net.decks[i] == Network.BRIDGE:
+		if Arches.begins(net, i): Arches.new(net, terrain, stone).build(i, false)
+	elif net.decks[i] in [Network.BRIDGE, Network.FRAME]:
 		for side: float in [-1.0, 1.0]:
 			stone.quad(_p(i, 0, side * w, 1.0), _p(i, 1, side * w, 1.0), _p(i, 1, side * w, -1.7), _p(i, 0, side * w, -1.7), CONCRETE)
 		if i % 2 == 0 and net.decks[i] == Network.BRIDGE:

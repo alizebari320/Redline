@@ -12,7 +12,7 @@ const SILENT := ["tests/", "scripts/", "server/", "addons/", "zz_", "core/badini
 	"rendering/", "car_body.gd", "cars.gd", "city.gd", "climate.gd", "event_markers.gd", "fx_audio.gd", "road_grid.gd", "road_ridge.gd",
 	"audio/composer.gd", "audio/horns.gd", "audio/soundscape.gd", "mobile/budget.gd", "mobile/probe.gd", "police/helicopter.gd", "police/models.gd",
 	"police/roadblock.gd", "vehicles/bodies/", "vehicles/cockpit.gd", "world/bodies.gd", "world/homes.gd", "world/works.gd",
-	"world/streamer.gd", "world/rescue.gd", "world/rural.gd", "world/shops.gd", "world/people.gd"]
+	"world/streamer.gd", "world/rescue.gd", "world/rural.gd", "world/shops.gd", "world/signs.gd", "world/people.gd"]
 ## Lines that hold names of nodes, files, shaders and messages for the log.
 const CODE := "\\.name = |push_error|push_warning|print\\(|printerr|has_method|get_node|find_child|is_class|hint_|shader|res://|user://|\\.bus = |bus\\(|get_class|RegEx|store_|OS\\.|JavaClass|StringName|_mesh\\(|trace\\("
 ## Words that are right in Latin letters, next to those in Words.KEEP.

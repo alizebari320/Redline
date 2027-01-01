@@ -32,7 +32,7 @@ const ACHIEVEMENTS := {
 	"chapter_5": ["Four on the Ring", "Finish five career chapters", "chapters", 5],
 	"chapter_8": ["All the Lamps", "Finish the career", "chapters", 8],
 	"daily_10": ["Creature of Habit", "Complete 10 rotating challenges", "dailies", 10],
-	"sights": ["Tourist", "Find every sight", "sights", 14],
+	"sights": ["Tourist", "Find 14 sights", "sights", 14],
 	"tags_12": ["Something Red", "Collect 12 hidden tags", "tags", 12],
 	"landlord": ["Landlord", "Own five properties", "properties", 5],
 }

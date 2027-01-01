@@ -4,7 +4,7 @@ extends RefCounted
 ## "unit" is how records compare: time (lower wins), score, speed or place.
 ## All other keys are defaults that a career event may override.
 
-const CATEGORIES := ["Racing", "Against the clock", "Skill", "City work"]
+const CATEGORIES := ["Racing", "Against the clock", "Skill", "City work", "Badinan Coast"]
 const RACES := "res://missions/races.gd"
 const TIMED := "res://missions/timed.gd"
 
@@ -47,6 +47,18 @@ const TABLE := {
 		"category": "City work", "unit": "score", "win": "Reach the bronze score", "lose": "Fall short of bronze", "fares": 3, "medals": [1900.0, 1450.0, 900.0]},
 	"delivery": {"title": "Parcel delivery", "about": "Four fragile drops in any order before closing time.", "script": "res://missions/jobs.gd", "traffic": true, "police": false,
 		"category": "City work", "unit": "time", "win": "Deliver everything in time", "lose": "Late, or broken cargo", "drops": 4},
+	"bazaar_circuit": {"title": "Bazaar circuit", "about": "Three laps of the old trading town, past the mosque and along the river.", "script": RACES, "traffic": false, "police": false,
+		"category": "Badinan Coast", "unit": "time", "win": "Finish first", "lose": "Any other place", "route": "bazaar", "laps": 3, "field": 4},
+	"shore_sprint": {"title": "Shore sprint", "about": "From the bazaar to the lighthouse, first along the sea and then over the headland.", "script": RACES, "traffic": false, "police": false,
+		"category": "Badinan Coast", "unit": "time", "win": "Finish first", "lose": "Any other place", "route": "shore", "field": 3},
+	"hill_climb": {"title": "Zawa hill climb", "about": "Alone against the clock, from the hill quarter to the summit of Mount Zawa.", "script": "res://missions/hill_climb.gd", "traffic": false, "police": false,
+		"category": "Badinan Coast", "unit": "time", "win": "Reach the bronze time", "lose": "Time runs out", "route": "zawa", "medals": [50.0, 60.0, 75.0]},
+	"bread_round": {"title": "Bread round", "about": "Five homes wait for warm bread. Deliver in any order, before it gets cold.", "script": "res://missions/coast_jobs.gd", "traffic": true, "police": false,
+		"category": "Badinan Coast", "unit": "time", "win": "Deliver everything in time", "lose": "Late, or broken cargo", "from": Vector2(3020, 2020),
+		"stops": [Vector2(3010, 1745), Vector2(3190, 2400), Vector2(3806, 2655), Vector2(3850, 2135), Vector2(3645, 2090)]},
+	"coast_tour": {"title": "Landmark tour", "about": "Eight landmarks of Badinan Coast, in the order you like. Driving past counts.", "script": "res://missions/coast_jobs.gd", "traffic": true, "police": false,
+		"category": "Badinan Coast", "unit": "time", "win": "See every landmark in time", "lose": "Time runs out", "from": Vector2(2860, 2020), "pace": 18.0,
+		"stops": [Vector2(3032, 2020), Vector2(3187, 2020), Vector2(3568, 2020), Vector2(3854, 2135), Vector2(3840, 2726), Vector2(4238, 2955), Vector2(3600, 1470), Vector2(3085, 1290)]},
 	"online": {"title": "Online", "about": "Drive and race with others. Opens from the online menu.", "script": "res://net/online_mode.gd", "traffic": false, "police": false,
 		"category": "", "unit": "time", "win": "Finish first, or simply drive", "lose": "Depends on the race", "hidden": true},
 }
