@@ -5,21 +5,38 @@ extends RefCounted
 const Cars = preload("res://cars.gd")
 const Designs = preload("res://vehicles/bodies/designs.gd")
 const Fleet = preload("res://vehicles/bodies/fleet.gd")
+const Originals = preload("res://vehicles/bodies/originals.gd")
+const PATROL := Color("142037")
 const Wheels = preload("res://vehicles/bodies/wheels.gd")
 
 static var _bodies := {}
 static var _wheels := {}
 
 
-static func build(index: int, paint: Color, wheel: int, wing: bool, detail: bool, bare: bool = false) -> Node3D:
-	index = clampi(index, 0, Designs.DATA.size() - 1)
-	var design: Dictionary = Designs.DATA[index]
+## Curves of a model, see designs.gd and originals.gd.
+static func curves(model: int) -> Dictionary:
+	if Originals.DATA.has(model): return Originals.DATA[model]
+	var index: int = model - Designs.FIRST
+	return Designs.DATA[index] if index >= 0 and index < Designs.DATA.size() else {}
+
+
+## The coachwork itself, ready to construct(). Grade 2 is drawn with more facets.
+static func shape(model: int, detail: bool, grade := 1) -> Fleet:
+	return Originals.new(curves(model), detail, grade) if Originals.DATA.has(model) else Fleet.new(curves(model), detail, grade)
+
+
+static func build(model: int, paint: Color, wheel: int, wing: bool, detail: bool, bare: bool = false, level := 1) -> Node3D:
+	var design := curves(model)
+	if design.is_empty(): return build(Designs.FIRST + Designs.DATA.size() - 1, paint, wheel, wing, detail, bare, level)
+	if model == 5: paint = PATROL
 	var car := Cars.Vehicle.new()
 	car.name = design.id
+	car.police = model == 5
 	car.finish = Cars._material(paint)
 	# Body fittings read the second colour from the shader; white keeps the modelled one.
-	var key := Vector4i(index, int(wing), int(detail), int(bare))
-	if not _bodies.has(key): _bodies[key] = Fleet.new(index, detail).construct(wing, bare)
+	var grade := (2 if level > 1 else 1) if detail else 0
+	var key := Vector4i(model, int(wing), grade, int(bare))
+	if not _bodies.has(key): _bodies[key] = shape(model, detail, grade).construct(wing, bare)
 	var body := Cars._part(car, "Coachwork", _bodies[key], null)
 	body.set_surface_override_material(0, car.finish)
 	car.shell = body

@@ -7,7 +7,7 @@ extends RefCounted
 
 const Catalog = preload("res://vehicles/catalog.gd")
 const Cars = preload("res://cars.gd")
-const Designs = preload("res://vehicles/bodies/designs.gd")
+const Factory = preload("res://vehicles/bodies/factory.gd")
 const Wheels = preload("res://vehicles/bodies/wheels.gd")
 const Kit = preload("res://vehicles/bodies/kit.gd")
 const Imported = preload("res://vehicles/bodies/imported.gd")
@@ -78,7 +78,7 @@ static func offered(id: int, key: String) -> bool:
 static func _open(id: int) -> bool:
 	if Catalog.preview(id): return false
 	var model: int = Catalog.DATA[id].model
-	return model >= Designs.FIRST and not Designs.DATA[model - Designs.FIRST].has("roof")
+	return not Imported.has(model) and not Factory.curves(model).has("roof")
 
 static func keys_in(section: String, id: int) -> Array[String]:
 	var out: Array[String] = []
@@ -154,12 +154,12 @@ static func text(key: String, value: Variant) -> String:
 # --- The model
 
 ## Factory choices of a car, as indices into wheels.gd.
-static func _factory(id: int, car: Dictionary) -> Array:
+static func _stock(id: int, car: Dictionary) -> Array:
 	var model: int = Catalog.DATA[id].model
 	var wheel := posmod(int(Tuning.number(car.get("wheel"), 0, 63, 0)), 4)
 	if Imported.has(model): return [wheel, 1, Imported.DATA[model].tyre]
-	if model < Designs.FIRST or Catalog.Extra.MODELS.has(model): return [wheel, 1, 0]
-	var design: Dictionary = Designs.DATA[model - Designs.FIRST]
+	if Catalog.Extra.MODELS.has(model): return [wheel, 1, 0]
+	var design := Factory.curves(model)
 	return [wheel if wheel > 0 else design.get("wheel", 0), design.get("size_step", 1), design.get("tyre", 0)]
 
 
@@ -210,16 +210,13 @@ static func dimensions(id: int) -> Vector4:
 	if Imported.has(model):
 		var s: Array = Imported.DATA[model].size
 		return Vector4(s[1], s[0], s[2], s[3])
-	if model < Designs.FIRST:
-		var d: Array = Cars.Body.MODELS[model]
-		return Vector4(d[1], d[0], d[6], d[8])
-	var design: Dictionary = Designs.DATA[model - Designs.FIRST]
+	var design := Factory.curves(model)
 	return Vector4(design.size[1], design.size[0], Kit.along(design.side, 0.0), Kit.along(design.roof, 0.2) if design.has("roof") else 1.1)
 
 
 static func _fit_wheels(body: Node3D, id: int, car: Dictionary, look: Dictionary, tuning: Dictionary) -> void:
 	if body.wheels.is_empty(): return
-	var stock := _factory(id, car)
+	var stock := _stock(id, car)
 	var style := [look.wheel - 1 if look.wheel > 0 else stock[0], look.wheel_size - 1 if look.wheel_size > 0 else stock[1], look.tyre - 1 if look.tyre > 0 else stock[2]]
 	var imported := Catalog.Extra.MODELS.has(Catalog.DATA[id].model)
 	var changed: bool = look.wheel > 0 or look.wheel_size > 0 or look.tyre > 0 or (not imported and not look.wheel_paint.is_empty())
@@ -227,7 +224,7 @@ static func _fit_wheels(body: Node3D, id: int, car: Dictionary, look: Dictionary
 	# A modelled rim stays in any tyre until another design or size is chosen.
 	if Imported.has(Catalog.DATA[id].model) and look.wheel == 0 and look.wheel_size == 0 and stock[0] == 0:
 		mesh = Imported.factory_wheel(Catalog.DATA[id].model, body.get_meta("level"), style[2])
-	elif changed or (not imported and Catalog.DATA[id].model >= Designs.FIRST): mesh = rim(style[0], style[1], style[2])
+	elif changed or not imported: mesh = rim(style[0], style[1], style[2])
 	elif body.has_meta("stock_wheel"): mesh = body.get_meta("stock_wheel")
 	if not body.has_meta("stock_wheel"): body.set_meta("stock_wheel", body.wheels[0].mesh)
 	var push: float = 0.030 if look.wide > 0 else 0.0

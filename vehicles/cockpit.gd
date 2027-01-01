@@ -5,7 +5,6 @@ extends Node3D
 ## a catalog entry, chooses instruments, wheel, trim and colours.
 
 const Panels = preload("res://car_mesh.gd")
-const Body = preload("res://car_body.gd")
 const Catalog = preload("res://vehicles/catalog.gd")
 const Gauges = preload("res://vehicles/gauges.gd")
 const DamageMesh = preload("res://vehicles/damage_mesh.gd")
@@ -17,11 +16,10 @@ const COAT = Panels.COAT
 const METAL = Panels.METAL
 const LED = Panels.LED
 const INK = Panels.INK
-const DESIGNS = "res://vehicles/bodies/designs.gd"
+const FACTORY = "res://vehicles/bodies/factory.gd"
 const IMPORTED = "res://vehicles/bodies/imported.gd"
 const CABIN_LAYER := 1 << 18 # cabin lights and the mirror camera use this to tell cabin from world
 const GAUGE_SIZE := Vector2i(768, 224)
-const HALF_ROOF := [0.651, 0.711, 0.675, 0.651, 0.628, 0.702] # share of the half width, per body
 
 ## gauges: twin, tach, bar, wide. wheel: round, flat, deep, yoke.
 const LOOKS := {
@@ -212,16 +210,7 @@ func _measure(spec, data: Dictionary) -> void:
 	var share := 0.66
 	var sight := INF
 	var design := _design()
-	if design.is_empty() and _model < Body.MODELS.size():
-		var d: Array = Body.MODELS[_model]
-		_hood = d[6]
-		_roof = d[8]
-		_cowl = d[9]
-		_rail_f = d[10]
-		_rail_r = d[11]
-		_deck = d[12]
-		share = HALF_ROOF[_model]
-	elif not design.is_empty():
+	if not design.is_empty():
 		_open = not design.has("roof")
 		sight = design.get("eye", INF)
 		var line: Array = design.get("roof", [])
@@ -286,10 +275,7 @@ func _design() -> Dictionary:
 	if imported.has(_model):
 		if imported.info(_model).has("steering"): _modelled = imported.info(_model)
 		return imported.design(_model)
-	if _model < Body.MODELS.size() or not ResourceLoader.exists(DESIGNS): return {}
-	var designs = load(DESIGNS)
-	var index: int = _model - designs.FIRST
-	return designs.DATA[index] if index >= 0 and index < designs.DATA.size() else {}
+	return load(FACTORY).curves(_model)
 
 
 ## Height of a [[z, value], ...] profile at z.

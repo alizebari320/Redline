@@ -2,12 +2,10 @@ extends RefCounted
 ## Visual vehicle factory. The local origin is the contact plane at the centre
 ## of the vehicle, forward is -Z. Meshes are immutable across paints and cars.
 
-const Body = preload("res://car_body.gd")
 const Trim = preload("res://car_trim.gd")
 const Cockpit = preload("res://vehicles/cockpit.gd")
 const Extra = preload("res://vehicles/extra.gd")
 const IMPORTED = "res://vehicles/bodies/imported.gd" # loaded late: it uses this file
-const NAMES = ["Kairo S1", "Tempest RS", "Vanta GT", "Mistral X", "Solstice R", "Patrol"]
 
 class Vehicle extends Node3D:
 	var finish: ShaderMaterial
@@ -17,7 +15,6 @@ class Vehicle extends Node3D:
 	var shell: MeshInstance3D
 	var ride := 0.0 # suspension height, see vehicles/customization.gd
 
-static var _bodies := {}
 static var _wheels := {}
 static var _glass: ShaderMaterial
 static var _shadow: PlaneMesh
@@ -70,33 +67,7 @@ static func build(id: int, paint: Color, wheel: int = 0, wing: bool = false, det
 		var path := "%s-%d.scn" % [Extra.MODELS[id], clampi(level, 0, 3) if detail else 0]
 		return _from_scene(path, paint)
 	if load(IMPORTED).has(id): return load(IMPORTED).build(id, paint, wheel, wing, detail, bare, level)
-	if id > 5: return load("res://vehicles/bodies/factory.gd").build(id - 6, paint, wheel, wing, detail, bare)
-	id = clampi(id, 0, 5)
-	wheel = posmod(wheel, 4)
-	var car = Vehicle.new()
-	car.name = NAMES[id]
-	car.police = id == 5
-	car.finish = _material(Color("142037") if car.police else paint)
-	var shape = Body.new(id, detail)
-	var key = Vector3i(id, int(wing) + 2 * int(bare), int(detail))
-	shape.bare = bare
-	if not _bodies.has(key):
-		_bodies[key] = shape.construct(wing)
-	var body = _part(car, "Coachwork", _bodies[key], null)
-	body.set_surface_override_material(0, car.finish)
-	car.shell = body
-	if detail:
-		body.set_surface_override_material(1, _glazing())
-		_contact(car, shape.width, shape.length)
-		var mesh := trim_wheel(wheel)
-		for axle in [shape.front, shape.rear]:
-			for side in [-1.0, 1.0]:
-				var rim = _part(car, "Wheel%d" % car.wheels.size(), mesh, car.finish)
-				rim.position = Vector3(side*(shape.width-0.143), shape.radius, axle)
-				rim.rotation.y = PI if side < 0.0 else 0.0
-				rim.scale = Vector3(1.0, shape.radius, shape.radius)
-				car.wheels.append(rim)
-	return car
+	return load("res://vehicles/bodies/factory.gd").build(id, paint, wheel, wing, detail, bare, level)
 
 
 ## One of the four original wheels.
