@@ -107,6 +107,17 @@ func _network() -> void:
 			climb = maxf(climb, net.heights[i])
 			if absf(net.heights[i + 1] - net.heights[i]) > maxf(0.1, net.lens[i] * 0.1451): steep += "%s at %s; " % [link.name, net.points[i]] # all of them
 			if net.lens[i] > 40.0: gaps += "%s at %s; " % [link.name, net.points[i]]
+	var east := {}
+	for row: Array in Plan.EAST_ROADS: east[row[1]] = true
+	var added := 0.0
+	var crossings := {}
+	for link: Network.Link in net.links:
+		if not east.has(link.name): continue
+		added += link.length
+		for end: int in [link.a, link.b]:
+			if net.joints[end].arms.size() > 2: crossings[end] = true
+	t._check(added > 4000.0 and crossings.size() >= 12, "the eastern loop has %.1f km of road and %d junctions" % [added / 1000.0, crossings.size()])
+	print("NOTE the eastern loop has %.2f km of road and %d junctions; the coast %.1f km" % [added / 1000.0, crossings.size(), metres / 1000.0])
 	t._check(metres > 17000.0 and names.size() >= 24 and climb > 130.0, "%.1f km of road, %d names, up to %d m" % [metres / 1000.0, names.size(), climb])
 	t._check(steep == "" and gaps == "", "no step or gap in them " + steep + gaps)
 	# One network: every link of the coast can be reached from the first city by its joints.
