@@ -44,8 +44,8 @@ func draw() -> void:
 		var keys := []
 		var pads := []
 		for k in range(1, row.size()):
-			keys.append(ui.action_name(row[k]) if ui.touch else Actions.key_name(row[k], bindings))
-			pads.append(Actions.pad_name(row[k], bindings))
+			keys.append(ui.action_name(row[k]) if ui.touch else ui.Badini.key(Actions.key_name(row[k], bindings)))
+			pads.append(ui.Badini.key(Actions.pad_name(row[k], bindings)))
 		ui._text(ui.body, row[0], 75, y, 19, ui.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 420)
 		ui._text(ui.bold, "     ".join(keys), 518, y, 18, ui.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 380)
 		ui._text(ui.bold, "     ".join(pads), 916, y, 18, ui.MUTE, HORIZONTAL_ALIGNMENT_LEFT, 290)

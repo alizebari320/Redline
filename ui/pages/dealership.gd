@@ -57,6 +57,7 @@ func closed() -> void:
 	let_go()
 	strip.ids = []
 	strip.offset = 0.0
+	strip.shown = 0.0
 
 
 func build() -> void:
@@ -131,7 +132,7 @@ func draw() -> void:
 	var against := other()
 	ui._stripe(700, 306, 502, 208, Color("081223ec"), 12)
 	ui._text(ui.condensed, entry.title.to_upper(), 722, 340, 32, ui.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 242)
-	ui._right(ui.bold, Catalog.CLASSES[Catalog.class_of(id)].to_upper(), 1184, 326, 14, ui.ICE, 205)
+	ui._right(ui.bold, Catalog.CLASSES[Catalog.class_of(id)].to_upper(), 1184, 326, 14, ui.tone("ice"), 205)
 	var drive := "FRONT" if spec.front_drive > 0.9 else "REAR" if spec.front_drive < 0.02 else "ALL WHEELS"
 	var engine := "ELECTRIC" if spec.electric else "%d CYL" % spec.cylinders
 	ui._right(ui.body, "%s  ·  %s  ·  %d GEARS" % [engine, drive, spec.gears.size()], 1184, 344, 13, ui.MUTE, 212)

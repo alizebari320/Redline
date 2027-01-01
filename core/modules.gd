@@ -23,6 +23,7 @@ const LIST := [
 	"res://world/roadside.gd",
 	"res://mobile/probe.gd",
 	"res://mobile/touch.gd",
+	"res://ui/assist.gd", # after touch.gd, whose releases it may hold back
 	"res://missions/career.gd", # last: settles results after the car has stored its wear
 	"res://net/online.gd",
 	# Last, so that nothing written after a test drive survives it.

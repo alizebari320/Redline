@@ -207,10 +207,10 @@ func draw() -> void:
 	if not _now.is_empty():
 		if not sheet_open:
 			bars(_next if not _next.is_empty() else _now, _now if not _next.is_empty() else {}, 722, 446, 26)
-			ui._right(ui.bold, "WITH THIS PART" if not _next.is_empty() else "AS IT IS", 1184, 426, 14, ui.ICE, 200)
+			ui._right(ui.bold, "WITH THIS PART" if not _next.is_empty() else "AS IT IS", 1184, 426, 14, ui.tone("ice"), 200)
 		else:
 			bars(_now, _next, 722, 446, 26)
-			ui._right(ui.bold, "AGAINST FACTORY SET-UP", 1184, 426, 14, ui.ICE, 220)
+			ui._right(ui.bold, "AGAINST FACTORY SET-UP", 1184, 426, 14, ui.tone("ice"), 220)
 	ui._text(ui.body, _help(key), 730, 643, 15, ui.MUTE, HORIZONTAL_ALIGNMENT_LEFT, 450)
 
 

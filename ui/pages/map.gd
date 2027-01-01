@@ -33,7 +33,7 @@ func opened() -> void:
 
 
 func build() -> void:
-	hints = [["WHEEL", "LT RT", "Zoom", ""], ["DRAG", "RS", "Move", ""], ["M", "B", "Close", "back"]]
+	hints = [["WHEEL", "LT RT", "Zoom", ""], ["DRAG", "RS", "Move", ""], ["M", "B", "Close map", "back"]]
 	if game.mode == "free":
 		hints.push_front(["CLICK", "A", "Set destination", ""])
 		for i in PLACES.size():
@@ -102,7 +102,7 @@ func input(event: InputEvent) -> bool:
 		return true
 	if not event is InputEventMouse:
 		return false
-	var at: Vector2 = (event.position - ui.inset) / ui.unit
+	var at: Vector2 = ui.spot(event.position)
 	if event is InputEventMouseMotion:
 		if _closing:
 			_closing = CLOSE.has_point(at)

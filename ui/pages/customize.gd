@@ -90,7 +90,7 @@ func value(key: String) -> String:
 		"slot": return "%d %s" % [slot + 1, "saved" if not _stored(slot).is_empty() else "empty"]
 	key = key.trim_prefix("look_")
 	if not Dress.OPTIONS.has(key) or draft.is_empty(): return ""
-	if key == "plate" and typing: return typed + "_"
+	if key == "plate": return ui.Badini.raw(typed + "_" if typing else Dress.text(key, draft[key]))
 	return Dress.text(key, draft[key])
 
 
@@ -167,7 +167,7 @@ func _step(key: String, direction: int) -> void:
 func input(event: InputEvent) -> bool:
 	if typing: return _type(event)
 	if not mixing.is_empty() and event is InputEventMouse:
-		var at: Vector2 = (event.position - ui.inset) / ui.unit
+		var at: Vector2 = ui.spot(event.position)
 		var pressed: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
 			or event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT
 		for i in 3:
@@ -296,7 +296,7 @@ func draw() -> void:
 		_focused = key
 		if LOOK.has(key): room().look(LOOK[key][0], LOOK[key][1], LOOK[key][2] * 1.18)
 	if not mixing.is_empty():
-		ui._text(ui.bold, Dress.OPTIONS[mixing][1].to_upper(), LEFT, 180, 22, ui.ICE)
+		ui._text(ui.bold, Dress.OPTIONS[mixing][1].to_upper(), LEFT, 180, 22, ui.tone("ice"))
 		ui._stripe(LEFT + 250, 160, 220, 34, Color(draft[mixing]))
 		for i in 3:
 			var steps := 36
@@ -321,7 +321,7 @@ func _draw_changes() -> void:
 	var rows := mini(changes.size(), 9)
 	var top := 632.0 - rows * 22.0
 	ui._stripe(812, top - 34, 392, rows * 22 + 42, Color("081223e6"), 8)
-	ui._text(ui.bold, "YOUR CHANGES" if not compare else "SHOWING THE CAR AS IT IS", 836, top - 12, 15, ui.ICE)
+	ui._text(ui.bold, "YOUR CHANGES" if not compare else "SHOWING THE CAR AS IT IS", 836, top - 12, 15, ui.tone("ice"))
 	for i in rows:
 		var item: Dictionary = changes[i]
 		var text: String = "%s:  %s" % [item.label, item.text] if i < 8 or changes.size() == 9 else "and %d more" % (changes.size() - 8)

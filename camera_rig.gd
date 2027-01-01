@@ -1,5 +1,7 @@
 extends Camera3D
 
+const Badini = preload("res://core/badini.gd")
+
 # Saves store the index: append only.
 const VIEWS = ["Chase", "Cockpit", "Hood", "Bumper", "Far chase", "Roof", "Cinematic"]
 enum { CHASE, COCKPIT, HOOD, BUMPER, FAR, ROOF, CINEMATIC }
@@ -63,7 +65,7 @@ func showroom(dt: float, garage_ui = null) -> void:
 	var radial = Vector3(sin(angle),0,cos(angle))
 	var side = Vector3(radial.z,0,-radial.x)
 	var origin = player.drawn().origin
-	var focus = origin + Vector3.UP - side * 1.58
+	var focus = origin + Vector3.UP - side * (-1.58 if Badini.enabled else 1.58) # the menu is on the other side
 	var eye = origin + radial * 6.25 + Vector3.UP * (1.69 + sin(cinema*.23)*.18)
 	fov = 38.0
 	look_at_from_position(eye, focus)
@@ -75,7 +77,7 @@ func frame_car(ui, angle: float, lift: float, distance := 1.0) -> void:
 	var focal: float = 980.0 * ui.unit
 	var screen: Vector2 = ui.size * 0.5
 	fov = rad_to_deg(2.0 * atan(screen.y / focal))
-	var slope: Vector2 = (ui.inset + area.get_center() * ui.unit - screen) * Vector2(1, -1) / focal
+	var slope: Vector2 = (ui.point_of(area.get_center()) - screen) * Vector2(1, -1) / focal
 	var half: Vector2 = area.size * ui.unit * 0.5 / focal
 	var view := Basis.from_euler(Vector3(-lift - atan(slope.y), angle + atan(slope.x), 0))
 	var shell: MeshInstance3D = car_body.shell

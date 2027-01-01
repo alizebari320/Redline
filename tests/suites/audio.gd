@@ -13,6 +13,7 @@ var t
 func run(harness) -> void:
 	t = harness
 	_engines()
+	_characters()
 	_ambience()
 	_places()
 	game = await t.launch()
@@ -22,6 +23,8 @@ func run(harness) -> void:
 	await _car_voice()
 	_pedals()
 	_drive_mix()
+	_surfaces()
+	await _manners()
 	_horns()
 	_echo()
 	await _radio()
@@ -72,7 +75,7 @@ func _engines() -> void:
 	var levels := []
 	var bad := ""
 	for key: String in kinds:
-		for band in 4:
+		for band in Synth.BANDS.size():
 			var wav := Synth.engine(kinds[key][0], kinds[key][1], band)
 			var m := measure(wav)
 			levels.append(m.rms)
@@ -99,6 +102,43 @@ func _engines() -> void:
 	t._check(upper > 0.18, "the V12 has a bright top end (firing %.3f, second %.3f, third %.3f)" % [tone(v12, 240), tone(v12, 480), tone(v12, 720)])
 	var motor := Synth.engine(0, 1.3, 3)
 	t._check(tone(motor, 360) > 0.2 and tone(motor, 60) < 0.01, "the loaded EV adds an inverter tone")
+
+
+## The spectrum of a voice in 21 third-octaves from 63 to 6,350 Hz, in decibels. Narrow
+## enough to see the firing order as well as the colour of the pipes.
+func colour(wav: AudioStreamWAV) -> Array:
+	var samples := PackedFloat32Array()
+	for i in wav.loop_end: samples.append(wav.data.decode_s16(i * 2) / 32768.0)
+	var out := []
+	for k in 21:
+		var ring := PackedFloat32Array()
+		ring.resize(samples.size())
+		Synth._ring(samples, ring, 63.0 * pow(2.0, k / 3.0), 1.0, 4.3)
+		var energy := 0.0
+		for s in ring: energy += s * s
+		out.append(10.0 * log(energy / ring.size() + 1e-6) / log(10.0))
+	return out
+
+
+## Nobody has to listen for this: two cars of the catalog never share a sound, not even
+## with the same number of cylinders.
+func _characters() -> void:
+	for band in [1, 2]:
+		var voices := {}
+		for spec in Catalog.all():
+			voices[spec.id] = colour(Synth.engine(spec.cylinders, spec.voice_pitch, band))
+		var closest := 1000.0
+		var pair := ""
+		var names := voices.keys()
+		for i in names.size():
+			for j in i:
+				var sum := 0.0
+				for k in 21: sum += pow(voices[names[i]][k] - voices[names[j]][k], 2.0)
+				var apart := sqrt(sum / 21.0)
+				if apart < closest:
+					closest = apart
+					pair = "%s and %s" % [names[i], names[j]]
+		t._check(closest > 3.0, "every engine sounds different in band %d: %s are closest, %.1f dB apart" % [band, pair, closest])
 
 
 func _ambience() -> void:
@@ -214,6 +254,68 @@ func _drive_mix() -> void:
 		if voice.stream == sound._samples.vent: heard.append("vent")
 	t._check(heard.has("crackle") and heard.has("vent"), "lifting off vents the turbo and crackles")
 	sound.stop_drive()
+
+
+func _surfaces() -> void:
+	var sound = game.effects._sound
+	var level := func(index: int) -> float: return 0.0 if sound._loops[index].stream_paused else sound._loops[index].volume_linear
+	var at := func(rough: float, wet: float, rain: float, slip: float) -> Array:
+		sound.rough = rough
+		sound.rain = rain
+		for i in 30: sound.drive(1.0 / 60.0, 3500.0, 100.0, 0.5, slip, false, wet, false)
+		return [level.call(4), level.call(6), level.call(9), level.call(10), level.call(12)]
+	var dry: Array = at.call(0.0, 0.0, 0.0, 0.8)
+	var wet: Array = at.call(0.0, 1.0, 0.0, 0.8)
+	var storm: Array = at.call(0.0, 1.0, 1.0, 0.8)
+	var track: Array = at.call(0.7, 0.0, 0.0, 0.8)
+	sound.rough = 0.0
+	sound.rain = 0.0
+	t._check(dry[0] > 0.2 and dry[2] > 0.02 and dry[1] + dry[3] + dry[4] == 0.0, "dry asphalt rolls and squeals, and silent layers rest")
+	t._check(wet[0] < dry[0] * 0.6 and wet[4] > 0.2 and wet[1] == 0.0 and storm[1] > 0.1, "a wet road hisses and only falling rain drums on the car")
+	t._check(track[3] > 0.2 and track[0] < dry[0] * 0.5 and track[2] < dry[2], "loose ground crunches and does not squeal")
+	# Lifting off swaps the pull for the overrun loop.
+	for i in 40: sound.drive(1.0 / 60.0, 5500.0, 140.0, 1.0, 0.0, false, 0.0, false)
+	var pull: float = sound._loops[2].volume_linear + sound._loops[1].volume_linear
+	var burble: float = sound._loops[11].volume_linear
+	for i in 40: sound.drive(1.0 / 60.0, 5500.0, 140.0, 0.0, 0.0, false, 0.0, false)
+	t._check(burble < 0.01 and sound._loops[11].volume_linear > 0.2 and sound._loops[2].volume_linear + sound._loops[1].volume_linear < 0.35 * pull, "a closed throttle brings the overrun sound")
+	sound.stop_drive()
+	for p: Array in [[Vector2(-506, 0), 1.0], [Vector2(1500, 2700), 30.0], [Vector2(-1075, 2300), 1.0]]:
+		t._check(Soundscape._coast(p[0]) < p[1], "the shore is near at %s" % p[0])
+	t._check(Soundscape._coast(Vector2(1790, -1900)) > 900.0, "and far from the summit")
+	var hills := Soundscape.levels("Mount Corvus", 20.0, 900.0, 0.0, 0.0, 0.0, 7)
+	var fields := Soundscape.levels("Greenfield Vale", 5.0, 900.0, 0.0, 0.0, 0.0, 6)
+	var quay := Soundscape.levels("Harbour Works", 0.0, 20.0, 0.0, 0.0, 0.0, 1, 0.8)
+	t._check(hills.hills > 0.6 and fields.hills == 0.0 and hills.city == 0.0 and fields.city < 0.1, "mountains, fields and towns have their own beds")
+	t._check(quay.rain > 0.8 and quay.gulls < 0.3 and quay.sea > 0.8 and hills.rain == 0.0, "rain falls on the harbour and the gulls hide")
+
+
+## The engine steps back for voices and crashes, and softens behind glass.
+func _manners() -> void:
+	var sound = game.effects._sound
+	var scape = game.module("soundscape")
+	for i in 60: sound.drive(1.0 / 60.0, 5500.0, 140.0, 1.0, 0.0, false, 0.0, false)
+	var loud: float = sound._loops[8].volume_linear
+	sound.talking = true
+	for i in 20: sound.drive(1.0 / 60.0, 5500.0, 140.0, 1.0, 0.0, false, 0.0, false)
+	t._check(sound._loops[8].volume_linear < 0.7 * loud, "the engine makes room for a voice")
+	sound.talking = false
+	for i in 60: sound.drive(1.0 / 60.0, 5500.0, 140.0, 1.0, 0.0, false, 0.0, false)
+	t._check(is_equal_approx(sound._loops[8].volume_linear, loud), "and comes back after it")
+	sound.cue("crash", 1.0)
+	for i in 6: sound.drive(1.0 / 60.0, 5500.0, 140.0, 1.0, 0.0, false, 0.0, false)
+	t._check(sound._loops[8].volume_linear < 0.8 * loud, "a crash covers the engine for a moment")
+	sound.stop_drive()
+	var bus := AudioServer.get_bus_index("Engine")
+	var view: int = game.camera.last_view
+	game.game_state = "drive"
+	game.camera.last_view = 1
+	for i in 30: scape.frame(0.05)
+	t._check(AudioServer.is_bus_effect_enabled(bus, 1) and AudioServer.get_bus_effect(bus, 1) is AudioEffectLowPassFilter and not AudioServer.is_bus_effect_enabled(bus, 0), "the cockpit muffles the engine without an echo")
+	game.camera.last_view = view
+	for i in 30: scape.frame(0.05)
+	t._check(not AudioServer.is_bus_effect_enabled(bus, 1), "and the filter is off outside")
+	await t.process_frame
 
 
 func _radio() -> void:
