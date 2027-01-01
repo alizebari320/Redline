@@ -10,6 +10,7 @@ const Manners = preload("res://world/manners.gd")
 const Survey = preload("res://world/lanes.gd")
 const Plan = preload("res://world/plan.gd")
 const Rescue = preload("res://world/rescue.gd")
+const Passing = preload("res://world/passing.gd")
 const START := Vector2(-476.5, 265.0)
 const MAX_TRAFFIC := 32
 ## Seconds between the decisions of a driver, which is the longest step the rules below
@@ -90,6 +91,7 @@ var _police: Array:
 var traffic_positions := PackedVector2Array()
 
 var rescue := Rescue.new()
+var passing := Passing.new()
 var steady := false # no flashing, an accessibility setting
 var people # world/people.gd, when it runs
 var _roads
@@ -122,6 +124,7 @@ func setup(roads, player) -> void:
 	if not police.is_inside_tree():
 		add_child(police)
 		add_child(rescue)
+		add_child(passing)
 		police.setup(self, roads, player)
 	reset()
 
@@ -230,6 +233,7 @@ func step(dt: float, night: float) -> void:
 					_contact(car, delta, away)
 		police.step(delta, night)
 	rescue.sound(_player.pos)
+	passing.follow(_traffic, _player, dt)
 	_publish()
 
 

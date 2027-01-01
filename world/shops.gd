@@ -3,11 +3,13 @@ extends RefCounted
 
 const Kit = preload("res://world/kit.gd")
 const B = preload("res://world/buildings.gd")
+const Stone = preload("res://world/stone.gd")
 const U := Vector3.UP
 const F := Vector3.BACK
 const NAMES := ["CAFE", "RECORDS", "NOODLES", "BOOKS", "ARCADE", "PIZZA", "TAILOR", "MARKET", "OPTICS", "GALLERY", "HARDWARE", "DINER", "TOYS", "MUSIC", "PHARMACY", "SNEAKERS"]
 const FACADES := [Color("d8c3a5"), Color("b86f52"), Color("c9ced2"), Color("9fb3b5"), Color("e2d9c8"), Color("a85f4b"), Color("8d9db3"), Color("d6a77a")]
 const PAVE := Color("a7a49c")
+const ENTRY := [Color("7f3b32"), Color("2f4d72"), Color("6b4a33"), Color("3b4148")]
 
 
 static func _roof_gear(kit: Kit, at: Vector3, w: float, d: float) -> void:
@@ -18,6 +20,45 @@ static func _roof_gear(kit: Kit, at: Vector3, w: float, d: float) -> void:
 	if kit.rng.randf() < 0.4:
 		kit.drum(at + Vector3(w * 0.28, 0.0, -d * 0.24), 1.3, 2.4, Color("8a6a52"))
 		kit.drum(at + Vector3(w * 0.28, 2.4, -d * 0.24), 1.45, 0.9, Color("5b4a40"), 0.0, 0.05)
+
+
+## A balcony on a wall at z: its floor and a solid rail on three sides.
+static func _balcony(kit: Kit, x: float, y: float, z: float, w: float, tint: Color) -> void:
+	var side := Vector3.RIGHT * w * 0.5
+	var out := F * 1.1
+	var at := Vector3(x, y, z)
+	var rise := U * 1.05
+	kit.quad(at - side + out, at - side + out + rise, at + side + out + rise, at + side + out, tint, Stone.PLAIN)
+	kit.quad(at + side + out, at + side + out + rise, at + side + rise, at + side, tint.darkened(0.08), Stone.PLAIN)
+	kit.quad(at - side, at - side + rise, at - side + out + rise, at - side + out, tint.darkened(0.08), Stone.PLAIN)
+	kit.quad(at - side + out, at + side + out, at + side, at - side, tint.darkened(0.3), Stone.PLAIN)
+	kit.quad(at - side + out + U * 0.15, at - side + U * 0.15, at + side + U * 0.15, at + side + out + U * 0.15, PAVE, Stone.PLAIN)
+
+
+## What gives a shop front depth: corner piers, the door to the flats, and either
+## balconies in front of the windows or stone courses under a raised gable.
+static func _front(kit: Kit, w: float, z: float, floors: int, wall: Color, kind: float) -> void:
+	var stone := wall.lightened(0.16)
+	var high := 4.2 + floors * 3.3
+	for s: float in [-1.0, 1.0]:
+		kit.box(Vector3(s * (w * 0.5 - 0.4), high * 0.5, z + 0.05), Vector3(0.6, high, 0.4), stone, Stone.PLAIN)
+	kit.box(Vector3(0, 4.3, z), Vector3(w - 0.3, 0.36, 0.3), stone, Stone.PLAIN)
+	var door := Vector3((1.0 if kit.rng.randf() < 0.5 else -1.0) * (w * 0.5 - 1.7), 0, z)
+	kit.box(door + U * 1.35, Vector3(1.6, 2.7, 0.3), stone, Stone.PLAIN)
+	kit.quad(door + Vector3(-0.55, 0.1, 0.17), door + Vector3(-0.55, 2.4, 0.17), door + Vector3(0.55, 2.4, 0.17), door + Vector3(0.55, 0.1, 0.17), kit.pick(ENTRY), Stone.PLAIN)
+	if kind == 2.0 or kit.rng.randf() < 0.4:
+		# In line with the window bays that kit.block lays out.
+		var bays := maxf(1.0, roundf((w - 0.2) / (3.8 if kind == 2.0 else 2.75)))
+		var bay := (w - 0.2) / bays
+		var rail := kit.pick([wall.darkened(0.28), stone, Color("4a5560")])
+		for k in range(1, floors):
+			for s: float in [-1.0, 1.0]:
+				_balcony(kit, s * (bays * 0.5 - 1.5) * bay, 4.1 + k * 3.3, z, bay * 0.84, rail)
+		return
+	for k in range(1, floors):
+		kit.box(Vector3(0, 4.2 + k * 3.3, z), Vector3(w - 0.3, 0.26, 0.24), stone, Stone.PLAIN)
+	kit.box(Vector3(0, high + 1.0, z + 0.05), Vector3(w * 0.4, 0.9, 0.5), wall.darkened(0.1), Stone.PLAIN)
+	kit.box(Vector3(0, high + 1.5, z + 0.05), Vector3(w * 0.42, 0.14, 0.64), stone, Stone.PLAIN)
 
 
 static func _shop(kit: Kit, w: float, d: float, chunk, floors: int) -> void:
@@ -52,6 +93,7 @@ static func _shop(kit: Kit, w: float, d: float, chunk, floors: int) -> void:
 	if kit.rng.randf() < 0.5:
 		kit.box(Vector3(-w * 0.3, 0.45, z + 2.0), Vector3(1.8, 0.12, 0.5), Kit.WOOD)
 		kit.box(Vector3(-w * 0.3, 0.2, z + 2.0), Vector3(1.4, 0.4, 0.12), Kit.DARK)
+	_front(kit, w, z, floors, wall, kind)
 
 
 static func make_shops(kit: Kit, w: float, d: float, chunk) -> void:
@@ -79,6 +121,12 @@ static func make_office(kit: Kit, w: float, d: float, chunk) -> void:
 		for s: float in [-1.0, 1.0]:
 			kit.box(Vector3(s * w * 0.36, 0.35, d * 0.5 - 1.2), Vector3(3.4, 0.7, 1.2), Color("8d9196"))
 			B.plant(kit, chunk, "bush", Vector3(s * w * 0.36, 0.6, d * 0.5 - 1.2), 0.7)
+			# Fins up the glass and posts under the canopy.
+			kit.box(Vector3(s * w * 0.3, 4.6 + floors * 1.75, z + 0.15), Vector3(0.35, floors * 3.5, 0.6), glass.lightened(0.35), Stone.PLAIN)
+			kit.box(Vector3(s * 2.7, 1.75, z + 2.2), Vector3(0.22, 3.5, 0.22), Color("c4cad0"))
+		kit.box(Vector3(0, 1.5, z - 0.3), Vector3(3.4, 3.0, 0.5), Color("2a333c"), Stone.PLAIN)
+		for s: float in [-0.8, 0.8]:
+			kit.box(Vector3(s, 1.45, z - 0.02), Vector3(1.4, 2.6, 0.08), glass.lightened(0.15), 1.0)
 
 
 static func make_plaza(kit: Kit, w: float, d: float, chunk) -> void:
@@ -149,6 +197,12 @@ static func make_hotel(kit: Kit, w: float, d: float, chunk) -> void:
 		for s: float in [-4.0, 4.0]:
 			kit.box(Vector3(s, 1.7, z + 4.5), Vector3(0.3, 3.4, 0.3), Kit.WHITE)
 		kit.flat(Vector3(0, 0.03, z + 3.0), 7, 5.5, Color("8c3f3a"))
+		# Two columns of balconies, in line with the window bays.
+		var bays := maxf(1.0, roundf((w - 6.0) / 3.8))
+		var bay := (w - 6.0) / bays
+		for k in range(1, floors):
+			for s: float in [-1.0, 1.0]:
+				_balcony(kit, s * (bays * 0.5 - 1.5) * bay, 4.3 + k * 3.3, d * 0.5 - 7.5, bay * 0.84, wall.lightened(0.2))
 
 
 ## Paved ground for a stop of vehicles/service_stops.gd, which builds the rest.

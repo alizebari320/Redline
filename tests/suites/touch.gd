@@ -571,6 +571,11 @@ func _one_shots() -> void:
 	t._check(game.profile.settings.camera != view, "camera")
 	setting("camera", 0)
 	game.message = ""
+	finger(5, centre("reset"))
+	t._check(game.message.is_empty(), "return to road waits for the finger to lift")
+	slide(5, centre("reset") + Vector2(0, 160))
+	finger(5, Vector2.ZERO, false)
+	t._check(game.message.is_empty(), "and a thumb that slides away does not use it")
 	tap("reset")
 	t._check(not game.message.is_empty(), "return to road")
 	finger(1, centre("horn"))

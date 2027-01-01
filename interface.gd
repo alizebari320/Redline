@@ -546,8 +546,10 @@ func _draw() -> void:
 	mirror(mirrored())
 	if page == "menu": _logo(66,34)
 	else:
-		_stripe(70,49,32,5,tone("red"),3)
-		_text(bold,"ALPHA GO     /     PORT AZURE",116,58,15,MUTE)
+		var badge = upright(Rect2(64,26,61,39)) # the logo is never turned around
+		draw_texture_rect(Emblem,badge,false)
+		mirror(mirrored())
+		_text(bold,"ALPHA GO     /     PORT AZURE",138,58,15,MUTE)
 		# Arabic letters reach further below the line.
 		_text(condensed,screen.title,68,113 if Badini.enabled else 125,50 if Badini.enabled else 68,WHITE,HORIZONTAL_ALIGNMENT_LEFT,820)
 	if screen.show_level: _driver_level()

@@ -18,6 +18,9 @@ const OPACITY := [0.25, 0.4, 0.6, 0.8, 1.0]
 ## Held buttons and the actions they keep pressed. Nitro also applies throttle.
 const HOLDS := {"gas": ["throttle"], "brake": ["brake"], "handbrake": ["handbrake"], "nitro": ["nitro", "throttle"],
 	"look_back": ["look_back"], "clutch": ["clutch"]}
+## These interrupt the drive, so they act when the finger lifts: a thumb that lands on
+## them by accident can still slide away.
+const ON_LIFT := ["reset", "repair"]
 ## Behind the "more" button.
 const EXTRA := ["lights", "high_beam", "hazards", "wipers", "radio", "signal_left", "signal_right", "hud", "photo"]
 const CAPTIONS := {"gas": "GAS", "brake": "BRAKE", "handbrake": "DRIFT", "nitro": "NITRO", "clutch": "CLUTCH", "interact": "USE",
@@ -367,7 +370,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventScreenTouch:
-		if _touch(event.index, event.position, event.pressed and not event.canceled):
+		if _touch(event.index, event.position, event.pressed and not event.canceled, event.canceled):
 			get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag:
 		if _fingers.has(event.index):
@@ -377,12 +380,14 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
-func _touch(index: int, at: Vector2, pressed: bool) -> bool:
+func _touch(index: int, at: Vector2, pressed: bool, canceled := false) -> bool:
 	if not pressed:
 		var known := _fingers.has(index) or _stale.has(index)
+		var chosen: String = _fingers[index].key if _fingers.has(index) else ""
 		_fingers.erase(index)
 		_stale.erase(index)
 		_collect()
+		if chosen in ON_LIFT and not canceled: _act(chosen)
 		return known
 	_stale.erase(index)
 	# Waking the touch layout can put a button over the visible minimap.
@@ -482,16 +487,20 @@ func _buzz() -> void:
 		Input.vibrate_handheld(14)
 
 
-## Buttons that act once, the moment they are touched.
+## Buttons that act once, the moment they are touched, except ON_LIFT.
 func _tap(key: String) -> void:
 	if key == "more":
 		_popup(not _open)
 	elif key == "chat":
 		game.command("page:lobby")
-	elif not HOLDS.has(key) and key not in Layout.STEER and key != "horn":
+	elif not HOLDS.has(key) and key not in Layout.STEER and key != "horn" and key not in ON_LIFT:
 		if key == "photo": _popup(false)
-		_event(key, true)
-		_event(key, false)
+		_act(key)
+
+
+func _act(key: String) -> void:
+	_event(key, true)
+	_event(key, false)
 
 
 func _popup(open: bool) -> void:
