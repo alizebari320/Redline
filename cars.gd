@@ -21,7 +21,7 @@ static var _glass: ShaderMaterial
 static var _shadow: PlaneMesh
 
 # Shaders live in rendering/. car.gdshader takes "paint", "finish" (rendering/paint.gd),
-# "pearl", "dirt" and "vehicle_state".
+# "pearl", "dirt", "vehicle_state" and "skin" (the picture of a car, see imported.gd).
 const SURFACE = preload("res://rendering/car.gdshader")
 const GLAZING = preload("res://rendering/glass.gdshader")
 const CONTACT = preload("res://rendering/contact.gdshader")
@@ -130,5 +130,6 @@ static func cockpit(model: int) -> Node3D:
 	var cabin := Cockpit.new()
 	var finish := ShaderMaterial.new()
 	finish.shader = preload("res://rendering/cabin.gdshader")
+	load(IMPORTED).skin(model, finish)
 	cabin.build(model, finish)
 	return cabin

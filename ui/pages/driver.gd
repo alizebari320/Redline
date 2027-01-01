@@ -9,10 +9,9 @@ const Settings = preload("res://core/settings.gd")
 const Extra = preload("res://vehicles/extra.gd")
 const TABS := ["Statistics", "Achievements", "Challenges", "Profiles", "Credits"]
 const CREDITS := [
-	["ALPHA GO", ["An original open-city driving game for Linux and Android.", "The city, most cars, characters and audio are original and built by the game."]],
+	["ALPHA GO", ["An original open-city driving game for Linux and Android.", "The city, characters and audio are original and built by the game."]],
 	["VEHICLE MODELS", ["BMW M4: SRT Performance. BMW M3 E30: Martin Trafas. Tesla Model 3: Ameer Studio.",
-		"Car Concept by Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. Based on work by Unity Fan (CC0).",
-		"Solstice R, Auriga Nocturne, Terrax Bastion: Collect Cars by drcollect, github.com/drcollect/collect-cars.",
+		"All other cars: Daniel Zhabotinsky, sketchfab.com/DanielZhabotinsky.",
 		"CC BY 4.0, creativecommons.org/licenses/by/4.0. Reshaped, simplified and repainted for this game."]],
 	["ENGINE", ["Built with Godot Engine, MIT license. See godotengine.org/license."]],
 	["TYPE", ["Barlow and Barlow Condensed by Jeremy Tribby, SIL Open Font License 1.1."]],

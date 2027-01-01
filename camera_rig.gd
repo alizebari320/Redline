@@ -192,7 +192,7 @@ func _mounted(mode: int, speed_ratio: float, jolt: Vector3) -> void:
 	if mode == COCKPIT:
 		# The neck: looking over a shoulder also moves the head sideways and forward.
 		var turn = clampf(gaze.x/1.6,-1,1)
-		seat += Vector3(turn*.07, seat_height, -absf(turn)*.05)
+		seat += Vector3(turn*.07, minf(seat_height, dashboard.headroom), -absf(turn)*.05)
 		jolt *= .25
 		if dashboard:
 			# The same pose as the camera, to the bit: a cabin half a metre away shows every

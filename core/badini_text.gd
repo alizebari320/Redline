@@ -26,6 +26,9 @@ const KEEP := [
 	"Esc", "Enter", "Space", "Shift", "Ctrl", "Ctrl + V", "Alt", "Tab", "Delete", "WASD", "WASD QE", "Q / E", "W / S",
 	"A", "B", "C", "E", "F", "H", "I", "J", "K", "L", "M", "O", "Q", "S", "T", "U", "W", "X", "Y", "Z",
 	"F1", "F11", "F12", "LT", "RT", "LB", "RB", "LS", "RS", "L3", "R3", "LT RT", "LB RB", "RT / LT", "LT, RT", "D-pad", "View", "START",
+	# Cars with a figure in their name, which is a # inside a sentence
+	"Asti Stradale '#", "Phoenix # '#", "JDM Sport '#", "Cheetah '#", "Lasley '#", "Duke '#", "Sigil '#", "Bokaroo '#",
+	"Lightbody Lifted '#", "Tozzo '#", "Shvan '#", "Roadster '#", "Saba V12 '#", "Urban '#", "Hazer Turbo '#", "Tesla Model #",
 ]
 
 const TEXT := {
@@ -1550,6 +1553,9 @@ const TEXT := {
 	"delivery van": "ڤانا گەهاندنێ",
 	"track car": "ترۆمبێلا گۆڕەپانێ",
 	"performance suv": "SUV یا ب هێز",
+	"city car": "ترۆمبێلا باژێڕی",
+	"supercar": "سوپەرکار",
+	"v12 hypercar": "هایپەرکارا V12",
 	"wedge supercar": "سوپەرکارا تیژ",
 	"0-100 km/h": "0-100 km/h",
 	"100-0 km/h": "100-0 km/h",
@@ -2184,7 +2190,10 @@ const TEXT := {
 	"zawa hill climb": "هلکەفتنا چیایێ زاوا",
 	"alone against the clock, from the hill quarter to the summit of mount zawa.": "ب تنێ دژی دەمی، ژ تاخێ چیای هەتا سەرێ چیایێ زاوا.",
 	"gara run": "لەزا چیایێ گارەی",
-	"from the avenue of nizarke through the gardens of malta, then over mount gara to the dam road.": "ژ جاددەیا نزارکێ د ناڤ باغچێن مالتا ڕا، و پاشی ب سەر چیایێ گارەی دا هەتا ڕێکا سکری.",
+	"through nizarke and malta, then over mount gara.": "د ناڤ نزارکێ و مالتا ڕا، پاشی ب سەر چیایێ گارەی دا.",
+	"old city, chase": "باژێڕێ کەڤن، ژ پشت ڤە",
+	"old city, cockpit": "باژێڕێ کەڤن، ژ ناڤ ترۆمبێلێ",
+	"bazaar, chase": "بازاڕ، ژ پشت ڤە",
 	"nizarke bazaar": "بازاڕێ نزارکێ",
 	"malta quarter": "تاخێ مالتا",
 	"mount gara": "چیایێ گارەی",
@@ -2213,10 +2222,9 @@ const TEXT := {
 	"# landmarks to see": "# جهێن بەرنیاس ماینە",
 	"time up   /   # landmarks left": "دەم ب دوماهی هات   /   # جهێن بەرنیاس ماینە",
 	"every landmark seen": "هەمی جهێن بەرنیاس هاتنە دیتن",
-	"the city, most cars, characters and audio are original and built by the game.": "باژێڕ، پترییا ترۆمبێلان، کەسایەتی و دەنگ ڕەسەنن و ب یاریێ هاتینە چێکرن.",
+	"the city, characters and audio are original and built by the game.": "باژێڕ، کەسایەتی و دەنگ ڕەسەنن و ب یاریێ هاتینە چێکرن.",
+	"all other cars: daniel zhabotinsky, sketchfab.com/danielzhabotinsky.": "هەمی ترۆمبێلێن دی: Daniel Zhabotinsky، sketchfab.com/DanielZhabotinsky.",
 	"vehicle models": "مۆدێلێن ترۆمبێلان",
-	"kairo s1: car concept by eric chadwick, (c) # darmstadt graphics group gmbh. based on work by unity fan (cc0).": "Kairo S1: Car Concept ژ کارێ Eric Chadwick، (c) # Darmstadt Graphics Group GmbH. ل سەر بنیاتێ کارێ Unity Fan (CC0).",
-	"solstice r, auriga nocturne, terrax bastion: collect cars by drcollect, github.com/drcollect/collect-cars.": "Solstice R، Auriga Nocturne، Terrax Bastion: Collect Cars ژ کارێ drcollect، github.com/drcollect/collect-cars.",
 	"cc by #, creativecommons.org/licenses/by/4.0. reshaped, simplified and repainted for this game.": "CC BY #، creativecommons.org/licenses/by/4.0. بۆ ڤێ یاریێ شێوە هاتیە گوهۆڕین، سادەکرن و بۆیاغکرن.",
 	"fresh bread": "نانێ گەرم",
 }

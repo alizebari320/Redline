@@ -229,7 +229,7 @@ static func _prepare() -> void:
 	_atom = RegEx.create_from_string("\\x{2068}[^\\x{2069}]*\\x{2069}?|(?<![A-Za-z\\d_/.])[+\\-]?[x×]?\\d+(?:[.,:]\\d+)*(?: ?/ ?\\d+(?:[.,:]\\d+)*)?(?:%|°|x(?![A-Za-z]))?(?![A-Za-z\\d])")
 	_letters = RegEx.create_from_string("[A-Za-z]")
 	_gaps = [RegEx.create_from_string(" {2,}[/|] *| *[/|] {2,}| *[•·] *"), RegEx.create_from_string(" {2,}")]
-	_run = RegEx.create_from_string("\\x{2068}[^\\x{2069}]*\\x{2069}|(?<![{A-Za-z0-9_])[+\\-×#]?[A-Za-z0-9](?:[A-Za-z0-9%°×²+\\-/.,:'&_]| (?=[A-Za-z0-9+/×]))*(?<![,:.'/])")
+	_run = RegEx.create_from_string("\\x{2068}[^\\x{2069}]*\\x{2069}|(?<![{A-Za-z0-9_])[+\\-×#]?[A-Za-z0-9](?:[A-Za-z0-9%°×²+\\-/.,:'&_]| (?=[A-Za-z0-9+/×']))*(?<![,:.'/])")
 	for name: String in Words.KEEP: _names[name.to_lower()] = true
 	# Cars and songs keep the names they have, also those added later.
 	for car: Dictionary in load("res://vehicles/catalog.gd").DATA:

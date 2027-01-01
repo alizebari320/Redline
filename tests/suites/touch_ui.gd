@@ -240,7 +240,7 @@ func _garage() -> void:
 	t._check(saved.active == 5, "the Garage saves the tapped car before leaving the page")
 	t._check(room._rev < 0.0 and not sound._running, "tapping another picture stops the first car's engine")
 	await button("extra_V")
-	t._check(sound._cylinders == 3 and room._rev >= 0.0 and game.profile.active == 5, "the equipped hatchback can be heard")
+	t._check(sound._cylinders == 4 and room._rev >= 0.0 and game.profile.active == 5, "the equipped hatchback can be heard")
 	await carry(Vector2(370, 580), Vector2(1050, 580))
 	t._check(strip.offset == 0.0 and game.garage_id == 5 and game.profile.active == 5, "swiping back does not select")
 	finger(Vector2(1050, 580), true)

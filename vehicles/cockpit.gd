@@ -22,33 +22,30 @@ const IMPORTED = "res://vehicles/bodies/imported.gd"
 const CABIN_LAYER := 1 << 18 # cabin lights and the mirror camera use this to tell cabin from world
 const GAUGE_SIZE := Vector2i(768, 224)
 
-## gauges: twin, tach, bar, wide. wheel: round, flat, deep, yoke.
+## gauges: twin, tach, bar, wide. wheel: round, flat, deep, yoke. A cabin that came with the
+## body only needs its instruments: how the dials of its time looked, and the light they give.
 const LOOKS := {
 	"tourbillon": {"gauges": "twin", "wheel": "round", "accent": Color("6de4ff"), "trim": Color("102342"), "hide": Color("b27445"), "metal": Color("e5ceb1"), "face": Color("faf4e6"), "ink": Color("192032"), "spine": true, "aux": true},
 	"kairo_s1": {"gauges": "twin", "wheel": "round", "accent": Color("ff4a38"), "trim": Color("2a2e38"), "hide": Color("191b21"),
 		"metal": Color("9aa4b0"), "face": Color("0c0f16"), "ink": Color("f2f5fa")},
-	"tempest_rs": {"gauges": "tach", "wheel": "flat", "accent": Color("3fb4ff"), "trim": Color("20242c"), "hide": Color("23262e"),
-		"metal": Color("5d6675"), "face": Color("10131a"), "ink": Color("eaf4ff"), "cage": true},
-	"vanta_gt": {"gauges": "twin", "wheel": "deep", "accent": Color("ff9526"), "trim": Color("54321f"), "hide": Color("3a2018"),
-		"metal": Color("b9bcc0"), "face": Color("efe3c8"), "ink": Color("2a2018"), "aux": true},
-	"mistral_x": {"gauges": "bar", "wheel": "round", "accent": Color("d46bff"), "trim": Color("23202e"), "hide": Color("1b1924"),
-		"metal": Color("7d7a92"), "face": Color("0d0a14"), "ink": Color("f6efff"), "aux": true},
-	"solstice_r": {"gauges": "wide", "wheel": "yoke", "accent": Color("2df2ce"), "trim": Color("1c242b"), "hide": Color("d9d6cd"),
-		"metal": Color("a9b7bd"), "face": Color("07100f"), "ink": Color("e8fffa"), "spine": true},
-	"minnow_pico": {"gauges": "twin", "wheel": "round", "accent": Color("22cfbd"), "trim": Color("59687a"), "hide": Color("39424f"), "metal": Color("dfe5ea")},
+	"tempest_rs": {"gauges": "twin", "accent": Color("ff5a2a"), "face": Color("0b0c0e"), "ink": Color("f6d23c")},
+	"vanta_gt": {"gauges": "twin", "accent": Color("ff6a1e"), "face": Color("101113"), "ink": Color("e9ecec")},
+	"mistral_x": {"gauges": "twin", "accent": Color("ff3b30"), "face": Color("0d0e12"), "ink": Color("f4f6f8")},
+	"solstice_r": {"gauges": "twin", "accent": Color("ff7a1f"), "face": Color("0c0c0d"), "ink": Color("ff9d3a")},
+	"minnow_pico": {"gauges": "twin", "accent": Color("d8302a"), "face": Color("14120f"), "ink": Color("f2ead2")},
 	"aldine_vela": {"gauges": "twin", "wheel": "deep", "accent": Color("ffb45a"), "trim": Color("5b3a22"), "hide": Color("6d2f22"), "metal": Color("c9ced4"),
 		"face": Color("14120f"), "ink": Color("f3e8cf"), "aux": true},
-	"brannock_maul": {"gauges": "twin", "wheel": "deep", "accent": Color("ff8b24"), "trim": Color("22252c"), "hide": Color("1c1d22"), "metal": Color("84919e"), "aux": true},
-	"nordvik_skar": {"gauges": "tach", "wheel": "flat", "accent": Color("ffd23c"), "trim": Color("2c313a"), "hide": Color("1b202a"), "cage": true},
-	"terrax_bastion": {"gauges": "twin", "wheel": "round", "accent": Color("a8e070"), "trim": Color("4c4a40"), "hide": Color("2b2f36")},
-	"harrow_packhorse": {"gauges": "twin", "wheel": "round", "accent": Color("ffb45c"), "trim": Color("50463c"), "hide": Color("5b3a22")},
+	"brannock_maul": {"gauges": "twin", "accent": Color("ff7d2b"), "face": Color("0d0e10"), "ink": Color("e6efe4")},
+	"nordvik_skar": {"gauges": "twin", "accent": Color("ff4438"), "face": Color("0c0e12"), "ink": Color("f1f5f8")},
+	"terrax_bastion": {"gauges": "twin", "accent": Color("e8452c"), "face": Color("17150f"), "ink": Color("efe6cc")},
+	"harrow_packhorse": {"gauges": "twin", "accent": Color("ff8a2b"), "face": Color("0e0f11"), "ink": Color("d9e6e2")},
 	"lumen_arc": {"gauges": "wide", "wheel": "yoke", "accent": Color("46e0ff"), "trim": Color("868e97"), "hide": Color("d5d9dd"), "spine": true},
-	"castellan_meridian": {"gauges": "twin", "wheel": "round", "accent": Color("ffe2ad"), "trim": Color("5b3a22"), "hide": Color("a98a63"), "metal": Color("d8c08c")},
-	"dobbin_haul": {"gauges": "twin", "wheel": "round", "accent": Color("8fd0ff"), "trim": Color("49525e"), "hide": Color("353c48")},
-	"fennick_splinter": {"gauges": "tach", "wheel": "flat", "accent": Color("ff4335"), "trim": Color("171b23"), "hide": Color("20242c"), "metal": Color("d1dce5")},
-	"auriga_nocturne": {"gauges": "wide", "wheel": "yoke", "accent": Color("d9a8ff"), "trim": Color("2e1c2a"), "hide": Color("5a2743"), "metal": Color("d9b36a"), "spine": true},
-	"veldt_kestrel": {"gauges": "bar", "wheel": "round", "accent": Color("ff9a5c"), "trim": Color("3c2326"), "hide": Color("7a4a3a")},
-	"cinder_vesper": {"gauges": "bar", "wheel": "deep", "accent": Color("ff6a2c"), "trim": Color("22262f"), "hide": Color("b7ae9c"), "aux": true},
+	"castellan_meridian": {"gauges": "twin", "accent": Color("ff3e3a"), "face": Color("e9e6dc"), "ink": Color("1c1f24")},
+	"dobbin_haul": {"gauges": "twin", "accent": Color("ff7b2a"), "face": Color("0f1011"), "ink": Color("dfe5e0")},
+	"fennick_splinter": {"gauges": "tach", "accent": Color("ff4a2e"), "face": Color("e6e9ea"), "ink": Color("16181b")},
+	"auriga_nocturne": {"gauges": "twin", "accent": Color("ffb21f"), "face": Color("0b0b0c"), "ink": Color("f7f3e6")},
+	"veldt_kestrel": {"gauges": "bar", "accent": Color("ff8b3d"), "face": Color("0b0d11"), "ink": Color("eef3f6")},
+	"cinder_vesper": {"gauges": "twin", "accent": Color("ff5b2e"), "face": Color("0d0d0e"), "ink": Color("f0efe6")},
 }
 
 const RAIN := """
@@ -104,6 +101,7 @@ void fragment() {
 """
 
 var eye := Vector3(-0.33, 1.05, 0.1) # in the space of the car
+var headroom := 0.06 # how far the seat can go up before the roof covers the road
 var bonnet := Vector3(0, 1.13, -1.23) # where the outside cameras sit
 var bumper := Vector3(0, 0.55, -2.36)
 var look: Dictionary
@@ -268,11 +266,22 @@ func _measure(spec, data: Dictionary) -> void:
 	_cowl = _modelled.cowl
 	_hood = design.roof[0][1]
 	_roof = _modelled.high[1] + 0.005
+	headroom = clampf(design.roof[1][1] - 0.10 - eye.y, 0.0, 0.06)
 	_rail_f = design.glass[0]
-	var dials: Array = _modelled.panes.get("cluster", _modelled.panes.get("screen"))
+	var dials := _dials()
 	_dash_y = dials[0][1]
 	_brow = dials[0][2]
 	_glass_top = Vector2(_along(design.roof, _rail_f) - 0.01, _rail_f)
+
+
+## Corners of the instruments of a modelled cabin: the dials, one screen for everything, or a
+## panel between the rim and the dashboard where the model has neither.
+func _dials() -> Array:
+	for key: String in ["cluster", "screen"]:
+		if _modelled.panes.has(key): return _modelled.panes[key]
+	var at: Array = _modelled.steering.at
+	var high: float = at[1] + _modelled.steering.radius * 0.75
+	return [[at[0] - 0.15, high, at[2] - 0.20], [at[0] + 0.15, high, at[2] - 0.20], [at[0] + 0.15, high - 0.13, at[2] - 0.17], [at[0] - 0.15, high - 0.13, at[2] - 0.17]]
 
 
 ## Shape of a body from vehicles/bodies/, or nothing.
@@ -801,8 +810,8 @@ func _modelled_screens(lit: Material) -> void:
 	dark.albedo_color = Color("05070b")
 	if panes.has("screen"): _pane(panes.screen, map, dark, Rect2(0, 0, 1, 1), 0.002)
 	var cluster: MeshInstance3D
-	if panes.has("cluster"):
-		cluster = _pane(panes.cluster, dials, lit)
+	if panes.has("cluster") or not panes.has("screen"):
+		cluster = _pane(_dials(), dials, lit)
 		if panes.has("screen"): _pane(panes.screen, map, lit, Rect2(0.03, 0.04, 0.42, 0.92))
 	else:
 		cluster = _pane(panes.screen, dials, lit, Rect2(0.02, 0.02, 0.96, 0.53))
@@ -825,10 +834,10 @@ func _mirrors() -> void:
 	_mirror_glass = StandardMaterial3D.new()
 	_mirror_glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_mirror_glass.albedo_color = Color("8fa3b5")
-	if not _modelled.is_empty(): # glass in the mirrors of the model
-		_pane(_modelled.panes.mirror, Rect2(0.76, 0.06, -0.52, 0.88), _mirror_glass).name = "Mirror"
-		_pane(_modelled.panes.left, Rect2(1.0, 0.0, -0.40, 1.0), _mirror_glass)
-		_pane(_modelled.panes.right, Rect2(0.40, 0.0, -0.40, 1.0), _mirror_glass)
+	if not _modelled.is_empty(): # glass in the mirrors that the model has
+		var regions := {"mirror": Rect2(0.76, 0.06, -0.52, 0.88), "left": Rect2(1.0, 0.0, -0.40, 1.0), "right": Rect2(0.40, 0.0, -0.40, 1.0)}
+		for key: String in regions:
+			if _modelled.panes.has(key): _pane(_modelled.panes[key], regions[key], _mirror_glass).name = key.capitalize()
 		return
 	# Interior mirror: the middle of the rear view, left and right exchanged.
 	var inner := Node3D.new()
