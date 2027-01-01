@@ -793,7 +793,7 @@ const TEXT := {
 	"glow around lamps, neon and the sun.": "بریسکا گلۆپان و ڕۆژێ.",
 	"size of the window. fullscreen always uses the size of the screen.": "قەبارەیا پەنجەرێ دیار بکە.",
 	"prevents torn pictures. off reacts fastest, mailbox avoids tearing without waiting.": "ڕێکێ ل پچڕینا وێنەی دگریت.",
-	"lowers the 3d picture while driving when the frame rate drops, and restores it when there is time to spare.": "دەمێ لەز کێم دبیت قەبارەیا وێنەی ب خۆ دگوهۆڕیت.",
+	"lowers the 3d picture while driving when the frame rate drops, and restores it when there is time to spare. if that is not enough, it holds a steady #.": "دەمێ فرەیم کێم دبن قەبارەیا وێنەی ب خۆ دگوهۆڕیت. ئەگەر ئەو تێرا نەکەت، ل سەر # فرەیمان جێگیر دمینیت.",
 	"how many people are on the pavements. fewer come out at night and in rain.": "ژمارا پەیادەیان دیار بکە. ب شەڤ و بارانێ کێمترن.",
 	"fastest prefers highways and open roads. shortest saves distance.": "ڕێکا بلەزترین یان کورتترین هەلبژێرە.",
 	"two notes before each turn on a map route: rising for right, falling for left. text needs subtitles on.": "بەری زڤڕینێ ئاواز بۆ ڕاستێ بلند و بۆ چەپێ نزم دبیت.",
@@ -825,7 +825,7 @@ const TEXT := {
 	"size of all driving buttons. each one can also be changed in the button editor.": "قەبارەیا هەمی دوگمەیان بگوهۆڕە. دشێی هەر ئێکێ ژی جودا ڕێک بخەی.",
 	"how clearly the driving buttons stand out from the road.": "دیار بکە دوگمە ل سەر ڕێکێ چەند دیار بن.",
 	"a short buzz for button presses, contact and gear changes.": "لەڤینەکا کورت د دەستلێدان و لێکدان و گوهۆڕینا گێڕی دا.",
-	"fewer frames and simpler effects for longer drives. automatic starts when the battery runs low.": "فرەیم و کاریگەرییان کێم دکەت دا پاتری دیرتر ب دوماهی بهێت.",
+	"fewer frames and simpler effects for longer drives. automatic starts when the battery runs low or the device gets hot.": "فرەیم و کاریگەرییان کێم دکەت دا پاتری دیرتر ب دوماهی بهێت. دەمێ پاتری کێم دبیت یان ئامیر گەرم دبیت ب خۆ دەست پێ دکەت.",
 	"turn off to replace blinking warnings with steady ones.": "بریسکەدانێ ڤەمرینە دا ئاگەهداری ب جێگیر بمینن.",
 
 	# Menus: shared words
