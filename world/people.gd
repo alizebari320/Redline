@@ -63,6 +63,7 @@ var _random := RandomNumberGenerator.new()
 var _near: Array[Footways.Leg] = []
 var _center := Vector2.INF
 var _wanted := 0
+var _used_places := 0 # up to the last person who is out
 var _setting := -1
 var _tick := 0
 var _wait := 0.0
@@ -168,8 +169,10 @@ func _populate() -> void:
 			break
 		if not person.pos.is_finite() and _enter(person, here, fresh):
 			out += 1
+	_used_places = 0
 	for k in walkers.size():
 		_place(k, walkers[k])
+		if walkers[k].pos.is_finite(): _used_places = k + 1
 
 
 ## Put somebody on a pavement, out of the player's sight unless the drive just began.
@@ -484,8 +487,9 @@ func _place(k: int, person: Walker) -> void:
 
 func _draw() -> void:
 	_many.custom_aabb = AABB(Vector3(game.player.pos.x - GONE, game.player.position.y - 60.0, game.player.pos.y - GONE), Vector3(GONE, 60, GONE) * 2.0)
-	_many.multimesh.visible_instance_count = MOST if _wanted > 0 else 0
-	if _wanted > 0:
+	# Places are filled from the front, so a small crowd is also a small drawing.
+	_many.multimesh.visible_instance_count = _used_places
+	if _used_places > 0:
 		_many.multimesh.buffer = _buffer
 
 

@@ -23,20 +23,23 @@ var _lenses: Array[Batch] = [Batch.new(), Batch.new(), Batch.new(), Batch.new()]
 
 func build(roads) -> void:
 	_r = roads
-	for row in 7:
-		for half in 2:
-			_stone = _r.stone
-			_paint = _r.paint
-			_lamps = _r.lamps
-			for col in range(half * 4, mini(half * 4 + 4, 7)):
-				var node: Vector2 = _r.nodes[row * 7 + col]
-				var p := Vector3(node.x, 0.0, node.y)
-				_junction(p)
-				if col < 6:
-					_street(p, X, Z)
-				if row < 6:
-					_street(p, Z, -X)
-			_r.submit_sector("Avenues_%d_%d" % [row, half])
+	# Compact tiles of two by two junctions: what is behind the camera is not drawn.
+	for tile in 16:
+		_stone = _r.stone
+		_paint = _r.paint
+		_lamps = _r.lamps
+		for place in 4:
+			var row := (tile >> 2) * 2 + (place >> 1)
+			var col := (tile & 3) * 2 + (place & 1)
+			if row > 6 or col > 6: continue
+			var node: Vector2 = _r.nodes[row * 7 + col]
+			var p := Vector3(node.x, 0.0, node.y)
+			_junction(p)
+			if col < 6:
+				_street(p, X, Z)
+			if row < 6:
+				_street(p, Z, -X)
+		_r.submit_sector("Avenues_%d_%d" % [tile >> 2, tile & 3])
 	_r.submit_signals(_lenses)
 
 
