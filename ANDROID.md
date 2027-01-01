@@ -4,21 +4,21 @@ REDLINE runs on Android phones and tablets from the same project as the Linux ve
 
 ## Install
 
-Download the **[2.2.0 APK for ARM64](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/redline-midnight-rush-2.2.0-android-arm64.apk)**. Its package ID is `io.redline.midnightrush`, the same as the original app.
+Download the **[2.3.0 APK for ARM64](https://raw.githubusercontent.com/alizebari320/alpha-go/5f6de8261232392823add9b010cdfab1a51a9bfa/redline-midnight-rush-2.3.0-android-arm64.apk)**. Its package ID is `io.redline.midnightrush`, the same as the original app.
 
 1. Needs Android 7.0 or later, a 64-bit ARM processor and OpenGL ES 3.0.
-2. Copy `redline-midnight-rush-2.2.0-android-arm64.apk` to the phone, or download it there, and open it.
+2. Copy `redline-midnight-rush-2.3.0-android-arm64.apk` to the phone, or download it there, and open it.
 3. Android asks once whether your browser or file manager may install apps. Allow it, then install.
 
-To check the file, compare it with [SHA256SUMS](https://raw.githubusercontent.com/alizebari320/alpha-go/2a587062e55b49d22794eb33ff5e1b05f374ac25/SHA256SUMS). `apksigner verify --print-certs` must show the certificate `5366e4a52190865ca584c5b1cbba61f747c91197397f15ad39e308d9c39b588d` (SHA-256).
+To check the file, compare it with [SHA256SUMS](https://raw.githubusercontent.com/alizebari320/alpha-go/5f6de8261232392823add9b010cdfab1a51a9bfa/SHA256SUMS). `apksigner verify --print-certs` must show the certificate `d5cb36774488b579b7b91707da54c0d3d42706e6c674fbfe4810a51750f5c6a9` (SHA-256).
 
-### Moving from 2.0.1
+### Moving from 2.2.0 or earlier
 
-Version 2.2.0 is signed with a **new key**, because the original one was not available. Android reports a conflict when you install it over 2.0.1 or an older version. To install 2.2.0 you have to remove the old app first, and **that deletes its saved progress**. The game cannot copy it out. Keep the old app if that progress matters to you.
+Version 2.3.0 was signed with a new key at the owner's request because the previous signing file was unavailable. Android will not install this APK over 2.2.0 or earlier versions with the same package ID and a different signing certificate.
 
-This happens once. Later versions are signed with the new key, install over 2.2.0 and keep your saves.
+Back up anything you can before uninstalling the old app. **Removing the old app deletes its local saved progress.** If that progress matters to you, keep the old app. Future versions signed with the exact 2.3.0 key can upgrade this version without uninstalling.
 
-**Alpha Go Badini 2.1** is a separate preview app (`io.redline.midnightrush.badini210`). 2.2.0 does not replace it: both can stay installed, each with its own saves. Remove the preview yourself when you no longer need it.
+**Alpha Go Badini 2.1** is a separate preview app (`io.redline.midnightrush.badini210`), so it can remain installed beside 2.3.0.
 
 ## Touch controls
 
@@ -30,7 +30,7 @@ This happens once. Later versions are signed with the new key, install over 2.2.
 - Tap the round **minimap** to open the map. Pinch to zoom in, then drag to pan. Tap **X** in the upper right to close it. The pause menu also has a Map entry.
 - In the Garage, swipe through the 18 cars and tap a picture once to equip and save that car. Swiping only scrolls. To preview a car first, tap its picture in the Dealership. All cars, parts and services are free.
 
-Speed on a physical phone has not been measured for 2.2.0. In Automatic mode the game lowers details first, then holds a steady 30 frames per second.
+Speed on a physical phone has not been measured for 2.3.0. Automatic mode reduces graphics detail to target a stable frame rate; actual performance depends on the device.
 
 ## Build
 

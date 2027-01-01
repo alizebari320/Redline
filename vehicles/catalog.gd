@@ -6,7 +6,7 @@ const Spec = preload("res://vehicles/vehicle_spec.gd")
 const Extra = preload("res://vehicles/extra.gd")
 
 const DATA := [
-	{"id": "kairo_s1", "title": "Kairo S1", "style": "SPORT COUPE", "maker": "Kairo", "model": 0,
+	{"id": "kairo_s1", "title": "BMW M4 Competition", "style": "SPORT COUPE", "maker": "BMW", "model": 0,
 		"mass": 1340.0, "front_weight": 0.51, "torque": 655.0, "redline": 8000.0, "top": 232.0,
 		"tire_grip": 1.0, "brakes": 22.0, "stability": 0.55, "half_width": 0.98, "half_length": 2.22,
 		"tank": 52.0, "cylinders": 4, "voice_pitch": 1.0},
@@ -36,7 +36,7 @@ const DATA := [
 		"curve": [0.82, 0.96, 1.0, 0.97, 0.90, 0.80, 0.66], "gears": [3.9, 2.35, 1.62, 1.24, 1.0],
 		"tire_grip": 1.07, "wet_loss": 0.17, "brakes": 21.0, "brake_bias": 0.66, "stability": 0.62, "cg_height": 0.53, "steer_lock": 0.64, "suspension": 0.85, "downforce": 0.30,
 		"half_width": 0.86, "half_length": 1.84, "tank": 36.0, "burn": 0.30, "nitro_power": 8.0, "cylinders": 3, "voice_pitch": 1.16},
-	{"id": "aldine_vela", "title": "Aldine Vela", "style": "CLASSIC COUPE", "class": "sport", "maker": "Aldine", "model": 7, "paint": 0,
+	{"id": "aldine_vela", "title": "BMW M3 E30", "style": "CLASSIC COUPE", "class": "sport", "maker": "BMW", "model": 7, "paint": 0,
 		"mass": 985.0, "front_weight": 0.51, "wheelbase": 2.44, "wheel_radius": 0.315, "torque": 500.0, "redline": 7200.0, "top": 208.0,
 		"curve": [0.66, 0.82, 0.94, 1.0, 0.99, 0.92, 0.78], "gears": [3.7, 2.25, 1.55, 1.18, 0.94],
 		"tire_grip": 1.06, "wet_loss": 0.27, "brakes": 19.0, "stability": 0.26, "cg_height": 0.46, "steer_lock": 0.60, "suspension": 0.75, "downforce": 0.22, "shift_time": 0.16,
@@ -61,7 +61,7 @@ const DATA := [
 		"curve": [0.90, 1.0, 1.0, 0.96, 0.88, 0.77, 0.62], "gears": [3.9, 2.5, 1.75, 1.32, 1.02],
 		"tire_grip": 0.92, "wet_loss": 0.19, "off_road": 0.5, "brakes": 19.0, "stability": 0.38, "cg_height": 0.60, "suspension": 0.62, "downforce": 0.10, "shift_time": 0.17,
 		"half_width": 0.965, "half_length": 2.55, "tank": 95.0, "burn": 0.60, "cylinders": 8, "voice_pitch": 0.60},
-	{"id": "lumen_arc", "title": "Lumen Arc", "style": "ELECTRIC SPORTS", "class": "electric", "maker": "Lumen", "model": 12, "paint": 4, "electric": true,
+	{"id": "lumen_arc", "title": "Tesla Model 3", "style": "ELECTRIC SPORTS", "class": "electric", "maker": "Tesla", "model": 12, "paint": 4, "electric": true,
 		"mass": 1840.0, "front_weight": 0.49, "front_drive": 0.40, "wheelbase": 2.90, "wheel_radius": 0.360, "torque": 1520.0, "redline": 8700.0, "idle_rpm": 0.0, "top": 238.0,
 		"curve": [1.0, 1.0, 1.0, 0.86, 0.68, 0.54, 0.43], "gears": [1.75, 1.0], "engine_braking": 0.24,
 		"tire_grip": 1.08, "wet_loss": 0.18, "brakes": 23.5, "stability": 0.62, "cg_height": 0.36, "suspension": 1.05, "downforce": 0.60, "shift_time": 0.03,

@@ -188,6 +188,141 @@
 				"vehicles/models/terrax_bastion/wheel-2.res": "8af406214159e144bce9804ae1519777473821d948cd83ee67cbd4574b861084",
 				"vehicles/models/terrax_bastion/wheel-3.res": "4cd403306f2fd44b9b2096ec3a66aabe161cd1ee51043baa30680615db62310f"
 			}
+		},
+		{
+			"id": "bmw_m4",
+			"title": "BMW M4 Competition M Package",
+			"file": "bmw-m4.glb",
+			"sha256": "913ac951ba2645777c91393b86aed2def2433a807e57e626b203908aa474b8fb",
+			"url": "https://raw.githubusercontent.com/lukaizj/car-mod-saas/2a4cbf3b06769d7dff84bfdd3d1f445ef672be1a/public/models/bmw-m4.glb",
+			"page": "https://sketchfab.com/3d-models/bmw-m4-competition-m-package-5c0a2dafb1ad408d9fc9eeef9aee531b",
+			"commit": "2a4cbf3b06769d7dff84bfdd3d1f445ef672be1a",
+			"author": "SRT Performance",
+			"owner": "SRT Performance",
+			"licence": "CC-BY-4.0",
+			"licence_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+			"licence_source": "https://github.com/lukaizj/car-mod-saas/blob/2a4cbf3b06769d7dff84bfdd3d1f445ef672be1a/public/models/ATTRIBUTION.md",
+			"evidence": [
+				"GLB asset.extras contains the author, source page and CC-BY-4.0 licence.",
+				"Pinned distribution repository contains matching attribution.",
+				"The primary Sketchfab page could not be opened; the original GLB contains explicit CC BY 4.0 metadata and the pinned repository attribution lists the exact file and matching SHA-256."
+			],
+			"covers": {
+				"mesh": "CC-BY-4.0",
+				"textures": "No source image files distributed."
+			},
+			"trademarks": "Manufacturer marks not licensed by the mesh licence. Badge/decals omitted; names used descriptively in credits.",
+			"redistribution": "CC BY 4.0: share and adapt with attribution, license and modification notice.",
+			"attribution": "BMW M4 Competition M Package by SRT Performance, CC BY 4.0.",
+			"changes": "Aligned to the game coordinate system and existing wheelbase, wheels isolated, mesh optimized with four near LODs and a traffic LOD, source materials replaced by game finishes and limited vertex colours, decals and badges removed. No original textures included. Source cabin and steering wheel isolated for the driver camera.",
+			"outputs": [
+				"vehicles/models/bmw_m4"
+			],
+			"car": "bmw_m4",
+			"files": {
+				"vehicles/models/bmw_m4/body-0.res": "c7bd747cda70d585c9dd8378d212e3f8cdcf9fa32542e37eff772a56bfed60f7",
+				"vehicles/models/bmw_m4/body-1.res": "f4f91674f394cfd4e016d26d5603717b473aa221abff34a3e5a11765787150ca",
+				"vehicles/models/bmw_m4/body-2.res": "9f4bf68ce39d619fd49595dafb0d0c8c10530218f72c2b465f6594e01c2b8860",
+				"vehicles/models/bmw_m4/body-3.res": "06d04d19f337a9e8c4fa58ca11d3f9ca3fe9a8ee809bfe8586f3c5c6816517f0",
+				"vehicles/models/bmw_m4/body-far.res": "c5bc2e1230adf682478cd582586165975d64f1d4bad952bbd72e6ec68fb4851d",
+				"vehicles/models/bmw_m4/cabin-fine.res": "a956fd4a2cd582441151978648493dcdddb54a169a471ccaa1be12284294820b",
+				"vehicles/models/bmw_m4/cabin-plain.res": "6b42570b1f1997cc01bd5d2277c50e1d59f734d9b2ac4d5f4b604d676006ad93",
+				"vehicles/models/bmw_m4/info.res": "68a3b121af11453a09fc7e62c92885d5bb9059530c453fc046d4a908388fb69b",
+				"vehicles/models/bmw_m4/rim.res": "7984dc655ec58ff1d11d4c354fe9528dc5b4fa501f0dcb0ed2b4d7c4722a0c06",
+				"vehicles/models/bmw_m4/wheel-0.res": "beca5f72b145bd3901b34bb6d13dfcf450376eb5ca7278997754bfe63c350cf6",
+				"vehicles/models/bmw_m4/wheel-1.res": "fdaec45db0a805043014e5bf2a9801337b5b330d285bdd8c252a179e668b3f95",
+				"vehicles/models/bmw_m4/wheel-2.res": "669e89b6df879a307a95463d30ef1d8aef9aaba636888ada42cc2ac3f04c3ba5",
+				"vehicles/models/bmw_m4/wheel-3.res": "a6d3c64fcc79ecaa782e25ded01accd42b7324835968869db9898e7d21d8790c"
+			}
+		},
+		{
+			"id": "bmw_e30",
+			"title": "[FREE] BMW M3 E30",
+			"file": "bmw-e30.glb",
+			"sha256": "4806a9b24954a784efc349b6b2ab2b0c347f3802422f1baf1054f45e44a933d1",
+			"url": "https://raw.githubusercontent.com/ahnuchen/auto-atlas/cb039d767f549e4d032ae8a704117a3979d3adfa/public/models/free_bmw_m3_e30.glb",
+			"page": "https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422",
+			"commit": "cb039d767f549e4d032ae8a704117a3979d3adfa",
+			"author": "Martin Trafas",
+			"owner": "Martin Trafas",
+			"licence": "CC-BY-4.0",
+			"licence_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+			"licence_source": "https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422",
+			"evidence": [
+				"GLB asset.extras contains the author, source page and CC-BY-4.0 licence.",
+				"Pinned distribution repository contains matching attribution.",
+				"The original Sketchfab model page lists Creative Commons Attribution, verified in search results."
+			],
+			"covers": {
+				"mesh": "CC-BY-4.0",
+				"textures": "No source image files distributed."
+			},
+			"trademarks": "Manufacturer marks not licensed by the mesh licence. Badge/decals omitted; names used descriptively in credits.",
+			"redistribution": "CC BY 4.0: share and adapt with attribution, license and modification notice.",
+			"attribution": "[FREE] BMW M3 E30 by Martin Trafas, CC BY 4.0.",
+			"changes": "Aligned to the game coordinate system and existing wheelbase, wheels isolated, mesh optimized with four near LODs and a traffic LOD, source materials replaced by game finishes and limited vertex colours, decals and badges removed. No original textures included.",
+			"outputs": [
+				"vehicles/models/bmw_e30"
+			],
+			"car": "bmw_e30",
+			"files": {
+				"vehicles/models/bmw_e30/body-0.res": "6c3a6ed3771ff8b6e9e47c2e368360041fd32b0fd6fab5ae0fdd78618db2f639",
+				"vehicles/models/bmw_e30/body-1.res": "a59b43dec660e11e1f0eb4b823902114601d0f6d040a896d936799a949f6eb97",
+				"vehicles/models/bmw_e30/body-2.res": "ceef5dba8d6fc5904111595f436a2741af5f8f152d2e3b08fd1d50002b18f4a1",
+				"vehicles/models/bmw_e30/body-3.res": "fa9c95570c1354b4e829af3418270b5b1cee370d7f649b19e3d164740a3d7b9a",
+				"vehicles/models/bmw_e30/body-far.res": "f1682de159d7e53bfb961fd3dc592ab696fbc3f2b8afe115d1b7f87f8d98b524",
+				"vehicles/models/bmw_e30/info.res": "56c051d6929fac5eb2caf92b0898aada49453e586f22ef59fec543978a76df08",
+				"vehicles/models/bmw_e30/wheel-0.res": "97504be82689c7ad054fa054ba31a61b24a6ae665084b9f5aed0fc997edde0e0",
+				"vehicles/models/bmw_e30/wheel-1.res": "65eed4e7a6ced5032c8707fc57043ecc5410848dac8038d0faa7067bae4140a8",
+				"vehicles/models/bmw_e30/wheel-2.res": "0a9f9102bfd8dd7a93d6dd560362a51ee0603f23e86459962620e7b475951f3e",
+				"vehicles/models/bmw_e30/wheel-3.res": "d88974e3882c34fc6c1b40c63bbb7ef45272b264d2cf035b2ee07d24d1a55432"
+			}
+		},
+		{
+			"id": "tesla_model3",
+			"title": "Tesla 2018 Model 3",
+			"file": "tesla-model3.glb",
+			"sha256": "093aa601ff9e8cdef7046da551cbb7de4f9a35b3023c94e55462f7d21fca8456",
+			"url": "https://raw.githubusercontent.com/ahnuchen/auto-atlas/cb039d767f549e4d032ae8a704117a3979d3adfa/public/models/tesla_2018_model_3.glb",
+			"page": "https://sketchfab.com/3d-models/tesla-2018-model-3-5ef9b845aaf44203b6d04e2c677e444f",
+			"commit": "cb039d767f549e4d032ae8a704117a3979d3adfa",
+			"author": "Ameer Studio",
+			"owner": "Ameer Studio",
+			"licence": "CC-BY-4.0",
+			"licence_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+			"licence_source": "https://sketchfab.com/3d-models/tesla-2018-model-3-5ef9b845aaf44203b6d04e2c677e444f",
+			"evidence": [
+				"GLB asset.extras contains the author, source page and CC-BY-4.0 licence.",
+				"Pinned distribution repository contains matching attribution.",
+				"The original Sketchfab model page lists Creative Commons Attribution, verified in search results."
+			],
+			"covers": {
+				"mesh": "CC-BY-4.0",
+				"textures": "No source image files distributed."
+			},
+			"trademarks": "Manufacturer marks not licensed by the mesh licence. Badge/decals omitted; names used descriptively in credits.",
+			"redistribution": "CC BY 4.0: share and adapt with attribution, license and modification notice.",
+			"attribution": "Tesla 2018 Model 3 by Ameer Studio, CC BY 4.0.",
+			"changes": "Aligned to the game coordinate system and existing wheelbase, wheels isolated, mesh optimized with four near LODs and a traffic LOD, source materials replaced by game finishes and limited vertex colours, decals and badges removed. No original textures included. Source cabin and steering wheel also split for the driver camera.",
+			"outputs": [
+				"vehicles/models/tesla_model3"
+			],
+			"car": "tesla_model3",
+			"files": {
+				"vehicles/models/tesla_model3/body-0.res": "e07540cc32ffc2f84708462f9114591be6e06e2bb6e245408b99b92fde44c0a5",
+				"vehicles/models/tesla_model3/body-1.res": "99dde0c8f0b4ed901a4d4c06dd90db837da2e757d65bebbcb83796a2834ce97a",
+				"vehicles/models/tesla_model3/body-2.res": "f51e334b73b7ce7f27d8ebb241227fc70cae69987764bf496c468575d2077676",
+				"vehicles/models/tesla_model3/body-3.res": "246a4d06f0d8d55eb1e6a62f89041d1319112c4d7960adaf18ab62b75a618646",
+				"vehicles/models/tesla_model3/body-far.res": "702d11d5a34340ab6905707718c0980e6d7020baf36ddfe66aa0e30c3ab9584a",
+				"vehicles/models/tesla_model3/cabin-fine.res": "f5595d9315a45e5438bf3c53a41d3d7d6f71bafe8f9d82cab095125eb8dc27a4",
+				"vehicles/models/tesla_model3/cabin-plain.res": "418d4a87e494701e7db45359bf35b9421d956c784c4f02b134d34e6ae5e15963",
+				"vehicles/models/tesla_model3/info.res": "3c15ab8ece6ac7f2a920eb68968cb733d99013aa18fb8e1504c046c90ce8fc38",
+				"vehicles/models/tesla_model3/rim.res": "35ef959471b15dc97fb05e14ba21d93a1ccd323f46092a80cd64ba2bf164c866",
+				"vehicles/models/tesla_model3/wheel-0.res": "66b0349c8d664ec81204c68196c18b78ff1c478405cbc60da87658800a4a6011",
+				"vehicles/models/tesla_model3/wheel-1.res": "a4a2e77d7385193088d0426ecd27d24a083e26481c8017f194691a90736745b9",
+				"vehicles/models/tesla_model3/wheel-2.res": "bd8cb73210349aed7d3f70b88a50ed7f2074219ae49f96ebb9bab2aa01f433a0",
+				"vehicles/models/tesla_model3/wheel-3.res": "a77c71f6272ba3b6ec6c814c864822d8b494bd6eb17bb12be5e01f9cbb56b490"
+			}
 		}
 	],
 	"rejected": [

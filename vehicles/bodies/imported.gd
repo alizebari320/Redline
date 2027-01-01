@@ -18,9 +18,15 @@ const ROOT := "res://vehicles/models/%s/%s.res"
 ## tyre: factory tyre. plates: as in fleet.gd. aero: trim above this height and behind
 ## this z is the factory wing, which a wing from the workshop replaces.
 const DATA := {
-	0: {"id": "kairo_s1", "axles": [-1.378, 1.340], "radius": 0.352, "track": [0.926, 0.926], "tyre": 0,
-		"size": [2.16, 1.045, 0.84, 1.12], "roof": [[-1.56, 0.84], [-0.10, 1.10], [0.50, 1.11], [1.55, 0.95]], "glass": [-0.05, 0.55], "cant": 0.66,
-		"plate": "AZ-071", "plates": [[0.40, 0.0, 0.5, 1.0, 0.0]], "script": ["KAIRO", 0.56, 0.42, 0.05], "pipes": [[0.46, 0.24, 0.05, 0.05]]},
+	0: {"id": "bmw_m4", "axles": [-1.320, 1.320], "radius": 0.340, "track": [0.731, 0.731], "tyre": 0, "real_wheel": true,
+		"size": [2.32, 0.966, 0.88, 1.319], "roof": [[-0.74, 0.96], [-0.15, 1.27], [0.72, 1.31], [1.78, 0.92]], "glass": [-0.15, 0.72], "cant": 0.70,
+		"eye": 1.12, "plate": "AZ-071", "plates": [[0.52, 0.0, 0.42, 1.0, 0.0], [0.45, 0.0, 0.42, -1.0, 0.0]]},
+	7: {"id": "bmw_e30", "axles": [-1.220, 1.220], "radius": 0.315, "track": [0.66, 0.66], "tyre": 0, "real_wheel": true,
+		"size": [2.11, 0.88, 0.84, 1.28], "roof": [[-0.93, 0.84], [-0.25, 1.25], [0.70, 1.25], [1.32, 0.88]], "glass": [-0.25, 0.70], "cant": 0.64,
+		"eye": 1.05, "plate": "AZ-210", "plates": [[0.53, 0.0, 0.42, 1.0, 0.0], [0.42, 0.0, 0.42, -1.0, 0.0]]},
+	12: {"id": "tesla_model3", "axles": [-1.450, 1.450], "radius": 0.360, "track": [0.88, 0.88], "tyre": 0, "real_wheel": true,
+		"size": [2.50, 1.10, 0.87, 1.43], "roof": [[-1.15, 0.87], [-0.36, 1.38], [0.46, 1.43], [1.55, 1.02]], "glass": [-0.36, 0.46], "cant": 0.75,
+		"eye": 1.20, "plate": "AZ-318", "plates": [[0.59, 0.0, 0.42, 1.0, 0.0], [0.46, 0.0, 0.42, -1.0, 0.0]]},
 	4: {"id": "solstice_r", "axles": [-1.385, 1.390], "radius": 0.362, "track": [0.845, 0.845], "tyre": 0,
 		"size": [2.18, 1.01, 0.88, 1.21], "roof": [[-1.60, 0.72], [-0.30, 1.19], [0.25, 1.20], [1.00, 1.11]], "glass": [-0.30, 0.30], "cant": 0.52,
 		"aero": [1.02, 1.10], "plate": "AZ-014", "plates": [[0.56, 0.0, 0.42, 1.0, 0.0]], "script": ["SOLSTICE", 0.80, 0.56, 0.045], "pipes": [[0.11, 0.33, 0.045, 0.02]]},
@@ -80,7 +86,8 @@ static func build(model: int, paint: Color, wheel: int, wing: bool, detail: bool
 	for axle in 2:
 		for side: float in [-1.0, 1.0]:
 			var part := Cars._part(car, "Wheel%d" % car.wheels.size(), rim, car.finish)
-			part.position = Vector3(side * data.track[axle], data.radius, data.axles[axle])
+			var track: float = info(model).track if data.get("real_wheel", false) else data.track[axle]
+			part.position = Vector3(side * track, data.radius, data.axles[axle])
 			part.rotation.y = PI if side < 0.0 else 0.0
 			part.scale = Vector3(1.0, data.radius, data.radius)
 			car.wheels.append(part)
@@ -126,6 +133,9 @@ static func _bare(model: int, part: String) -> Mesh:
 static func factory_wheel(model: int, step: String, tyre: int) -> Mesh:
 	var key := "%d %s %d" % [model, step, tyre]
 	if _wheels.has(key): return _wheels[key]
+	if DATA[model].get("real_wheel", false):
+		if tyre == DATA[model].tyre: return mesh(model, "wheel-" + step)
+		return Wheels.new().wheel(0, 1, tyre)
 	var maker := Wheels.new()
 	maker.round_steps = [18, 24, 36, 48][int(step)]
 	var reach: float = info(model).rim

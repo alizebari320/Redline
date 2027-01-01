@@ -32,6 +32,7 @@ func _initialize() -> void:
 func _fittings(car: String) -> Kit:
 	for model: int in Imported.DATA:
 		if Imported.DATA[model].id == car:
+			if Imported.DATA[model].get("real_wheel", false): return null
 			var kit := Kit.new(model)
 			kit.fittings()
 			return kit

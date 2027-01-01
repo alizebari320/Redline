@@ -77,7 +77,9 @@ class Glb:
                         faces = faces[:, [0, 2, 1]]
                     material = self.doc["materials"][primitive["material"]].get("name", f"#{primitive['material']}") if "material" in primitive else ""
                     out.append({"path": path, "node": path[-1], "material": material, "points": points, "normals": normals,
-                                "faces": faces.astype(np.int64), "matrix": place})
+                                "faces": faces.astype(np.int64), "matrix": place,
+                                "uv": self.read(names["TEXCOORD_0"]) if "TEXCOORD_0" in names else None,
+                                "material_index": primitive.get("material", -1)})
             for child in node.get("children", []):
                 walk(child, place, path)
 

@@ -10,7 +10,8 @@ const Extra = preload("res://vehicles/extra.gd")
 const TABS := ["Statistics", "Achievements", "Challenges", "Profiles", "Credits"]
 const CREDITS := [
 	["REDLINE: MIDNIGHT RUSH", ["An original open-city driving game for Linux and Android.", "The city, most cars, characters and audio are original and built by the game."]],
-	["VEHICLE MODELS", ["Kairo S1: Car Concept by Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. Based on work by Unity Fan (CC0).",
+	["VEHICLE MODELS", ["BMW M4: SRT Performance. BMW M3 E30: Martin Trafas. Tesla Model 3: Ameer Studio.",
+		"Car Concept by Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. Based on work by Unity Fan (CC0).",
 		"Solstice R, Auriga Nocturne, Terrax Bastion: Collect Cars by drcollect, github.com/drcollect/collect-cars.",
 		"CC BY 4.0, creativecommons.org/licenses/by/4.0. Reshaped, simplified and repainted for this game."]],
 	["ENGINE", ["Built with Godot Engine, MIT license. See godotengine.org/license."]],
@@ -195,7 +196,7 @@ func _profiles() -> void:
 	var slot: Dictionary = _slots[i]
 	ui._text(ui.condensed, "DRIVER %d" % (i + 1), 712, 242, 34)
 	if slot.empty:
-		ui._para(ui.body, "A new driver starts with a Kairo S1 and nothing to prove. Your settings and controls come along.", 712, 278, 19, ui.MUTE, 464, 4)
+		ui._para(ui.body, "A new driver starts with a BMW M4 Competition and nothing to prove. Your settings and controls come along.", 712, 278, 19, ui.MUTE, 464, 4)
 		return
 	var p = slot.profile
 	var lines := [["Car", ui.P.NAMES[p.active]], ["Cars owned", "%d" % p.collection().size()], ["Wins", str(p.wins)],

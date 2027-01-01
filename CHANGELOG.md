@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0 — Real-car model update (Android)
+
+- Replaced three catalog models with downloaded BMW M4 Competition, BMW M3 E30, and Tesla Model 3 meshes, with real wheel meshes, animated steering, four graphics levels, and a low-poly traffic version. Existing profile IDs and gameplay tuning are retained.
+- The BMW M4 and Tesla use imported interior/steering wheel geometry; the E30 source has no modeled dashboard, so it retains the game cockpit approximation.
+- Updated the garage thumbnails and car names. No new cars were modeled from scratch. Source attribution in ASSET_CREDITS.md.
+- Android version code 20300. Signed with a new key at the owner’s request: a fresh installation is required even over 2.2.0. Removing an installed copy deletes local saves.
+
 ## 2.2.0 — Badinan Coast grows
 
 - **Races:** computer drivers hold their line at speed, keep a safe distance and brake in time. Crowded races no longer end in big pile-ups.

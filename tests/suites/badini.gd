@@ -14,7 +14,7 @@ const Career = preload("res://missions/career_data.gd")
 const PHONE := Vector2i(1600, 720) # twice 800 x 360, the smallest common phone held sideways
 const DESKTOP := Vector2i(1280, 720)
 ## Names that are also words of the game: nobody may find theirs translated.
-const NAMES := ["Ready", "Free drive", "Nova", "GOLD", "3 laps", "Nova joined", "Ready: Start", "Kairo S1 equipped", "شوفێر", "Ali 7"]
+const NAMES := ["Ready", "Free drive", "Nova", "GOLD", "3 laps", "Nova joined", "Ready: Start", "BMW M4 Competition equipped", "شوفێر", "Ali 7"]
 
 var t
 var game
@@ -88,10 +88,10 @@ func bare(text: String) -> String:
 func _rules() -> void:
 	Lang.enabled = true
 	for case: Array in [["FREE DRIVE", "لێخوڕینا ئازاد"], ["3 LAPS", "3 خول"], ["12.5 KM", "12.5 کم"], ["LAP 2/3   /   FUEL 80%", "خولا 2/3   /   سۆتەمەنی 80%"],
-			["Kairo S1 equipped", "Kairo S1 هاتە هەلبژارتن"], ["Pass 3 cars closely above 90 km/h", "ب لەزا پتر ژ 90 km/h ژ نێزیکی 3 ترۆمبێلان دەرباز ببە"],
-			["Turn left in 200 m onto Harbour Way.", "پشتی 200 م بزڤڕە چەپێ، بۆ ڕێکا بەندەرگەهێ."], ["Kairo S1", "Kairo S1"], ["+40 XP", "+40 XP"], ["", ""]]:
+			["BMW M4 Competition equipped", "BMW M4 Competition هاتە هەلبژارتن"], ["Pass 3 cars closely above 90 km/h", "ب لەزا پتر ژ 90 km/h ژ نێزیکی 3 ترۆمبێلان دەرباز ببە"],
+			["Turn left in 200 m onto Harbour Way.", "پشتی 200 م بزڤڕە چەپێ، بۆ ڕێکا بەندەرگەهێ."], ["BMW M4 Competition", "BMW M4 Competition"], ["+40 XP", "+40 XP"], ["", ""]]:
 		t._check(bare(Lang.localize(case[0])) == case[1], "%s is %s, not %s" % [case[0], case[1], bare(Lang.localize(case[0]))])
-	for text in ["3 LAPS", "Kairo S1 equipped", "FUEL 80%"]:
+	for text in ["3 LAPS", "BMW M4 Competition equipped", "FUEL 80%"]:
 		t._check(Lang.localize(Lang.localize(text)) == Lang.localize(text) and Lang.rtl(Lang.localize(text)), "a finished text stays as it is: " + text)
 	for name: String in NAMES:
 		t._check(Lang.localize(Lang.raw(name)) == Lang.raw(name), "a typed name is not translated: " + name)

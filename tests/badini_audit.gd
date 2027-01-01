@@ -17,7 +17,7 @@ const SILENT := ["tests/", "scripts/", "server/", "addons/", "zz_", "core/badini
 const CODE := "\\.name = |push_error|push_warning|print\\(|printerr|has_method|get_node|find_child|is_class|hint_|shader|res://|user://|\\.bus = |bus\\(|get_class|RegEx|store_|OS\\.|JavaClass|StringName|_mesh\\(|trace\\("
 ## Words that are right in Latin letters, next to those in Words.KEEP.
 const NAMES := "kp f/ jeremy tribby sil open font license condensed mit godotengine.org/license engine suv udp wi-fi multiplayer.md pictures/redline redline-midnight-rush/photos rush midnight " +\
-	"eric chadwick (c) darmstadt graphics group gmbh unity fan cc0 cc by drcollect github.com/drcollect/collect-cars creativecommons.org/licenses/by/4.0"
+	"eric chadwick (c) darmstadt graphics group gmbh unity fan cc0 cc by bmw m4 m3 e30 srt performance martin trafas tesla model ameer studio 3d drcollect github.com/drcollect/collect-cars creativecommons.org/licenses/by/4.0"
 
 ## Text in quotes that is shown only inside other text, and how it looks then.
 const PARTS := {
@@ -71,9 +71,9 @@ const PARTS := {
 	"Press a key or gamepad button for %s": ["Press a key or gamepad button for Pause"],
 	"Press a new key or button for %s          /          ESC    Cancel": ["Press a new key or button for Pause          /          ESC    Cancel"],
 	"WITH %s   /   %d OF %d EVENTS": ["WITH NOVA   /   2 OF 5 EVENTS"],
-	" is ready to drive": ["Kairo S1 is ready to drive"],
+	" is ready to drive": ["BMW M4 Competition is ready to drive"],
 	"%s. This cannot be undone.": ["Last drive. This cannot be undone."],
-	"White marks: your %s.": ["White marks: your Kairo S1."],
+	"White marks: your %s.": ["White marks: your BMW M4 Competition."],
 	"%s again to %s %s": ["Press again to remove \u2068Ready\u2069", "Tap again to ban \u2068Ready\u2069"],
 	"Press": [],
 	"Others need UDP port %s open in this computer's firewall.": ["Others need UDP port 27460 open in this computer's firewall."],
