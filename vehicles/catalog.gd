@@ -7,9 +7,10 @@ const Extra = preload("res://vehicles/extra.gd")
 
 const DATA := [
 	{"id": "kairo_s1", "title": "BMW M4 Competition", "style": "SPORT COUPE", "maker": "BMW", "model": 0,
-		"mass": 1340.0, "front_weight": 0.51, "torque": 655.0, "redline": 8000.0, "top": 232.0,
+		# Kerb mass and cylinders of the real car; torque and fuel use scaled so its pace stays.
+		"mass": 1725.0, "front_weight": 0.51, "torque": 843.0, "redline": 8000.0, "top": 232.0,
 		"tire_grip": 1.0, "brakes": 22.0, "stability": 0.55, "half_width": 0.98, "half_length": 2.22,
-		"tank": 52.0, "cylinders": 4, "voice_pitch": 1.0},
+		"tank": 52.0, "burn": 0.326, "cylinders": 6, "voice_pitch": 1.0},
 	{"id": "tempest_rs", "title": "Tempest RS", "style": "RALLY HATCH", "maker": "Tempest", "model": 1,
 		"mass": 1290.0, "front_weight": 0.57, "front_drive": 0.45, "torque": 660.0, "redline": 7600.0, "top": 218.0,
 		"curve": [0.74, 0.95, 1.0, 0.99, 0.92, 0.80, 0.63], "gears": [4.2, 2.65, 1.86, 1.42, 1.13, 0.92],
@@ -37,10 +38,10 @@ const DATA := [
 		"tire_grip": 1.07, "wet_loss": 0.17, "brakes": 21.0, "brake_bias": 0.66, "stability": 0.62, "cg_height": 0.53, "steer_lock": 0.64, "suspension": 0.85, "downforce": 0.30,
 		"half_width": 0.86, "half_length": 1.84, "tank": 36.0, "burn": 0.30, "nitro_power": 8.0, "cylinders": 3, "voice_pitch": 1.16},
 	{"id": "aldine_vela", "title": "BMW M3 E30", "style": "CLASSIC COUPE", "class": "sport", "maker": "BMW", "model": 7, "paint": 0,
-		"mass": 985.0, "front_weight": 0.51, "wheelbase": 2.44, "wheel_radius": 0.315, "torque": 500.0, "redline": 7200.0, "top": 208.0,
+		"mass": 1200.0, "front_weight": 0.51, "wheelbase": 2.44, "wheel_radius": 0.315, "torque": 609.0, "redline": 7200.0, "top": 208.0,
 		"curve": [0.66, 0.82, 0.94, 1.0, 0.99, 0.92, 0.78], "gears": [3.7, 2.25, 1.55, 1.18, 0.94],
 		"tire_grip": 1.06, "wet_loss": 0.27, "brakes": 19.0, "stability": 0.26, "cg_height": 0.46, "steer_lock": 0.60, "suspension": 0.75, "downforce": 0.22, "shift_time": 0.16,
-		"half_width": 0.83, "half_length": 2.06, "tank": 48.0, "burn": 0.40, "cylinders": 6, "voice_pitch": 0.98},
+		"half_width": 0.83, "half_length": 2.06, "tank": 48.0, "burn": 0.33, "cylinders": 4, "voice_pitch": 0.98},
 	{"id": "brannock_maul", "title": "Brannock Maul", "style": "BIG BLOCK MUSCLE", "class": "muscle", "maker": "Brannock", "model": 8, "paint": 0,
 		"mass": 1720.0, "front_weight": 0.56, "wheelbase": 2.85, "wheel_radius": 0.352, "torque": 1220.0, "redline": 6000.0, "top": 246.0,
 		"curve": [0.92, 1.0, 1.0, 0.95, 0.87, 0.76, 0.60], "gears": [3.1, 1.95, 1.38, 1.0],

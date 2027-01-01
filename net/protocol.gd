@@ -9,7 +9,7 @@ const Settings = preload("res://core/settings.gd")
 const Dress = preload("res://vehicles/customization.gd")
 const Flat = preload("res://vehicles/performance.gd")
 
-const VERSION := 2 # 2: the handling of 2.2, so the cars of older builds drive differently
+const VERSION := 3 # 3: the eastern loop of 3.0, where older builds know no road, and heavier BMWs
 const MAGIC := 0x4e4c4452 # "RDLN"
 const PORT := 27460
 const DISCOVERY_PORT := 27461
