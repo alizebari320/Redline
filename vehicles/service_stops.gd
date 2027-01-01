@@ -29,7 +29,7 @@ const PLACES := [
 	{"kind": "repair", "title": "Sands Garage", "road": Vector2(-540, 2262), "side": Vector2(1, 0), "kerb": 7.0},
 	# Badinan Coast: the boards come from world/shorefront.gd.
 	{"kind": "fuel", "title": "Bazaar Fuel", "road": Vector2(3350, 2020), "side": Vector2(0, 1), "coast": true},
-	{"kind": "fuel", "title": "Shore Fuel", "road": Vector2(3370, 2551), "side": Vector2(0, 1), "kerb": 6.0, "coast": true},
+	{"kind": "fuel", "title": "Shore Fuel", "road": Vector2(3370, 2551), "side": Vector2(0, 1), "kerb": 6.5, "coast": true},
 	{"kind": "repair", "title": "Newroz Garage", "road": Vector2(2800, 2200), "side": Vector2(-1, 0), "kerb": 7.0, "coast": true},
 	{"kind": "repair", "title": "Hillside Garage", "road": Vector2(3260, 1745), "side": Vector2(0, 1), "kerb": 7.0, "coast": true},
 ]

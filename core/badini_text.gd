@@ -2162,7 +2162,7 @@ const TEXT := {
 	"bread round": "گەڕا نانی",
 	"five homes wait for warm bread. deliver in any order, before it gets cold.": "پێنج مال ل بەندا نانێ گەرمن. ب هەر ڕێزەکێ بیت بگەهینە، بەری سار ببیت.",
 	"landmark tour": "گەشتا جهێن بەرنیاس",
-	"eight landmarks of badinan coast, in the order you like. driving past counts.": "هەشت جهێن بەرنیاس یێن کەنارێ بەھدینان، ب ڕێزا تە دڤێت. دەربازبوون ژی دهێتە هژمارتن.",
+	"eight landmarks of badinan coast, in the order you like. driving past counts.": "هەشت جهێن بەرنیاس، ب ڕێزا تە دڤێت. دەربازبوون ژی دهێتە هژمارتن.",
 	"see every landmark in time": "هەمی جهان د دەمێ خۆ دا ببینە",
 	"great mosque": "مزگەفتا مەزن",
 	"covered bazaar": "قەیسەریا زاخۆ",

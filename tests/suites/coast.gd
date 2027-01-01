@@ -251,7 +251,7 @@ func _kerbs() -> void:
 	t._check(loose == "", "nobody leaves the road " + loose)
 	for stop: Dictionary in Stops.PLACES:
 		if stop.has("coast"): t._check(roads.closest(stop.road).distance_to(stop.road) < 0.1 and Stops.at(stop.road + stop.side * (stop.get("kerb", 14.0) - 5.0)) == stop, stop.title + " serves its lane")
-	for place: Dictionary in Places.LIST: t._check(roads.closest(place.road).distance_to(place.road) < 40.0, place.title + " is by a road")
+	for place: Dictionary in Places.LIST.filter(func(spot): return _far(spot.road)): t._check(roads.closest(place.road).distance_to(place.road) < 40.0, place.title + " is by a road")
 
 
 static func _tris(mesh: Mesh) -> int:

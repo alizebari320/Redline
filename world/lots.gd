@@ -178,6 +178,17 @@ func _free(pos: Vector2, half: Vector2, yaw: float, room: float) -> bool:
 	return true
 
 
+## Does this plot surround one too small to touch its outline, such as a signpost?
+func _holds(pos: Vector2, half: Vector2, yaw: float) -> bool:
+	for p in PackedVector2Array([pos]) + outline(pos, half, yaw):
+		for lot: Lot in _cells.get(Vector2i((p / CELL).floor()), []):
+			var q := (lot.pos - pos).rotated(yaw)
+			var room := minf(lot.half.x, lot.half.y)
+			if absf(q.x) < half.x + room and absf(q.y) < half.y + room:
+				return true
+	return false
+
+
 func _coast_row(link: Network.Link, side: float) -> void:
 	var s := link.trim_a + 3.0
 	var end := link.length - link.trim_b - 3.0
@@ -203,7 +214,7 @@ func _coast_row(link: Network.Link, side: float) -> void:
 			var yaw := atan2(-out.x, -out.y)
 			var steep := 60.0 if choice[0] == "thicket" else (5.6 if style != Plan.MARKET or beside.x > 3700.0 else 3.0)
 			var level := vacant(pos, half, yaw, 4.5 if wild else 3.1, steep)
-			if level < -9.0 or Land.river_gap(pos) < half.length() + 2.0:
+			if level < -9.0 or Land.river_gap(pos) < half.length() + 2.0 or _holds(pos, half, yaw):
 				continue
 			_add(choice[0], pos, half, yaw, level if wild else maxf(level, at[0].y + 0.12))
 			s = middle + half.x + float(choice[4]) * _rng.randf_range(0.7, 1.5)

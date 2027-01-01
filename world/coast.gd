@@ -13,7 +13,7 @@ const PLACES := [
 	["qaysari", Vector2(3187, 2071), Vector2(44, 33), 180.0],
 	["market", Vector2(3187, 2141), Vector2(58, 26), 0.0],
 	["khan", Vector2(3187, 2223), Vector2(40, 32), 0.0],
-	["bus_station", Vector2(2761, 1950), Vector2(27, 20), 90.0],
+	["bus_station", Vector2(2765, 1950), Vector2(27, 20), 90.0],
 	["sports_field", Vector2(2761, 1850), Vector2(40, 24), 90.0],
 	["town_hall", Vector2(3032, 1868), Vector2(38, 24), 180.0],
 	["town_school", Vector2(3030, 1787), Vector2(38, 20), 180.0],
@@ -38,7 +38,7 @@ const PLACES := [
 	# Mountain, dam and gorge
 	["view_zawa", Vector2(3091, 1361), Vector2(12, 10), 180.0],
 	["view_dam", Vector2(3762, 1418), Vector2(12, 9), -235.0],
-	["view_gorge", Vector2(3606, 1634), Vector2(8, 8), 90.0],
+	["view_gorge", Vector2(3604.5, 1634), Vector2(8, 8), 90.0],
 	["intake", Vector2(3588, 1442), Vector2(5, 5), 0.0, 60.0],
 	["reservoir", Vector2(3630, 1360), Vector2(4, 4), 0.0, 60.0],
 	["dam", Vector2(3615.8, 1534.7), Vector2(95, 57), 191.6, 65.7],
@@ -54,7 +54,7 @@ const PLACES := [
 	["promenade", Vector2(3288, 2587), Vector2(24, 11), 180.0],
 	["beach", Vector2(2950, 2632), Vector2(38, 22), 180.0],
 	["beach", Vector2(3160, 2626), Vector2(38, 22), 180.0],
-	["fishing_quay", Vector2(3862, 2800), Vector2(34, 22), 200.0, -1.6],
+	["fishing_quay", Vector2(3860, 2813), Vector2(34, 22), 200.0, -1.6],
 	["fish_hall", Vector2(3905, 2728), Vector2(15, 9), -30.0],
 	["lighthouse", Vector2(4240, 3040), Vector2(8, 8), 0.0],
 	# The welcome arches: a post with the beam, then the post it rests on

@@ -165,7 +165,7 @@ func _divide(key: String) -> void:
 		if d < gap:
 			gap = d
 			best = i
-	assert(best >= 0, "no road to divide at " + key)
+	assert(best >= 0) # there is a road to divide
 	var link := links[owner[best]]
 	var last := link.first + link.count - 1
 	var cut := stations[best] + (p - points[best]).dot(dirs[best])
