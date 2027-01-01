@@ -34,6 +34,7 @@ func run(harness) -> void:
 	await _sliding()
 	await _letting_go()
 	await _stuck()
+	await _sheet()
 	await _migration()
 	await _cockpit()
 	await _holding()
@@ -385,6 +386,31 @@ func _stuck() -> void:
 	finger(1, Vector2.ZERO, false)
 	await frames(2)
 	t._check(quiet(), "one release ends the slide")
+
+
+## Pressing only swaps pictures. They are made again when a button looks different.
+func _sheet() -> void:
+	await frames(3)
+	var before: int = touch._sheet.bakes
+	for key in ["gas", "brake", "steer_left"]:
+		finger(1, centre(key))
+		await frames(3)
+		finger(1, Vector2.ZERO, false)
+		await frames(3)
+	t._check(before > 0 and touch._sheet.bakes == before and touch._sheet._cells.size() == touch.rects.size(), "pressing a button draws none of them again")
+	var inside := true
+	var all: Array[Rect2] = []
+	for cell: Array in touch._sheet._cells.values():
+		for area: Rect2 in cell.slice(1):
+			inside = inside and Rect2(Vector2.ZERO, touch._sheet.size).encloses(area) and not all.any(func(other: Rect2) -> bool: return other.intersects(area))
+			all.append(area)
+	t._check(inside, "every picture has its own place")
+	for change: Array in [["touch_opacity", 4], ["touch_opacity", 2], ["contrast", 1], ["contrast", 0], ["language", 1], ["language", 0], ["touch_size", 4], ["touch_size", 2]]:
+		before = touch._sheet.bakes
+		var old: int = game.profile.settings[change[0]]
+		setting(change[0], change[1])
+		await frames(3)
+		t._check(touch._sheet.bakes == before + int(old != change[1]), "%s %d draws them again once" % change)
 
 
 ## Layouts from earlier versions: everything stays where it was put.

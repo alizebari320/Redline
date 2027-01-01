@@ -9,6 +9,7 @@ const Layout = preload("res://mobile/layout.gd")
 const Tilt = preload("res://mobile/tilt.gd")
 const Icons = preload("res://mobile/icons.gd")
 const Actions = preload("res://core/input_actions.gd")
+const ButtonSheet = preload("res://mobile/button_sheet.gd")
 const LIVE := ["drive", "countdown"]
 const DEVICE := 77 # marks events made here, so they never mix with a real keyboard
 const WHITE := Color("f4f9ff")
@@ -62,6 +63,8 @@ var _auto_shown := false
 var _check := 0.0
 var _extent := Vector2.ZERO
 var _plate := StyleBoxFlat.new()
+var _sheet := ButtonSheet.new()
+var _pictures := Control.new() # draws the sheet, whose colors already include their opacity
 var _font: Font = preload("res://fonts/barlow/Barlow-Bold.ttf")
 
 
@@ -75,6 +78,14 @@ func setup(owner) -> void:
 	view.draw.connect(_paint)
 	view.resized.connect(_resized)
 	_layer.add_child(view)
+	_layer.add_child(_sheet)
+	_pictures.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pictures.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pictures.show_behind_parent = true
+	_pictures.material = CanvasItemMaterial.new()
+	_pictures.material.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	_pictures.draw.connect(_paint_pictures)
+	view.add_child(_pictures)
 	view.hide()
 	# A desktop started with "-- --touch" plays with the mouse as one finger.
 	if "--touch" in OS.get_cmdline_user_args():
@@ -210,6 +221,9 @@ func reset_drive() -> void:
 
 func _notification(what: int) -> void:
 	# Also on the way back: whatever went down before the switch has long been lifted.
+	if what == NOTIFICATION_APPLICATION_RESUMED:
+		_sheet.forget()
+		view.queue_redraw()
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_RESUMED]:
 		release_all()
 		_stale.clear() # nobody reports fingers that lift while the game is away
@@ -572,9 +586,9 @@ func _drop(key: String, at: Vector2) -> void:
 func _paint() -> void:
 	if editing:
 		view.draw_rect(_safe.grow(-1.0), Color(WHITE, 0.25), false, 1.0)
-	var targets := _targets()
-	for key: String in targets:
-		_button(key, targets[key])
+	_pictures.queue_redraw()
+	if editing: # the buttons move and change under the finger
+		for key: String in rects: _button(view, key, rects[key], _held(key))
 	for index: int in _fingers:
 		var finger: Dictionary = _fingers[index]
 		if finger.group == "look" and finger.at.distance_to(finger.from) > LOOK_START:
@@ -582,10 +596,23 @@ func _paint() -> void:
 			view.draw_circle(finger.from + (finger.at - finger.from).limit_length(44.0), 14.0, Color(WHITE, 0.45), true, -1.0, true)
 
 
-func _button(key: String, area: Rect2) -> void:
+func _paint_pictures() -> void:
+	if editing: return
+	var targets := _targets()
+	var settings: Dictionary = game.profile.settings
+	var look := [settings.touch_opacity, settings.contrast, game.hud.ice, game.hud.red, game.hud.gold, Badini.enabled]
+	for key: String in targets: look.append(trait_of(key, "opacity"))
+	_sheet.prepare(targets, view.get_viewport().get_final_transform().get_scale().x, look, _button)
+	for key: String in targets: _sheet.paint(_pictures, key, _held(key))
+
+
+func _held(key: String) -> bool:
+	return _down.has(key) or key == "more" and _open or key == "gas" and active() and _auto_gas() and not _down.has("brake") or latched.has(key)
+
+
+func _button(on: CanvasItem, key: String, area: Rect2, held: bool) -> void:
 	var settings: Dictionary = game.profile.settings
 	var contrast: bool = settings.contrast == 1
-	var held := _down.has(key) or key == "more" and _open or key == "gas" and active() and _auto_gas() and not _down.has("brake") or latched.has(key)
 	var chosen := editing and key == selected
 	var alpha: float = clampf(OPACITY[settings.touch_opacity] * trait_of(key, "opacity"), 0.12, 1.0)
 	if contrast or chosen: alpha = maxf(alpha, 0.9)
@@ -609,31 +636,31 @@ func _button(key: String, area: Rect2) -> void:
 		var bevel := roundi(radius * (0.65 if steering else 0.43))
 		var skew := 0.0 if steering else 0.055
 		area = area.grow_individual(-5, -4, -5, -4)
-		_pad_shape(area.grow(2.5), Color.TRANSPARENT, dark, width + 5.0, bevel + 2, skew)
-		_pad_shape(area, fill, line, width, bevel, skew)
+		_pad_shape(on, area.grow(2.5), Color.TRANSPARENT, dark, width + 5.0, bevel + 2, skew)
+		_pad_shape(on, area, fill, line, width, bevel, skew)
 	else:
 		if held: radius += 3.0
-		view.draw_circle(middle, radius - 3.0, fill, true, -1.0, true)
-		view.draw_arc(middle, radius - 4.0, 0, TAU, 48, dark, width + 5.0, true)
-		view.draw_arc(middle, radius - 4.0, 0, TAU, 48, line, width, true)
+		on.draw_circle(middle, radius - 3.0, fill, true, -1.0, true)
+		on.draw_arc(middle, radius - 4.0, 0, TAU, 48, dark, width + 5.0, true)
+		on.draw_arc(middle, radius - 4.0, 0, TAU, 48, line, width, true)
 	var tint := Color(WHITE, 1.0 if held else strong)
 	if key in ["handbrake", "nitro"] and not held: tint = Color(accent, strong)
 	var caption := Badini.localize(CAPTIONS.get(key, ""))
 	var px := clampi(roundi(radius * 0.27), 11, 18)
 	var lift := 0.0 if caption.is_empty() else px * 0.55
 	var mark := radius * (0.62 if caption.is_empty() else 0.5)
-	for side: Vector2 in SHADOW: Icons.draw(view, key, middle - Vector2(0, lift) + side, mark, Color(INK, 0.30 * strong))
-	Icons.draw(view, key, middle - Vector2(0, lift), mark, tint)
+	for side: Vector2 in SHADOW: Icons.draw(on, key, middle - Vector2(0, lift) + side, mark, Color(INK, 0.30 * strong))
+	Icons.draw(on, key, middle - Vector2(0, lift), mark, tint)
 	if not caption.is_empty():
 		var room := radius * 1.6
 		var length := _font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 		if length > room: px = maxi(9, floori(px * room / length))
 		var at := Vector2(middle.x - room * 0.5, middle.y + (radius * 0.74 if radius < 60.0 else radius * 0.7))
-		view.draw_string_outline(_font, at, caption, HORIZONTAL_ALIGNMENT_CENTER, room, px, 5, Color(INK, 0.75 * strong))
-		view.draw_string(_font, at, caption, HORIZONTAL_ALIGNMENT_CENTER, room, px, tint)
+		on.draw_string_outline(_font, at, caption, HORIZONTAL_ALIGNMENT_CENTER, room, px, 5, Color(INK, 0.75 * strong))
+		on.draw_string(_font, at, caption, HORIZONTAL_ALIGNMENT_CENTER, room, px, tint)
 
 
-func _pad_shape(area: Rect2, fill: Color, line: Color, width: float, bevel: int, skew: float) -> void:
+func _pad_shape(on: CanvasItem, area: Rect2, fill: Color, line: Color, width: float, bevel: int, skew: float) -> void:
 	_plate.bg_color = fill
 	_plate.draw_center = fill.a > 0.0
 	_plate.border_color = line
@@ -641,4 +668,4 @@ func _pad_shape(area: Rect2, fill: Color, line: Color, width: float, bevel: int,
 	_plate.set_corner_radius_all(bevel)
 	_plate.skew = Vector2(skew, 0.0)
 	_plate.anti_aliasing_size = 1.0
-	view.draw_style_box(_plate, area)
+	on.draw_style_box(_plate, area)

@@ -15,6 +15,12 @@ var _box := Rect2()
 var _drag := Vector2.INF
 var _moved := 0.0
 var _closing := false
+## All roads, drawn once in metres on a picture of their own that shows the part in view.
+## Moving the map only moves them; the frame of the map cuts them off.
+var _sheet: SubViewport
+var _roads: Node2D
+var _shown: Array = [] # the view in the picture
+var _wide := 0.0 # of a road, in metres
 
 
 func _init() -> void:
@@ -30,6 +36,54 @@ func opened() -> void:
 	_zoom = 1.0
 	_center = _box.get_center()
 	let_go()
+
+
+func closed() -> void:
+	if _sheet: _sheet.queue_free()
+	_sheet = null
+
+
+func _make_sheet() -> void:
+	_sheet = SubViewport.new()
+	_sheet.disable_3d = true
+	_sheet.gui_disable_input = true
+	_sheet.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var ground := ColorRect.new()
+	ground.color = Color("0b2541")
+	ground.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_sheet.add_child(ground)
+	_roads = Node2D.new()
+	_roads.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF # the picture is made at once
+	_roads.draw.connect(_draw_roads)
+	_sheet.add_child(_roads)
+	ui.add_child(_sheet)
+	_shown = []
+	_wide = 0.0
+
+
+func _draw_roads() -> void:
+	var streets := MapArt.streets(game.roads)
+	if streets.is_empty(): return
+	_roads.draw_multiline(streets, Color("07172b"), _wide + 2.5 / _scale())
+	_roads.draw_multiline(streets, Color("8394a7"), _wide)
+
+
+## The ground and the roads, in the pixels of the screen.
+func _streets(width: float) -> void:
+	if not is_instance_valid(_sheet): _make_sheet()
+	var pixels: float = ui.unit * ui.get_viewport().get_final_transform().get_scale().x
+	var corner: Vector2 = ui.point_of(AREA.position) * pixels / ui.unit
+	corner -= corner.floor()
+	var now := [pixels, corner, _center, _scale()]
+	if now != _shown:
+		if _shown.is_empty() or _shown[3] != now[3]:
+			_wide = width / _scale()
+			_roads.queue_redraw()
+		_shown = now
+		_sheet.size = Vector2i((AREA.size * pixels + corner).ceil())
+		_roads.transform = Transform2D(0.0, Vector2.ONE * _scale() * pixels, 0.0, (to_map(Vector2.ZERO) - AREA.position) * pixels + corner)
+		_sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
+	ui.draw_texture_rect_region(_sheet.get_texture(), AREA, Rect2(corner, AREA.size * pixels))
 
 
 func build() -> void:
@@ -202,17 +256,8 @@ func draw() -> void:
 	var cross := CLOSE.get_center()
 	for diagonal: Vector2 in [Vector2(12, 12), Vector2(12, -12)]:
 		ui.draw_line(cross - diagonal, cross + diagonal, ui.WHITE, 4.0, true)
-	ui.draw_rect(AREA, Color("0b2541"))
-	var streets := MapArt.streets(game.roads)
-	var visible := PackedVector2Array()
-	for i in range(1, streets.size(), 2):
-		var part := MapArt.clip(to_map(streets[i - 1]), to_map(streets[i]), AREA)
-		if part.size() == 2:
-			visible.append_array(part)
 	var width := clampf(_scale() * 16.0, 1.5, 14.0)
-	if not visible.is_empty():
-		ui.draw_multiline(visible, Color("07172b"), width + 2.5)
-		ui.draw_multiline(visible, Color("8394a7"), width)
+	_streets(width)
 	var activity = game.activity
 	var route: Variant = activity.route if activity else game.nav.route
 	var target: Vector2 = activity.target if activity else game.nav.target
