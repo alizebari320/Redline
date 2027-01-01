@@ -635,6 +635,115 @@ func shot_picker() -> void:
 	Platform.forced = -1
 
 
+## The game as a phone shows it. Use --size 1600x720, 1280x720 or 1280x960.
+func _phone(on: bool) -> void:
+	const Platform = preload("res://mobile/platform.gd")
+	Platform.forced = int(on) if on else -1
+	Platform.forced_insets = Vector4(48, 0, 20, 14) if on else Vector4(-1, -1, -1, -1)
+	game.interface.touch = on
+	game.interface._layout()
+	game.module("touch").refresh()
+
+
+func finger(index: int, on: String, pressed := true) -> void:
+	var touch = game.module("touch")
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = touch._targets()[on].get_center() if pressed else Vector2.ZERO
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func shot_thumbs() -> void:
+	_phone(true)
+	for look: Array in [["day", 1, 0], ["night", 2, 1], ["sunset", 0, 0]]:
+		await roam(look[1], look[2], 1)
+		place(Vector2(-476.5, 265) if look[0] != "night" else Vector2(3.5, 200), 0)
+		await frames(40)
+		await snap("touch-%s-rest" % look[0])
+		finger(0, "steer_left")
+		finger(1, "gas")
+		await frames(70)
+		await snap("touch-%s-held" % look[0])
+		finger(1, "gas", false)
+		finger(0, "steer_left", false)
+		finger(1, "brake")
+		await frames(20)
+		await snap("touch-%s-brake" % look[0])
+		finger(1, "brake", false)
+		if look[0] == "day":
+			finger(2, "more")
+			finger(2, "more", false)
+			await frames(4)
+			await snap("touch-more")
+			setting("gearbox", 2)
+			setting("camera", 1)
+			game.start_mode("free")
+			finger(1, "gas")
+			await frames(60)
+			await snap("touch-manual-cockpit")
+			finger(1, "gas", false)
+			setting("gearbox", 0)
+			setting("camera", 0)
+			game.start_mode("circuit")
+			for i in 400:
+				await process_frame
+				if game.game_state == "drive": break
+			finger(1, "gas")
+			await frames(90)
+			await snap("touch-race")
+			finger(1, "gas", false)
+	_phone(false)
+
+
+func shot_phone_pages() -> void:
+	_phone(true)
+	setting("graphics", 1)
+	for page in ["menu", "garage", "page:dealership", "settings", "pause", "page:touch_layout", "controls"]:
+		if page == "pause":
+			game.start_mode("free")
+			await frames(10)
+			game.pause_drive()
+		elif page != "menu": game.command(page)
+		await frames(22)
+		await snap("phone-" + game.interface.page)
+		if page == "settings":
+			for i in game.interface.custom().shown().size() - 1:
+				game.interface._tab(1)
+				await frames(2)
+				await snap("phone-settings-%d" % (i + 1))
+		if page != "menu": game.back_to_menu()
+	_phone(false)
+
+
+func shot_desk() -> void:
+	setting("weather", 0)
+	await roam(1, 0, 1)
+	key(KEY_W, true)
+	await frames(130)
+	await snap("desk-free")
+	setting("camera", 1)
+	await frames(30)
+	await snap("desk-cockpit")
+	setting("camera", 0)
+	setting("hud_detail", 2)
+	setting("fuel", 1)
+	game.start_mode("circuit")
+	for i in 400:
+		await process_frame
+		if game.game_state == "drive": break
+	await frames(150)
+	await snap("desk-race")
+	key(KEY_W, false)
+	game.back_to_menu()
+	game.command("settings")
+	for i in game.interface.custom().shown().size():
+		await frames(3 if i else 20)
+		await snap("desk-settings-%d" % i)
+		game.interface._tab(1)
+
+
 ## Pictures of catalog cars alone, from the showroom camera.
 func cars_only(ids: Array, views: Dictionary, looks: Array = [], time: int = 1) -> void:
 	setting("graphics", 2)
