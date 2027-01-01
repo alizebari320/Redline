@@ -62,7 +62,7 @@ void fragment() {
     } else if (part < 1.5) {
         vec3 colour = to_linear(livery_paint(paint.rgb, UV.y, local));
         albedo = colour * base;
-        float flake = texture(detail_noise, skin * 21.0).g;
+        float flake = world_detail > .5 ? texture(detail_noise, skin * 21.0).g : 0.0; // too fine for a small picture
         float glitter = smoothstep(.70, .95, flake) * seen;
         shine = .42;
         coat = 1.0;
@@ -72,7 +72,7 @@ void fragment() {
             metal = .55;
             shine = .38 - .10 * glitter;
             if (finish == 2) { albedo = mix(albedo, to_linear(pearl.rgb), smoothstep(.25, .9, edge) * .75); }
-            n = normalize(n + (texture(detail_normal, skin * 21.0).xyz - .5) * .22 * seen);
+            if (world_detail > .5) { n = normalize(n + (texture(detail_normal, skin * 21.0).xyz - .5) * .22 * seen); }
         } else if (finish == 3) {
             shine = .40;
             metal = .35;
@@ -123,7 +123,7 @@ void fragment() {
         metal *= 1.0 - film;
         coat *= 1.0 - film;
     }
-    if (world_wet > .05 && seen > .0 && world_n.y > -.2) {
+    if (world_wet > .05 && world_detail > .5 && seen > .0 && world_n.y > -.2) {
         // Standing beads break up the mirror a little.
         vec3 bead = texture(detail_normal, skin * 5.0).xyz - .5;
         n = normalize(n + bead * .20 * seen * world_wet);

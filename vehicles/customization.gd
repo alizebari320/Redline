@@ -317,5 +317,5 @@ static func cockpit(id: int, car: Dictionary) -> Node3D:
 	var look := clean(id, car.get("custom"))
 	for part in root.find_children("*", "MeshInstance3D", true, false):
 		if look.trim > 0 and part.material_override is ShaderMaterial:
-			part.material_override.set_shader_parameter("zone_tint", [TRIM_COLOURS[look.trim], Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0)])
+			part.material_override.set_shader_parameter("zone_tint", [TRIM_COLOURS[look.trim], Color(0, 0, 0, 0), TRIM_COLOURS[look.trim], Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0)])
 	return root

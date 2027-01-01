@@ -128,5 +128,7 @@ static func animate(car: Node3D, spin: float, steer: float, braking: bool, headl
 ## car, not to the camera.
 static func cockpit(model: int) -> Node3D:
 	var cabin := Cockpit.new()
-	cabin.build(model, _material(Color.WHITE))
+	var finish := ShaderMaterial.new()
+	finish.shader = preload("res://rendering/cabin.gdshader")
+	cabin.build(model, finish)
 	return cabin

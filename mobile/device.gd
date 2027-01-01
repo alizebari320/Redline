@@ -144,7 +144,7 @@ func leave() -> void:
 	if away or not game.world_ready: return
 	away = true
 	game.pause_drive()
-	game._save()
+	game._save(true)
 	Blackbox.close()
 	_hush(true)
 	# Nobody answers the server from the background, so say goodbye while we still can.

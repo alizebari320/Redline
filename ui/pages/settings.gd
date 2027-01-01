@@ -75,6 +75,7 @@ const ABOUT := {
 	"touch_opacity": "How clearly the driving buttons stand out from the road.",
 	"haptics": "A short buzz for button presses, contact and gear changes.",
 	"battery": "Fewer frames and simpler effects for longer drives. Automatic starts when the battery runs low or the device gets hot.",
+	"trial": "Drives a fixed route for a minute and a half and measures every picture. The report stays on this device until you share it.",
 	"text_size": "Larger words in menus, captions and tips, where there is room for them.",
 	"holding": "Tap once to keep nitro or the accelerator on, and again to let go. The brake always ends it.",
 	"touch_side": "Right swaps the two halves: steering for the right thumb, pedals for the left. Buttons you moved yourself stay.",
@@ -93,7 +94,7 @@ const TOUCH_ABOUT := {
 ## Windows and graphics drivers, which a phone does not have.
 const DESKTOP_ONLY := ["fullscreen", "resolution", "renderer", "vsync"]
 ## Rows that open something else.
-const LINKS := {"page:bindings": "Change controls", "page:touch_layout": "Edit touch buttons", "calibrate": "Calibrate tilt"}
+const LINKS := {"page:bindings": "Change controls", "page:touch_layout": "Edit touch buttons", "calibrate": "Calibrate tilt", "trial": "Performance test"}
 const Pages = preload("res://ui/pages.gd")
 const Buses = preload("res://core/audio_buses.gd")
 const RESET := Rect2(690, 592, 512, 52)
@@ -124,6 +125,7 @@ func build() -> void:
 	if ui.phone: keys = keys.filter(func(key): return key not in DESKTOP_ONLY)
 	if name == "controls": keys.append("page:bindings")
 	if name == "touch" and Pages.TABLE.has("touch_layout"): keys.append_array(["page:touch_layout", "calibrate"])
+	if name == "display": keys.append("trial")
 	var step := mini(45, 452 / keys.size())
 	for i in keys.size():
 		ui._add(keys[i], LINKS[keys[i]] if LINKS.has(keys[i]) else Settings.label(keys[i]), 198 + i * step, step - 5, 540, not LINKS.has(keys[i]))
@@ -154,6 +156,9 @@ func activate(key: String, direction: int) -> bool:
 	if key == "calibrate":
 		game.command("page:touch_layout")
 		ui._activate("tilt")
+		return true
+	if key == "trial":
+		game.module("trial").begin()
 		return true
 	return false
 

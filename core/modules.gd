@@ -22,6 +22,7 @@ const LIST := [
 	"res://ui/screen.gd",
 	"res://world/roadside.gd",
 	"res://mobile/probe.gd",
+	"res://mobile/trial.gd",
 	"res://mobile/touch.gd",
 	"res://ui/assist.gd", # after touch.gd, whose releases it may hold back
 	"res://missions/career.gd", # last: settles results after the car has stored its wear

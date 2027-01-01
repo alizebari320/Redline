@@ -52,6 +52,8 @@ var _jobs := JOBS
 var _budget := BUDGET
 var _signs: Array[Label3D] = []
 var _sign_center := Vector2.INF
+var _sign_at: Array[Vector3] = [] # which sign a board shows now
+var _sign_queue: Array = [] # signs that still need a board
 var _center := Vector2.INF
 var _last := Vector2.INF
 var _wait := 0.0
@@ -127,6 +129,7 @@ func frame(dt: float) -> void:
 	_collect(_budget if dt < 0.025 else _budget * 2) # as much in a second at 30 pictures as at 60
 	if _sign_center.distance_squared_to(p) > 100.0:
 		_update_signs(p)
+	if not _sign_queue.is_empty(): _hang_signs(1)
 	if not _solid(p):
 		# The workers fell behind. A short wait is better than no road.
 		late += 1
@@ -141,6 +144,7 @@ func arrive() -> void:
 	_plan(p, Vector2.ZERO)
 	_finish(p, 150.0)
 	_update_signs(p)
+	_hang_signs(99)
 
 
 ## Label3D shapes joined Badini on the main thread. Reuse only the closest
@@ -167,14 +171,35 @@ func _update_signs(p: Vector2) -> void:
 		board.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(board)
 		_signs.append(board)
+		_sign_at.append(Vector3.INF)
+	# A board keeps its sign while that is near. Dealing them out again by distance shaped
+	# up to sixteen words at once, every ten metres of the bazaar.
+	_sign_queue.clear()
+	var wanted := {}
+	for i in count: wanted[nearby[i][1][0].origin] = nearby[i][1]
 	for i in _signs.size():
+		if wanted.has(_sign_at[i]):
+			wanted.erase(_sign_at[i])
+			_signs[i].visible = true
+		else:
+			_sign_at[i] = Vector3.INF
+			_signs[i].visible = false
+	_sign_queue.assign(wanted.values()) # nearest first
+
+
+func _hang_signs(most: int) -> void:
+	for i in _signs.size():
+		if most <= 0 or _sign_queue.is_empty(): return
+		if _sign_at[i].is_finite(): continue
+		var data: Array = _sign_queue.pop_front()
 		var board := _signs[i]
-		board.visible = i < count
-		if i >= count: continue
-		var data: Array = nearby[i][1]
+		_sign_at[i] = data[0].origin
 		board.transform = data[0]
 		board.text = data[1]
 		board.modulate = data[2]
+		board.visible = true
+		most -= 1
+	_sign_queue.clear()
 
 
 ## Detail is in place where the car can touch or closely see it.

@@ -70,6 +70,9 @@ var _font: Font = preload("res://fonts/barlow/Barlow-Bold.ttf")
 
 func setup(owner) -> void:
 	super(owner)
+	# Before main.gd takes its step. As its child the buttons came after it, and every
+	# touch reached the car one step late.
+	process_physics_priority = -100
 	Badini.support(_font)
 	_layer.layer = 2
 	add_child(_layer)

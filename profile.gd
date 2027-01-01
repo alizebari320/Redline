@@ -44,6 +44,8 @@ var read_only = false
 var recovering = false
 ## The file still holds an older format; keep a copy before replacing it.
 var _migrated_from = 0
+var _writing = -1 # task of save_soon()
+var _outcome = {"ok": true}
 
 func _init():
 	for i in Catalog.size(): cars.append(_new_car(i))
@@ -107,7 +109,7 @@ func _point(v: Variant) -> Vector2:
 	return Vector2.INF
 
 ## Returns the file upgraded to the current format, or {} if it is unusable.
-func _read(path: String) -> Dictionary:
+static func _read(path: String) -> Dictionary:
 	var f = FileAccess.open(path, FileAccess.READ)
 	if not f or f.get_length() > 4194304: return {}
 	var parser = JSON.new()
@@ -115,6 +117,7 @@ func _read(path: String) -> Dictionary:
 	return Migrations.upgrade(parser.data)
 
 func select_slot(index: int) -> void:
+	_settle()
 	slot = clampi(index, 0, SLOTS - 1)
 	file = FILE if slot == 0 else "user://driver-%d.json" % (slot + 1)
 
@@ -126,6 +129,7 @@ func remember_slot() -> void:
 	if f: f.store_string(str(slot))
 
 func restore() -> void:
+	_settle()
 	if not FileAccess.file_exists(file) and not FileAccess.file_exists(file + ".bak"): return
 	var d = _read(file)
 	if d.get("version", 0) > Migrations.CURRENT:
@@ -173,31 +177,65 @@ func _restore_car(car: Dictionary, item: Dictionary) -> void:
 	for group in ["custom", "tuning", "wear"]:
 		if item.get(group) is Dictionary: car[group] = item[group]
 
-func save() -> bool:
-	if read_only: return false
+func _data() -> Dictionary:
 	var garage = {}
 	for i in cars.size(): garage[Catalog.DATA[i].id] = cars[i]
-	var data = {"version":Migrations.CURRENT, "credits":credits, "active":Catalog.DATA[active].id, "cars":garage, "settings":settings,
+	return {"version":Migrations.CURRENT, "credits":credits, "active":Catalog.DATA[active].id, "cars":garage, "settings":settings,
 		"distance":distance, "wins":wins, "career":career, "max_speed":max_speed, "best":best, "xp":xp, "reputation":reputation,
 		"pos":[saved_pos.x,saved_pos.y] if saved_pos.is_finite() else [], "yaw":saved_yaw,
 		"waypoint":[waypoint.x,waypoint.y] if waypoint.is_finite() else [], "records":records}
-	var out = FileAccess.open(file + ".new", FileAccess.WRITE)
-	if out:
-		out.store_string(JSON.stringify(data))
-		out.flush()
-		out.close()
-	if not out or _read(file + ".new").is_empty(): return _failed()
+
+## Save on another thread, for use while driving: writing, checking and copying the file
+## takes a phone longer than a picture lasts. The result of it is known at the next save.
+func save_soon() -> bool:
+	if read_only: return false
+	# The first save of an older or repaired profile keeps copies; that is done properly.
+	if recovering or _migrated_from > 0 or not FileAccess.file_exists(file): return save()
+	if _writing >= 0 and not WorkerThreadPool.is_task_completed(_writing): return true # the next one is soon
+	var fine = _settle()
+	_outcome = {"ok": true}
+	_writing = WorkerThreadPool.add_task(_replace.bind(_data().duplicate(true), file, _outcome), false, "save")
+	return fine or _failed()
+
+## Wait for a save on the other thread. False when it went wrong.
+func _settle() -> bool:
+	if _writing < 0: return true
+	WorkerThreadPool.wait_for_task_completion(_writing)
+	_writing = -1
+	return _outcome.ok
+
+static func _replace(data: Dictionary, path: String, outcome: Dictionary) -> void:
+	outcome.ok = _store(data, path) and _swap(path)
+
+## Write beside the old file and read it back.
+static func _store(data: Dictionary, path: String) -> bool:
+	var out = FileAccess.open(path + ".new", FileAccess.WRITE)
+	if not out: return false
+	out.store_string(JSON.stringify(data))
+	out.flush()
+	out.close()
+	return not _read(path + ".new").is_empty()
+
+## The old file becomes the backup, the new one takes its place.
+static func _swap(path: String, backup := true) -> bool:
+	var dir = DirAccess.open("user://")
+	if backup:
+		var previous = path if FileAccess.file_exists(path) else path + ".new"
+		if dir.copy(previous, path + ".backup-new") != OK: return false
+		if dir.rename(path + ".backup-new", path + ".bak") != OK: return false
+	return dir.rename(path + ".new", path) == OK
+
+func save() -> bool:
+	if read_only: return false
+	_settle()
+	if not _store(_data(), file): return _failed()
 	var dir = DirAccess.open("user://")
 	if _migrated_from > 0:
 		# Keep the original file of the older version for good, whichever generation it came from.
 		var keep = "%s.v%d" % [file, _migrated_from]
 		if not FileAccess.file_exists(keep) and dir.copy(file + (".bak" if recovering else ""), keep) != OK: return _failed()
 		_migrated_from = 0
-	if not recovering:
-		var previous = file if FileAccess.file_exists(file) else file + ".new"
-		if dir.copy(previous, file + ".backup-new") != OK: return _failed()
-		if dir.rename(file + ".backup-new", file + ".bak") != OK: return _failed()
-	if dir.rename(file + ".new", file) != OK: return _failed()
+	if not _swap(file, not recovering): return _failed()
 	recovering = false
 	warning = ""
 	return true
