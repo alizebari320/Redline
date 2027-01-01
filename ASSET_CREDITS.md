@@ -3,6 +3,8 @@
 | Asset | Author | Licence | Location |
 |---|---|---|---|
 | Barlow typeface | The Barlow Project Authors | SIL Open Font License 1.1 | `fonts/barlow/` |
+| Barlow Condensed typeface | The Barlow Project Authors | SIL Open Font License 1.1 | `fonts/barlowcondensed/` |
+| Noto Sans Arabic typeface | The Noto Project Authors | SIL Open Font License 1.1 | `fonts/badini/` |
 | [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) | Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH | [CC BY 4.0](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept/LICENSE.md) | `vehicles/models/kairo_s1/` |
 | [Collect Cars: Hypercar](https://github.com/drcollect/collect-cars) | drcollect, (c) 2026 drcollect | [CC BY 4.0](https://github.com/drcollect/collect-cars/blob/9b8eb87431d86cc9c9b4a8c89c1d402d978e337c/LICENSE) | `vehicles/models/solstice_r/` |
 | [Collect Cars: Endurance](https://github.com/drcollect/collect-cars) | drcollect, (c) 2026 drcollect | [CC BY 4.0](https://github.com/drcollect/collect-cars/blob/9b8eb87431d86cc9c9b4a8c89c1d402d978e337c/LICENSE) | `vehicles/models/auriga_nocturne/` |
