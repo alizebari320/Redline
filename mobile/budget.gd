@@ -12,6 +12,9 @@ const GB := 1073741824.0
 
 ## Stands in for the battery in tests: percent, or -2 to ask the device.
 static var forced_charge := -2
+## The same for the heat: a thermal status of Android, or -2.
+static var forced_heat := -2
+const SEVERE := 3 # Android's name for "the phone slows itself down"; 1 is light, 2 moderate
 
 
 static func device_class() -> int:
@@ -79,3 +82,20 @@ static func charge() -> int:
 		return 100
 	var percent: Variant = battery.getIntProperty(4) # BATTERY_PROPERTY_CAPACITY
 	return percent if percent is int and percent >= 0 and percent <= 100 else -1
+
+
+## Android's thermal status from 0 (cool) to 6 (shutting down), or -1 when unknown.
+static func heat() -> int:
+	if forced_heat > -2:
+		return forced_heat
+	if not OS.has_feature("android") or not Engine.has_singleton("AndroidRuntime"):
+		return -1
+	var context: Variant = Engine.get_singleton("AndroidRuntime").getApplicationContext()
+	if context == null:
+		return -1
+	var power: Variant = context.getSystemService("power")
+	# Android 9 and older cannot tell.
+	if power == null or not power.has_java_method("getCurrentThermalStatus"):
+		return -1
+	var status: Variant = power.getCurrentThermalStatus()
+	return status if status is int and status >= 0 and status <= 6 else -1
