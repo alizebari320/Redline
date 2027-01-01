@@ -11,7 +11,7 @@ const TABS := ["Statistics", "Achievements", "Challenges", "Profiles", "Credits"
 const CREDITS := [
 	["ALPHA GO", ["An original open-city driving game for Linux and Android.", "The city, characters and audio are original and built by the game."]],
 	["VEHICLE MODELS", ["BMW M4: SRT Performance. BMW M3 E30: Martin Trafas. Tesla Model 3: Ameer Studio.",
-		"All other cars: Daniel Zhabotinsky, sketchfab.com/DanielZhabotinsky.",
+		"The 15 other cars of the garage: Daniel Zhabotinsky, sketchfab.com/DanielZhabotinsky.",
 		"CC BY 4.0, creativecommons.org/licenses/by/4.0. Reshaped, simplified and repainted for this game."]],
 	["ENGINE", ["Built with Godot Engine, MIT license. See godotengine.org/license."]],
 	["TYPE", ["Barlow and Barlow Condensed by Jeremy Tribby, SIL Open Font License 1.1."]],

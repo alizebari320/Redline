@@ -61,6 +61,7 @@ func _next() -> void:
 	if part >= PARTS.size():
 		_finish.call_deferred()
 		return
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	var row: Array = PARTS[part]
 	var stops: Array[Vector2] = []
 	for p: Variant in row[1]: stops.append(Vector2(Plan.NODES[p].x, Plan.NODES[p].z) if p is String else p)
@@ -116,6 +117,7 @@ func _ride(jump := false) -> void:
 func drive_step(dt: float) -> void:
 	if not running or part >= PARTS.size(): return
 	_test.step(0.0)
+	game.profile.settings.camera = PARTS[part][4] # a save puts the player's own back
 	_along = minf(_along + float(PARTS[part][2]) * dt, _marks[-1] - 5.0)
 	_ride()
 
@@ -165,7 +167,10 @@ static func spread(gaps: PackedFloat32Array) -> Dictionary:
 
 
 func state_changed(state: String) -> void:
-	if running and state not in ["drive", "countdown"]: _stop()
+	if not running or state in ["drive", "countdown"]: return
+	_stop()
+	# A paused test is over, and its place on the route is no free drive to go on with.
+	if state != "menu": game.back_to_menu.call_deferred()
 
 
 func hud(state: Dictionary) -> void:
@@ -183,6 +188,7 @@ func _put_back() -> void:
 
 func _stop() -> void:
 	running = false
+	if game.profile.settings.dynamic == 0: RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
 	_put_back()
 	_test.finish()
 

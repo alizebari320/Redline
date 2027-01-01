@@ -158,7 +158,9 @@ func activate(key: String, direction: int) -> bool:
 		ui._activate("tilt")
 		return true
 	if key == "trial":
-		game.module("trial").begin()
+		var begin := func(): game.module("trial").begin()
+		if ui.root_page == "pause": ui.confirm("Performance test", "This ends the current drive.", "START", begin)
+		else: begin.call()
 		return true
 	return false
 
