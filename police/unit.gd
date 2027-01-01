@@ -26,6 +26,10 @@ var near: Array = [] # vehicles to drive around
 var bend := 0
 var bump := 0.0
 var stagger := 0.0
+# The best way found so far while the force looks for somewhere to send it
+var tries := 0
+var errand := PackedVector2Array()
+var fit := -INF
 
 ## Plain ground-plane state, as the rest of the game reads it. Speed in m/s.
 var pos: Vector2:
