@@ -52,7 +52,7 @@ const TABLE := {
 	"difficulty": ["driving", "Opponents", 1, ["Beginner", "Normal", "Hard", "Expert"]],
 	"gps_route": ["world", "GPS route", 0, ["Fastest", "Shortest"]],
 	"guidance": ["audio", "Route guidance", 2, ["Off", "Tones", "Tones and text"]],
-	"radio": ["audio", "Car radio", 1, ["Off", "Neon Tide", "Harbor Dub", "Redline Radio", "Late Glass"]],
+	"radio": ["audio", "Car radio", 1, ["Off", "Neon Tide", "Harbor Dub", "Alpha Radio", "Late Glass"]],
 	"hud_detail": ["camera", "Instruments", 1, ["Essential", "Standard", "Full"]],
 	"hints": ["camera", "Driving tips", 1, ONOFF],
 	"contrast": ["accessibility", "High contrast", 0, ONOFF],

@@ -455,8 +455,8 @@ func _lock(at: Vector2, color: Color) -> void:
 func _logo(x: float,y: float) -> void:
 	x = upright(Rect2(x,y,470,120)).position.x
 	for i in 3: _stripe(x+i*16,y+20,12-i*2,65,tone("red"),16)
-	_text(display,"REDLINE",x+54,y+85,94,WHITE,HORIZONTAL_ALIGNMENT_LEFT,405)
-	_text(bold,"M  I  D  N  I  G  H  T      R  U  S  H",x+62,y+118,20,WHITE)
+	_text(display,"ALPHA GO",x+54,y+85,94,WHITE,HORIZONTAL_ALIGNMENT_LEFT,405)
+	_text(bold,"P  O  R  T      A  Z  U  R  E",x+62,y+118,20,WHITE)
 	_stripe(x+344,y+105,75,3,tone("red"),2)
 	mirror(mirrored())
 
@@ -543,7 +543,7 @@ func _draw() -> void:
 	if page == "menu": _logo(66,34)
 	else:
 		_stripe(70,49,32,5,tone("red"),3)
-		_text(bold,"REDLINE     /     MIDNIGHT RUSH",116,58,15,MUTE)
+		_text(bold,"ALPHA GO     /     PORT AZURE",116,58,15,MUTE)
 		# Arabic letters reach further below the line.
 		_text(condensed,screen.title,68,113 if Badini.enabled else 125,50 if Badini.enabled else 68,WHITE,HORIZONTAL_ALIGNMENT_LEFT,820)
 	if screen.show_level: _driver_level()

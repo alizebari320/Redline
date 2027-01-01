@@ -260,11 +260,11 @@ Version: {VERSION}
 Section: games
 Priority: optional
 Architecture: amd64
-Maintainer: REDLINE Team <redline@localhost>
+Maintainer: Alpha Go Team <redline@localhost>
 Installed-Size: {sum((p.stat().st_size + 1023) // 1024 for p in files.values())}
 Depends: libc6 (>= 2.34), libgl1, libx11-6, libxcursor1, libxi6, libxinerama1, libxrandr2
 Recommends: libpulse0, libvulkan1, libwayland-client0, fonts-dejavu-core
-Description: REDLINE: Midnight Rush
+Description: Alpha Go
  Arcade street racing, drifting and police pursuits in Port Azure.
 """, encoding="utf-8")
         normalize(app)

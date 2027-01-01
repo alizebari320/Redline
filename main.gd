@@ -91,7 +91,7 @@ func _ready() -> void:
 	Buses.install()
 	_bind_controls()
 	if not Platform.mobile():
-		DisplayServer.window_set_title("REDLINE: Midnight Rush")
+		DisplayServer.window_set_title("Alpha Go")
 		DisplayServer.window_set_min_size(Vector2i(800,450))
 	var layer = CanvasLayer.new()
 	add_child(layer)
@@ -535,7 +535,7 @@ func photograph() -> void:
 	var path = "user://photos/Port-Azure-"+name_part+"-"+str(Time.get_ticks_msec())+".png"
 	var error = get_viewport().get_texture().get_image().save_png(path)
 	if error == OK and OS.is_stdout_verbose(): print("REDLINE photo saved")
-	if error == OK and Platform.share_photo(path): toast("Saved in Pictures/REDLINE")
+	if error == OK and Platform.share_photo(path): toast("Saved in Pictures/Alpha Go")
 	else: toast("Saved in redline-midnight-rush/photos" if error==OK else "Unable to save photo")
 
 func _controller_axis(axis: int) -> float:

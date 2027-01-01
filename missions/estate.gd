@@ -241,7 +241,7 @@ func drive_step(dt: float) -> void:
 
 func _collect(i: int) -> void:
 	var found: int = book().tags.size() + 1
-	_find("tags", str(i), "REDLINE TAG   %d / %d" % [found, TAGS.size()], "Hidden tag" if found < TAGS.size() else "Every tag in the bay", TAG_XP)
+	_find("tags", str(i), "ALPHA GO TAG   %d / %d" % [found, TAGS.size()], "Hidden tag" if found < TAGS.size() else "Every tag in the bay", TAG_XP)
 	_check = 0.0
 	_show_tags(game.player.pos)
 

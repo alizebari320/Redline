@@ -30,7 +30,7 @@ Every option works as `--name value` on the command line and as `name = value` i
 | `port` | `27460` | UDP port |
 | `public` | `no` | Accept players from outside private networks |
 | `discovery` | `no` | Answer "Search the local network" on UDP 27461 to 27463 |
-| `name` | `Redline server` | Shown in the lobby |
+| `name` | `Alpha Go server` | Shown in the lobby |
 | `password` | none | Needed to join |
 | `admin_password` | none | `/admin PASSWORD` in the lobby chat lets a player manage the game |
 | `player_control` | `yes` | The longest-connected player may change rules and start races |

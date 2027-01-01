@@ -45,4 +45,4 @@ install -m 644 "$tmp/launcher" "$desktop"
 if [ ! -e "$link" ] && [ ! -L "$link" ]; then
     ln -s "$app/redline" "$link"
 fi
-printf 'Installed REDLINE: Midnight Rush. Open it from the Games menu or run:\n  "%s/redline"\nUninstall:\n  "%s/uninstall.sh"\n' "$app" "$app"
+printf 'Installed Alpha Go. Open it from the Games menu or run:\n  "%s/redline"\nUninstall:\n  "%s/uninstall.sh"\n' "$app" "$app"

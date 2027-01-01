@@ -7,7 +7,7 @@ const RATE := 22050
 const STATIONS := [
 	{"name": "Neon Tide", "bpm": 104, "bars": 24, "keys": [45, 43, 48, 40], "words": [["Afterglow", "Chrome", "Violet", "Overpass", "Palm", "Skyline"], ["Hour", "Horizon", "Motel", "Signal", "Runner", "Avenue"]]},
 	{"name": "Harbor Dub", "bpm": 76, "bars": 18, "keys": [40, 45, 43, 38], "words": [["Low", "Container", "Salt", "Crane", "Rope", "Ferry"], ["Tide Version", "Echo", "Moorings", "Dockside", "Lantern", "Ballast"]]},
-	{"name": "Redline Radio", "bpm": 172, "bars": 40, "keys": [41, 43, 38, 45], "words": [["Apex", "Torque", "Limiter", "Slipstream", "Hairpin", "Overrun"], ["Theory", "Pressure", "Circuit", "Static", "Breaker", "Fever"]]},
+	{"name": "Alpha Radio", "bpm": 172, "bars": 40, "keys": [41, 43, 38, 45], "words": [["Apex", "Torque", "Limiter", "Slipstream", "Hairpin", "Overrun"], ["Theory", "Pressure", "Circuit", "Static", "Breaker", "Fever"]]},
 	{"name": "Late Glass", "bpm": 82, "bars": 20, "keys": [48, 46, 43, 50], "words": [["Rain on", "Last", "Quiet", "Window", "Paper", "Two AM"], ["Tiles", "Tram", "Coffee", "Seat", "Umbrella", "Streetlight"]]},
 ]
 const MINOR := [0, 2, 3, 5, 7, 8, 10]

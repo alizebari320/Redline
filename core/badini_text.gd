@@ -18,7 +18,7 @@ extends RefCounted
 
 ## Names and signs that stay in Latin letters. Cars and songs are added by themselves.
 const KEEP := [
-	"REDLINE", "MIDNIGHT RUSH", "English", "Godot", "Barlow", "Linux", "Android",
+	"Alpha Go", "ALPHA GO", "English", "Godot", "Barlow", "Linux", "Android",
 	# Units and technical signs
 	"km/h", "mph", "hp", "kW", "ms", "XP", "FPS", "GPS", "V", "G", "N", "R", "P", "D",
 	"ABS", "TC", "FXAA", "SMAA", "MSAA 2x", "MSAA 4x", "MSAA 4x + SMAA", "Forward+",
@@ -969,7 +969,6 @@ const TEXT := {
 	"driver # deleted": "شوفێرێ # هاتە ژێبرن",
 	"daily": "ڕۆژانە",
 	"weekly": "حەفتیانە",
-	"redline: midnight rush": "REDLINE: پێشبڕکا نیڤەشەڤێ",
 	"an original open-city driving game for linux and android.": "یارییەکا لێخوڕینێ یا ڕەسەن د باژێڕەکێ ڤەکری دا، بۆ Linux و Android.",
 	"the original city, cars, characters and audio are built by the game.": "باژێڕێ ڕەسەن و ترۆمبێل و کەسایەتی و دەنگ هەمی د ناڤ یاریێ ب خۆ دا هاتینە چێکرن.",
 	"built with godot engine, mit license. see godotengine.org/license.": "ب Godot Engine هاتییە چێکرن، ب دەستویرا MIT. بنێرە: godotengine.org/license",
@@ -1123,7 +1122,7 @@ const TEXT := {
 	"red emblems float above roads all over the bay. drive through each one to collect it and earn # xp.": "نیشانێن سۆر ل سەر ڕێکێن هەمی کەنداڤێ د هەوای دا نە. د ناڤ هەر ئێکێ دا دەرباز ببە دا کۆم بکەی و # XP ب دەست بێخی.",
 	"new district": "تاخەکێ نوو",
 	"sight found": "جهەکێ نوو یێ دیتنێ",
-	"redline tag": "نیشانا REDLINE",
+	"alpha go tag": "نیشانا Alpha Go",
 	"hidden tag": "نیشانەکا ڤەشارتی",
 	"every tag in the bay": "هەمی نیشانێن کەنداڤێ",
 	"claim {0}": "{0} وەرگرە",
@@ -1136,7 +1135,7 @@ const TEXT := {
 	"{0} upgraded to stage #": "{0} گەهشتە قۆناغا #",
 	"fully upgraded": "هەمی قۆناغ تەواون",
 	"turbo": "توربۆ",
-	"saved in pictures/redline": "ل Pictures/REDLINE هاتە پاشەکەفتکرن",
+	"saved in pictures/alpha go": "ل Pictures/Alpha Go هاتە پاشەکەفتکرن",
 	"saved in redline-midnight-rush/photos": "ل redline-midnight-rush/photos هاتە پاشەکەفتکرن",
 	"unable to save photo": "پاشەکەفتکرنا وێنەی سەر نەگرت",
 	"road blocked. try again in a moment.": "ڕێک گرتییە. پشتی دەمەکێ کێم دیسا تاقی بکە.",
@@ -1207,7 +1206,7 @@ const TEXT := {
 	"tuning in": "دهێتە ڤەدیتن",
 	"neon tide": "نیۆن تاید",
 	"harbor dub": "هاربۆر دەب",
-	"redline radio": "ڕادیۆ ڕێدلاین",
+	"alpha radio": "ڕادیۆ ئەلفا",
 	"late glass": "لەیت گلاس",
 
 	# Touch buttons
@@ -1916,7 +1915,7 @@ const TEXT := {
 	"replay saved": "دووبارەدیتن هاتە پاشەکەفتکرن",
 	"# replays are saved. delete one first.": "# دووبارەدیتن پاشەکەفتکرینە. پێشی ئێکێ ژێ ببە.",
 	"this replay is too large to save.": "ئەڤ دووبارەدیتنە بۆ پاشەکەفتکرنێ گەلەک مەزنە.",
-	"this is not a redline replay.": "ئەڤە نە دووبارەدیتنا REDLINE یە.",
+	"this is not an alpha go replay.": "ئەڤە نە دووبارەدیتنا Alpha Go یە.",
 	"the replay file is missing.": "فایلێ دووبارەدیتنێ دیار نینە.",
 	"the replay file is damaged.": "فایلێ دووبارەدیتنێ خراب بوویە.",
 	"this replay needs another version of the game.": "ئەڤ دووبارەدیتنە پێدڤی ب وەشانەکا دی یا یاریێ یە.",
@@ -1946,7 +1945,7 @@ const TEXT := {
 	"car, # m": "ترۆمبێل، # م",
 	"shown": "دیار",
 	"tap to show the buttons again": "دەست لێ بدە دا دوگمە دیسا دیار ببن",
-	"saved # x # in pictures/redline": "وێنە # × # ل Pictures/REDLINE هاتە پاشەکەفتکرن",
+	"saved # x # in pictures/alpha go": "وێنە # × # ل Pictures/Alpha Go هاتە پاشەکەفتکرن",
 	"saved # x # in {=0}": "وێنە # × # ل {=0} هاتە پاشەکەفتکرن",
 	"choose, change": "هەلبژێرە و بگوهۆڕە",
 	"sticks, lt & rt": "ستیک، LT و RT",
@@ -2119,7 +2118,7 @@ const TEXT := {
 	"lap # of #": "خولا # ژ #",
 	"finale": "دوماهی پێشبڕک",
 	"private preview": "پێشاندانا تایبەت",
-	"vehicles simplified and re-rigged for redline": "ترۆمبێل بۆ REDLINE هاتینە سادەکرن و ڕێکخستن",
+	"vehicles simplified and re-rigged for alpha go": "ترۆمبێل بۆ Alpha Go هاتینە سادەکرن و ڕێکخستن",
 	"unmarked": "ترۆمبێلا بێ نیشان",
 
 	# Words with two meanings: the exact capitals or the key before them decide

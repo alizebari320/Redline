@@ -1,9 +1,12 @@
-; REDLINE: Midnight Rush
+; Alpha Go
 config_version=5
 
 [application]
-config/name="REDLINE: Midnight Rush"
+config/name="Alpha Go"
 config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.039, 0.071, 0.188, 1)
+boot_splash/image="res://mobile/icons/front.png"
+boot_splash/stretch_mode=0
 config/description="A coastal arcade racer with street races, drift zones, pursuits and 18 drivable cars."
 config/version="2.3.0"
 run/main_scene="res://main.tscn"

@@ -30,9 +30,9 @@ ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".cache/android"
 TEMPLATE = CACHE / "android_release.apk"
 APP_ID = "io.redline.midnightrush"
-APP_NAME = "REDLINE: Midnight Rush"
+APP_NAME = "Alpha Go"
 TRIAL_ID = APP_ID + ".preview"
-TRIAL_NAME = "REDLINE Preview"
+TRIAL_NAME = "Alpha Go Preview"
 GODOT_VERSION = "4.8.stable.official.6b1d9928d"
 BUILD_TOOLS = "36.1.0"
 VERSION = re.search(r'^config/version="([0-9]+\.[0-9]+\.[0-9]+)"$', (ROOT / "project.godot").read_text(), re.M)[1]
@@ -85,7 +85,7 @@ def signing(work, java, test_key):
         return path, password, os.environ.get("REDLINE_KEYSTORE_USER", "redline")
     path, password = work / "test.p12", secrets.token_urlsafe(24)
     subprocess.run([java / "bin/keytool", "-genkeypair", "-keystore", path, "-storetype", "PKCS12", "-alias", "redline",
-                    "-keyalg", "RSA", "-keysize", "2048", "-validity", "30", "-dname", "CN=REDLINE test build",
+                    "-keyalg", "RSA", "-keysize", "2048", "-validity", "30", "-dname", "CN=Alpha Go test build",
                     "-storepass:env", "STOREPASS"], env=os.environ | {"STOREPASS": password}, check=True, capture_output=True)
     return path, password, "redline"
 
@@ -98,9 +98,9 @@ def build(abi, test_key, verbose, trial=False):
     editor = shutil.which(os.environ.get("GODOT", "godot"))
     if not editor or subprocess.check_output([editor, "--version"], text=True).strip() != GODOT_VERSION:
         raise SystemExit(f"Set GODOT to the path of Godot {GODOT_VERSION}.")
-    name = f"redline-midnight-rush-{VERSION}-android-{'arm64' if abi == 'arm64-v8a' else abi}{'-verbose' if verbose else ''}.apk"
+    name = f"alpha-go-{VERSION}-android-{'arm64' if abi == 'arm64-v8a' else abi}{'-verbose' if verbose else ''}.apk"
     if trial:
-        name = "private-trial-" + name  # Keep out of the release workflow's redline-* glob.
+        name = "private-trial-" + name  # Keep out of the release workflow's alpha-go-* glob.
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="redline-android-") as temp:

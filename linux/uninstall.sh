@@ -19,4 +19,4 @@ fi
 rm -f -- "$data/applications/$id.desktop" "$data/icons/hicolor/scalable/apps/$id.svg"
 rm -f -- "$app/redline" "$app/copyright" "$app/README.txt" "$app/uninstall.sh" "$app/.installed"
 rmdir --ignore-fail-on-non-empty -- "$app"
-printf 'Removed REDLINE: Midnight Rush. Saves retained in %s/redline-midnight-rush/\n' "$data"
+printf 'Removed Alpha Go. Saves retained in %s/redline-midnight-rush/\n' "$data"

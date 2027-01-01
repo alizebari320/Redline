@@ -152,7 +152,7 @@ sees a place in `UNSEEN`; both are in `tests/badini_audit.gd`.
 
 ## Left in Latin letters on purpose
 
-- Names of cars, their makers and songs; REDLINE and MIDNIGHT RUSH in the logo.
+- Names of cars, their makers and songs; Alpha Go in the logo.
 - km/h, mph, hp, kW, XP, GPS, FPS, MSAA, FXAA, SMAA, ABS, TC, Forward+.
 - Keys and gamepad buttons, as they are printed on them: ENTER, ESC, LB, START.
 - Godot, Barlow, the licences and their authors; file names and network addresses.

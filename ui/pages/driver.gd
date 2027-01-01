@@ -9,7 +9,7 @@ const Settings = preload("res://core/settings.gd")
 const Extra = preload("res://vehicles/extra.gd")
 const TABS := ["Statistics", "Achievements", "Challenges", "Profiles", "Credits"]
 const CREDITS := [
-	["REDLINE: MIDNIGHT RUSH", ["An original open-city driving game for Linux and Android.", "The city, most cars, characters and audio are original and built by the game."]],
+	["ALPHA GO", ["An original open-city driving game for Linux and Android.", "The city, most cars, characters and audio are original and built by the game."]],
 	["VEHICLE MODELS", ["BMW M4: SRT Performance. BMW M3 E30: Martin Trafas. Tesla Model 3: Ameer Studio.",
 		"Car Concept by Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH. Based on work by Unity Fan (CC0).",
 		"Solstice R, Auriga Nocturne, Terrax Bastion: Collect Cars by drcollect, github.com/drcollect/collect-cars.",
@@ -155,7 +155,7 @@ func _credits() -> void:
 	ui._card(Rect2(70, 200, 1132, 446), "red")
 	var y := 240.0
 	if not Extra.CREDITS.is_empty():
-		ui._text(ui.bold, "PRIVATE PREVIEW   /   VEHICLES SIMPLIFIED AND RE-RIGGED FOR REDLINE", 96, y, 18, ui.tone("ice"))
+		ui._text(ui.bold, "PRIVATE PREVIEW   /   VEHICLES SIMPLIFIED AND RE-RIGGED FOR ALPHA GO", 96, y, 18, ui.tone("ice"))
 		for i in Extra.CREDITS.size():
 			y += 37 if i % 3 == 0 else 26
 			ui._text(ui.bold if i % 3 == 0 else ui.body, Extra.CREDITS[i], 96, y, 18, ui.WHITE if i % 3 == 0 else ui.MUTE, HORIZONTAL_ALIGNMENT_LEFT, 1080)

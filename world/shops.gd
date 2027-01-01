@@ -167,7 +167,7 @@ static func make_dealer(kit: Kit, w: float, d: float, chunk) -> void:
 	kit.box(Vector3(0, 5.5, face + 1.95), Vector3(w * 0.92, 0.22, 0.1), accent, -1.4)
 	if not chunk.detailed:
 		return
-	kit.sign_board(Vector3(-w * 0.18, 6.9, face + 0.4), F, 13.0, 2.0, "REDLINE CARS", accent)
+	kit.sign_board(Vector3(-w * 0.18, 6.9, face + 0.4), F, 13.0, 2.0, "ALPHA CARS", accent)
 	for k in 5:
 		var x := (k - 2) * w * 0.17
 		kit.flat(Vector3(x, 0.17, d * 0.3), 3.0, 5.6, Color("8f9698"))
