@@ -30,6 +30,8 @@ const DAM_LEVEL := 65.7
 const ROCK: PackedVector2Array = [Vector2(3772, 1974), Vector2(3850, 1962), Vector2(3932, 1968), Vector2(3944, 2030), Vector2(3940, 2120), Vector2(3918, 2172),
 	Vector2(3850, 2190), Vector2(3784, 2176), Vector2(3762, 2110), Vector2(3760, 2030)]
 const ROCK_LEVEL := 55.8
+## Ground that carries a whole car park with its squared-off corners: x, height, z, radius.
+const PADS: Array[Vector4] = [Vector4(3091, 137.5, 1324, 23), Vector4(3784, 65.5, 1456, 21), Vector4(3631, 21.0, 1631, 20), Vector4(4244, 31.5, 2991, 23), Vector4(3883, 2.5, 2753, 31)]
 ## Summits: x, z, height, radius.
 const PEAKS := [
 	[2770, 1260, 118, 100], [2900, 1246, 158, 90], [3010, 1240, 172, 80], [3190, 1226, 160, 90], [3330, 1220, 142, 90], [3356, 1480, 96, 50],
@@ -168,6 +170,10 @@ func roughness(p: Vector2) -> float:
 
 ## What people and water made of the hills: applied to the land before the roads are cut.
 static func carve(p: Vector2, land: float, noise: float) -> float:
+	for pad in PADS:
+		var away := p.distance_to(Vector2(pad.x, pad.z)) - pad.w
+		if away < 42.0:
+			land = lerpf(pad.y, land, smoothstep(14.0, 42.0, away))
 	if p.x < 3380.0:
 		return land
 	if p.y < 1660.0 and p.x < 3860.0:
