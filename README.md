@@ -1,4 +1,6 @@
-# ![REDLINE: Midnight Rush](docs/midnight-rush.png)
+<p align="center"><img src="docs/brand/logo.png" alt="Alpha Go: the A7 logo above a black and orange supercar" width="360"></p>
+
+<h1 align="center">Alpha Go</h1>
 
 <p align="center">
   <strong>Open-world arcade racing for Linux and Android</strong><br>

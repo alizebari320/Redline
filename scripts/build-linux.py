@@ -216,7 +216,7 @@ def build(work):
     metadata = f"{APP_ID}.metainfo.xml"
     for filename in (desktop, "README.txt", "install.sh", "uninstall.sh"):
         shutil.copy(LINUX / filename, portable)
-    shutil.copy(ROOT / "icon.svg", portable / icon)
+    shutil.copy(LINUX / "icon.svg", portable / icon)
     (portable / metadata).write_text((LINUX / metadata).read_text(encoding="utf-8")
                                      .replace("@VERSION@", VERSION).replace("@DATE@", strftime("%Y-%m-%d", gmtime(EPOCH))), encoding="utf-8")
     for source in ("server/redline-server", "server/server.cfg", "linux/redline-server.service", "SERVER.md"):

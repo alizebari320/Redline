@@ -1,79 +1,96 @@
 #!/usr/bin/env python3
-"""Draw the TEMPORARY "ALPHA 7" icon: an original car front under a wordmark set in Barlow.
+"""Cut every icon and in-game logo from the A7 logo of the project's owner. Needs Pillow.
 
-It stands in until the real Alpha 7 logo is supplied. To replace it, put the logo into
-docs/brand/front.svg (432 x 432, everything important inside the middle circle of 264 px) and
-docs/brand/back.svg (432 x 432, no transparency), then run only the second command.
+  python3 scripts/make-icon.py [PICTURE] [--proof FOLDER]
 
-  python3 scripts/make-icon.py                  needs fonttools; writes docs/brand/*.svg
-  godot --headless --path . --script res://scripts/render-icon.gd
+PICTURE is a new square original on black; without it the kept master docs/brand/logo.png is
+used. Writes the launcher layers, the window icon, the Linux icon and the pictures of the menu.
 """
+import argparse
+import base64
+import io
 from pathlib import Path
 
-from fontTools.pens.svgPathPen import SVGPathPen
-from fontTools.pens.transformPen import TransformPen
-from fontTools.ttLib import TTFont
+from PIL import Image, ImageChops, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
-FONT = TTFont(ROOT / 'fonts/barlow/Barlow-BlackItalic.ttf')
-GLYPHS, CHARS, WIDTHS = FONT.getGlyphSet(), FONT.getBestCmap(), FONT['hmtx']
+MASTER = ROOT / 'docs/brand/logo.png'
+# Middle of the drawing and how far it reaches from there, as shares of the picture.
+CENTRE, REACH = (0.515, 0.497), 0.555
+EMBLEM = (0.175, 0.122, 0.850, 0.552) # the A7 without the car
 
 
-def text(words, middle, base, height, spread=0.0):
-    """The outline of a line of capitals, centred, with the given height."""
-    scale = height / FONT['OS/2'].sCapHeight
-    names = [CHARS[ord(c)] for c in words]
-    wide = sum(WIDTHS[n][0] * scale + spread for n in names) - spread
-    x, out = middle - wide / 2, []
-    for name in names:
-        pen = SVGPathPen(GLYPHS, ntos=lambda v: f'{v:.1f}'.rstrip('0').rstrip('.'))
-        GLYPHS[name].draw(TransformPen(pen, (scale, 0, 0, -scale, x, base)))
-        out.append(pen.getCommands())
-        x += WIDTHS[name][0] * scale + spread
-    return ' '.join(out)
+def fit(picture, size):
+    return picture.resize((size, size), Image.LANCZOS)
 
 
-def mirror(points):
-    """Both halves of a symmetric outline, from the points of its left side, top to bottom."""
-    left = [(216 - x, y) for x, y in points]
-    return 'M' + ' L'.join(f'{x:g} {y:g}' for x, y in left + [(432 - x, y) for x, y in reversed(left)]) + 'Z'
+def clear(picture):
+    """The black ground becomes transparent, as if the drawing were made of light."""
+    alpha = ImageChops.lighter(ImageChops.lighter(*picture.split()[:2]), picture.split()[2])
+    alpha = alpha.point(lambda v: max(0, v - 6) * 255 // 249)
+    out = picture.convert('RGB').convert('RGBA')
+    pixels, mask = out.load(), alpha.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            a = mask[x, y]
+            r, g, b, _ = pixels[x, y]
+            pixels[x, y] = (min(255, r * 255 // a), min(255, g * 255 // a), min(255, b * 255 // a), a) if a else (0, 0, 0, 0)
+    return out
 
 
-def both(path):
-    return f'<g>{path}</g><g transform="matrix(-1 0 0 1 432 0)">{path}</g>'
+def layer(logo):
+    """432 px for Android: launchers show the middle 288 and may cut that to a circle."""
+    size = round(138 / REACH)
+    out = Image.new('RGB', (432, 432))
+    out.paste(fit(logo, size), (round(216 - CENTRE[0] * size), round(216 - CENTRE[1] * size)))
+    return out
 
 
-DEFS = '''<defs>
-<linearGradient id="night" x2="0" y2="1"><stop stop-color="#0a1230"/><stop offset=".55" stop-color="#1b1f52"/><stop offset="1" stop-color="#070b1c"/></linearGradient>
-<linearGradient id="red" x2="0" y2="1"><stop stop-color="#ff7a55"/><stop offset=".45" stop-color="#f5283a"/><stop offset="1" stop-color="#a80f38"/></linearGradient>
-<linearGradient id="glass" x2="0" y2="1"><stop stop-color="#5a6ab0"/><stop offset="1" stop-color="#121735"/></linearGradient>
-<linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffe08a"/><stop offset="1" stop-color="#ff9a2e"/></linearGradient>
-</defs>'''
-BACK = '''<rect width="432" height="432" fill="url(#night)"/>
-<path fill="#f5283a" opacity=".20" d="M0 330 250 0h70L0 424ZM112 432 432 8v92L182 432Z"/>'''
-CAR = '\n'.join([
-    f'<path fill="#050816" d="{mirror([(40, 236), (70, 262), (112, 268), (120, 300), (112, 334), (78, 334), (74, 322), (20, 326)])}"/>',
-    f'<path fill="url(#red)" d="{mirror([(52, 222), (76, 258), (110, 266), (116, 290), (110, 312), (60, 320)])}"/>',
-    f'<path fill="url(#glass)" d="{mirror([(47, 229), (67, 259), (40, 263)])}"/>',
-    both('<path fill="#fff6df" d="m108 280 42 7-6 9-34-5Z"/><path fill="#72e9ff" d="m110 295 30 5-2 4-27-4Z"/>'),
-    f'<path fill="#0a0f24" d="{mirror([(44, 292), (50, 316), (34, 322)])}"/>',
-    '<path fill="#ff9a72" d="M150 268q66-9 132 0l-8 5q-58-6-116 0Z"/>',
-])
-FRONT = f'''<g transform="translate(216 216) scale(.93) translate(-216 -216)"><path fill="#ffffff" d="{text('ALPHA', 209, 152, 46, 2)}"/>
-<path fill="url(#gold)" d="{text('7', 222, 258, 96)}"/>
-<path fill="#ffffff" d="m126 168 44 0-5 8h-44Zm-9 15 46 0-5 8h-46Zm150-15h44l-5 8h-44Zm-7 15h46l-5 8h-46Z"/>
-{CAR}</g>'''
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('picture', type=Path, nargs='?')
+    parser.add_argument('--proof', type=Path)
+    args = parser.parse_args()
+    if args.picture:
+        MASTER.parent.mkdir(parents=True, exist_ok=True)
+        fit(Image.open(args.picture).convert('RGB'), 1024).save(MASTER, optimize=True)
+    logo = Image.open(args.picture or MASTER).convert('RGB')
+    icons = ROOT / 'mobile/icons'
+    front = layer(logo)
+    front.save(icons / 'front.png', optimize=True)
+    Image.new('RGB', (432, 432)).save(icons / 'back.png', optimize=True)
+    main_icon = fit(logo, 192).convert('RGBA')
+    mask = Image.new('L', (768, 768))
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, 767, 767), 130, fill=255)
+    main_icon.putalpha(mask.resize((192, 192), Image.LANCZOS))
+    main_icon.save(icons / 'main.png', optimize=True)
+    window = fit(logo, 256).convert('RGBA')
+    window.putalpha(mask.resize((256, 256), Image.LANCZOS))
+    window.save(ROOT / 'icon.png', optimize=True)
+    data = io.BytesIO()
+    window.save(data, 'PNG', optimize=True)
+    (ROOT / 'linux/icon.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256" viewBox="0 0 256 256">'
+                                         f'<image width="256" height="256" xlink:href="data:image/png;base64,{base64.b64encode(data.getvalue()).decode()}"/></svg>\n')
+    brand = ROOT / 'ui/brand'
+    brand.mkdir(exist_ok=True)
+    w = logo.width
+    emblem = logo.crop([round(v * w) for v in EMBLEM])
+    clear(emblem.resize((320, round(320 * emblem.height / emblem.width)), Image.LANCZOS)).save(brand / 'emblem.png', optimize=True)
+    clear(fit(logo, 512)).save(brand / 'logo.png', optimize=True)
+    fit(logo, 640).save(brand / 'splash.png', optimize=True)
+    if args.proof:
+        sheet = Image.new('RGB', (1210, 420), '#8a93a5')
+        seen = front.crop((72, 72, 360, 360))
+        for k, shape in enumerate(('circle', 'round', 'square')):
+            cut = Image.new('L', (1152, 1152))
+            draw = ImageDraw.Draw(cut)
+            draw.ellipse((0, 0, 1151, 1151), fill=255) if k == 0 else draw.rounded_rectangle((0, 0, 1151, 1151), (420, 200)[k - 1], fill=255)
+            x = 10
+            for size, y in ((288, 10), (96, 308), (48, 308), (36, 308)):
+                sheet.paste(seen.resize((size, size), Image.LANCZOS), (10 + k * 298 + (x if y > 10 else 0), y), cut.resize((size, size), Image.LANCZOS))
+                x += size + 10 if y > 10 else 0
+        sheet.paste(main_icon, (930, 10), main_icon)
+        sheet.save(args.proof / 'icon-proof.png')
 
 
-def page(body, box='0 0 432 432'):
-    return f'<svg xmlns="http://www.w3.org/2000/svg" width="432" height="432" viewBox="{box}">\n{DEFS}\n{body}\n</svg>\n'
-
-
-if __name__ == '__main__':
-    out = ROOT / 'docs/brand'
-    out.mkdir(exist_ok=True)
-    (out / 'back.svg').write_text(page(BACK))
-    (out / 'front.svg').write_text(page(FRONT))
-    # One picture for the desktop and old launchers: the visible part of both layers.
-    clip = '<clipPath id="shape"><rect x="72" y="72" width="288" height="288" rx="62"/></clipPath>'
-    (ROOT / 'icon.svg').write_text(page(f'{clip}\n<g clip-path="url(#shape)">\n{BACK}\n{FRONT}\n</g>', '72 72 288 288').replace('width="432" height="432" viewBox', 'width="256" height="256" viewBox'))
+main()

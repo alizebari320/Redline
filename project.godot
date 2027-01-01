@@ -3,9 +3,9 @@ config_version=5
 
 [application]
 config/name="Alpha Go"
-config/icon="res://icon.svg"
-boot_splash/bg_color=Color(0.039, 0.071, 0.188, 1)
-boot_splash/image="res://mobile/icons/front.png"
+config/icon="res://icon.png"
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/image="res://ui/brand/splash.png"
 boot_splash/stretch_mode=0
 config/description="A coastal arcade racer with street races, drift zones, pursuits and 18 drivable cars."
 config/version="2.3.0"

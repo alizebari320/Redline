@@ -22,6 +22,9 @@ const Drivers = preload("res://missions/drivers.gd")
 const Portrait = preload("res://ui/portrait.gd")
 const Platform = preload("res://mobile/platform.gd")
 const Fingers = preload("res://ui/fingers.gd")
+## The A7 logo, cut by scripts/make-icon.py.
+const Emblem = preload("res://ui/brand/emblem.png")
+const Logo = preload("res://ui/brand/logo.png")
 ## The same roles in other colors, for the palettes in the accessibility settings.
 const PALETTES = {
 	"ice": [Color("7ff4ee"), Color("63b3ff"), Color("8ff0a4")],
@@ -453,11 +456,11 @@ func _lock(at: Vector2, color: Color) -> void:
 	draw_arc(at+Vector2(0,-1),4.2,PI,TAU,12,color,2.0,true)
 
 func _logo(x: float,y: float) -> void:
-	x = upright(Rect2(x,y,470,120)).position.x
-	for i in 3: _stripe(x+i*16,y+20,12-i*2,65,tone("red"),16)
-	_text(display,"ALPHA GO",x+54,y+85,94,WHITE,HORIZONTAL_ALIGNMENT_LEFT,405)
-	_text(bold,"P  O  R  T      A  Z  U  R  E",x+62,y+118,20,WHITE)
-	_stripe(x+344,y+105,75,3,tone("red"),2)
+	x = upright(Rect2(x,y,540,120)).position.x
+	draw_texture_rect(Emblem,Rect2(x-4,y+14,116,74),false)
+	_text(display,"ALPHA GO",x+120,y+85,94,WHITE,HORIZONTAL_ALIGNMENT_LEFT,405)
+	_text(bold,"P  O  R  T      A  Z  U  R  E",x+128,y+118,20,WHITE)
+	_stripe(x+410,y+105,75,3,Color("ff8a00"),2)
 	mirror(mirrored())
 
 ## Clickable tabs across the page. Q and E, or LB and RB, call the page's tab().
@@ -520,11 +523,12 @@ func _draw() -> void:
 	_hints.clear()
 	if page == "loading":
 		draw_rect(extent,INK)
-		_logo(405,245)
-		draw_rect(Rect2(414,441,451,4),Color("323c52"))
-		draw_rect(Rect2(414,441,451*progress,4),RED)
-		_text(bold,stage.to_upper(),415,477,16,MUTE)
-		_right(bold,"%d%%" % roundi(progress*100),865,477,16)
+		draw_texture_rect(Logo,Rect2(400,20,480,480),false)
+		_text(display,"ALPHA GO",414,548,64,WHITE,HORIZONTAL_ALIGNMENT_LEFT,451)
+		draw_rect(Rect2(414,571,451,4),Color("323c52"))
+		draw_rect(Rect2(414,571,451*progress,4),Color("ff8a00"))
+		_text(bold,stage.to_upper(),415,607,16,MUTE)
+		_right(bold,"%d%%" % roundi(progress*100),865,607,16)
 		return
 	if page == "photo":
 		if not app.photo_info or app.saving_photo: return
