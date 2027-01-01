@@ -334,7 +334,14 @@ func _find_errand() -> void:
 	_errands.remove_at(0)
 	if unit.errand.is_empty():
 		return
-	var best := unit.errand
+	# Smoothing a long way takes long as well, and the next errand continues it.
+	var best := PackedVector2Array([unit.errand[0]])
+	var total := 0.0
+	for i in range(1, unit.errand.size()):
+		if total > 260.0:
+			break
+		total += best[-1].distance_to(unit.errand[i])
+		best.append(unit.errand[i])
 	unit.ai.lane = streets.lane_offset(unit.ai.sim.segment)
 	unit.ai.pace = 1.0
 	unit.ai.speed_limit = 13.0
