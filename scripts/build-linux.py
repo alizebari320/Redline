@@ -131,6 +131,8 @@ def export(work, portable, server, env):
                 for path in sorted(ROOT.glob(prefix + pattern)):
                     if path.is_file():
                         notices.write(f"\n{path.relative_to(ROOT)}\n{path.read_text(encoding='utf-8')}\n")
+        credits = ROOT / "ASSET_CREDITS.md" # the licences of the cars ask for it in every archive
+        notices.write(f"\n{credits.name}\n{credits.read_text(encoding='utf-8')}\n")
     shutil.copy(copyright_file, server)
 
 
