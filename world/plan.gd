@@ -28,6 +28,8 @@ const KINDS := {
 ## junction connects it to the same navigation graph as the original map.
 const BAZAAR := Rect2(2720, 1760, 840, 600)
 const START := Vector2(2850, 2023.5)
+## This many entries at the end of ROADS belong to it.
+const BAZAAR_ROADS := 6
 const NODES := {
 	"bz_w": Vector3(2800, 7, 2020), "bz_c": Vector3(3110, 7, 2020), "bz_e": Vector3(3420, 7, 2020),
 	"bz_n": Vector3(3110, 9, 1830), "bz_s": Vector3(3110, 5, 2270),
@@ -67,10 +69,30 @@ const NODES := {
 	"new": Vector3(695, 17, -1000), "nee": Vector3(905, 17, -1000), "m0": Vector3(1100, 23, -960),
 	"v1": Vector3(1480, 104, -1380), "sum": Vector3(1790, 214, -1900), "f1": Vector3(450, 124, -2060),
 	"f2": Vector3(-520, 22, -1750), "nwn": Vector3(-560, 9, -1525), "nws": Vector3(-560, 9, -1315), "cape": Vector3(-700, 16, -1180),
+	# Badinan Coast. Columns W P C Q E R run west to east, rows N A M B S down to the sea.
+	"kt_wa": Vector3(2800, 8, 1906), "kt_wb": Vector3(2800, 6, 2134),
+	"kt_pn": Vector3(2955, 9, 1830), "kt_pa": Vector3(2955, 8, 1906), "kt_pm": Vector3(2955, 7, 2020), "kt_pb": Vector3(2955, 6, 2134), "kt_ps": Vector3(2955, 5, 2270),
+	"kt_ca": Vector3(3110, 8, 1906), "kt_cb": Vector3(3110, 6, 2134),
+	"kt_qn": Vector3(3265, 9, 1830), "kt_qa": Vector3(3265, 8, 1906), "kt_qm": Vector3(3265, 7, 2020), "kt_qb": Vector3(3265, 6, 2134), "kt_qs": Vector3(3265, 5, 2270),
+	"kt_ea": Vector3(3420, 8, 1906), "kt_eb": Vector3(3420, 6, 2134),
+	"kr_a": Vector3(3490, 7.8, 1906), "kr_m": Vector3(3490, 7, 2020), "kr_b": Vector3(3490, 6.3, 2134), "kr_s": Vector3(3490, 5.7, 2257),
+	"kr_2": Vector3(3490, 5.8, 2400), "kr_c": Vector3(3490, 6.1, 2546),
+	# the shore
+	"ks_w": Vector3(2800, 4.5, 2403), "ks_c": Vector3(3110, 4.6, 2400), "ks_q": Vector3(3265, 4.8, 2400), "ks_cs": Vector3(3110, 4, 2556), "ks_qs": Vector3(3265, 4.3, 2555),
+	# the quarter on the hill, the roundabout before it and the two ways in
+	"kh_w1": Vector3(2622, 8.6, 1745), "kh_r": Vector3(2720, 9.5, 1745), "kh_w2": Vector3(2740, 7.6, 2020),
+	"kh_w": Vector3(2812, 12.8, 1745), "kh_c": Vector3(3110, 13.4, 1745), "kh_e": Vector3(3400, 10.7, 1745), "kh_t": Vector3(3110, 27, 1650),
+	# mountain, dam and gorge
+	"km_v": Vector3(3090, 138, 1290), "km_a": Vector3(3505, 66, 1490), "km_b": Vector3(3700, 66, 1450), "km_l": Vector3(3775, 66, 1492), "km_t": Vector3(3955, 54, 1922),
+	"ke_d": Vector3(3645, 9.2, 2020), "ke_s": Vector3(3625, 11.6, 2228), "ke_g": Vector3(3630, 21, 1660),
+	# the old town on its rock
+	"ko_j": Vector3(3988, 52, 1992), "ko_1": Vector3(3900, 56, 2003), "ko_3": Vector3(3808, 56, 2135),
+	# the headland
+	"kl_c": Vector3(3702, 9.1, 2506), "kl_h": Vector3(3812, 8, 2566), "kl_q": Vector3(3850, 3, 2732), "kl_1": Vector3(4200, 28, 2850), "kl_2": Vector3(4238, 32, 2960), "kl_e": Vector3(3999, 23.6, 2298),
 }
-const ROUNDABOUTS := {"s2": 30.0, "sn": 34.0, "ss": 34.0, "c1": 28.0, "m1": 30.0, "b11": 26.0, "a1": 32.0}
+const ROUNDABOUTS := {"s2": 30.0, "sn": 34.0, "ss": 34.0, "c1": 28.0, "m1": 30.0, "b11": 26.0, "a1": 32.0, "kh_r": 26.0}
 ## Junctions with traffic lights. Every other crossing gives way by road class.
-const SIGNALS := ["ew", "ee", "mall", "s1", "mk", "mk2", "h1", "ax", "av1", "a2", "a3", "b20", "h5"]
+const SIGNALS := ["ew", "ee", "mall", "s1", "mk", "mk2", "h1", "ax", "av1", "a2", "a3", "b20", "h5", "bz_c"]
 
 ## kind, name, chain, options (half: width override, r: bend radius, one_way, loop)
 const ROADS := [
@@ -160,6 +182,56 @@ const ROADS := [
 		Vector3(3700, 32, 1820), Vector3(3690, 14, 2220), "bz_se"], {"r": 115.0}],
 ]
 
+## The rest of Badinan Coast is laid out after all of the above has its numbers, so
+## nothing older is renumbered. These places divide a road that was there before.
+const COAST_JOINS := ["kt_wa", "kt_pn", "kt_wb", "kt_pm", "kt_qm", "kt_qn", "kt_ea", "kt_ca", "kt_cb", "kt_ps", "kt_qs", "kt_eb",
+	"ks_w", "ks_cs", "ks_qs", "kr_c", "kl_c", "kl_e", "ko_j", "km_t", "ke_s", "kr_s", "kh_w1", "kh_w2"]
+const COAST_ROADS := [
+	# The town: columns, then rows. Two wide blocks stay open for the mosque and the bazaar.
+	[STREET, "جاددەیا نەورۆز", ["kt_pn", "kt_pa", "kt_pm", "kt_pb", "kt_ps"], {}],
+	[STREET, "جاددەیا ئامێدیێ", ["kt_qn", "kt_qa", "kt_qm", "kt_qb", "kt_qs", "ks_q", "ks_qs"], {}],
+	[STREET, "کۆلانا ئاکرێ", ["kt_wa", "kt_pa"], {}],
+	[STREET, "کۆلانا ئاکرێ", ["kt_ca", "kt_qa", "kt_ea", "kr_a"], {}],
+	[STREET, "کۆلانا سێمێلێ", ["kt_wb", "kt_pb", "kt_cb"], {}],
+	[STREET, "کۆلانا سێمێلێ", ["kt_qb", "kt_eb", "kr_b"], {}],
+	[AVENUE, "جاددەیا بازاڕێ", ["bz_e", "kr_m"], {}],
+	[STREET, "کۆرنیشا خابووری", ["kr_a", "kr_m", "kr_b", "kr_s", "kr_2", "kr_c"], {}],
+	[STREET, "جاددەیا زاخۆ", ["bz_s", "ks_c", "ks_cs"], {}],
+	[STREET, "کۆلانا کەنارێ", ["ks_w", "ks_c", "ks_q", "kr_2"], {}],
+	# The quarter on the hill and the second way into town.
+	[COUNTRY, "ڕێکا زاویتە", ["kh_w1", "kh_r"], {}],
+	[STREET, "کۆلانا چنارێ", ["kh_r", "kh_w", "kh_c", "kh_e", Vector3(3455, 10, 1745), Vector3(3490, 9, 1800), "kr_a"], {"r": 40.0}],
+	[STREET, "جاددەیا باتیفا", ["kh_r", Vector3(2722, 8.6, 1900), "kh_w2"], {"r": 60.0}],
+	[STREET, "جاددەیا زاخۆ", ["bz_n", "kh_c"], {}],
+	[STREET, "کۆلانا سەرێ چیای", ["kh_w", Vector3(2812, 16.5, 1668), Vector3(2850, 19, 1652), "kh_t", Vector3(3330, 20, 1655), Vector3(3400, 15.2, 1668), "kh_e"], {"r": 30.0}],
+	# Up the mountain, down to the dam, across it and back to the loop road.
+	[MOUNTAIN, "ڕێکا چیایێ زاوا", ["kh_t", Vector3(3112, 28, 1600), Vector3(2960, 38, 1597), Vector3(2795, 49.5, 1590), Vector3(2795, 54, 1525),
+		Vector3(3000, 68, 1504), Vector3(3215, 83, 1480), Vector3(3222, 88, 1410), Vector3(3000, 103, 1405), Vector3(2810, 116, 1400), Vector3(2805, 121, 1335),
+		Vector3(2950, 131, 1312), "km_v"], {"r": 30.0}],
+	[MOUNTAIN, "ڕێکا سکری", ["km_v", Vector3(3250, 128, 1262), Vector3(3440, 112, 1260), Vector3(3440, 106, 1325), Vector3(3278, 92.5, 1335), Vector3(3278, 87, 1400),
+		Vector3(3462, 71.5, 1408), Vector3(3468, 66.5, 1468), "km_a"], {"r": 30.0}],
+	[COUNTRY, "سکرێ خابووری", ["km_a", "km_b"], {}],
+	[COUNTRY, "ڕێکا سکری", ["km_b", "km_l", Vector3(3850, 62, 1620), Vector3(3880, 57, 1780), "km_t"], {"r": 110.0}],
+	# The stone bridge at the end of the avenue and the far bank of the river.
+	[SERVICE, "پرا دەلال", ["kr_m", Vector3(3514, 7.2, 2020), Vector3(3530, 8.4, 2020), Vector3(3545, 10.0, 2020), Vector3(3557, 11.0, 2020), Vector3(3568, 11.4, 2020),
+		Vector3(3579, 11.1, 2020), Vector3(3592, 10.4, 2020), Vector3(3606, 9.6, 2020), Vector3(3620, 9.2, 2020), "ke_d"], {"half": 5.0, "stone": true}],
+	[COUNTRY, "ڕێکا ئاشی", ["ke_d", Vector3(3645, 10.2, 2120), "ke_s"], {"r": 90.0}],
+	[COUNTRY, "ڕێکا گەلی", ["ke_d", Vector3(3648, 11, 1900), Vector3(3634, 17, 1760), "ke_g"], {"r": 120.0}],
+	# The old town.
+	[STREET, "کۆلانێن کەلێ", ["ko_j", "ko_1", Vector3(3900, 56, 2135), "ko_3", Vector3(3808, 56, 2003), "ko_1"], {"half": 5.5, "r": 18.0}],
+	# The headland.
+	[COUNTRY, "ڕێکا فانۆسێ", ["kl_c", "kl_h", Vector3(3960, 12, 2625), Vector3(4110, 20, 2720), "kl_1", Vector3(4320, 36, 2760), Vector3(4370, 44, 2600),
+		Vector3(4290, 44, 2440), Vector3(4150, 34, 2325), "kl_e"], {"r": 90.0}],
+	[COUNTRY, "ڕێکا فانۆسێ", ["kl_1", "kl_2"], {}],
+	[STREET, "ڕێکا بەندەری", ["kl_h", Vector3(3806, 5, 2655), "kl_q"], {"r": 50.0}],
+	# Places to stop. A car park is a short drive and one wide slab.
+	[LOT, "دیمەنگەها زاوا", ["km_v", Vector3(3091, 138, 1317), Vector3(3091, 138, 1331)], {"half": 16.0}],
+	[LOT, "دیمەنگەها سکری", ["km_l", Vector3(3783, 66, 1462), Vector3(3786, 66, 1450)], {"half": 15.0}],
+	[LOT, "گەلیێ سولاڤ", ["ke_g", Vector3(3631, 21.5, 1636), Vector3(3632, 21.5, 1626)], {"half": 15.0}],
+	[LOT, "فانۆسا دەریایێ", ["kl_2", Vector3(4243, 32, 2984), Vector3(4246, 32, 2998)], {"half": 16.0}],
+	[LOT, "بەندەرێ ماسیگران", ["kl_q", Vector3(3871, 3, 2745), Vector3(3896, 3, 2761)], {"half": 18.0}],
+]
+
 ## Multi-storey car parks: identical floors joined by ramps that climb beside them, so
 ## every road here lies a full "rise" above the one below. "at" is the near end of the
 ## ground floor, "way" the direction from there to its far end.
@@ -209,6 +281,11 @@ const CANYON := Rect2(3300, -900, 1180, 2060)
 enum { CITY, PORT, BEACH, MARKET, AIRPORT, SUBURB, FARM, ALPINE, FOREST, DESERT }
 const DISTRICTS := [
 	["بازاڕێ بەھدینان", BAZAAR, MARKET],
+	["تاخێ چیای", Rect2(2690, 1600, 760, 160), SUBURB],
+	["کەلا بەھدینان", Rect2(3745, 1950, 215, 250), MARKET],
+	["کەنارێ دەریایێ", Rect2(2720, 2360, 840, 330), BEACH],
+	["چیایێن بەھدینان", Rect2(2690, 1170, 1790, 740), FARM],
+	["سەرێ دەریایێ", Rect2(3560, 1910, 1700, 1300), FARM],
 	["Redrock Canyon", CANYON, DESERT],
 	["Harbour Works", Rect2(-1320, 500, 1140, 1240), PORT],
 	["Coral Sands", Rect2(-1320, 1740, 1240, 1100), BEACH],

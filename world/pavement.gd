@@ -404,14 +404,18 @@ func joint(joint: Network.Joint) -> void:
 		var r := Vector3(-d.z, 0, d.x)
 		var link := net.links[arms[i][0]]
 		var trim: float = link.trim_b if arms[i][1] else link.trim_a
-		rim.append(center + d * trim - r * link.half)
-		rim.append(center + d * trim + r * link.half)
+		# Most arms are level here; on the coast some leave with a slope.
+		var level := _level(arms[i], trim)
+		var rise := U * (level - center.y)
+		rim.append(center + d * trim - r * link.half + rise)
+		rim.append(center + d * trim + r * link.half + rise)
 		var next: Array = arms[(i + 1) % n]
 		var corner := _corner(center, arms[i], next, 0.0)
 		if corner.is_finite():
-			rim.append(corner)
+			rim.append(corner + (rise + U * (_level(next, net.links[next[0]].trim_b if next[1] else net.links[next[0]].trim_a) - center.y)) * 0.5)
 		_kerb(center, arms[i], next, trim)
-		_approach(center, joint, arms[i], d, r, trim)
+		var grade := (_level(arms[i], trim + 8.0) - level) / 8.0
+		_approach(center + U * (level - center.y - grade * trim), joint, arms[i], d + U * grade, r, trim)
 	for i in rim.size():
 		var a := rim[i]
 		var b := rim[(i + 1) % rim.size()]
@@ -424,6 +428,14 @@ func _up(batch: Batch, a: Vector3, b: Vector3, c: Vector3, tint: Color) -> void:
 		batch.triangle(a, c, b, tint)
 	else:
 		batch.triangle(a, b, c, tint)
+
+
+## Height of the road this far along an arm. Only on the coast do arms slope.
+func _level(arm: Array, far: float) -> float:
+	var link := net.links[arm[0]]
+	if not link.coast:
+		return net.joints[link.b if arm[1] else link.a].height
+	return net.along(link, link.length - far if arm[1] else far)[0].y
 
 
 func _out(arm: Array) -> Vector3:
@@ -465,6 +477,13 @@ func _kerb(center: Vector3, a: Array, b: Array, trim: float) -> void:
 		outer.append(c1)
 	inner.append(center + db * trim_b - Vector3(-db.z, 0, db.x) * lb.half)
 	outer.append(center + db * trim_b - Vector3(-db.z, 0, db.x) * (lb.half + reach))
+	var from := _level(a, trim) - center.y
+	var to := _level(b, trim_b) - center.y
+	if absf(from) + absf(to) > 0.001:
+		for k in inner.size():
+			var rise := U * lerpf(from, to, float(k) / (inner.size() - 1))
+			inner[k] += rise
+			outer[k] += rise
 	for k in inner.size() - 1:
 		var p := inner[k]
 		var q := inner[k + 1]

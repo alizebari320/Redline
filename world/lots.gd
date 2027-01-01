@@ -76,7 +76,7 @@ func build(network: Network, land: Terrain) -> void:
 			var level: float = _road_level(stop.road)
 			_add("forecourt", Stops.kerb_of(stop) + stop.side * 7.9, Vector2(11.0, 4.8), atan2(-stop.side.x, -stop.side.y), level + 0.1)
 	for link in net.links:
-		if link.kind in [Plan.STREET, Plan.AVENUE, Plan.COUNTRY, Plan.MOUNTAIN, Plan.DIRT]:
+		if link.kind in [Plan.STREET, Plan.AVENUE, Plan.COUNTRY, Plan.MOUNTAIN, Plan.DIRT] and not link.coast:
 			for side: float in [1.0, -1.0]:
 				_row(link, side)
 
