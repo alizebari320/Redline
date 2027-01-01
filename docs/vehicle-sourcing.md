@@ -1,4 +1,4 @@
-# Finding existing cars for REDLINE
+# Finding existing cars for Alpha Go
 
 Copy one prompt at a time into the same conversation. Replace `[car]` with the exact model and year. Stop at each approval step.
 

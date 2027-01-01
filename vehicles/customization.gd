@@ -221,7 +221,7 @@ static func _fit_wheels(body: Node3D, id: int, car: Dictionary, look: Dictionary
 	var imported := Catalog.Extra.MODELS.has(Catalog.DATA[id].model)
 	var changed: bool = look.wheel > 0 or look.wheel_size > 0 or look.tyre > 0 or (not imported and not look.wheel_paint.is_empty())
 	var mesh: Mesh = null
-	# A modelled rim stays in any tyre until another design or size is chosen.
+	# A modelled wheel has its own tyre: another one brings a rim of the game's own.
 	if Imported.has(Catalog.DATA[id].model) and look.wheel == 0 and look.wheel_size == 0 and stock[0] == 0:
 		mesh = Imported.factory_wheel(Catalog.DATA[id].model, body.get_meta("level"), style[2])
 	elif changed or not imported: mesh = rim(style[0], style[1], style[2])
@@ -317,5 +317,5 @@ static func cockpit(id: int, car: Dictionary) -> Node3D:
 	var look := clean(id, car.get("custom"))
 	for part in root.find_children("*", "MeshInstance3D", true, false):
 		if look.trim > 0 and part.material_override is ShaderMaterial:
-			part.material_override.set_shader_parameter("zone_tint", [TRIM_COLOURS[look.trim], Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0)])
+			part.material_override.set_shader_parameter("zone_tint", [TRIM_COLOURS[look.trim], Color(0, 0, 0, 0), TRIM_COLOURS[look.trim], Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0)])
 	return root

@@ -24,6 +24,7 @@ const TABLE := {
 	"summit": {"title": "Summit Attack", "stops": [Vector2(-480, -200), Vector2(-480, -480), "bridge", Vector2(480, -480), Vector2(480, -330)]},
 	"shore": {"title": "Shore Sprint", "stops": [Vector2(3060, 2020), Vector2(2800, 2020), Vector2(2800, 2270), Vector2(3110, 2556), Vector2(3490, 2546), Vector2(3812, 2566), Vector2(4110, 2720), Vector2(4200, 2850), Vector2(4238, 2960)]},
 	"zawa": {"title": "Zawa Hill Climb", "stops": [Vector2(3110, 1690), Vector2(3110, 1650), Vector2(2795, 1560), Vector2(3100, 1492), Vector2(3100, 1408), Vector2(2807, 1370), Vector2(3060, 1297), Vector2(3180, 1276)]},
+	"gara": {"title": "Gara Run", "stops": [Vector2(4640, 2530), Vector2(4765, 2530), Vector2(4765, 2295), Vector2(4765, 2110), Vector2(4720, 1890), Vector2(4500, 1655), Vector2(4260, 1740), Vector2(3900, 1712)]},
 }
 
 

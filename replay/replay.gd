@@ -273,7 +273,7 @@ var saved_as := ""
 ## A Clip, or a String that says why it cannot be opened.
 func fetch(file_name: String) -> Variant:
 	if file_name != file_name.get_file():
-		return "This is not a REDLINE replay."
+		return "This is not an Alpha Go replay."
 	var file := FileAccess.open(DIR.path_join(file_name), FileAccess.READ)
 	if not file:
 		return "The replay file is missing."

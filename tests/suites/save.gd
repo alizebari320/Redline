@@ -87,6 +87,22 @@ func run(t) -> void:
 		q = Profile.new()
 		q.restore()
 		t._check(q.xp >= 0 and q.cars[0].fuel >= 0 and q.cars[0].fuel <= 1 and q.settings.graphics in range(4) and q.records is Dictionary, "hostile value %s is contained" % [value])
+	# Saving beside a drive ends in the same file, and a save right after it waits its turn.
+	_clear()
+	p = Profile.new()
+	p.save()
+	p.xp = 900
+	t._check(p.save_soon() and p._settle(), "a save on the other thread works")
+	q = Profile.new()
+	q.restore()
+	t._check(q.xp == 900 and not q.recovering and FileAccess.file_exists(Profile.FILE + ".bak") and not FileAccess.file_exists(Profile.FILE + ".new"), "and leaves the same files")
+	p.xp = 1000
+	p.save_soon()
+	p.xp = 1100
+	t._check(p.save(), "a proper save waits for it")
+	q = Profile.new()
+	q.restore()
+	t._check(q.xp == 1100, "and has the last word")
 	# Slots are independent.
 	_clear()
 	p = Profile.new()

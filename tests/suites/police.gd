@@ -477,7 +477,9 @@ func _game(t) -> void:
 		for j in 3: await t.physics_frame
 		game.traffic.clear_pursuit()
 	t._check(game.traffic.police.get_child_count() == nodes, "repeated pursuits reuse their cars")
+	game.profile._settle()
 	game._save()
+	game.profile._settle() # written on another thread
 	var saved = load("res://profile.gd").new()
 	saved.restore()
 	t._check(saved.record("police").get("pursuits", 0) == record.pursuits, "the police record is saved")

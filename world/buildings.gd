@@ -10,6 +10,7 @@ const Rural = preload("res://world/rural.gd")
 const Bazaar = preload("res://world/bazaar.gd")
 const Oldtown = preload("res://world/oldtown.gd")
 const Shorefront = preload("res://world/shorefront.gd")
+const Newtown = preload("res://world/newtown.gd")
 const Kit = preload("res://world/kit.gd")
 
 static var _makers: Dictionary[String, Callable] = {}
@@ -19,7 +20,7 @@ static var _makers: Dictionary[String, Callable] = {}
 static func prepare() -> void:
 	if not _makers.is_empty():
 		return
-	for script: GDScript in [Homes, Shops, Works, Sights, Rural, Bazaar, Oldtown, Shorefront]:
+	for script: GDScript in [Homes, Shops, Works, Sights, Rural, Bazaar, Oldtown, Shorefront, Newtown]:
 		var maker = script.new()
 		for method: Dictionary in maker.get_method_list():
 			if String(method.name).begins_with("make_"):

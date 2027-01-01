@@ -59,6 +59,8 @@ const TABLE := {
 	"coast_tour": {"title": "Landmark tour", "about": "Eight landmarks of Badinan Coast, in the order you like. Driving past counts.", "script": "res://missions/coast_jobs.gd", "traffic": true, "police": false,
 		"category": "Badinan Coast", "unit": "time", "win": "See every landmark in time", "lose": "Time runs out", "from": Vector2(2860, 2020), "pace": 18.0,
 		"stops": [Vector2(3032, 2020), Vector2(3187, 2020), Vector2(3568, 2020), Vector2(3854, 2135), Vector2(3840, 2726), Vector2(4238, 2955), Vector2(3600, 1470), Vector2(3085, 1290)]},
+	"gara_run": {"title": "Gara run", "about": "Through Nizarke and Malta, then over Mount Gara.", "script": RACES, "traffic": false, "police": false,
+		"category": "Badinan Coast", "unit": "time", "win": "Finish first", "lose": "Any other place", "route": "gara", "field": 3},
 	"online": {"title": "Online", "about": "Drive and race with others. Opens from the online menu.", "script": "res://net/online_mode.gd", "traffic": false, "police": false,
 		"category": "", "unit": "time", "win": "Finish first, or simply drive", "lose": "Depends on the race", "hidden": true},
 }

@@ -216,15 +216,15 @@ func _rebuild() -> void:
 		if tag < Panels.TAIL:
 			continue
 		var x := absf(points[k].x + points[indices[i + 1]].x + points[indices[i + 2]].x) / 3.0
-		if tag == Panels.HEAD and points[k].z < 0.0:
+		if tag in [Panels.LED, Panels.HEAD] and points[k].z < 0.0 and colors[k].r > 0.8 and colors[k].b < 0.4:
+			picks.amber.append(i)
+		elif tag == Panels.HEAD and points[k].z < 0.0:
 			picks.head.append(i)
 			head_far = maxf(head_far, x)
 		elif tag == Panels.TAIL and points[k].z > 0.0:
 			picks.tail.append(i)
 			tail_near = minf(tail_near, x)
 			tail_far = maxf(tail_far, x)
-		elif tag in [Panels.LED, Panels.HEAD] and points[k].z < 0.0 and colors[k].r > 0.8 and colors[k].b < 0.4:
-			picks.amber.append(i)
 	_lens_count = maxi(_lens_count, picks.head.size())
 	lamps_left = float(picks.head.size()) / _lens_count if _lens_count > 0 else 1.0
 	var parts := {"left": PackedVector3Array(), "right": PackedVector3Array(), "reverse": PackedVector3Array(), "high": PackedVector3Array()}

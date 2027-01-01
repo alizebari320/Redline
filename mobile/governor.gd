@@ -9,6 +9,7 @@ extends RefCounted
 const WINDOW := 1.0 # seconds judged at a time
 const PATIENCE := 8 # late windows in a row
 const LATE := 1.2 # times the planned length of a picture
+const HOPELESS := 1.6 # so late that a second of it counts twice
 const GIVE_UP := 2 # drives in which the full rate failed before it is not tried again
 
 var steady := false # keeping to the lower rate
@@ -51,7 +52,7 @@ func watch(dt: float, rate: int) -> bool:
 	_pictures += 1
 	if _clock < WINDOW: return false
 	var usual := (_clock - _worst) / maxi(1, _pictures - 1)
-	_late = _late + 1 if usual > planned * LATE else 0
+	_late = 0 if usual <= planned * LATE else _late + (2 if usual > planned * HOPELESS else 1)
 	_clock = 0.0
 	_pictures = 0
 	_worst = 0.0

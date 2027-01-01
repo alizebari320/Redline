@@ -28,6 +28,7 @@ var distance_scale := 1.0
 var fov_offset := 0.0
 var speed_effect := 1.0
 var look := 1.0 # look sensitivity
+var seat_height := 0.0 # metres, chosen by the player
 var gaze := Vector2.ZERO # free look: x right, y up, radians
 var _far := 0.0 # 0 chase .. 1 far chase
 var _boom := 1.0 # share of the chase distance that is free of walls
@@ -191,10 +192,22 @@ func _mounted(mode: int, speed_ratio: float, jolt: Vector3) -> void:
 	if mode == COCKPIT:
 		# The neck: looking over a shoulder also moves the head sideways and forward.
 		var turn = clampf(gaze.x/1.6,-1,1)
-		seat += Vector3(turn*.07, 0, -absf(turn)*.05)
+		seat += Vector3(turn*.07, minf(seat_height, dashboard.headroom), -absf(turn)*.05)
 		jolt *= .25
+		if dashboard:
+			# The same pose as the camera, to the bit: a cabin half a metre away shows every
+			# difference between two ways of smoothing as a tremble.
+			dashboard.global_transform = car * Transform3D(Basis.IDENTITY, Vector3(0, dashboard.rise(), 0))
 	fov = (68.0 if mode==COCKPIT else 69.0) + speed_ratio*5.0 + fov_extra + fov_offset
+	if mode == COCKPIT: fov = _cabin_fov(fov)
 	global_transform = Transform3D(car.basis.orthonormalized() * tilt, car * seat + jolt)
+
+# The angle is measured upright. On a long phone screen the same number would show far more to
+# the sides, stretch the door and push the instruments away, so the width is held instead.
+func _cabin_fov(upright: float) -> float:
+	var screen := get_viewport().get_visible_rect().size
+	var wide := maxf(1.0, screen.x / maxf(screen.y, 1.0)) / (16.0 / 9.0)
+	return upright if wide <= 1.0 else rad_to_deg(2.0 * atan(tan(deg_to_rad(upright) * 0.5) / lerpf(1.0, wide, 0.75)))
 
 # Cuts between a trackside camera ahead of the car, a low tracking shot and a crane.
 func _cinematic(dt: float, jolt: Vector3) -> void:

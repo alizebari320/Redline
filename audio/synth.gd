@@ -62,7 +62,7 @@ static func character(cylinders: int, pitch: float) -> Dictionary:
 				return {"hit": [1.0, 0.93, 0.97, 0.9], "uneven": 0.0, "width": 1.25, "pipes": [[118, 1.5, 2.0], [330, 0.8, 3.0], [2450, 2.4, 3.0]],
 					"open": 0.48, "grit": 0.5, "hiss": 0.85, "beat": [[1.0, 0.16]], "intake": 300.0}
 			if _boxer(pitch): # unequal headers
-				return {"hit": [1.0, 0.58, 0.92, 0.52], "uneven": 0.20, "width": 0.8, "pipes": [[165, 1.5, 2.2], [470, 1.1, 3.5], [1250, 0.4, 4.0]],
+				return {"hit": [1.0, 0.58, 0.92, 0.52], "uneven": 0.20, "width": 0.8, "pipes": [[225, 1.3, 2.2], [800, 2.2, 3.5], [2100, 1.1, 4.0]],
 					"open": 0.50, "grit": 0.45, "hiss": 0.20, "beat": [[1.0, 0.52], [0.5, 0.12]], "intake": 430.0}
 			if pitch < 0.97: # rally turbo: muffled by the turbine, rough and breathy
 				return {"hit": [1.0, 0.80, 0.94, 0.74], "uneven": 0.05, "width": 0.95, "pipes": [[240, 1.6, 2.2], [610, 1.5, 3.2], [3300, 0.5, 2.0]],
@@ -70,6 +70,9 @@ static func character(cylinders: int, pitch: float) -> Dictionary:
 			if pitch > 1.15: # track car: four open throttles
 				return {"hit": [1.0, 0.95, 0.98, 0.92], "uneven": 0.0, "width": 0.34, "pipes": [[330, 0.9, 3.0], [1080, 2.3, 4.5], [2500, 1.4, 5.0]],
 					"open": 0.86, "grit": 0.55, "hiss": 0.20, "beat": [], "intake": 1020.0}
+			if pitch > 1.06: # a small old four: neighbours share a port, one carburettor sucks for all
+				return {"hit": [1.0, 0.66, 0.70, 0.97], "uneven": 0.05, "width": 0.74, "pipes": [[440, 2.8, 3.4], [700, 0.9, 3.0], [1600, 2.6, 4.0]],
+					"open": 0.60, "grit": 0.30, "hiss": 0.34, "beat": [[0.5, 0.20], [1.0, 0.30]], "intake": 500.0}
 			return {"hit": [1.0, 0.87, 0.96, 0.82], "uneven": 0.0, "width": 0.58, "pipes": [[150, 1.9, 2.5], [890, 1.7, 4.0], [1700, 0.7, 5.0]],
 				"open": 0.60, "grit": 0.45, "hiss": 0.15, "beat": [[1.0, 0.10]], "intake": 760.0}
 		5: # the warble between two and two and a half beats per turn
@@ -79,12 +82,18 @@ static func character(cylinders: int, pitch: float) -> Dictionary:
 			if pitch < 0.8: # an old 90-degree V6 for hauling, firing in pairs
 				return {"hit": [1.0, 0.78, 0.96, 0.74, 0.92, 0.80], "uneven": 0.24, "width": 1.1, "pipes": [[135, 1.2, 2.0], [390, 1.7, 3.0], [1500, 0.7, 3.0]],
 					"open": 0.55, "grit": 0.5, "hiss": 0.34, "beat": [[1.5, 0.34], [0.5, 0.14]], "intake": 380.0}
+			if pitch > 0.97 and pitch < 1.03: # two turbos on a straight six: even, deep, a rasp at the end of the pipe
+				return {"hit": [1.0, 0.93, 0.98, 0.90, 0.99, 0.92], "uneven": 0.02, "width": 0.60, "pipes": [[130, 2.0, 2.4], [1000, 2.5, 3.2], [3000, 1.6, 2.5]],
+					"open": 0.58, "grit": 0.85, "hiss": 0.38, "beat": [[1.5, 0.24], [0.5, 0.10]], "intake": 640.0}
 			if pitch < 1.03: # a classic straight six on carburettors: smooth, hollow, breathing hard
 				return {"hit": [1.0, 0.95, 0.98, 0.92, 0.99, 0.94], "uneven": 0.0, "width": 0.85, "pipes": [[225, 1.5, 2.6], [520, 2.0, 5.0], [1150, 0.35, 4.0]],
 					"open": 0.45, "grit": 0.20, "hiss": 0.42, "beat": [[1.5, 0.16]], "intake": 470.0}
 			return {"hit": [1.0, 0.90, 0.97, 0.86, 0.99, 0.88], "uneven": 0.04, "width": 0.38, "pipes": [[360, 0.8, 3.0], [1420, 2.5, 5.0], [2900, 1.2, 5.0]],
 				"open": 0.80, "grit": 0.60, "hiss": 0.14, "beat": [[1.5, 0.10]], "intake": 880.0}
 		8:
+			if pitch < 0.6: # a tired van: small block, long thin pipe, a rattle in the box behind
+				return {"hit": [1.0, 0.82, 0.90, 0.97, 0.76, 0.94, 0.85, 0.92], "uneven": 0.06, "width": 1.15, "pipes": [[140, 2.2, 3.0], [365, 0.6, 2.5], [1900, 1.3, 3.0]],
+					"open": 0.34, "grit": 0.55, "hiss": 0.60, "beat": [[0.5, 0.26], [1.0, 0.18]], "intake": 350.0}
 			if pitch < 0.64: # a pickup through one large silencer
 				return {"hit": [1.0, 0.70, 0.96, 0.90, 0.62, 0.98, 0.74, 0.88], "uneven": 0.10, "width": 1.45, "pipes": [[92, 1.7, 2.0], [245, 1.0, 2.5], [820, 0.3, 3.0]],
 					"open": 0.20, "grit": 0.30, "hiss": 0.22, "beat": [[1.0, 0.42], [1.5, 0.30]], "intake": 290.0}

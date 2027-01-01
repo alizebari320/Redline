@@ -129,21 +129,26 @@ func _stop_signs() -> void:
 ## road that meets an older one between its junctions divides it in place.
 func _coast() -> void:
 	survey = {"points": points.duplicate(), "heights": heights.duplicate(), "lens": lens.duplicate(), "decks": decks.duplicate()}
+	_extend(Plan.COAST_JOINS, Plan.COAST_ROADS)
+	_extend(Plan.EAST_JOINS, Plan.EAST_ROADS)
+	# Whatever crosses the river does so on a bridge.
+	for i in points.size():
+		if lens[i] > 0.0 and links[owner[i]].coast and Land.river_gap(points[i].lerp(points[i + 1], 0.5)) < lens[i] * 0.5 + 5.0:
+			decks[i] = BRIDGE
+
+
+func _extend(places: Array, roads: Array) -> void:
 	var known := _arms.keys()
-	for key: String in Plan.COAST_JOINS:
+	for key: String in places:
 		_divide(key)
 	var from := links.size()
-	for road: Array in Plan.COAST_ROADS:
+	for road: Array in roads:
 		_road(road[0], road[1], road[2], road[3])
 	for key: String in _arms:
 		if key not in known:
 			_circle(key)
 	for link: Link in links.slice(from):
 		link.coast = true
-	# Whatever crosses the river does so on a bridge.
-	for i in points.size():
-		if lens[i] > 0.0 and links[owner[i]].coast and Land.river_gap(points[i].lerp(points[i + 1], 0.5)) < lens[i] * 0.5 + 5.0:
-			decks[i] = BRIDGE
 
 
 const LEVEL := 16.0 # a junction on a slope is level this far out

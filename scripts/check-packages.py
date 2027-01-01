@@ -127,7 +127,7 @@ def smoke(work, xvfb):
     image = DIST / f"{name}.AppImage"
     rpm = DIST / f"{PACKAGE}-{version}-1.x86_64.rpm"
     server = DIST / f"redline-server-{version}-linux-x86_64.tar.gz"
-    sums = (DIST / "SHA256SUMS").read_text().splitlines()
+    sums = [line for line in (DIST / "SHA256SUMS").read_text().splitlines() if not line.endswith(".apk")]
     for path in (archive, deb, image, rpm, server):
         check(f"{digest(path)}  {path.name}" in sums, f"missing or incorrect checksum: {path.name}")
     check(len(sums) == 5, "expected exactly five checksums")

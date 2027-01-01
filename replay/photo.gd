@@ -528,5 +528,5 @@ func _save_large() -> void:
 	DirAccess.make_dir_recursive_absolute("user://photos")
 	var path := "user://photos/Port-Azure-%s-%d-%dx%d.png" % [Time.get_datetime_string_from_system().replace(":", "-"), Time.get_ticks_msec(), picture.get_width(), picture.get_height()]
 	var saved := picture.save_png(path) == OK
-	var place := "Pictures/REDLINE" if saved and Platform.share_photo(path) else "redline-midnight-rush/photos"
+	var place := "Pictures/Alpha Go" if saved and Platform.share_photo(path) else "redline-midnight-rush/photos"
 	game.toast("Saved %d x %d in %s" % [picture.get_width(), picture.get_height(), place] if saved else "Unable to save photo")

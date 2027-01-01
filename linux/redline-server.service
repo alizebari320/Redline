@@ -1,8 +1,8 @@
-# Sample unit for the REDLINE dedicated server. SERVER.md explains the installation.
+# Sample unit for the Alpha Go dedicated server. SERVER.md explains the installation.
 # It expects the server package in /opt/redline-server and its settings in
 # /etc/redline-server/server.cfg, and runs as a temporary user without any privileges.
 [Unit]
-Description=REDLINE: Midnight Rush dedicated server
+Description=Alpha Go dedicated server
 Documentation=file:/opt/redline-server/SERVER.md
 Wants=network-online.target
 After=network-online.target

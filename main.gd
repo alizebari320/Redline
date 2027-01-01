@@ -91,7 +91,7 @@ func _ready() -> void:
 	Buses.install()
 	_bind_controls()
 	if not Platform.mobile():
-		DisplayServer.window_set_title("REDLINE: Midnight Rush")
+		DisplayServer.window_set_title("Alpha Go")
 		DisplayServer.window_set_min_size(Vector2i(800,450))
 	var layer = CanvasLayer.new()
 	add_child(layer)
@@ -194,6 +194,12 @@ func _reveal() -> void:
 			for group in groups:
 				for item in group:
 					if is_instance_valid(item): item.visible = false
+	# The driver's seat has materials of its own. Without this the first change to the
+	# cockpit would stop the drive while they are prepared.
+	if camera.dashboard:
+		camera.dashboard.visible = true
+		await _stage(.99,"Turning on the lights")
+		camera.dashboard.visible = false
 	await _stage(.99,"Turning on the lights")
 
 func module(key: String):
@@ -270,19 +276,21 @@ func _screen(state: String, focus: int = 0) -> void:
 	for module in modules.values(): module.state_changed(state)
 	if OS.is_stdout_verbose(): print("REDLINE state: ",state)
 
-func _save() -> void:
+## While driving the file is written beside the game. Before a pause, which may be the last
+## the app hears, "surely" waits until it is on disk.
+func _save(surely: bool = false) -> void:
 	if not world_ready: return
 	if free_restore and mode == "free" and player.pos.is_finite():
 		profile.saved_pos = player.pos
 		profile.saved_yaw = player.yaw
 	for module in modules.values(): module.before_save()
-	if not profile.save(): toast(profile.warning,5)
+	if not (profile.save_soon() if game_state == "drive" and not surely else profile.save()): toast(profile.warning,5)
 	save_in = 8.0
 
 func _quit_game() -> void:
 	if quitting: return
 	quitting = true
-	_save()
+	_save(true)
 	Blackbox.close()
 	if world_ready:
 		world_ready = false
@@ -387,7 +395,7 @@ func start_mode(next: String, contract: bool = false, spawn := Vector2.INF) -> v
 func pause_drive() -> void:
 	if game_state not in ["drive","countdown"]: return
 	resumed_state = game_state
-	_save()
+	_save(true)
 	_screen("pause")
 
 func toast(text: String, seconds: float = 2.1) -> void:
@@ -527,7 +535,7 @@ func photograph() -> void:
 	var path = "user://photos/Port-Azure-"+name_part+"-"+str(Time.get_ticks_msec())+".png"
 	var error = get_viewport().get_texture().get_image().save_png(path)
 	if error == OK and OS.is_stdout_verbose(): print("REDLINE photo saved")
-	if error == OK and Platform.share_photo(path): toast("Saved in Pictures/REDLINE")
+	if error == OK and Platform.share_photo(path): toast("Saved in Pictures/Alpha Go")
 	else: toast("Saved in redline-midnight-rush/photos" if error==OK else "Unable to save photo")
 
 func _controller_axis(axis: int) -> float:
@@ -716,7 +724,7 @@ func _update_hud() -> void:
 		"rank":activity.rank if racing else 0,"total":activity.total if racing else 0,
 		"gamepad":using_pad,"fps":int(Engine.get_frames_per_second()) if profile.settings.fps else 0,
 		"fuel":player.sim.fuel if player.sim.fuel_on else -1.0,"gearbox":player.sim.gearbox,"limiter":player.sim.limiter,
-		"scale":[.9,1.0,1.15,1.3][profile.settings.hud_scale],"mph":profile.settings.units==1}
+		"inside":camera.last_view == camera.COCKPIT,"scale":[.9,1.0,1.15,1.3][profile.settings.hud_scale],"mph":profile.settings.units==1}
 	if racing and activity.has_method("hud"): activity.hud(state)
 	for module in modules.values(): module.hud(state)
 	hud.update_hud(state)

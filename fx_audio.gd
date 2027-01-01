@@ -53,8 +53,8 @@ var _hit := 0.0 # a crash covers the engine for a moment
 
 func setup() -> void:
 	_rng.seed = 4181
-	_kit = "4 1.00"
-	_kits[_kit] = _engine_kit(4, 1.0)
+	_kit = "6 1.00" # of the first car
+	_kits[_kit] = _engine_kit(6, 1.0)
 	for band in 3:
 		_add_loop(_kits[_kit][band], "Engine")
 	for layer in ["wind", "rubber", "turbo", "rain", "siren"]:

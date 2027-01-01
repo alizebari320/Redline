@@ -46,6 +46,8 @@ const SIGHTS := {
 	"coast_gorge": ["Sulav Gorge", Vector2(3630, 1660), 60.0],
 	"coast_harbour": ["Fishermen's Harbour", Vector2(3850, 2732), 60.0],
 	"coast_light": ["Headland Lighthouse", Vector2(4238, 2960), 60.0],
+	"coast_nizarke": ["Nizarke Bazaar", Vector2(4765, 2530), 50.0],
+	"coast_gara": ["Mount Gara", Vector2(4500, 1655), 60.0],
 }
 ## Hidden tags, snapped to the closest road.
 const TAGS: PackedVector2Array = [
@@ -58,6 +60,7 @@ const TAGS: PackedVector2Array = [
 	# Badinan Coast
 	Vector2(2955, 2200), Vector2(3265, 1870), Vector2(2722, 1850), Vector2(3000, 1652), Vector2(3180, 2400), Vector2(3806, 2040),
 	Vector2(2900, 1400), Vector2(3440, 1290), Vector2(3640, 1850), Vector2(4370, 2600), Vector2(3820, 2700), Vector2(3880, 1780),
+	Vector2(4692, 2475), Vector2(4890, 2230), Vector2(4685, 1825), Vector2(4070, 1750),
 ]
 const SIGHT_XP := 100
 const DISTRICT_XP := 60
@@ -241,7 +244,7 @@ func drive_step(dt: float) -> void:
 
 func _collect(i: int) -> void:
 	var found: int = book().tags.size() + 1
-	_find("tags", str(i), "REDLINE TAG   %d / %d" % [found, TAGS.size()], "Hidden tag" if found < TAGS.size() else "Every tag in the bay", TAG_XP)
+	_find("tags", str(i), "ALPHA GO TAG   %d / %d" % [found, TAGS.size()], "Hidden tag" if found < TAGS.size() else "Every tag in the bay", TAG_XP)
 	_check = 0.0
 	_show_tags(game.player.pos)
 

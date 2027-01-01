@@ -1,4 +1,4 @@
-REDLINE: Midnight Rush  •  Linux x86_64
+Alpha Go  •  Linux x86_64
 
 Requires a desktop Linux system with glibc 2.34 or later and OpenGL 3.3
 or Vulkan.

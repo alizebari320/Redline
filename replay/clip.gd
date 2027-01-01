@@ -249,7 +249,7 @@ func from_bytes(data: PackedByteArray) -> String:
 ## Validated header, or {"error": text}. Enough for a list of saved replays.
 static func parse_header(data: PackedByteArray) -> Dictionary:
 	if data.size() < PREFIX or data.slice(0, 4) != MAGIC.to_ascii_buffer():
-		return {"error": "This is not a REDLINE replay."}
+		return {"error": "This is not an Alpha Go replay."}
 	if data.decode_u16(4) != VERSION:
 		return {"error": "This replay needs another version of the game."}
 	var size := data.decode_u32(6)

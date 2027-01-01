@@ -571,6 +571,11 @@ func _one_shots() -> void:
 	t._check(game.profile.settings.camera != view, "camera")
 	setting("camera", 0)
 	game.message = ""
+	finger(5, centre("reset"))
+	t._check(game.message.is_empty(), "return to road waits for the finger to lift")
+	slide(5, centre("reset") + Vector2(0, 160))
+	finger(5, Vector2.ZERO, false)
+	t._check(game.message.is_empty(), "and a thumb that slides away does not use it")
 	tap("reset")
 	t._check(not game.message.is_empty(), "return to road")
 	finger(1, centre("horn"))
@@ -676,6 +681,7 @@ func _tilting() -> void:
 	await frames(30)
 	t._check(power("steer_left") == 0.0 and power("steer_right") == 0.0, "which is straight ahead now")
 	game._save()
+	game.profile._settle() # written on another thread
 	var copy = game.Profile.new()
 	copy.select_slot(game.profile.slot)
 	copy.restore()

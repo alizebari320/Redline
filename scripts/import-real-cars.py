@@ -252,6 +252,16 @@ def process(car):
         else:
             groups.setdefault('body' if group=='palette' else group,[]).append(d)
     groups={k:merge(v) for k,v in groups.items()}
+    if car=='bmw_m4':
+        # The lining of the bonnet touches the skin and shines through its seams: lower it a little,
+        # and turn it up so that a seam shows the same paint.
+        p,n,c,t,f=groups['body']; f=f.copy(); m=p[f].mean(1)
+        g=np.cross(p[f[:,1]]-p[f[:,0]],p[f[:,2]]-p[f[:,0]]); g=g[:,1]/np.maximum(np.linalg.norm(g,axis=1),1e-12)
+        low=(m[:,1]>.74)&(m[:,2]>-1.85)&(m[:,2]<-.78)&(np.abs(m[:,0])<.8)&(t[f[:,0],0]==COAT)&(n[f][:,:,1].mean(1)<.6)&(np.abs(g)>.6)
+        ids=np.where((g[low]*np.sign(n[f][:,:,1].mean(1)[low]))[:,None]<0,f[low],f[low][:,[0,2,1]]).reshape(-1)
+        f[low]=np.arange(len(p),len(p)+len(ids)).reshape(-1,3)
+        p=np.concatenate([p,p[ids]-[0,.02,0]]); n=np.concatenate([n,np.tile([0,.995,-.1],(len(ids),1))]); c=np.concatenate([c,c[ids]]); t=np.concatenate([t,t[ids]])
+        groups['body']=(p,n,c,t,f)
     # The original wheel geometry may be one node for four wheels. Split by
     # triangle centroids, then normalize the front-right wheel about its hub.
     w=groups['wheel']; p,n,c,t,f=w
@@ -288,15 +298,9 @@ def process(car):
     if car in ('bmw_m4','tesla_model3') and inside is not None and len(groups.get('steer',merge([]))[4]):
         st=groups['steer']; at=(st[0].min(0)+st[0].max(0))/2
         print(car,'steering',at,'inside extents',inside[0].min(0),inside[0].max(0),flush=True)
-        # Keep the original source cabin; remove external door panels that are
-        # beyond the cockpit. Retain seats and dashboard and pillars.
-        cabin=merge([subset(inside,(abs(inside[0][inside[4]][:,:,0]).max(1)<(.965 if car=='bmw_m4' else 1.01))&(abs(inside[0][inside[4]].mean(1)[:,2])<1.75))])
-        for label,budget in [('plain',8500),('fine',19000)]:
-            pack(OUT/(car+'-cabin-'+label+'.bin'),[reduce(cabin,budget)])
+        # The cabin itself is cut from the finished body afterwards: scripts/bake-cabins.py.
         pack(OUT/(car+'-rim.bin'),[reduce((st[0]-at,*st[1:]),1400)])
-        meta.update({'steering':{'at':at.tolist(),'axis':[0,.38,1]},'eye':[float(at[0]),float(at[1]+.25),float(at[2]+.49)],
-                     'binnacle':[[float(at[0]-.16),float(at[1]+.02),float(at[2]-.25)],[float(at[0]+.16),float(at[1]+.17),float(at[2]-.20)]],
-                     'mirrors':[{'at':[-1.04,.99,-.69],'size':[.18,.095,.01]},{'at':[1.04,.99,-.69],'size':[.18,.095,.01]}]})
+        meta.update({'steering':{'at':at.tolist(),'axis':[0,.38,1]}})
     (OUT/(car+'.json')).write_text(json.dumps(meta))
     return meta
 

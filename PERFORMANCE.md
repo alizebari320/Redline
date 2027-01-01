@@ -2,6 +2,49 @@
 
 The target is a laptop with an RTX 4060 at 1920x1080 and 60 frames per second. **This has not been measured yet**: development happens on machines without a graphics card, so this guide gives no frame rates. The benchmark below produces them on your computer.
 
+## Results for 3.0.0
+
+Version 2.3.0 and 3.0.0 are measured one after the other on the same quiet machine, without a phone and without a graphics card.
+
+Work of the main thread per picture in milliseconds, phone settings on Low, without drawing, 2.3.0 → 3.0.0 (commit `5f2da4e`, later changes do not touch this work). Platform: Linux server with 4 cores, no graphics card. **Not a phone.** Two runs of each, one after the other:
+
+| Route | Usual picture (p50) | 99 of 100 below (p99) | Slowest picture, run 1 and 2 |
+|---|---|---|---|
+| Old city, busiest traffic | 2.9 → 3.2 | 5.2 → 5.6 | 6.0, 39.3 → 7.8, 7.1 |
+| Bazaar | 3.3 → 3.5 | 5.6 → 6.2 | 7.1, 13.0 → 8.9, 20.5 |
+| Coast road | 2.5 → 2.5 | 5.1 → 4.7 | 6.9, 11.2 → 6.7, 6.8 |
+| Race | 2.1 → 2.2 | 3.7 → 3.8 | 5.1, 5.9 → 6.7, 5.9 |
+| Police chase | 3.0 → 3.2 | 5.3 → 5.7 | 44.4, 8.2 → 7.2, 9.3 |
+| Night and rain | 2.5 → 2.5 | 5.0 → 4.7 | 8.9, 5.7 → 5.7, 7.6 |
+| 342 km/h | 2.7 → 3.0 | 5.7 → 7.2 | 10.2, 7.5 → 14.9, 12.0 |
+| Cockpit | 2.5 → 2.6 | 4.8 → 4.7 | 6.9, 8.5 → 8.8, 5.7 |
+| Map opened and closed | 1.8 → 1.8 | 5.0 → 4.6 | 30.1, 32.9 → 42.3, 27.2 |
+
+How to read it: the usual work did not get smaller. It rose by a few per cent on most routes, and by about the same in parts that did not change, so most of that is the machine and not the game. 2.3.0 stopped for about 40 ms twice while driving (once in the old city, once in the chase, each in one of the two runs); the longest stop of 3.0.0 was 21 ms. Two runs are too few to prove that such stops are gone. Opening the map still takes one long step of 27 to 42 ms.
+
+| Other measurements, same machine | 2.3.0 | 3.0.0 |
+|---|---|---|
+| Time a regular save takes from the picture | 1.2 ms, worst 2.5 ms | 0.2 ms, worst 0.3 ms |
+| Drawing steps, old city / coast / chase / cockpit | 282 / 178 / 282 / 292 | 282 / 177 / 284 / 284 |
+| Triangles in thousands, same routes | 155 / 95 / 129 / 143 | 158 / 97 / 132 / 137 |
+| Video memory, same routes | 43 / 48 / 42 / 47 MB | 47 / 53 / 47 / 52 MB |
+
+The save times are from a fast disk; the storage of a phone is slower, which makes the difference larger. The extra video memory is the picture with the surfaces of the 15 new cars.
+
+**Rule: numbers from a desktop, a server or a software renderer are not phone frame rates.** They only show whether one version gives the processor more or less to do than another. A statement about a phone needs a report from that phone, made with the [performance test](ANDROID.md#performance-test). The goal for a mid-range phone on Low or Automatic is a steady 30 frames per second, 95 of 100 pictures within 36 ms, 99 of 100 within 50 ms and no repeated stops of 100 ms. It has not been confirmed on a phone.
+
+## What caused stutter
+
+Found by reading the code and by profiling 2.3.0 on a desktop:
+
+| Cause | Change in 3.0.0 |
+|---|---|
+| Regular saves were written on the main thread | `save_soon()` in `profile.gd` writes on a worker thread. A pause still waits for the disk |
+| Shop signs were dealt out again every ten metres, and shaping Arabic text is slow | `world/streamer.gd` leaves each near sign on its board |
+| Touch was read after the car had moved | `mobile/touch.gd` runs before the driving step |
+| The cockpit's shader was compiled at the first switch of camera | The cockpit is prepared behind the loading screen |
+| The cabin, which can cover half of the picture, used the full car shader | `rendering/cabin.gdshader` does without texture lookups, mirror and clear coat |
+
 ## Measure
 
 **Settings > Display > FPS counter** shows the current rate. For numbers you can compare, run the benchmark from a source checkout:
@@ -52,6 +95,7 @@ No Android device was available, so nothing here has been measured on one.
 - Driving runs at 60 or 30 frames per second, menus at 30 until the screen is touched.
 - **Battery saver** (Automatic: below 20 %, or when Android reports severe heat) limits the game to 30 frames per second, 720 lines and the plainest effects.
 - With **Dynamic resolution** on, a drive that cannot stay above 50 frames per second for eight seconds, even with the smallest picture, continues at a steady 30. The next drive from the menu tries 60 again, until two drives have failed. Changing the frame limit, the preset, the render scale or dynamic resolution also tries again. See `mobile/governor.gd`.
+- **Settings > Display > Performance test** drives a fixed route and writes a report. See [ANDROID.md](ANDROID.md#performance-test) and `mobile/trial.gd`.
 - The first start compiles all shaders behind the loading screen and takes longer than later ones.
 
 ## For developers

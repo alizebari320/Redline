@@ -8,6 +8,7 @@ const Panels = preload("res://car_mesh.gd")
 const Catalog = preload("res://vehicles/catalog.gd")
 const Gauges = preload("res://vehicles/gauges.gd")
 const DamageMesh = preload("res://vehicles/damage_mesh.gd")
+const Platform = preload("res://mobile/platform.gd")
 const X = Vector3.RIGHT
 const Y = Vector3.UP
 const Z = Vector3.BACK
@@ -21,33 +22,30 @@ const IMPORTED = "res://vehicles/bodies/imported.gd"
 const CABIN_LAYER := 1 << 18 # cabin lights and the mirror camera use this to tell cabin from world
 const GAUGE_SIZE := Vector2i(768, 224)
 
-## gauges: twin, tach, bar, wide. wheel: round, flat, deep, yoke.
+## gauges: twin, tach, bar, wide. wheel: round, flat, deep, yoke. A cabin that came with the
+## body only needs its instruments: how the dials of its time looked, and the light they give.
 const LOOKS := {
 	"tourbillon": {"gauges": "twin", "wheel": "round", "accent": Color("6de4ff"), "trim": Color("102342"), "hide": Color("b27445"), "metal": Color("e5ceb1"), "face": Color("faf4e6"), "ink": Color("192032"), "spine": true, "aux": true},
 	"kairo_s1": {"gauges": "twin", "wheel": "round", "accent": Color("ff4a38"), "trim": Color("2a2e38"), "hide": Color("191b21"),
 		"metal": Color("9aa4b0"), "face": Color("0c0f16"), "ink": Color("f2f5fa")},
-	"tempest_rs": {"gauges": "tach", "wheel": "flat", "accent": Color("3fb4ff"), "trim": Color("20242c"), "hide": Color("23262e"),
-		"metal": Color("5d6675"), "face": Color("10131a"), "ink": Color("eaf4ff"), "cage": true},
-	"vanta_gt": {"gauges": "twin", "wheel": "deep", "accent": Color("ff9526"), "trim": Color("54321f"), "hide": Color("3a2018"),
-		"metal": Color("b9bcc0"), "face": Color("efe3c8"), "ink": Color("2a2018"), "aux": true},
-	"mistral_x": {"gauges": "bar", "wheel": "round", "accent": Color("d46bff"), "trim": Color("23202e"), "hide": Color("1b1924"),
-		"metal": Color("7d7a92"), "face": Color("0d0a14"), "ink": Color("f6efff"), "aux": true},
-	"solstice_r": {"gauges": "wide", "wheel": "yoke", "accent": Color("2df2ce"), "trim": Color("1c242b"), "hide": Color("d9d6cd"),
-		"metal": Color("a9b7bd"), "face": Color("07100f"), "ink": Color("e8fffa"), "spine": true},
-	"minnow_pico": {"gauges": "twin", "wheel": "round", "accent": Color("22cfbd"), "trim": Color("59687a"), "hide": Color("39424f"), "metal": Color("dfe5ea")},
+	"tempest_rs": {"gauges": "twin", "accent": Color("ff5a2a"), "face": Color("0b0c0e"), "ink": Color("f6d23c")},
+	"vanta_gt": {"gauges": "twin", "accent": Color("ff6a1e"), "face": Color("101113"), "ink": Color("e9ecec")},
+	"mistral_x": {"gauges": "twin", "accent": Color("ff3b30"), "face": Color("0d0e12"), "ink": Color("f4f6f8")},
+	"solstice_r": {"gauges": "twin", "accent": Color("ff7a1f"), "face": Color("0c0c0d"), "ink": Color("ff9d3a")},
+	"minnow_pico": {"gauges": "twin", "accent": Color("d8302a"), "face": Color("14120f"), "ink": Color("f2ead2")},
 	"aldine_vela": {"gauges": "twin", "wheel": "deep", "accent": Color("ffb45a"), "trim": Color("5b3a22"), "hide": Color("6d2f22"), "metal": Color("c9ced4"),
 		"face": Color("14120f"), "ink": Color("f3e8cf"), "aux": true},
-	"brannock_maul": {"gauges": "twin", "wheel": "deep", "accent": Color("ff8b24"), "trim": Color("22252c"), "hide": Color("1c1d22"), "metal": Color("84919e"), "aux": true},
-	"nordvik_skar": {"gauges": "tach", "wheel": "flat", "accent": Color("ffd23c"), "trim": Color("2c313a"), "hide": Color("1b202a"), "cage": true},
-	"terrax_bastion": {"gauges": "twin", "wheel": "round", "accent": Color("a8e070"), "trim": Color("4c4a40"), "hide": Color("2b2f36")},
-	"harrow_packhorse": {"gauges": "twin", "wheel": "round", "accent": Color("ffb45c"), "trim": Color("50463c"), "hide": Color("5b3a22")},
+	"brannock_maul": {"gauges": "twin", "accent": Color("ff7d2b"), "face": Color("0d0e10"), "ink": Color("e6efe4")},
+	"nordvik_skar": {"gauges": "twin", "accent": Color("ff4438"), "face": Color("0c0e12"), "ink": Color("f1f5f8")},
+	"terrax_bastion": {"gauges": "twin", "accent": Color("e8452c"), "face": Color("17150f"), "ink": Color("efe6cc")},
+	"harrow_packhorse": {"gauges": "twin", "accent": Color("ff8a2b"), "face": Color("0e0f11"), "ink": Color("d9e6e2")},
 	"lumen_arc": {"gauges": "wide", "wheel": "yoke", "accent": Color("46e0ff"), "trim": Color("868e97"), "hide": Color("d5d9dd"), "spine": true},
-	"castellan_meridian": {"gauges": "twin", "wheel": "round", "accent": Color("ffe2ad"), "trim": Color("5b3a22"), "hide": Color("a98a63"), "metal": Color("d8c08c")},
-	"dobbin_haul": {"gauges": "twin", "wheel": "round", "accent": Color("8fd0ff"), "trim": Color("49525e"), "hide": Color("353c48")},
-	"fennick_splinter": {"gauges": "tach", "wheel": "flat", "accent": Color("ff4335"), "trim": Color("171b23"), "hide": Color("20242c"), "metal": Color("d1dce5")},
-	"auriga_nocturne": {"gauges": "wide", "wheel": "yoke", "accent": Color("d9a8ff"), "trim": Color("2e1c2a"), "hide": Color("5a2743"), "metal": Color("d9b36a"), "spine": true},
-	"veldt_kestrel": {"gauges": "bar", "wheel": "round", "accent": Color("ff9a5c"), "trim": Color("3c2326"), "hide": Color("7a4a3a")},
-	"cinder_vesper": {"gauges": "bar", "wheel": "deep", "accent": Color("ff6a2c"), "trim": Color("22262f"), "hide": Color("b7ae9c"), "aux": true},
+	"castellan_meridian": {"gauges": "twin", "accent": Color("ff3e3a"), "face": Color("e9e6dc"), "ink": Color("1c1f24")},
+	"dobbin_haul": {"gauges": "twin", "accent": Color("ff7b2a"), "face": Color("0f1011"), "ink": Color("dfe5e0")},
+	"fennick_splinter": {"gauges": "tach", "accent": Color("ff4a2e"), "face": Color("e6e9ea"), "ink": Color("16181b")},
+	"auriga_nocturne": {"gauges": "twin", "accent": Color("ffb21f"), "face": Color("0b0b0c"), "ink": Color("f7f3e6")},
+	"veldt_kestrel": {"gauges": "bar", "accent": Color("ff8b3d"), "face": Color("0b0d11"), "ink": Color("eef3f6")},
+	"cinder_vesper": {"gauges": "twin", "accent": Color("ff5b2e"), "face": Color("0d0d0e"), "ink": Color("f0efe6")},
 }
 
 const RAIN := """
@@ -103,6 +101,7 @@ void fragment() {
 """
 
 var eye := Vector3(-0.33, 1.05, 0.1) # in the space of the car
+var headroom := 0.06 # how far the seat can go up before the roof covers the road
 var bonnet := Vector3(0, 1.13, -1.23) # where the outside cameras sit
 var bumper := Vector3(0, 0.55, -2.36)
 var look: Dictionary
@@ -145,7 +144,9 @@ var _mirror_mode := -1
 var _tick := 0
 var _source: Mesh # coachwork the nose was cut from
 var _modelled := {} # measurements of a cabin that came with the body
-var _fine := false
+var _cut := PackedInt32Array() # corners of the bonnet, kept while only dents change
+var _cut_from := -1
+var _gauge_wait := 0.0
 
 static var _shader: Shader
 
@@ -173,7 +174,7 @@ func build(model: int, material: ShaderMaterial) -> void:
 		_steering_wheel()
 		_shift_lever()
 	else:
-		cabin = _add(self, load(IMPORTED).mesh(_model, "cabin-plain"), _finish)
+		cabin = _add(self, load(IMPORTED).mesh(_model, "cabin"), _finish)
 		_modelled_wheel()
 	cabin.name = "Cabin"
 	_windscreen()
@@ -256,17 +257,31 @@ func _measure(spec, data: Dictionary) -> void:
 	_brow = minf(_cowl + 0.62, _eye.z - 0.62)
 	_glass_top = Vector2(_hood + 0.16, _cowl + 0.16) if _open else Vector2(_roof - 0.058, lerpf(_cowl, _rail_f, 0.93))
 	if _modelled.is_empty(): return
-	# A modelled cabin stays where its body has it.
+	# A modelled cabin stays where its body has it. Its places were measured on the model
+	# itself, see scripts/bake-cabins.py.
 	_lift = 0.0
 	position.y = 0.0
 	eye = Vector3(_modelled.eye[0], _modelled.eye[1], _modelled.eye[2])
 	_eye = eye
+	_cowl = _modelled.cowl
 	_hood = design.roof[0][1]
-	_cowl = -1.64
 	_roof = _modelled.high[1] + 0.005
-	_dash_y = _modelled.binnacle[1][1]
-	_brow = _modelled.binnacle[1][2]
-	_glass_top = Vector2(_roof - 0.03, _rail_f)
+	headroom = clampf(design.roof[1][1] - 0.10 - eye.y, 0.0, 0.06)
+	_rail_f = design.glass[0]
+	var dials := _dials()
+	_dash_y = dials[0][1]
+	_brow = dials[0][2]
+	_glass_top = Vector2(_along(design.roof, _rail_f) - 0.01, _rail_f)
+
+
+## Corners of the instruments of a modelled cabin: the dials, one screen for everything, or a
+## panel between the rim and the dashboard where the model has neither.
+func _dials() -> Array:
+	for key: String in ["cluster", "screen"]:
+		if _modelled.panes.has(key): return _modelled.panes[key]
+	var at: Array = _modelled.steering.at
+	var high: float = at[1] + _modelled.steering.radius * 0.75
+	return [[at[0] - 0.15, high, at[2] - 0.20], [at[0] + 0.15, high, at[2] - 0.20], [at[0] + 0.15, high - 0.13, at[2] - 0.17], [at[0] - 0.15, high - 0.13, at[2] - 0.17]]
 
 
 ## Shape of a body from vehicles/bodies/, or nothing.
@@ -284,6 +299,11 @@ static func _along(line: Array, z: float) -> float:
 		if z <= line[i][0]:
 			return lerpf(line[i - 1][1], line[i][1], clampf(inverse_lerp(line[i - 1][0], line[i][0], z), 0.0, 1.0))
 	return line[-1][1]
+
+
+## How much higher than the car's origin the cabin stands.
+func rise() -> float:
+	return _lift
 
 
 func roof_height() -> float:
@@ -738,15 +758,15 @@ func _instruments() -> void:
 	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lit.albedo_texture = _screens.get_texture()
 	lit.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	if not _modelled.is_empty():
+		_modelled_screens(lit)
+		return
 	# Cluster, under the hood of the dash.
 	var wide := 0.345
 	var cluster := _add(self, _panel_mesh(Vector2(wide, wide * 224.0 / 512.0), Rect2(0, 0, 2.0 / 3.0, 1)), lit)
 	cluster.name = "Cluster"
 	cluster.position = Vector3(_eye.x, _dash_y - 0.066, _brow - 0.022)
 	cluster.rotation.x = -0.20
-	if not _modelled.is_empty():
-		_modelled_screens(cluster, lit)
-		return
 	# Centre screen, turned towards the driver.
 	var holder := Node3D.new()
 	holder.position = Vector3(0.0, _dash_y - 0.085, _brow + 0.055)
@@ -759,11 +779,44 @@ func _instruments() -> void:
 	_add(holder, _panel_mesh(Vector2(0.204, 0.1785), Rect2(2.0 / 3.0, 0, 1.0 / 3.0, 1)), lit)
 
 
-## The binnacle of a modelled cabin holds the cluster; the navigation screen stands on the dash beside it.
-func _modelled_screens(cluster: MeshInstance3D, lit: Material) -> void:
-	var box: Array = _modelled.binnacle
-	cluster.scale = Vector3.ONE * 0.86
-	cluster.position = Vector3((box[0][0] + box[1][0]) * 0.5, (box[0][1] + box[1][1]) * 0.5, box[1][2] + 0.004)
+## A picture on a part of the modelled cabin. corners: as the driver sees them, from the upper
+## left clockwise. area: the share of that part to fill. It floats a hair in front of the part.
+func _pane(corners: Array, region: Rect2, material: Material, area := Rect2(0, 0, 1, 1), lift := 0.004) -> MeshInstance3D:
+	var q: Array[Vector3] = []
+	for c: Array in corners: q.append(Vector3(c[0], c[1], c[2]))
+	var spot := func(u: float, v: float) -> Vector3: return q[0].lerp(q[1], u).lerp(q[3].lerp(q[2], u), v)
+	var out := (q[3] - q[0]).cross(q[1] - q[0]).normalized() * lift
+	var middle: Vector3 = spot.call(area.get_center().x, area.get_center().y)
+	var points := PackedVector3Array()
+	for c: Vector2 in [area.position, Vector2(area.end.x, area.position.y), area.end, Vector2(area.position.x, area.end.y)]:
+		points.append(spot.call(c.x, c.y) + out - middle)
+	var mesh := _panel_mesh(Vector2.ONE, region)
+	var arrays := mesh.surface_get_arrays(0)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	mesh.clear_surfaces()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var part := _add(self, mesh, material)
+	part.position = middle
+	return part
+
+
+## The instruments stand where the maker put them: behind the wheel, or all on one screen.
+func _modelled_screens(lit: Material) -> void:
+	var panes: Dictionary = _modelled.panes
+	var dials := Rect2(0, 0, 2.0 / 3.0, 1)
+	var map := Rect2(2.0 / 3.0, 0, 1.0 / 3.0, 1)
+	var dark := StandardMaterial3D.new()
+	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dark.albedo_color = Color("05070b")
+	if panes.has("screen"): _pane(panes.screen, map, dark, Rect2(0, 0, 1, 1), 0.002)
+	var cluster: MeshInstance3D
+	if panes.has("cluster") or not panes.has("screen"):
+		cluster = _pane(_dials(), dials, lit)
+		if panes.has("screen"): _pane(panes.screen, map, lit, Rect2(0.03, 0.04, 0.42, 0.92))
+	else:
+		cluster = _pane(panes.screen, dials, lit, Rect2(0.02, 0.02, 0.96, 0.53))
+		_pane(panes.screen, map, lit, Rect2(0.30, 0.56, 0.40, 0.43))
+	cluster.name = "Cluster"
 
 
 func _mirrors() -> void:
@@ -781,6 +834,11 @@ func _mirrors() -> void:
 	_mirror_glass = StandardMaterial3D.new()
 	_mirror_glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_mirror_glass.albedo_color = Color("8fa3b5")
+	if not _modelled.is_empty(): # glass in the mirrors that the model has
+		var regions := {"mirror": Rect2(0.76, 0.06, -0.52, 0.88), "left": Rect2(1.0, 0.0, -0.40, 1.0), "right": Rect2(0.40, 0.0, -0.40, 1.0)}
+		for key: String in regions:
+			if _modelled.panes.has(key): _pane(_modelled.panes[key], regions[key], _mirror_glass).name = key.capitalize()
+		return
 	# Interior mirror: the middle of the rear view, left and right exchanged.
 	var inner := Node3D.new()
 	inner.name = "Mirror"
@@ -788,7 +846,6 @@ func _mirrors() -> void:
 	var hang := minf(_rail_f - 0.115, _eye.z - 0.42)
 	inner.position = Vector3(-0.02, maxf(lerpf(_glass_top.x, _hood, inverse_lerp(_glass_top.y, _cowl, hang)) - 0.075, _eye.y + 0.03), hang)
 	if _open: inner.position = Vector3(-0.02, _dash_y + 0.13, _brow - 0.05)
-	if not _modelled.is_empty(): inner.position = Vector3(0.0, _roof - 0.07, _eye.z - 0.50)
 	add_child(inner)
 	inner.look_at_from_position(inner.position, inner.position - (_eye - inner.position).normalized() - Vector3(0, 0, 0.55))
 	var p := Panels.new()
@@ -797,12 +854,6 @@ func _mirrors() -> void:
 	else: p.strip(Vector3(0, 0.03, -0.02), Vector3(0, 0.12, 0.05), 0.02, Z, INK)
 	_add(inner, p.mesh(), _finish)
 	_add(inner, _panel_mesh(Vector2(0.206, 0.056), Rect2(0.76, 0.06, -0.52, 0.88)), _mirror_glass)
-	if not _modelled.is_empty():
-		for i in 2: # glass over the modelled mirrors
-			var at: Dictionary = _modelled.mirrors[i]
-			var pane := _add(self, _panel_mesh(Vector2(at.size[0] * 0.92, at.size[1] * 0.86), Rect2(1.0, 0.0, -0.40, 1.0) if i == 0 else Rect2(0.40, 0.0, -0.40, 1.0)), _mirror_glass)
-			pane.position = Vector3(at.at[0], at.at[1], at.at[2] + at.size[2] * 0.5)
-		return
 	# Door mirrors show the outer thirds.
 	for s: float in [-1.0, 1.0]:
 		var outer := Node3D.new()
@@ -826,34 +877,46 @@ func _set_mirrors(mode: int) -> void:
 	_mirror_glass.albedo_color = Color(1.7, 1.7, 1.7) if mode > 0 else Color("73828f")
 
 
-## Bonnet and wings as the driver sees them, cut from the present coachwork.
+## Bonnet and wings as the driver sees them, cut from the present coachwork. A modelled cabin
+## has its own, until the first dent.
 func _cut_nose(shell: MeshInstance3D) -> void:
 	_source = shell.mesh
-	var arrays := _source.surface_get_arrays(0)
-	arrays[Mesh.ARRAY_TANGENT] = null
-	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var coat: ShaderMaterial = shell.get_surface_override_material(0)
+	if not _modelled.is_empty() and not _source.resource_path.is_empty():
+		_nose.mesh = load(IMPORTED).mesh(_model, "nose")
+	else:
+		var arrays := _source.surface_get_arrays(0)
+		arrays[Mesh.ARRAY_TANGENT] = null
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		if indices.size() != _cut_from: # a dent moves corners and never adds any
+			_cut_from = indices.size()
+			_cut = _ahead(arrays[Mesh.ARRAY_VERTEX], indices)
+		if _cut.is_empty():
+			_nose.mesh = null
+			return
+		arrays[Mesh.ARRAY_INDEX] = _cut
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		_nose.mesh = mesh
+	_nose.layers = CABIN_LAYER
+	_nose.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _nose.mesh.get_surface_count() > 0: _nose.set_surface_override_material(0, coat) # some bonnets are out of sight
+	for key: String in ["paint", "finish", "pearl"]:
+		var value: Variant = coat.get_shader_parameter(key)
+		if value != null: _finish.set_shader_parameter(key, value)
+
+
+func _ahead(points: PackedVector3Array, indices: PackedInt32Array) -> PackedInt32Array:
 	var kept := PackedInt32Array()
-	var aside := INF if _modelled.is_empty() else 0.90 # with mirrors and doors, beyond the modelled cabin
 	for i in range(0, indices.size(), 3):
 		var a := points[indices[i]]
 		var b := points[indices[i + 1]]
 		var c := points[indices[i + 2]]
-		if (maxf(a.z, maxf(b.z, c.z)) < _cowl + 0.02 or minf(absf(a.x), minf(absf(b.x), absf(c.x))) > aside) and maxf(a.y, maxf(b.y, c.y)) > 0.45:
+		if maxf(a.z, maxf(b.z, c.z)) < _cowl + 0.02 and maxf(a.y, maxf(b.y, c.y)) > 0.45:
 			kept.append(indices[i])
 			kept.append(indices[i + 1])
 			kept.append(indices[i + 2])
-	if kept.is_empty():
-		_nose.mesh = null
-		return
-	arrays[Mesh.ARRAY_INDEX] = kept
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_nose.mesh = mesh
-	_nose.layers = CABIN_LAYER
-	_nose.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_nose.set_surface_override_material(0, shell.get_surface_override_material(0))
-	_finish.set_shader_parameter("paint", shell.get_surface_override_material(0).get_shader_parameter("paint"))
+	return kept
 
 
 # --- Every frame while in view ----------------------------------------------------
@@ -871,9 +934,6 @@ func refresh(dt: float, game) -> void:
 	var condition = game.module("condition")
 	if _gauges._roads == null:
 		_gauges.setup(look, game.roads)
-	if not _modelled.is_empty() and not _fine and game.profile.settings.graphics > 1:
-		_fine = true # only now that somebody sits in it
-		get_node("Cabin").mesh = load(IMPORTED).mesh(_model, "cabin-fine")
 	if game.body.shell.mesh != _source:
 		_cut_nose(game.body.shell)
 	_wheel.get_child(0).rotation.z = clampf(sim.steer_angle * 5.5, -2.7, 2.7)
@@ -883,6 +943,9 @@ func refresh(dt: float, game) -> void:
 	var swing: float = lights.wiper if lights else 0.0
 	for blade in _blades:
 		blade.rotation.z = -swing * 1.95
+		if not _modelled.is_empty(): blade.visible = swing > 0.01 # the model has its own pair at rest
+	# The film covers the whole picture: draw it only while there is something on the glass.
+	_glass.visible = wet > 0.005 or sim.damage > 0.05
 	_rain.set_shader_parameter("wet", wet)
 	_rain.set_shader_parameter("rush", smoothstep(20.0, 160.0, sim.speed))
 	_rain.set_shader_parameter("phase", lights._wipe if lights else 0.0)
@@ -894,8 +957,10 @@ func refresh(dt: float, game) -> void:
 	_dome.light_energy = 0.0 if _open else 0.5 * (lights.dome if lights else 0.0)
 	_glow.light_energy = lerpf(0.05, 0.16, night) if lamps or night > 0.1 else 0.0
 	_tick += 1
-	# Instruments at 30 Hz, mirrors at the rate the player chose.
-	if _tick % 2 == 0:
+	# Instruments at 30 Hz, 20 on a phone; mirrors at the rate the player chose.
+	_gauge_wait -= dt
+	if _gauge_wait <= 0.0:
+		_gauge_wait = maxf(0.0, _gauge_wait + (0.05 if Platform.mobile() else 1.0 / 30.0))
 		_gauges.show_state(_reading(game, sim, lights))
 		_screens.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var mode: int = game.profile.settings.get("mirrors", 1)

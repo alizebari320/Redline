@@ -14,7 +14,7 @@ const TABLE := {
 	"port": [P.PORT, "int", [1024, 65535], "UDP port"],
 	"public": [false, "bool", 0, "Also accept players from outside private networks"],
 	"discovery": [false, "bool", 0, "Answer searches from the local network (UDP 27461 to 27463)"],
-	"name": ["Redline server", "text", 24, "Name shown to players"],
+	"name": ["Alpha Go server", "text", 24, "Name shown to players"],
 	"password": ["", "text", 32, "Needed to join; better in a file than on the command line"],
 	"admin_password": ["", "text", 32, "Lets a player manage the game with /admin PASSWORD in the chat"],
 	"max_players": [8, "int", [2, 16], "Players and spectators"],
@@ -189,7 +189,7 @@ func _fail(text: String) -> bool:
 
 
 static func help() -> String:
-	var out := "REDLINE: Midnight Rush dedicated server\n\nUsage: redline-server [--config FILE] [--option value ...]\n\n"
+	var out := "Alpha Go dedicated server\n\nUsage: redline-server [--config FILE] [--option value ...]\n\n"
 	for key: String in TABLE:
 		var row: Array = TABLE[key]
 		var normal := str(row[0])

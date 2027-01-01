@@ -150,9 +150,34 @@ sees a place in `UNSEEN`; both are in `tests/badini_audit.gd`.
 | Heron, tern | هێرۆن، تێرن | | No sure Badini names for these birds. |
 | Car classes: muscle, hypercar | ماسڵ، هایپەرکار | | ڵ is used here for the English sound only. |
 
+## New in 3.0.0
+
+Nobody has reviewed these yet either. Names of places are from the area around Duhok; please check spelling and the ending after جاددەیا, کۆلانا, تاخێ and ڕێکا. Signs are in `world/signs.gd`, all other texts in `core/badini_text.gd`. Changing a sign also needs the picture of all signs to be made again (see the top of `world/signs.gd`).
+
+| English | Chosen | Alternative | Where, and what is uncertain |
+|---|---|---|---|
+| Nizarke; Nizarke Bazaar, Avenue, Road | نزارکێ; بازاڕێ / جاددەیا / ڕێکا نزارکێ | نزارکە | Signs, map. A place name near Duhok: is the base form right on a sign that stands alone? |
+| Malta; Malta quarter, Malta Street | مالتا; تاخێ مالتا, جاددەیا مالتا | | A quarter of Duhok, not the island. Is an ending needed? |
+| Mount Gara; Gara road, Gara viewpoint | چیایێ گارەی; ڕێکا چیایێ گارەی, دیمەنگەها گارەی | گارا | Both forms of the name are seen in print. |
+| Olive Lane | کۆلانا زەیتوونێ | زەیتوینێ | Spelling of the vowel. |
+| Sea Lane | کۆلانا دەریایێ | | |
+| Pomegranate Lane | کۆلانا هنارێ | | |
+| Narcissus Lane | کۆلانا نێرگزێ | | |
+| Chamomile Lane | کۆلانا بەیبوونێ | بەیبینێ | The word for chamomile differs from place to place. |
+| Spring Lane | کۆلانا کانیێ | | A spring of water, not the season. |
+| The headland | سەرێ دەریایێ | | Map. Literally "head of the sea". |
+| Gara Run (race) | لەزا چیایێ گارەی | پێشبڕکا گارەی | "The speed of Mount Gara" may sound odd for a race. |
+| From the avenue of Nizarke … to the dam road | ژ جاددەیا نزارکێ د ناڤ باغچێن مالتا ڕا، و پاشی ب سەر چیایێ گارەی دا هەتا ڕێکا سکری | | Text of that race: the pairs د ناڤ … ڕا and ب سەر … دا. |
+| Performance test | تاقیکرنا کارکرنێ | تاقیکرنا لەزا یاریێ | Settings. کارکرن is "working"; the test measures how smooth the game is. |
+| Drives a fixed route … until you share it | بۆ خولەکەک و نیڤێ … هەتا تو بەلاڤ بکەی | | دهاژۆت has no subject, and بەلاڤ کرن can also mean "publish". |
+| The report was copied. Paste it into a message. | ڕاپۆرت هاتە کۆپیکرن. د نامەیەکێ دا بلکینە. | پێڤە بکە | "Paste" as بلکینە ("stick on"). |
+| Seat height; Highest | بلنداهیا کورسیکێ; هەرە بلند | | |
+| How high the driver sits in the cockpit view | شوفێر د دیمەنێ ناڤ ترۆمبێلێ دا چەند بلند بڕوینیتە خوارێ | دڕوینیت | The sentence says "high" and "down" together. |
+| Alpha Radio; Alpha Go tag | ڕادیۆ ئەلفا; نیشانا Alpha Go | | The name of the game stays in Latin letters. |
+
 ## Left in Latin letters on purpose
 
-- Names of cars, their makers and songs; REDLINE and MIDNIGHT RUSH in the logo.
+- Names of cars, their makers and songs; Alpha Go in the logo.
 - km/h, mph, hp, kW, XP, GPS, FPS, MSAA, FXAA, SMAA, ABS, TC, Forward+.
 - Keys and gamepad buttons, as they are printed on them: ENTER, ESC, LB, START.
 - Godot, Barlow, the licences and their authors; file names and network addresses.

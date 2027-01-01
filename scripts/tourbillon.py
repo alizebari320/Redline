@@ -122,7 +122,7 @@ func _initialize():
 		profile.settings.language = 1"""))
         presets = project / 'export_presets.cfg'
         presets.write_text(presets.read_text().replace('io.redline.midnightrush', 'io.redline.midnightrush.tourbillon')
-                           .replace('package/name="REDLINE: Midnight Rush"', 'package/name="Alpha Go Badini"')
+                           .replace('package/name="Alpha Go"', 'package/name="Alpha Go Badini"')
                            .replace('version/code=0', 'version/code=1'))
         shutil.copytree(project, dest)
 

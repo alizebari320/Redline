@@ -46,6 +46,6 @@ static func safe_rect(extent: Vector2) -> Rect2:
 static func share_photo(path: String) -> bool:
 	if not OS.has_feature("android"):
 		return false
-	var folder := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join("REDLINE")
+	var folder := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join("Alpha Go")
 	DirAccess.make_dir_recursive_absolute(folder)
 	return DirAccess.copy_absolute(path, folder.path_join(path.get_file())) == OK

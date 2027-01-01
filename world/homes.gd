@@ -132,6 +132,11 @@ static func make_terrace(kit: Kit, w: float, d: float, chunk) -> void:
 			kit.flat(Vector3(front.x, 0.03, (front.z + 1 + d * 0.5) * 0.5), 1.1, d * 0.5 - front.z - 1.0, PATH)
 			kit.box(Vector3(x + uw * 0.5, 0.4, d * 0.5 - 2.3), Vector3(0.4, 0.8, 4.2), HEDGE)
 			kit.box(Vector3(x + uw * 0.3, 8.2, -2.2), Vector3(0.7, 2.0, 0.7), Kit.BRICK)
+			# A bay window over its own sill, in front of the painted one.
+			var bay := Vector3(x + uw * 0.25, 0, 3.75 + step)
+			kit.box(bay + U * 0.35, Vector3(2.5, 0.7, 0.6), wall.darkened(0.12))
+			kit.box(bay + U * 1.6, Vector3(2.4, 1.8, 0.56), Color("46545f"), 1.0)
+			kit.box(bay + U * 2.57, Vector3(2.7, 0.16, 0.8), roof)
 
 
 static func make_corner_shop(kit: Kit, w: float, d: float, chunk) -> void:

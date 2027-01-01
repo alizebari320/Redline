@@ -8,8 +8,11 @@ The signing key is never part of the project. Its place comes from three variabl
   REDLINE_KEYSTORE           path of a PKCS12 keystore outside the repository
   REDLINE_KEYSTORE_PASSWORD  its password
   REDLINE_KEYSTORE_USER      alias of the key (default "redline")
+"release-key.py run -- python3 scripts/build-android.py" sets them for one build. The key must be the
+one named in scripts/release-certificate.json, before the build and again in the finished APK. The
+APK is then listed in dist/SHA256SUMS.
 --test-key makes a throwaway key instead, for emulators and automatic checks: such a build cannot
-update an installed release. --abi x86_64 builds for emulators.
+update an installed release, and its name starts with "test-key-". --abi x86_64 builds for emulators.
 --trial --test-key builds a private, non-commercial preview from prepared local assets.
 """
 import argparse
@@ -26,13 +29,15 @@ from urllib.request import Request, urlopen
 import zipfile
 import zlib
 
+from signing import VARIABLES, committed, find_java, fingerprint, keytool, require_release
+
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".cache/android"
 TEMPLATE = CACHE / "android_release.apk"
 APP_ID = "io.redline.midnightrush"
-APP_NAME = "REDLINE: Midnight Rush"
+APP_NAME = "Alpha Go"
 TRIAL_ID = APP_ID + ".preview"
-TRIAL_NAME = "REDLINE Preview"
+TRIAL_NAME = "Alpha Go Preview"
 GODOT_VERSION = "4.8.stable.official.6b1d9928d"
 BUILD_TOOLS = "36.1.0"
 VERSION = re.search(r'^config/version="([0-9]+\.[0-9]+\.[0-9]+)"$', (ROOT / "project.godot").read_text(), re.M)[1]
@@ -64,43 +69,52 @@ def find_sdk():
     raise SystemExit("No Android SDK found. Set ANDROID_HOME, or install apksigner, zipalign, aapt and adb.")
 
 
-def find_java():
-    if os.environ.get("JAVA_HOME"):
-        return Path(os.environ["JAVA_HOME"])
-    java = shutil.which("java")
-    if not java:
-        raise SystemExit("A JDK is required.")
-    return Path(java).resolve().parents[1]
+def release_key():
+    """The production key. Its variables are taken out of the environment, so no other program sees them."""
+    path, user, password = (os.environ.pop(name, "") for name in VARIABLES)
+    if not path or not password:
+        raise SystemExit("Set REDLINE_KEYSTORE and REDLINE_KEYSTORE_PASSWORD, or use --test-key.")
+    path = Path(path).resolve(strict=True)
+    if path.is_relative_to(ROOT):
+        raise SystemExit("Keep the keystore outside the repository.")
+    user = user or committed()[0]
+    return path, password, user, require_release(path, password, user)
 
 
-def signing(work, java, test_key):
-    if not test_key:
-        path = os.environ.get("REDLINE_KEYSTORE", "")
-        password = os.environ.get("REDLINE_KEYSTORE_PASSWORD", "")
-        if not path or not password:
-            raise SystemExit("Set REDLINE_KEYSTORE and REDLINE_KEYSTORE_PASSWORD, or use --test-key.")
-        path = Path(path).resolve(strict=True)
-        if path.is_relative_to(ROOT):
-            raise SystemExit("Keep the keystore outside the repository.")
-        return path, password, os.environ.get("REDLINE_KEYSTORE_USER", "redline")
-    path, password = work / "test.p12", secrets.token_urlsafe(24)
-    subprocess.run([java / "bin/keytool", "-genkeypair", "-keystore", path, "-storetype", "PKCS12", "-alias", "redline",
-                    "-keyalg", "RSA", "-keysize", "2048", "-validity", "30", "-dname", "CN=REDLINE test build",
-                    "-storepass:env", "STOREPASS"], env=os.environ | {"STOREPASS": password}, check=True, capture_output=True)
-    return path, password, "redline"
+def throwaway_key(work):
+    path, password, user = work / "test.p12", secrets.token_urlsafe(24), "redline"
+    keytool(password, "-genkeypair", "-keystore", path, "-storetype", "PKCS12", "-alias", user,
+            "-keyalg", "RSA", "-keysize", "2048", "-validity", "30", "-dname", "CN=Alpha Go test build")
+    return path, password, user, fingerprint(path, password, user)
+
+
+def record(apk):
+    """List the APK in the SHA256SUMS beside it, and keep the lines of other files that are still there."""
+    sums = apk.with_name("SHA256SUMS")
+    lines = sums.read_text().splitlines() if sums.is_file() else []
+    names = {line.split("  ", 1)[1]: line for line in lines}
+    names = {name: line for name, line in names.items() if apk.with_name(name).is_file()}
+    names[apk.name] = f"{hashlib.sha256(apk.read_bytes()).hexdigest()}  {apk.name}"
+    sums.write_text("".join(names[name] + "\n" for name in sorted(names)))
+    print(sums)
 
 
 def build(abi, test_key, verbose, trial=False):
     if trial and not test_key:
         raise SystemExit("The private --trial build requires --test-key. Release signing is disabled for previews.")
+    release = None if test_key else release_key()  # Refuse a wrong key before the long work.
+    for name in VARIABLES:
+        os.environ.pop(name, None)
     obtain_template()
     sdk, java = find_sdk(), find_java()
     editor = shutil.which(os.environ.get("GODOT", "godot"))
     if not editor or subprocess.check_output([editor, "--version"], text=True).strip() != GODOT_VERSION:
         raise SystemExit(f"Set GODOT to the path of Godot {GODOT_VERSION}.")
-    name = f"redline-midnight-rush-{VERSION}-android-{'arm64' if abi == 'arm64-v8a' else abi}{'-verbose' if verbose else ''}.apk"
+    name = f"alpha-go-{VERSION}-android-{'arm64' if abi == 'arm64-v8a' else abi}{'-verbose' if verbose else ''}.apk"
     if trial:
-        name = "private-trial-" + name  # Keep out of the release workflow's redline-* glob.
+        name = "private-trial-" + name  # Keep out of the release workflow's alpha-go-* glob.
+    elif test_key:
+        name = "test-key-" + name  # The same.
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="redline-android-") as temp:
@@ -109,6 +123,7 @@ def build(abi, test_key, verbose, trial=False):
         ignore = shutil.ignore_patterns(".*", "tests", "scripts", "linux", "server", "docs", "dist", "build", "out", "*.uid", "*.import",
                                         "*.pck", "*.apk", "*.AppImage", "*.log", "*.tmp", "*.save", "*.pem", "*.key", "*.p12", "*.keystore")
         shutil.copytree(ROOT, source, ignore=ignore)
+        shutil.copy(ROOT / "vehicles/models/series.png.import", source / "vehicles/models")  # Compressed on the graphics chip.
         if (source / "trial").exists() or "res://trial/" in (source / "vehicles/extra.gd").read_text():
             raise SystemExit("Remove private trial assets from the source project before building.")
         if trial:
@@ -146,16 +161,12 @@ def build(abi, test_key, verbose, trial=False):
         (settings / "editor_settings-4.8.tres").write_text(
             '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n'
             f'export/android/android_sdk_path = "{kit}"\nexport/android/java_sdk_path = "{java}"\n')
-        store, password, user = signing(work, java, test_key)
-        trial_signer = None
-        if trial:
-            cert = subprocess.check_output([java / "bin/keytool", "-exportcert", "-keystore", store, "-alias", user,
-                                            "-storepass:env", "STOREPASS"], env=os.environ | {"STOREPASS": password})
-            trial_signer = hashlib.sha256(cert).hexdigest()
+        # Godot passes the password to apksigner on a command line, where other users of the computer
+        # can read it. So Godot always gets a throwaway key, and a release is signed again below.
+        store, password, user, signer = throwaway_key(work)
         env = os.environ | {"HOME": str(home), "XDG_CONFIG_HOME": str(home / "config"), "XDG_DATA_HOME": str(home / "data"),
                             "XDG_CACHE_HOME": str(home / "cache"), "GODOT_ANDROID_KEYSTORE_RELEASE_PATH": str(store),
                             "GODOT_ANDROID_KEYSTORE_RELEASE_USER": user, "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD": password}
-        env.pop("REDLINE_KEYSTORE_PASSWORD", None)
         target = work / name
         print(f"Importing and exporting {name} with Godot 4.8...", flush=True)
         for args in (["--import"], ["--export-release", "Android", target]):
@@ -164,9 +175,28 @@ def build(abi, test_key, verbose, trial=False):
             output = result.stdout.replace(password, "***")
             if result.returncode or "ERROR:" in output:
                 raise SystemExit(output + f"\nGodot failed during {args[0]}.")
-        check(target, abi, sdk, java, source, trial_signer)
+        if release:
+            store, password, user, signer = release
+            sign(target, tools, java, store, password, user)
+        check(target, abi, sdk, java, source, signer, trial)
         shutil.copy(target, dist / name)
     print(dist / name)
+    if release:
+        record(dist / name)
+    else:
+        print("TEST BUILD, signed with a throwaway key. Do not publish it.")
+
+
+def sign(apk, tools, java, store, password, user):
+    """Replace every signature in the APK with one by this key."""
+    signed = apk.with_suffix(".signed")
+    env = os.environ | {"JAVA_HOME": str(java), "PATH": f"{java}/bin:{os.environ['PATH']}", "STOREPASS": password}
+    result = subprocess.run([tools / "apksigner", "sign", "--ks", store, "--ks-type", "PKCS12", "--ks-key-alias", user,
+                             "--ks-pass", "env:STOREPASS", "--out", signed, apk], env=env, stdin=subprocess.DEVNULL,
+                            capture_output=True, text=True)
+    if result.returncode:
+        raise SystemExit("apksigner failed.\n" + (result.stdout + result.stderr).replace(password, "***"))
+    signed.replace(apk)
 
 
 def check_assets(archive, source, trial):
@@ -203,8 +233,8 @@ def check_assets(archive, source, trial):
         raise SystemExit("Incorrect car thumbnail atlas for this build.")
 
 
-def check(apk, abi, sdk, java, source, trial_signer):
-    """The package is what it claims to be: signed, aligned, landscape, one architecture, no secrets."""
+def check(apk, abi, sdk, java, source, signer, trial):
+    """The package is what it claims to be: signed by the expected key alone, aligned, landscape, one architecture, no secrets."""
     tools = sorted(sdk.glob("build-tools/*/apksigner"))[-1].parent
     env = os.environ | {"JAVA_HOME": str(java), "PATH": f"{java}/bin:{os.environ['PATH']}"}
 
@@ -217,9 +247,8 @@ def check(apk, abi, sdk, java, source, trial_signer):
     signature = run(tools / "apksigner", "verify", "--verbose", "--print-certs", apk)
     if not re.search(r"v2 scheme.*: true", signature):
         raise SystemExit("The APK has no v2 signature.\n" + signature)
-    trial = trial_signer is not None
-    if trial and re.findall(r"certificate SHA-256 digest: (\S+)", signature) != [trial_signer]:
-        raise SystemExit("The private preview must be signed only with this build's test key.")
+    if set(re.findall(r"certificate SHA-256 digest: (\S+)", signature)) != {signer}:
+        raise SystemExit(f"The APK must be signed only by {signer}.\n{signature}")
     align = shutil.which("zipalign") or tools / "zipalign"
     run(align, "-c", "4", apk)
     aapt = shutil.which("aapt") or tools / "aapt"

@@ -20,6 +20,7 @@ func run(harness) -> void:
 	if not game:
 		return
 	_routing()
+	_passing()
 	await _car_voice()
 	_pedals()
 	_drive_mix()
@@ -158,6 +159,43 @@ func _places() -> void:
 	t._check(center.city > beach.city and ridge.city == 0.0, "the city hums downtown")
 	t._check(ridge.wind > center.wind * 3.0 and ridge.night > 0.8 and center.night == 0.0, "the ridge has wind, and crickets at night")
 	t._check(Soundscape.levels("Azure Ridge", 40.0, 500.0, 1.0, 1.0, 0.0).night == 0.0, "crickets stop in the rain")
+
+
+class Passer:
+	var pos: Vector2
+	var velocity: Vector2
+	var speed := 15.0
+	var height := 0.0
+	var extra := 0.0
+
+
+	func _init(at: Vector2, going: Vector2) -> void:
+		pos = at
+		velocity = going
+
+
+## One voice for the nearest car in traffic, higher in pitch as it comes than as it goes.
+func _passing() -> void:
+	var passing = game.traffic.passing
+	var me := Passer.new(Vector2.ZERO, Vector2.ZERO)
+	var near := Passer.new(Vector2(12, 0), Vector2(-15, 0))
+	var other := Passer.new(Vector2(30, 0), Vector2(0, 15))
+	passing.follow([], me, 1.0)
+	t._check(not passing._voice.playing, "no traffic, no sound")
+	for i in 3: passing.follow([other, near], me, 0.5)
+	var coming: float = passing._voice.pitch_scale
+	t._check(passing._who == near and passing._voice.playing, "the nearest car is heard")
+	near.velocity = Vector2(15, 0)
+	passing.follow([other, near], me, 0.1)
+	t._check(passing._voice.pitch_scale < coming, "and falls in pitch as it drives away")
+	near.pos = Vector2(34, 0)
+	passing.follow([other, near], me, 0.1)
+	t._check(passing._who == near, "and keeps the voice until another is clearly nearer")
+	near.pos = Vector2.INF
+	for i in 3: passing.follow([other, near], me, 0.5)
+	t._check(passing._who == other, "the voice moves on when its car is gone")
+	passing.follow([], me, 1.0)
+	t._check(not passing._voice.playing and measure(passing._voice.stream).seam < 0.2, "and stops without a click in its loop")
 
 
 func _routing() -> void:

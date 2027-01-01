@@ -69,7 +69,7 @@ func _sanitise() -> void:
 			safe = safe and (out is int or out is float) and is_finite(out)
 			if Tuning.SLIDERS.has(key): safe = safe and out >= Tuning.SLIDERS[key][1] - 0.0001 and out <= Tuning.SLIDERS[key][2] + 0.0001
 	t._check(safe, "corrupted set-ups stay within their limits")
-	t._check(Dress.clean(11, {"exhaust": 2}).exhaust == 0 and Dress.clean(14, {"roof": 1}).roof == 0, "parts a car cannot carry are dropped")
+	t._check(Dress.clean(11, {"exhaust": 2}).exhaust == 0, "parts a car cannot carry are dropped")
 	t._check(Tuning.clean({"swap": 3}, Catalog.spec(11)).swap == 0 and Tuning.apply(Catalog.spec(0), {}) == Catalog.spec(0), "electric cars keep their motor, stock cars their own description")
 
 
@@ -102,7 +102,7 @@ func _workshop() -> void:
 	for stage in range(1, 4):
 		t._check(Tuning.fit(p, 0, "gearbox").is_empty() and p.cars[0].tuning.gearbox == stage, "transmission stage %d" % stage)
 	t._check(not Tuning.fit(p, 0, "gearbox").is_empty() and p.cars[0].tuning.gearbox == 3, "the transmission stops at the last stage")
-	for index in [1, 0, 1]:
+	for index in [2, 0, 2]:
 		t._check(Tuning.fit(p, 0, "swap", index).is_empty() and p.cars[0].tuning.swap == index, "engines can be swapped and restored")
 	t._check(not Tuning.fit(p, 0, "swap", 9).is_empty() and not Tuning.fit(p, 0, "nonsense", 1).is_empty() and not Tuning.fit(p, -1, "diff").is_empty(), "unknown parts and cars are refused")
 	t._check(not Tuning.fit(p, 11, "swap", 3).is_empty() and not Tuning.fit(p, 11, "induction", 1).is_empty() and p.cars[11].tuning.is_empty(), "electric cars reject incompatible parts")

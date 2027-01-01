@@ -22,7 +22,7 @@ const Driver = preload("res://vehicles/ai_driver.gd")
 const Catalog = preload("res://vehicles/catalog.gd")
 const Routes = preload("res://missions/routes.gd")
 const Font_ = preload("res://fonts/badini/NotoSansArabic-Bold.ttf")
-const EVENTS := ["bazaar_circuit", "shore_sprint", "hill_climb", "bread_round", "coast_tour"]
+const EVENTS := ["bazaar_circuit", "shore_sprint", "hill_climb", "bread_round", "coast_tour", "gara_run"]
 ## Measured on the release before the coast grew (without the three plots along its
 ## approach road, which belongs to the coast): plots, and a weighted sum of their
 ## positions, levels and seeds; the same for road points and for the height of the land.
@@ -105,8 +105,19 @@ func _network() -> void:
 		names[link.name] = true
 		for i in range(link.first, link.first + link.count - 1):
 			climb = maxf(climb, net.heights[i])
-			if absf(net.heights[i + 1] - net.heights[i]) > maxf(0.1, net.lens[i] * 0.1451): steep = "%s at %s" % [link.name, net.points[i]]
-			if net.lens[i] > 40.0: gaps = "%s at %s" % [link.name, net.points[i]]
+			if absf(net.heights[i + 1] - net.heights[i]) > maxf(0.1, net.lens[i] * 0.1451): steep += "%s at %s; " % [link.name, net.points[i]] # all of them
+			if net.lens[i] > 40.0: gaps += "%s at %s; " % [link.name, net.points[i]]
+	var east := {}
+	for row: Array in Plan.EAST_ROADS: east[row[1]] = true
+	var added := 0.0
+	var crossings := {}
+	for link: Network.Link in net.links:
+		if not east.has(link.name): continue
+		added += link.length
+		for end: int in [link.a, link.b]:
+			if net.joints[end].arms.size() > 2: crossings[end] = true
+	t._check(added > 4000.0 and crossings.size() >= 12, "the eastern loop has %.1f km of road and %d junctions" % [added / 1000.0, crossings.size()])
+	print("NOTE the eastern loop has %.2f km of road and %d junctions; the coast %.1f km" % [added / 1000.0, crossings.size(), metres / 1000.0])
 	t._check(metres > 17000.0 and names.size() >= 24 and climb > 130.0, "%.1f km of road, %d names, up to %d m" % [metres / 1000.0, names.size(), climb])
 	t._check(steep == "" and gaps == "", "no step or gap in them " + steep + gaps)
 	# One network: every link of the coast can be reached from the first city by its joints.
@@ -366,7 +377,7 @@ func _life() -> void:
 ## Fast and slow drivers hold the narrow roads of the coast: none cuts a corner over the
 ## kerb and ends up on another road.
 func _line() -> void:
-	for route: String in ["shore", "bazaar", "zawa"]:
+	for route: String in ["shore", "bazaar", "zawa", "gara"]:
 		var course = Routes.build(roads, route)
 		for skill: float in [0.3, 0.8]:
 			for id: int in [0, 4, 9]:
@@ -388,7 +399,7 @@ func _line() -> void:
 ## Every event is driven to its end by the computer on its own tires. The player's car
 ## follows that car, so gates, laps, stops and judges see a real run.
 func _events() -> void:
-	t._check(Registry.in_category("Badinan Coast") == EVENTS, "five events of its own")
+	t._check(Registry.in_category("Badinan Coast") == EVENTS, "six events of its own")
 	for id: String in EVENTS:
 		game.start_mode(id)
 		game.countdown = 0.0

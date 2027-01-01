@@ -233,6 +233,13 @@ func _scratch() -> void:
 	_arrays[Mesh.ARRAY_NORMAL] = normals
 	_arrays[Mesh.ARRAY_COLOR] = colors
 	_arrays[Mesh.ARRAY_TEX_UV] = tags
+	if _arrays[Mesh.ARRAY_TEX_UV2] is PackedVector2Array: # zero: no place in the picture of the car
+		var plain := PackedVector2Array()
+		plain.resize(extra.points.size())
+		plain.fill(Vector2.ZERO)
+		var places: PackedVector2Array = _arrays[Mesh.ARRAY_TEX_UV2]
+		places.append_array(plain)
+		_arrays[Mesh.ARRAY_TEX_UV2] = places
 	_arrays[Mesh.ARRAY_INDEX] = indices
 
 

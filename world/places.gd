@@ -29,4 +29,7 @@ const LIST := [
 	{"title": "Sulav Gorge", "kind": "poi", "road": Vector2(3630, 1660), "side": Vector2.ZERO},
 	{"title": "Fishermen's Harbour", "kind": "poi", "road": Vector2(3848, 2728), "side": Vector2.ZERO},
 	{"title": "Headland Lighthouse", "kind": "poi", "road": Vector2(4238, 2960), "side": Vector2.ZERO},
+	{"title": "Nizarke Bazaar", "kind": "poi", "road": Vector2(4765, 2530), "side": Vector2.ZERO},
+	{"title": "Malta Quarter", "kind": "poi", "road": Vector2(4765, 2200), "side": Vector2.ZERO},
+	{"title": "Mount Gara", "kind": "poi", "road": Vector2(4500, 1655), "side": Vector2(0.33, 0.944)},
 ]

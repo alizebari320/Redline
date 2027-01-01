@@ -7,6 +7,7 @@ const Cars = preload("res://cars.gd")
 const Dress = preload("res://vehicles/customization.gd")
 const Designs = preload("res://vehicles/bodies/designs.gd")
 const Kit = preload("res://vehicles/bodies/kit.gd")
+const Imported = preload("res://vehicles/bodies/imported.gd")
 const Ratings = preload("res://vehicles/performance.gd")
 const Sim = preload("res://vehicles/vehicle_sim.gd")
 const DamageMesh = preload("res://vehicles/damage_mesh.gd")
@@ -37,6 +38,11 @@ func _catalog() -> void:
 		ids[entry.id] = true
 		models[entry.model] = true
 	t._check(ids.size() == Catalog.size() and models.size() == Catalog.size(), "every car has its own id and body")
+	t._check(ids.has_all(["minnow_pico", "aldine_vela", "brannock_maul", "nordvik_skar", "terrax_bastion", "harrow_packhorse", "lumen_arc", "castellan_meridian", "dobbin_haul",
+		"fennick_splinter", "auriga_nocturne", "veldt_kestrel", "cinder_vesper"]), "every id of an older save still has a car")
+	var titles := {}
+	for entry: Dictionary in Catalog.DATA: titles[entry.title] = true
+	t._check(titles.size() == Catalog.size(), "every car has its own name")
 	for key: String in Catalog.CLASSES: t._check(not Catalog.in_class(key).is_empty(), "class %s has a car" % key)
 
 
@@ -76,10 +82,23 @@ func _body(id: int) -> void:
 			var base: float = absf(car.wheels[0].position.z - car.wheels[2].position.z)
 			t._check(grounded and absf(base - spec.wheelbase) < 0.15, "%s wheels stand on the road, base %.2f" % [name, base])
 			_lamps(name, car.shell.mesh)
+		_picture(name, Cars.model(id), car)
 		car.free()
 	var dash: Node3D = Dress.cockpit(id, {})
 	t._check(dash.find_children("*", "MeshInstance3D", true, false).size() > 0, name + " has a dashboard")
 	dash.free()
+
+
+## A car of the series looks up its badges, lamps and dials in one shared picture, others in none.
+func _picture(name: String, model: int, car: Node3D) -> void:
+	var series: bool = Imported.DATA.get(model, {}).get("series", false)
+	t._check((car.finish.get_shader_parameter("skin") is Texture2D) == series, "%s has the right picture" % name)
+	if not series: return
+	for mesh: Mesh in [car.shell.mesh, car.wheels[0].mesh if not car.wheels.is_empty() else car.shell.mesh]:
+		for s in mesh.get_surface_count():
+			var places: Variant = mesh.surface_get_arrays(s)[Mesh.ARRAY_TEX_UV2]
+			var inside: bool = places is PackedVector2Array and Array(places).all(func(p): return p.x >= -0.001 and p.x <= 1.001 and p.y >= -0.001 and p.y <= 1.001)
+			t._check(inside, "%s looks up every corner of surface %d in the picture" % [name, s])
 
 
 ## vehicles/lights.gd cuts its lamps out of these panels, on both sides of the car.
@@ -106,6 +125,10 @@ func _damage() -> void:
 		var after := mesh.get_aabb()
 		t._check(mesh.get_surface_count() == car.shell.mesh.get_surface_count() and after.is_finite() and before.grow(0.15).encloses(after) and after.size.z < before.size.z - 0.04,
 			"%s crumples: %.2f to %.2f m" % [Catalog.DATA[id].id, before.size.z, after.size.z])
+		var bent := mesh.surface_get_arrays(0)
+		var places: Variant = bent[Mesh.ARRAY_TEX_UV2]
+		t._check((places is PackedVector2Array) == (car.shell.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2] is PackedVector2Array) and (places == null or places.size() == bent[Mesh.ARRAY_VERTEX].size()),
+			"%s keeps its picture on dented panels" % Catalog.DATA[id].id)
 		car.free()
 
 
