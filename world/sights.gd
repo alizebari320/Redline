@@ -335,8 +335,8 @@ static func boat(kit: Kit, at: Vector3, yaw: float, sail: bool) -> void:
 			kit.quad(a, b, c, e, hull)
 			kit.quad(e, c, Vector3(0, 1.4, 4.6), Vector3(0, -0.2, 3.8), hull)
 	kit.quad(Vector3(1.0, -0.4, -4), Vector3(1.5, 1.1, -4), Vector3(-1.5, 1.1, -4), Vector3(-1.0, -0.4, -4), hull)
-	kit.quad(Vector3(-1.5, 1.05, -4), Vector3(-1.4, 1.05, 1.5), Vector3(1.4, 1.05, 1.5), Vector3(1.5, 1.05, -4), Color("c9a97d"))
-	kit.tri(Vector3(-1.4, 1.05, 1.5), Vector3(0, 1.35, 4.6), Vector3(1.4, 1.05, 1.5), Color("c9a97d"))
+	kit.quad(Vector3(1.5, 1.05, -4), Vector3(1.4, 1.05, 1.5), Vector3(-1.4, 1.05, 1.5), Vector3(-1.5, 1.05, -4), Color("c9a97d"))
+	kit.tri(Vector3(1.4, 1.05, 1.5), Vector3(0, 1.35, 4.6), Vector3(-1.4, 1.05, 1.5), Color("c9a97d"))
 	kit.box(Vector3(0, 1.6, -1.0), Vector3(1.7, 1.1, 2.6), Color("e6e8e6"))
 	if sail:
 		kit.box(Vector3(0, 6.5, 0.7), Vector3(0.14, 11, 0.14), Kit.WHITE)

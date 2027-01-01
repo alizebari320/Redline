@@ -11,7 +11,9 @@ var roads
 func run(t) -> void:
 	roads = t.roads
 	_courses(t, ["race", "drag"]) # the long ones run beside this in ai_routes.gd
+	_steady(t)
 	_field(t)
+	_spread(t)
 	_chase(t)
 	_recovery(t)
 	_balance(t)
@@ -67,31 +69,114 @@ func _courses(t, names: Array) -> void:
 
 
 
+## A lone car pushed sideways at speed must neither keep weaving nor spin when it
+## brakes. Both used to throw cars into each other in a close field.
+func _steady(t) -> void:
+	for id in [0, 2, 3]:
+		for stop in [false, true]:
+			var ai := AiDriver.new()
+			ai.setup(roads, Catalog.spec(id), {}, 1.0)
+			ai.place(Vector2(460, 160), PI / 2.0)
+			ai.follow(PackedVector2Array([Vector2(460, 160), Vector2(-460, 160)]))
+			ai.nitro = false
+			ai.speed_limit = 60.0
+			ai.sim.velocity = Vector2(-60, 0)
+			for i in 30: ai.step(DT)
+			ai.sim.velocity.y += 5.0
+			if stop: ai.speed_limit = 0.0
+			var turned := 0.0
+			var weave := 0.0
+			for i in 180:
+				ai.step(DT)
+				if ai.sim.speed > 20.0: turned = maxf(turned, absf(wrapf(ai.sim.yaw - PI / 2.0, -PI, PI)))
+				if i > 100: weave = maxf(weave, absf(ai.sim.pos.y - 160.0))
+			if stop: t._check(turned < 0.3, "car %d brakes hard without spinning: %.2f rad" % [id, turned])
+			else: t._check(weave < 0.4, "car %d does not weave at speed: %.2f m" % [id, weave])
+
+
 ## Four cars start together, with a stopped car in the way.
 func _field(t) -> void:
+	var out := field(entry(0))
+	t._check(out.finished, "a full field finishes in %.1f s" % out.time)
+	t._check(out.hard < 9.0, "a field races without big crashes: %.1f m/s" % out.hard)
+
+
+## One line-up. Number 0 is the plain one; the others change it a little or a lot,
+## the same way on every machine. A race is chaotic: differences in the last digit
+## of a sine between two systems decide who meets whom, so one race proves nothing.
+func entry(number: int) -> Dictionary:
+	var out := {"cars": [1, 2, 3, 0], "skill": [0.4, 0.55, 0.7, 0.85], "move": [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], "parked": Vector2(-3.0, -220)}
+	if number == 0:
+		return out
+	var random := RandomNumberGenerator.new()
+	random.seed = 7919 * (number + 1)
+	match number % 4:
+		1: # the same cars, tenths of a millimetre to a decimetre elsewhere
+			var far := pow(10.0, -4.0 + number / 4 % 4)
+			for i in 4: out.move[i] = Vector2(random.randf_range(-far, far), random.randf_range(-far, far))
+		2: # another grid order, slightly other drivers
+			for i in range(3, 0, -1):
+				var j := random.randi_range(0, i)
+				var car: int = out.cars[i]
+				out.cars[i] = out.cars[j]
+				out.cars[j] = car
+			for i in 4: out.skill[i] += random.randf_range(-0.06, 0.06)
+		3: # the stopped car somewhere else
+			out.parked = Vector2(random.randf_range(-9, 9), random.randf_range(-330, -60))
+		0: # any cars and drivers
+			for i in 4:
+				out.cars[i] = random.randi_range(0, 19)
+				out.skill[i] = random.randf()
+				out.move[i] = Vector2(random.randf_range(-1, 1), random.randf_range(-1, 1))
+			out.parked = Vector2(random.randf_range(-9, 9), random.randf_range(-330, -60))
+	return out
+
+
+## Race a line-up over the street course and report the hardest contact.
+func field(setup: Dictionary) -> Dictionary:
 	var path := course("race")
-	var field: Array = []
+	var drivers: Array = []
 	for i in 4:
 		var ai := AiDriver.new()
-		ai.setup(roads, Catalog.spec([1, 2, 3, 0][i]), {}, 0.4 + 0.15 * i)
-		ai.place(path[0] + Vector2([-3.5, 3.5, -3.5, 3.5][i], [0, 0, 8, 8][i]), 0.0)
+		ai.setup(roads, Catalog.spec(setup.cars[i]), {}, setup.skill[i])
+		ai.place(path[0] + Vector2([-3.5, 3.5, -3.5, 3.5][i], [0, 0, 8, 8][i]) + setup.move[i], 0.0)
 		ai.follow(path)
-		field.append(ai)
-	var sims: Array = field.map(func(ai): return ai.sim)
+		drivers.append(ai)
+	var others: Array = drivers.map(func(ai): return ai.sim)
 	var parked := AiDriver.Sim.new()
 	parked.setup(roads, Catalog.spec(0))
-	parked.place(path[0] + Vector2(-3.0, -220), 0.0)
-	var others: Array = sims + [parked]
-	var hard := 0.0
-	var time := 0.0
-	while time < 100.0 and not field.all(func(ai): return ai.finished):
-		time += DT
-		for ai in field: ai.step(DT, others)
+	parked.place(path[0] + setup.parked, 0.0)
+	others.append(parked)
+	var out := {"hard": 0.0, "when": 0.0, "pair": "", "time": 0.0, "finished": false}
+	while out.time < 100.0 and not out.finished:
+		out.time += DT
+		for ai in drivers: ai.step(DT, others)
 		for i in others.size():
 			for j in range(i + 1, others.size()):
-				hard = maxf(hard, others[i].collide(others[j]))
-	t._check(field.all(func(ai): return ai.finished), "a full field finishes in %.1f s" % time)
-	t._check(hard < 9.0, "a field races without big crashes: %.1f m/s" % hard)
+				var hit: float = others[i].collide(others[j])
+				if hit > out.hard:
+					out.hard = hit
+					out.when = out.time
+					out.pair = "%d and %d" % [i, j]
+		out.finished = drivers.all(func(ai): return ai.finished)
+	return out
+
+
+## Set AI_SPREAD to a number of races for a wider search.
+func _spread(t) -> void:
+	var races := maxi(int(OS.get_environment("AI_SPREAD")), 12)
+	var hits: Array[float] = []
+	var late := 0
+	for number in range(1, races + 1):
+		var out := field(entry(number))
+		hits.append(out.hard)
+		if not out.finished: late += 1
+		if out.hard >= 9.0 or not out.finished:
+			print("  line-up %d: %.1f m/s between %s after %.1f s, finished: %s" % [number, out.hard, out.pair, out.when, out.finished])
+	hits.sort()
+	t._check(late == 0, "every line-up finishes (%d did not)" % late)
+	t._check(hits[-1] < 9.0, "no big crash in %d line-ups: median %.1f m/s, worst %.1f m/s" % [races, hits[races / 2], hits[-1]])
+	if races > 12: print("NOTE %d line-ups: median %.1f m/s, worst %.1f m/s" % [races, hits[races / 2], hits[-1]])
 
 
 func _chase(t) -> void:

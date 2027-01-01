@@ -23,6 +23,8 @@ extends Resource
 @export var traction := 1.0
 ## Share of grip lost on a fully wet road.
 @export var wet_loss := 0.23
+## How far tyres and springs are made for gravel and dirt: 0 a road car, 1 an off-roader.
+@export var off_road := 0.0
 ## Peak engine torque in Nm, and the normalised curve sampled from idle to redline.
 @export var torque := 480.0
 @export var curve := PackedFloat32Array([0.62, 0.80, 0.93, 1.0, 0.99, 0.90, 0.74])

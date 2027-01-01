@@ -1,0 +1,305 @@
+{
+	"about": "Every third-party model considered for the game. Nothing may be added to vehicles/models/ without an entry under 'used' that proves the licence of mesh and textures from the primary source. scripts/check-assets.py compares this file with the tree.",
+	"checked": "2027-01-01",
+	"used": [
+		{
+			"id": "carconcept",
+			"title": "Car Concept",
+			"file": "CarConcept.glb",
+			"sha256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b",
+			"url": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept/glTF-Binary/CarConcept.glb",
+			"page": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+			"commit": "6927e3f720516e33929f0361d564a2c075f4b3d2",
+			"author": "Eric Chadwick",
+			"owner": "(c) 2024 Darmstadt Graphics Group GmbH",
+			"licence": "CC-BY-4.0",
+			"licence_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+			"licence_source": "https://github.com/KhronosGroup/glTF-Sample-Assets/blob/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept/LICENSE.md",
+			"evidence": [
+				"LICENSE.md: 'All files directly associated with the model including all text, image and binary files: Creative Commons Attribution 4.0 International'",
+				"metadata.json: what 'Model and textures', artist 'Eric Chadwick', owner 'Darmstadt Graphics Group GmbH', spdx 'CC-BY-4.0'",
+				"asset.copyright inside the GLB repeats the same notice"
+			],
+			"derived_from": {
+				"title": "Free Concept Car 004",
+				"author": "Unity Fan",
+				"licence": "CC0 1.0, as stated by the README of Car Concept",
+				"url": "https://sketchfab.com/3d-models/free-concept-car-004-public-domain-cc0-4cba124633eb494eadc3bb0c4660ad7e",
+				"checked": "The page itself could not be opened from the build machine (host blocked). The files used here are covered by the CC BY 4.0 grant above."
+			},
+			"covers": {
+				"mesh": "CC-BY-4.0",
+				"textures": "CC-BY-4.0, but none of them is used or distributed"
+			},
+			"trademarks": "The licence excludes the Khronos and 3D Commerce logos. They exist only as textures (licence plate, steering emblem); those parts and every texture are dropped.",
+			"redistribution": "Allowed in public repositories and apps, modified and commercially, with attribution, licence link and a note of changes.",
+			"attribution": "Car Concept by Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH, CC BY 4.0. Based on Free Concept Car 004 by Unity Fan (CC0).",
+			"changes": "Warped to the wheelbase, track, length and wheel radius of the game's car, turned to face -Z, hidden surfaces removed, simplified to five levels of detail, all materials and textures replaced by vertex colours and the game's own paint, glass, lamp and metal finishes; number plates, lettering and exhausts added. The cabin is split off for the driver's view, the steering wheel turns on its own pivot, instruments and mirrors are the game's own. The middle seat, recoloured, also furnishes the three cars below.",
+			"outputs": [
+				"vehicles/models/kairo_s1"
+			],
+			"also_in": [
+				"vehicles/models/solstice_r",
+				"vehicles/models/auriga_nocturne",
+				"vehicles/models/terrax_bastion"
+			],
+			"car": "kairo_s1",
+			"files": {
+				"vehicles/models/kairo_s1/body-0.res": "6aabe9e1fbb8deb358f935f79c43e8a607113866d3712c9365f0dd87ece70c3d",
+				"vehicles/models/kairo_s1/body-1.res": "d30091b6fe461c7499e524627a376d1ac6bc1a2890d917ec32b5684b2f4cff2d",
+				"vehicles/models/kairo_s1/body-2.res": "0f25eeecec42b5e5451635a1b5f482b42d175feabf6eab5e9325a189ab72d22d",
+				"vehicles/models/kairo_s1/body-3.res": "8403d4a9a76ff01e967d734b2e9a35c5736328c110c77d54b905a2889a323e7b",
+				"vehicles/models/kairo_s1/body-far.res": "8cc7dd26a085028bed7628033f8503dbe848791a29c867c16cfbcfb76b47b486",
+				"vehicles/models/kairo_s1/cabin-fine.res": "9e9de06ada375dc2cfee19039a6b10832c5d97668e4cdadcfc89808d90e0a5e1",
+				"vehicles/models/kairo_s1/cabin-plain.res": "731cff78c1e9a908c3b0621961a1a2ecccc7249d321e8c070810f2918005154e",
+				"vehicles/models/kairo_s1/info.res": "fca56c71824c642ddbeedd18003e2920b0cc72169ae03bf973043a91d7aec705",
+				"vehicles/models/kairo_s1/rim.res": "10d98b7ddb5d81da87ef3e06c8e14dca3723469018e60e2dd701f62cd019f7e1",
+				"vehicles/models/kairo_s1/wheel-0.res": "b6f8f7f9dbcc53ab7807eed34fccc8f7d5158037374af130d52ad68fef288db0",
+				"vehicles/models/kairo_s1/wheel-1.res": "cbf00aa448db843d7806aa7b31bc06752342727183acf30298e202d472cb0a7f",
+				"vehicles/models/kairo_s1/wheel-2.res": "a84a69754509c4fb3418f99148e5b1ebdd24eb10837b890a6976b6ea417f6790",
+				"vehicles/models/kairo_s1/wheel-3.res": "fb93ff3be3c2188a3be06cfa2b166ae6b80da0c9272ce8cf85fbdfb5efee329f"
+			}
+		},
+		{
+			"id": "collect-hypercar",
+			"title": "Collect Cars: Hypercar",
+			"file": "collect-hypercar.glb",
+			"sha256": "e184ea64522e3ff252a78ec4388600d795f3b72460ed927c4e8483ed7f4b8884",
+			"url": "https://raw.githubusercontent.com/drcollect/collect-cars/9b8eb87431d86cc9c9b4a8c89c1d402d978e337c/models/full/hypercar.glb",
+			"page": "https://github.com/drcollect/collect-cars",
+			"commit": "9b8eb87431d86cc9c9b4a8c89c1d402d978e337c",
+			"author": "drcollect",
+			"owner": "(c) 2026 drcollect",
+			"licence": "CC-BY-4.0",
+			"licence_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+			"licence_source": "https://github.com/drcollect/collect-cars/blob/9b8eb87431d86cc9c9b4a8c89c1d402d978e337c/LICENSE",
+			"evidence": [
+				"LICENSE: 'The 3D models (models/) and images (images/) are licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0)'",
+				"README.md: 'The models and images are licensed under CC BY 4.0: use them for anything, with credit.'",
+				"The repository is the maker's own: README.md describes how the designs were generated and the bodies lofted by scripts in Blender."
+			],
+			"covers": {
+				"mesh": "CC-BY-4.0",
+				"textures": "The file contains no textures or images"
+			},
+			"trademarks": "Original concept design; no maker's name, badge or emblem in the file.",
+			"redistribution": "Allowed in public repositories and apps, modified and commercially, with attribution, licence link and a note of changes.",
+			"attribution": "Hypercar from Collect Cars by drcollect, https://github.com/drcollect/collect-cars, CC BY 4.0.",
+			"changes": "Warped to the wheelbase, track, length and wheel radius of the game's car, turned to face -Z, hidden surfaces removed, simplified to five levels of detail, all materials and textures replaced by vertex colours and the game's own paint, glass, lamp and metal finishes; number plates, lettering and exhausts added. The body under the canopy is opened up and furnished.",
+			"outputs": [
+				"vehicles/models/solstice_r"
+			],
+			"car": "solstice_r",
+			"files": {
+				"vehicles/models/solstice_r/body-0.res": "71891eeda82714ad3e1f4b578d6458809fbd7ae5d2f3415dbb09f1a7d263a391",
+				"vehicles/models/solstice_r/body-1.res": "00df88714b12b2ececd010270811d6c7dc8d0a2f4c8652d22d4e23bb4d8385a0",
+				"vehicles/models/solstice_r/body-2.res": "bc8e2ae8ec2c9183d9ecb655533bed652e19a50170b0848275433678f95bde43",
+				"vehicles/models/solstice_r/body-3.res": "be95554c38f3c849b91e3c5f0568733caf6d959a94fdb9496ab37d3072793d16",
+				"vehicles/models/solstice_r/body-far.res": "4b98da27817d188983dd2424bdbebe4f724385b48b85a3bd8ed2664713cc3b6b",
+				"vehicles/models/solstice_r/info.res": "630484fc331fc28e3edc2b873822298518f4c456ba27291670f2b79c8ce8a6a0",
+				"vehicles/models/solstice_r/wheel-0.res": "17901d07a273dc6e9349332612cc48a5ca24a9ed29d83c21407ab512cf76d9c0",
+				"vehicles/models/solstice_r/wheel-1.res": "f5cd6938e9c070d9c2378928600e086f87eb3148eeaa52c03fa6bc7b97630363",
+				"vehicles/models/solstice_r/wheel-2.res": "32b9b1ecf5a5fc3e52e952b394aee5dbd41344f1e07ec09dfd5bf5e65eed0483",
+				"vehicles/models/solstice_r/wheel-3.res": "6416669097e8bc9b08b120bd3648b669eb3d5801f13257417752771d75001e0a"
+			}
+		},
+		{
+			"id": "collect-endurance",
+			"title": "Collect Cars: Endurance",
+			"file": "collect-endurance.glb",
+			"sha256": "ddb3b6535b2580cd541ea2264f8dada47dda3675a7321209d4956e94c87d66ef",
+			"url": "https://raw.githubusercontent.com/drcollect/collect-cars/9b8eb87431d86cc9c9b4a8c89c1d402d978e337c/models/full/endurance.glb",
+			"page": "https://github.com/drcollect/collect-cars",
+			"commit": "9b8eb87431d86cc9c9b4a8c89c1d402d978e337c",
+			"author": "drcollect",
+			"owner": "(c) 2026 drcollect",
+			"licence": "CC-BY-4.0",
+			"licence_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+			"licence_source": "https://github.com/drcollect/collect-cars/blob/9b8eb87431d86cc9c9b4a8c89c1d402d978e337c/LICENSE",
+			"evidence": [
+				"LICENSE: 'The 3D models (models/) and images (images/) are licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0)'",
+				"README.md: 'The models and images are licensed under CC BY 4.0: use them for anything, with credit.'",
+				"The repository is the maker's own: README.md describes how the designs were generated and the bodies lofted by scripts in Blender."
+			],
+			"covers": {
+				"mesh": "CC-BY-4.0",
+				"textures": "The file contains no textures or images"
+			},
+			"trademarks": "Original concept design; no maker's name, badge or emblem in the file.",
+			"redistribution": "Allowed in public repositories and apps, modified and commercially, with attribution, licence link and a note of changes.",
+			"attribution": "Endurance from Collect Cars by drcollect, https://github.com/drcollect/collect-cars, CC BY 4.0.",
+			"changes": "Warped to the wheelbase, track, length and wheel radius of the game's car, turned to face -Z, hidden surfaces removed, simplified to five levels of detail, all materials and textures replaced by vertex colours and the game's own paint, glass, lamp and metal finishes; number plates, lettering and exhausts added. The canopy ends where the spine begins; a seat was added.",
+			"outputs": [
+				"vehicles/models/auriga_nocturne"
+			],
+			"car": "auriga_nocturne",
+			"files": {
+				"vehicles/models/auriga_nocturne/body-0.res": "fd9e13a9835cbee1fd455d4ff9a7d12bd6e0cf45d740348e440e2462cc4bf849",
+				"vehicles/models/auriga_nocturne/body-1.res": "ac4512689f67537cf02d938964efe38a413c9868bc94cbd357ac9bdbe58ac367",
+				"vehicles/models/auriga_nocturne/body-2.res": "4c02cfa287ce41673db447a5dd36d3b85317f853a8093fb73fc9e7ee61d4d5ad",
+				"vehicles/models/auriga_nocturne/body-3.res": "95f6ea1a52424c0722a7e66a5f7ab3dc0ad3438f3d414db1eb3e3f715d46e78b",
+				"vehicles/models/auriga_nocturne/body-far.res": "576ee55f296c76d8ff9a3b4f4ec38801f166a79e6bbcefe3184357dae14eaea6",
+				"vehicles/models/auriga_nocturne/info.res": "35aa7a247e8f398e1d5298e80a9bb08aac632b0acbbe99c109bad22d74ca7336",
+				"vehicles/models/auriga_nocturne/wheel-0.res": "e90dda96f163326f169bf1fdc705416813cf4c09ad1fba18ed8686ac133fd42b",
+				"vehicles/models/auriga_nocturne/wheel-1.res": "2163e7533bb869b699807d796989b37b69b6c4b33aaac8a840f16816f6f4bd46",
+				"vehicles/models/auriga_nocturne/wheel-2.res": "39df747844752c5cf620dfd2e2ff3cf19ffc5a63e7a253d8b563bebf2552ee34",
+				"vehicles/models/auriga_nocturne/wheel-3.res": "da8a93d7c5f7952309d70e415e662d88e9f0f97e60b9b4f48bedb7e1326080db"
+			}
+		},
+		{
+			"id": "collect-rally",
+			"title": "Collect Cars: Rally-Raid",
+			"file": "collect-rally.glb",
+			"sha256": "ca139d39823ac4644620f0e0b4753c73beec7b9edd2c23f2abd9ef1c759552e9",
+			"url": "https://raw.githubusercontent.com/drcollect/collect-cars/9b8eb87431d86cc9c9b4a8c89c1d402d978e337c/models/full/rally.glb",
+			"page": "https://github.com/drcollect/collect-cars",
+			"commit": "9b8eb87431d86cc9c9b4a8c89c1d402d978e337c",
+			"author": "drcollect",
+			"owner": "(c) 2026 drcollect",
+			"licence": "CC-BY-4.0",
+			"licence_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+			"licence_source": "https://github.com/drcollect/collect-cars/blob/9b8eb87431d86cc9c9b4a8c89c1d402d978e337c/LICENSE",
+			"evidence": [
+				"LICENSE: 'The 3D models (models/) and images (images/) are licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0)'",
+				"README.md: 'The models and images are licensed under CC BY 4.0: use them for anything, with credit.'",
+				"The repository is the maker's own: README.md describes how the designs were generated and the bodies lofted by scripts in Blender."
+			],
+			"covers": {
+				"mesh": "CC-BY-4.0",
+				"textures": "The file contains no textures or images"
+			},
+			"trademarks": "Original concept design; no maker's name, badge or emblem in the file.",
+			"redistribution": "Allowed in public repositories and apps, modified and commercially, with attribution, licence link and a note of changes.",
+			"attribution": "Rally-Raid from Collect Cars by drcollect, https://github.com/drcollect/collect-cars, CC BY 4.0.",
+			"changes": "Warped to the wheelbase, track, length and wheel radius of the game's car, turned to face -Z, hidden surfaces removed, simplified to five levels of detail, all materials and textures replaced by vertex colours and the game's own paint, glass, lamp and metal finishes; number plates, lettering and exhausts added. Tyres and brakes are the game's own; seats were added.",
+			"outputs": [
+				"vehicles/models/terrax_bastion"
+			],
+			"car": "terrax_bastion",
+			"files": {
+				"vehicles/models/terrax_bastion/body-0.res": "560b5ed4b8c8aa22269b6e086894ae7421e5bfffa99eeff21b8f936e3767cd2e",
+				"vehicles/models/terrax_bastion/body-1.res": "9052bb024e3d9105c0388b99f705b6e21e5035ba47af3b678eb5691202f48a5a",
+				"vehicles/models/terrax_bastion/body-2.res": "9eb363718c261731ffc668fe15fe89a0ff06b22f93aa3bb39698ca1bdaaa68de",
+				"vehicles/models/terrax_bastion/body-3.res": "07c7b7388fae64fe0963e9f6169885e1855800f9a390e20fdfacae7651a9a259",
+				"vehicles/models/terrax_bastion/body-far.res": "370c68f4fcd6eff2909642183a37b5175de9db345c5225c8943b0fe1c38decd9",
+				"vehicles/models/terrax_bastion/info.res": "2c1f731dc0a70b7db762fc143c23c67acaab3c3e7288fa43885b5324d21afeb8",
+				"vehicles/models/terrax_bastion/wheel-0.res": "fbaee5a3cf833ac8bb109475fdac2bfcc885864b99eae3d7409414ee6e30cbf2",
+				"vehicles/models/terrax_bastion/wheel-1.res": "6d93be4a05610b6709edb2fd68b01fa9648b81ea76d9d68c814d5df3070d17af",
+				"vehicles/models/terrax_bastion/wheel-2.res": "8af406214159e144bce9804ae1519777473821d948cd83ee67cbd4574b861084",
+				"vehicles/models/terrax_bastion/wheel-3.res": "4cd403306f2fd44b9b2096ec3a66aabe161cd1ee51043baa30680615db62310f"
+			}
+		}
+	],
+	"rejected": [
+		{
+			"title": "Collect Cars: 80s Wedge",
+			"url": "https://github.com/drcollect/collect-cars",
+			"licence": "CC-BY-4.0",
+			"reason": "Licence is fine. Tried for cinder_vesper and dropped: flatter and more faceted than the game's own body."
+		},
+		{
+			"title": "Collect Cars: Streamliner",
+			"url": "https://github.com/drcollect/collect-cars",
+			"licence": "CC-BY-4.0",
+			"reason": "Licence is fine. Three-wheeled teardrop; fits no car of the game."
+		},
+		{
+			"title": "open-cars (14 everyday cars)",
+			"url": "https://github.com/qfennessy/open-cars",
+			"licence": "CC0-1.0",
+			"reason": "Licence is fine. Softer shapes and less detail than the game's own bodies."
+		},
+		{
+			"title": "free-game-assets-cars (six cars)",
+			"url": "https://github.com/zuujis-cc0/free-game-assets-cars",
+			"licence": "CC0-1.0",
+			"reason": "Licence is fine. Toy-like proportions; not better than the game's own bodies."
+		},
+		{
+			"title": "carKit",
+			"url": "https://github.com/octopodas/carKit",
+			"licence": "MIT",
+			"reason": "Not examined in detail."
+		},
+		{
+			"title": "tata-altroz-3d",
+			"url": "https://github.com/anjalafghan/tata-altroz-3d",
+			"licence": "CC-BY-4.0",
+			"reason": "Reproduces a production car and its trade dress."
+		},
+		{
+			"title": "Muscle car (Dodge Challenger Hellcat)",
+			"url": "https://github.com/Cryptopiy",
+			"licence": "CC-BY-4.0",
+			"reason": "Reproduces a production car and its trade dress."
+		},
+		{
+			"title": "model_of_Bugatti_EB110",
+			"url": "https://github.com/SDX-LV/model_of_Bugatti_EB110",
+			"licence": "Apache-2.0 on the repository",
+			"reason": "Author of the mesh unknown ('3D model by: ???'); the licence giver cannot be shown to own it."
+		},
+		{
+			"title": "bugatti-57g-tank",
+			"url": "https://github.com/hoanghuycptqt/bugatti-57g-tank",
+			"licence": "none",
+			"reason": "No licence."
+		},
+		{
+			"title": "supra-a90-take-apart",
+			"url": "https://github.com/Silvertec-belgium/supra-a90-take-apart",
+			"licence": "non-commercial",
+			"reason": "Non-commercial terms."
+		},
+		{
+			"title": "aventador-3d-configurator",
+			"url": "https://github.com/moizahmad418/aventador-3d-configurator",
+			"licence": "MIT on the repository",
+			"reason": "Mesh comes from tf3dm.com; no proof that the licence giver owns it."
+		},
+		{
+			"title": "fisker-ocean-3d",
+			"url": "https://github.com/cariacou/fisker-ocean-3d",
+			"licence": "CC-BY-NC-SA",
+			"reason": "Non-commercial terms."
+		},
+		{
+			"title": "my-garage-models",
+			"url": "https://github.com/sunoj/my-garage-models",
+			"licence": "CC-BY-SA-4.0",
+			"reason": "Share-alike terms and production cars."
+		},
+		{
+			"title": "free-3d-models",
+			"url": "https://github.com/mintdotgg/free-3d-models",
+			"licence": "CC0-1.0",
+			"reason": "Generated models, some of them withdrawn by the publisher."
+		}
+	],
+	"follow_up": [
+		{
+			"title": "Toyota GR86 ZN8 2023",
+			"url": "https://sketchfab.com/3d-models/toyota-gr86-zn8-4919d14eba9640599e838230e8e5ed74",
+			"claimed_licence": "CC BY 4.0 (not verified)",
+			"note": "By Mona x Supercars (Car2022). Host blocked on the build machine. Needs proof that the uploader made the mesh, and a decision on brand and trade dress."
+		},
+		{
+			"title": "Lamborghini Revuelto",
+			"url": "https://sketchfab.com/3d-models/lamborghini-revuelto-099b60042519463ead19ce054d479724",
+			"claimed_licence": "CC BY 4.0 per an adaptation (not verified)",
+			"note": "By Anatolian Studios; adaptation by Sait5/velocity-atelier. Host blocked. Same open questions."
+		},
+		{
+			"title": "Bugatti Chiron 2017",
+			"url": "https://blendswap.com/blend/32484",
+			"claimed_licence": "CC BY-NC 4.0",
+			"note": "Non-commercial: cannot be part of the public game."
+		},
+		{
+			"title": "Poly Pizza, OpenGameArt, Kenney, itch.io, BlendSwap",
+			"url": "",
+			"claimed_licence": "various",
+			"note": "Hosts blocked on the build machine; not searched."
+		}
+	]
+}

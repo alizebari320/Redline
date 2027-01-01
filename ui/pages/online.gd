@@ -46,7 +46,7 @@ func build() -> void:
 	ui._add("scan", "Search the local network", 334, 38, 560)
 	var games := _games()
 	for i in games.size():
-		ui._add("game%d" % i, "%s   %s" % [games[i].name, "(password)" if games[i].locked else ""], 378 + i * 40, 36, 560)
+		ui._add("game%d" % i, "%s   %s" % [ui.Badini.raw(games[i].name), "(password)" if games[i].locked else ""], 378 + i * 40, 36, 560)
 	ui._add("page:lobby" if online.connected() else "page:online_host", "Return to the lobby" if online.connected() else "Host a game", 543, 38, 270)
 	ui._add("back", "Back", 543, 38, 270)
 	ui.panel[-1].rect.position.x = 360
@@ -54,7 +54,7 @@ func build() -> void:
 
 func value(key: String) -> String:
 	if fields.has(key):
-		return fields[key].shown()
+		return ui.Badini.raw(fields[key].shown())
 	if key.begins_with("game"):
 		var entry: Dictionary = _games()[int(key.substr(4))]
 		return "%s  %d/%d" % [P.MODE_TITLES[P.MODES[entry.mode]], entry.players, entry.max_players] if entry.compatible else "Other version"

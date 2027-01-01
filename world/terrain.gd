@@ -6,6 +6,7 @@ extends RefCounted
 
 const Plan = preload("res://world/plan.gd")
 const Network = preload("res://world/network.gd")
+const Land = preload("res://world/coast_land.gd")
 const CELL := 64.0
 const ORIGIN := Vector2(-3008, -4032)
 const COLS := 118
@@ -14,9 +15,11 @@ const SEA := -1.62
 const AIRFIELD := Rect2(585, 1735, 1640, 460)
 const STRATA: Array[Color] = [Color("b9522f"), Color("d27a48"), Color("a3432a"), Color("e0a070"), Color("c4633a"), Color("8f3d2b"), Color("d98d5c")]
 const FLAT := 12.0 # level ground beside every road
+const STEEP := 1.4 # steepest slope between two roads, rise over run
 const ROUGH := [0.0, 0.0, 1.2, 0.3, 0.3, 2.2, 7.0, 34.0, 24.0, 5.0]
 
 var net: Network
+var coast := Land.new() # Badinan Coast has finer rasters of its own
 var _level := PackedFloat32Array()
 var _coast := PackedFloat32Array()
 var _rough := PackedFloat32Array()
@@ -50,6 +53,7 @@ func build(roads) -> void:
 					_ridge_cells[key] = PackedInt32Array()
 				_ridge_cells[key].append(i)
 	_rasters()
+	coast.build(net, func(p: Vector2) -> float: return _bilinear(_level, p))
 
 
 func _rasters() -> void:
@@ -61,9 +65,12 @@ func _rasters() -> void:
 	var count := PackedInt32Array()
 	total.resize(size)
 	count.resize(size)
-	for i in net.points.size():
-		if net.lens[i] > 0.0 and net.decks[i] == Network.GROUND:
-			_drop(total, count, net.points[i].lerp(net.points[i + 1], 0.5), (net.heights[i] + net.heights[i + 1]) * 0.5)
+	# The roads as they were before the coast grew, so the older land stays put.
+	var points: PackedVector2Array = net.survey.points
+	var heights: PackedFloat32Array = net.survey.heights
+	for i in points.size():
+		if net.survey.lens[i] > 0.0 and net.survey.decks[i] == Network.GROUND:
+			_drop(total, count, points[i].lerp(points[i + 1], 0.5), (heights[i] + heights[i + 1]) * 0.5)
 	for i in _ridge.size() - 1:
 		if not _on_bridge(i):
 			_drop(total, count, _ridge[i], _ridge_heights[i])
@@ -81,7 +88,7 @@ func _rasters() -> void:
 				d = minf(d, p.distance_squared_to(q))
 			d = sqrt(d)
 			_coast[k] = d if Geometry2D.is_point_in_polygon(p, Plan.COAST) else -d
-			_rough[k] = ROUGH[Plan.style(p)]
+			_rough[k] = ROUGH[Plan.FARM if Land.AREA.has_point(p) and not Plan.BAZAAR.has_point(p) else Plan.style(p)]
 	for peak: Array in Plan.PEAKS:
 		var at := Vector2(peak[0], peak[1])
 		var reach := maxf(CELL * 0.72, float(peak[3]) * 0.34)
@@ -183,11 +190,21 @@ func _bilinear(data: PackedFloat32Array, p: Vector2) -> float:
 
 ## Metres inland; negative over the sea.
 func shore(p: Vector2) -> float:
+	var part := Land.share(p)
+	if part > 0.0:
+		# The river and the lake count as shores too: nothing is built or grows there.
+		var inland := lerpf(_bilinear(_coast, p), coast.inland(p), part)
+		if p.x > 3380.0 and p.x < 3860.0:
+			inland = minf(inland, Land.river_gap(p) + 8.0)
+			if p.y < 1560.0:
+				inland = minf(inland, Land.outside(Land.LAKE, p) + 8.0)
+		return inland
 	return _bilinear(_coast, p)
 
 
 func roughness(p: Vector2) -> float:
-	return _bilinear(_rough, p)
+	var part := Land.share(p)
+	return lerpf(_bilinear(_rough, p), coast.roughness(p), part) if part > 0.0 else _bilinear(_rough, p)
 
 
 ## Ground height. "low" sinks the land beside roads, for the coarse far mesh.
@@ -195,10 +212,16 @@ func height(p: Vector2, low := false) -> float:
 	var base := _bilinear(_level, p)
 	var rough := _bilinear(_rough, p)
 	var inland := _bilinear(_coast, p)
+	var part := Land.share(p)
+	if part > 0.0:
+		base = lerpf(base, coast.level(p), part)
+		rough = lerpf(rough, coast.roughness(p), part)
+		inland = lerpf(inland, coast.inland(p), part)
 	var list := net.near(p)
 	var gap := 100.0
 	var floors := -1000.0
 	var caps := 1000.0
+	var steep := 1000.0 # the same, where a road higher up needs ground under it
 	var under := 1000.0 # kept clear below a bridge
 	var must := -1000.0 # right beneath a road
 	var slope := lerpf(0.42, 0.95, clampf(rough / 26.0, 0.0, 1.0))
@@ -225,6 +248,7 @@ func height(p: Vector2, low := false) -> float:
 			# Beyond its end a segment says less: the road may climb on.
 			floors = maxf(floors, h - drop - slope * maxf(0.0, e - 7.0) - 0.15 * over)
 			caps = minf(caps, h - drop + slope * maxf(0.0, e - FLAT) + 0.15 * over)
+			steep = minf(steep, h - drop + maxf(slope, STEEP) * maxf(0.0, e - FLAT) + 0.15 * over)
 		elif deck == Network.BRIDGE:
 			if e < 9.0 and over < 0.5:
 				under = minf(under, h - 3.4)
@@ -255,6 +279,8 @@ func height(p: Vector2, low := false) -> float:
 	land += _fine.get_noise_2dv(p) * 0.5 * wild
 	if red > 0.0:
 		land += red * _walls(p, gap)
+	if part > 0.0:
+		land = Land.carve(p, land, _fine.get_noise_2dv(p))
 	# The river runs out under the Skyline Bridge towards the city.
 	if p.y > -970.0 and p.y < -470.0 and absf(p.x) < 152.0:
 		var valley := (1.0 - smoothstep(52.0, 150.0, absf(p.x))) * smoothstep(-965.0, -846.0, p.y) * (1.0 - smoothstep(-520.0, -500.0, p.y))
@@ -270,7 +296,10 @@ func height(p: Vector2, low := false) -> float:
 			land = lerpf(sea, maxf(land, -0.5), smoothstep(-4.0, 4.0, inland)) # quays stay dry
 		else:
 			land = lerpf(sea, land, smoothstep(-70.0, 26.0, inland + _fine.get_noise_2dv(p) * 9.0))
-	land = minf(maxf(minf(maxf(land, floors), under), must), caps)
+	if part > 0.0: # mountain roads of the coast climb closely above each other
+		land = minf(maxf(minf(maxf(minf(land, caps), floors), under), must), steep)
+	else:
+		land = minf(maxf(minf(maxf(land, floors), under), must), caps)
 	if city < 60.0:
 		land = minf(land, -0.7 + 0.5 * maxf(0.0, city - 1.0)) if city < 1.0 or inland > 0.0 else land
 	return land
@@ -298,6 +327,8 @@ func _walls(p: Vector2, gap: float) -> float:
 func tint(p: Vector2, h: float, upright: float, style: int) -> Color:
 	var n := _fine.get_noise_2dv(p * 0.7)
 	var broad := _noise.get_noise_2dv(p * 2.3)
+	if Land.share(p) > 0.5 + n * 0.4:
+		return _dry(p, h, upright, style, n, broad)
 	var green := Color("5d8a5c").lerp(Color("7c9a5a"), clampf(0.5 + broad, 0.0, 1.0))
 	match style:
 		Plan.PORT:
@@ -332,6 +363,37 @@ func tint(p: Vector2, h: float, upright: float, style: int) -> Color:
 		var rock := Color("6d7480").lerp(Color("857d78"), clampf(0.5 + broad, 0.0, 1.0))
 		green = green.lerp(rock, 1.0 - smoothstep(0.70, 0.86, upright))
 	return green.lightened(n * 0.05) if n > 0.0 else green.darkened(-n * 0.07)
+
+
+## Badinan Coast: limestone, straw-coloured grass and oak scrub, greener by the water.
+func _dry(p: Vector2, h: float, upright: float, style: int, n: float, broad: float) -> Color:
+	if Land.on_dam(p, h):
+		# Courses of pale stone on the built face.
+		return Color("b9b3a4").darkened(0.05 + 0.07 * (floori(h / 4.0) % 2) + maxf(0.0, n) * 0.06)
+	var river := Land.river_gap(p)
+	var tone := Color("b0a268").lerp(Color("8f935a"), clampf(0.5 + broad * 1.3, 0.0, 1.0))
+	match style:
+		Plan.MARKET, Plan.SUBURB:
+			tone = Color("b3a584").lerp(Color("a39a78"), clampf(0.5 + broad, 0.0, 1.0))
+		Plan.BEACH:
+			tone = Color("c9ba8c").lerp(Color("a5a067"), clampf(0.5 + broad, 0.0, 1.0))
+	if river < 60.0:
+		tone = tone.lerp(Color("7f9a55"), 1.0 - smoothstep(22.0, 60.0, river + n * 12.0))
+	tone = tone.lerp(Color("c2b394"), smoothstep(0.1, 0.42, n) * 0.45)
+	if h > 90.0:
+		tone = tone.lerp(Color("b9ad93"), smoothstep(90.0, 190.0, h + n * 30.0))
+	if p.y > 2500.0 and h < 5.0 and river > 20.0:
+		tone = tone.lerp(Color("e2cf9f"), 1.0 - smoothstep(20.0, 48.0, shore(p) + n * 10.0))
+	elif h < 0.6 and river < 20.0:
+		tone = Color("a89f86") # shingle at the water's edge
+	if h < Land.LAKE_LEVEL + 3.0 and h > Land.LAKE_LEVEL - 16.0 and p.y < 1500.0 and p.x > 3440.0 and p.x < 3800.0:
+		tone = Color("cdc4ac") # the pale ring round a reservoir
+	if upright < 0.84:
+		# Bedding planes show in the rock.
+		var layer := floori((h + broad * 9.0) / 4.5)
+		var rock := [Color("a59a84"), Color("b8ac94"), Color("948a77"), Color("aba08a")][posmod(layer * 5 + layer / 3, 4)] as Color
+		tone = tone.lerp(rock, 1.0 - smoothstep(0.66, 0.84, upright))
+	return tone.lightened(n * 0.05) if n > 0.0 else tone.darkened(-n * 0.07)
 
 
 ## Patchwork of fields: each 150 x 110 m plot has one crop, chosen by its number.

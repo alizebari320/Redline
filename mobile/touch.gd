@@ -9,6 +9,7 @@ const Layout = preload("res://mobile/layout.gd")
 const Tilt = preload("res://mobile/tilt.gd")
 const Icons = preload("res://mobile/icons.gd")
 const Actions = preload("res://core/input_actions.gd")
+const ButtonSheet = preload("res://mobile/button_sheet.gd")
 const LIVE := ["drive", "countdown"]
 const DEVICE := 77 # marks events made here, so they never mix with a real keyboard
 const WHITE := Color("f4f9ff")
@@ -21,9 +22,9 @@ const HOLDS := {"gas": ["throttle"], "brake": ["brake"], "handbrake": ["handbrak
 const EXTRA := ["lights", "high_beam", "hazards", "wipers", "radio", "signal_left", "signal_right", "hud", "photo"]
 const CAPTIONS := {"gas": "GAS", "brake": "BRAKE", "handbrake": "DRIFT", "nitro": "NITRO", "clutch": "CLUTCH", "interact": "USE",
 	"lights": "LIGHTS", "high_beam": "HIGH", "hazards": "HAZARD", "wipers": "WIPERS", "radio": "RADIO", "signal_left": "LEFT",
-	"signal_right": "RIGHT", "hud": "GAUGES", "photo": "PHOTO", "chat": "LOBBY", "repair": "REPAIR"}
+	"signal_right": "RIGHT", "hud": "GAUGES", "photo": "PHOTO", "chat": "LOBBY", "repair": "REPAIR", "cockpit": "INSIDE"}
 const NAMES := {"steer_left": "Steer left", "steer_right": "Steer right", "gas": "Accelerator", "brake": "Brake / reverse", "handbrake": "Drift",
-	"nitro": "Nitro", "pause": "Pause", "camera": "Camera", "repair": "Repair", "reset": "Return to road", "more": "More", "look_back": "Look back",
+	"nitro": "Nitro", "pause": "Pause", "camera": "Camera", "cockpit": "Cockpit view", "repair": "Repair", "reset": "Return to road", "more": "More", "look_back": "Look back",
 	"horn": "Horn", "interact": "Use / enter", "shift_up": "Shift up", "shift_down": "Shift down", "clutch": "Clutch"}
 const STEER_OUT := 5.5 # full lock takes about a fifth of a second
 const STEER_BACK := 9.0
@@ -31,6 +32,7 @@ const SLIP := 34.0 # a thumb may stray this far before a button lets go
 const LOOK_START := 18.0
 const LOOK_FULL := 130.0
 const POPUP_TIME := 6.0
+const SHADOW := [Vector2(-1.5, -1.5), Vector2(1.5, -1.5), Vector2(-1.5, 1.5), Vector2(1.5, 1.5)]
 
 var view := Control.new()
 var rects := {} # button -> touch area on the canvas
@@ -39,6 +41,7 @@ var steer := 0.0
 var editing := false
 var sensing := false # the calibration page is open
 var selected := "gas"
+var latched := {} # buttons that ui/assist.gd keeps pressed after a tap
 
 var _layer := CanvasLayer.new()
 var _state := "loading"
@@ -58,6 +61,10 @@ var _dragging := -1 # finger that moves a button in the editor
 var _safe := Rect2()
 var _auto_shown := false
 var _check := 0.0
+var _extent := Vector2.ZERO
+var _plate := StyleBoxFlat.new()
+var _sheet := ButtonSheet.new()
+var _pictures := Control.new() # draws the sheet, whose colors already include their opacity
 var _font: Font = preload("res://fonts/barlow/Barlow-Bold.ttf")
 
 
@@ -69,8 +76,16 @@ func setup(owner) -> void:
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	view.draw.connect(_paint)
-	view.resized.connect(refresh)
+	view.resized.connect(_resized)
 	_layer.add_child(view)
+	_layer.add_child(_sheet)
+	_pictures.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pictures.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pictures.show_behind_parent = true
+	_pictures.material = CanvasItemMaterial.new()
+	_pictures.material.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	_pictures.draw.connect(_paint_pictures)
+	view.add_child(_pictures)
 	view.hide()
 	# A desktop started with "-- --touch" plays with the mouse as one finger.
 	if "--touch" in OS.get_cmdline_user_args():
@@ -165,7 +180,7 @@ func refresh() -> void:
 	if not _safe.has_area():
 		return
 	var mm := Layout.per_mm(view.size)
-	rects = Layout.arrange(Layout.keys(_tilting, gearbox), _safe, Layout.SIZES[settings.touch_size] * Layout.factor(mm), Layout.least(mm), buttons())
+	rects = Layout.arrange(Layout.keys(_tilting, gearbox), _safe, Layout.SIZES[settings.touch_size] * Layout.factor(mm), Layout.least(mm), buttons(), settings.touch_side == 1)
 	var names := EXTRA.duplicate()
 	if game.mode == "online": names.append("chat")
 	_extra.clear()
@@ -175,6 +190,15 @@ func refresh() -> void:
 	# Buttons may have moved away from under a finger.
 	for index: int in _fingers: _place(_fingers[index])
 	view.queue_redraw()
+
+
+## Turning or folding the device puts other buttons under the thumbs, so they let go.
+## A navigation bar that slides in only moves the buttons a little.
+func _resized() -> void:
+	var change := (view.size - _extent).abs()
+	if change.x > _extent.x * 0.12 or change.y > _extent.y * 0.12: release_all()
+	_extent = view.size
+	refresh()
 
 
 func state_changed(state: String) -> void:
@@ -196,7 +220,11 @@ func reset_drive() -> void:
 
 
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+	# Also on the way back: whatever went down before the switch has long been lifted.
+	if what == NOTIFICATION_APPLICATION_RESUMED:
+		_sheet.forget()
+		view.queue_redraw()
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_RESUMED]:
 		release_all()
 		_stale.clear() # nobody reports fingers that lift while the game is away
 
@@ -405,6 +433,9 @@ func _place(finger: Dictionary) -> void:
 			least = gap
 			best = key
 	finger.key = best
+	# Sliding on to drift or nitro keeps the throttle, unless the brake came in between.
+	if best == "gas": finger.gas = true
+	elif best == "brake": finger.gas = false
 
 
 ## Buttons that can be hit now. The extra buttons cover what is under them.
@@ -555,9 +586,9 @@ func _drop(key: String, at: Vector2) -> void:
 func _paint() -> void:
 	if editing:
 		view.draw_rect(_safe.grow(-1.0), Color(WHITE, 0.25), false, 1.0)
-	var targets := _targets()
-	for key: String in targets:
-		_button(key, targets[key])
+	_pictures.queue_redraw()
+	if editing: # the buttons move and change under the finger
+		for key: String in rects: _button(view, key, rects[key], _held(key))
 	for index: int in _fingers:
 		var finger: Dictionary = _fingers[index]
 		if finger.group == "look" and finger.at.distance_to(finger.from) > LOOK_START:
@@ -565,49 +596,76 @@ func _paint() -> void:
 			view.draw_circle(finger.from + (finger.at - finger.from).limit_length(44.0), 14.0, Color(WHITE, 0.45), true, -1.0, true)
 
 
-func _button(key: String, area: Rect2) -> void:
+func _paint_pictures() -> void:
+	if editing: return
+	var targets := _targets()
+	var settings: Dictionary = game.profile.settings
+	var look := [settings.touch_opacity, settings.contrast, game.hud.ice, game.hud.red, game.hud.gold, Badini.enabled]
+	for key: String in targets: look.append(trait_of(key, "opacity"))
+	_sheet.prepare(targets, view.get_viewport().get_final_transform().get_scale().x, look, _button)
+	for key: String in targets: _sheet.paint(_pictures, key, _held(key))
+
+
+func _held(key: String) -> bool:
+	return _down.has(key) or key == "more" and _open or key == "gas" and active() and _auto_gas() and not _down.has("brake") or latched.has(key)
+
+
+func _button(on: CanvasItem, key: String, area: Rect2, held: bool) -> void:
 	var settings: Dictionary = game.profile.settings
 	var contrast: bool = settings.contrast == 1
-	var held := _down.has(key) or key == "more" and _open or key == "gas" and active() and _auto_gas() and not _down.has("brake")
 	var chosen := editing and key == selected
 	var alpha: float = clampf(OPACITY[settings.touch_opacity] * trait_of(key, "opacity"), 0.12, 1.0)
 	if contrast or chosen: alpha = maxf(alpha, 0.9)
 	var accent: Color = {"brake": game.hud.red, "handbrake": game.hud.gold}.get(key, game.hud.ice)
-	var strong := 0.45 + 0.55 * alpha # the symbol stays readable when the plate fades
-	var tint := INK if held else Color(accent if key in ["brake", "handbrake", "nitro"] else WHITE, strong)
+	var strong := 0.5 + 0.5 * alpha # the symbol stays readable when the plate fades
 	var radius := minf(area.size.x, area.size.y) * 0.5
 	var middle := area.get_center()
-	var fill := Color(accent, maxf(alpha, 0.75)) if held else Color(INK, alpha if contrast else alpha * 0.8)
-	var line := Color(accent if chosen else WHITE, 1.0 if chosen or contrast else 0.2 + 0.4 * alpha)
-	var width := 4.0 if chosen else 2.0
-	var steering := key in ["steer_left", "steer_right"]
+	# The road stays visible through the button. What makes it readable is a light line
+	# inside a dark one: on snow the dark ring shows, at night the light one.
+	var fill := Color(INK, 0.85 if contrast else 0.30 * alpha)
+	var line := Color(accent if chosen or key in Layout.PEDALS + Layout.STEER else WHITE, 1.0 if chosen or contrast else strong)
+	var width := 4.0 if chosen else 2.5
+	if held: # filled, thicker and a little larger, so the color is not the only sign
+		fill = Color(accent, 0.45 + 0.25 * alpha)
+		line = Color(WHITE, 1.0)
+		width = 5.0
+		area = area.grow(3.0)
+	var dark := Color(INK, 0.35 + 0.35 * alpha)
+	var steering := key in Layout.STEER
 	if steering or key in ["gas", "brake", "clutch"]:
-		# The edge carries the state, leaving the road visible under the pad.
-		var hue: Color = game.hud.red if key == "brake" else accent
-		if not contrast and not chosen:
-			fill = Color(hue, 0.68 * alpha) if held else Color(INK, 0.44 * alpha)
-			line = Color(hue, 0.98 if held else 0.24 + alpha * 0.52)
-			tint = Color(WHITE, 1.0 if held else strong)
-		var plate := StyleBoxFlat.new()
-		plate.bg_color = fill
-		plate.border_color = line
-		plate.set_border_width_all(int(width))
-		plate.set_corner_radius_all(roundi(radius * (0.65 if steering else 0.43)))
-		plate.skew = Vector2(0.0 if steering else 0.055, 0.0)
-		plate.anti_aliasing_size = 1.0
-		view.draw_style_box(plate, area.grow_individual(-5, -2, -5, -2))
-		var span := Vector2(radius * 0.34, 0)
-		var base := Vector2(middle.x, area.end.y - 9)
-		view.draw_line(base - span, base + span, Color(hue, 1.0 if held else alpha), 4.0 if held else 2.0, true)
+		var bevel := roundi(radius * (0.65 if steering else 0.43))
+		var skew := 0.0 if steering else 0.055
+		area = area.grow_individual(-5, -4, -5, -4)
+		_pad_shape(on, area.grow(2.5), Color.TRANSPARENT, dark, width + 5.0, bevel + 2, skew)
+		_pad_shape(on, area, fill, line, width, bevel, skew)
 	else:
-		view.draw_circle(middle, radius - 2.0, fill, true, -1.0, true)
-		view.draw_arc(middle, radius - 3.0, 0, TAU, 48, line, width, true)
+		if held: radius += 3.0
+		on.draw_circle(middle, radius - 3.0, fill, true, -1.0, true)
+		on.draw_arc(middle, radius - 4.0, 0, TAU, 48, dark, width + 5.0, true)
+		on.draw_arc(middle, radius - 4.0, 0, TAU, 48, line, width, true)
+	var tint := Color(WHITE, 1.0 if held else strong)
+	if key in ["handbrake", "nitro"] and not held: tint = Color(accent, strong)
 	var caption := Badini.localize(CAPTIONS.get(key, ""))
 	var px := clampi(roundi(radius * 0.27), 11, 18)
 	var lift := 0.0 if caption.is_empty() else px * 0.55
-	Icons.draw(view, key, middle - Vector2(0, lift), radius * (0.62 if caption.is_empty() else 0.5), tint)
+	var mark := radius * (0.62 if caption.is_empty() else 0.5)
+	for side: Vector2 in SHADOW: Icons.draw(on, key, middle - Vector2(0, lift) + side, mark, Color(INK, 0.30 * strong))
+	Icons.draw(on, key, middle - Vector2(0, lift), mark, tint)
 	if not caption.is_empty():
 		var room := radius * 1.6
 		var length := _font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 		if length > room: px = maxi(9, floori(px * room / length))
-		view.draw_string(_font, Vector2(middle.x - room * 0.5, middle.y + (radius * 0.74 if radius < 60.0 else radius * 0.7)), caption, HORIZONTAL_ALIGNMENT_CENTER, room, px, tint)
+		var at := Vector2(middle.x - room * 0.5, middle.y + (radius * 0.74 if radius < 60.0 else radius * 0.7))
+		on.draw_string_outline(_font, at, caption, HORIZONTAL_ALIGNMENT_CENTER, room, px, 5, Color(INK, 0.75 * strong))
+		on.draw_string(_font, at, caption, HORIZONTAL_ALIGNMENT_CENTER, room, px, tint)
+
+
+func _pad_shape(on: CanvasItem, area: Rect2, fill: Color, line: Color, width: float, bevel: int, skew: float) -> void:
+	_plate.bg_color = fill
+	_plate.draw_center = fill.a > 0.0
+	_plate.border_color = line
+	_plate.set_border_width_all(roundi(width))
+	_plate.set_corner_radius_all(bevel)
+	_plate.skew = Vector2(skew, 0.0)
+	_plate.anti_aliasing_size = 1.0
+	on.draw_style_box(_plate, area)

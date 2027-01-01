@@ -33,6 +33,12 @@ func _append(p: Vector2) -> void:
 		var gap := points[-1].distance_to(p)
 		if gap < 0.05:
 			return
+		# A stop just beside a crossing makes the route step over it and back.
+		if points.size() > 1 and gap < 1.0 and points[-2].distance_to(p) < 0.05:
+			length -= gap
+			points.remove_at(points.size() - 1)
+			meters.remove_at(meters.size() - 1)
+			return
 		# Merge collinear street nodes, so a straight is one segment.
 		if points.size() > 1 and points[-2].direction_to(points[-1]).dot(points[-1].direction_to(p)) > 0.999999:
 			length += gap

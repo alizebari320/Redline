@@ -18,12 +18,18 @@ const AMBER = Color("ff8b24")
 const SCREEN = Color("5579a0")
 const SIDEGLASS = Color("405878")
 
+## Columns of a section: across the top, round the shoulder and down the side. "split"
+## counts rows of cladding from the sill, so finer sections keep the coarse lines.
 const ACROSS = [0.0, 0.30, 0.56, 0.74, 0.88, 1.0]
 const ARC = [60.0, 30.0, 0.0]
 const DOWN = [0.16, 0.32, 0.48, 0.62, 0.76, 0.88, 1.0]
+const FINE_ACROSS = [0.0, 0.15, 0.30, 0.43, 0.56, 0.65, 0.74, 0.81, 0.88, 0.94, 1.0]
+const FINE_ARC = [75.0, 60.0, 45.0, 30.0, 15.0, 0.0]
+const FINE_DOWN = [0.08, 0.16, 0.24, 0.32, 0.40, 0.48, 0.55, 0.62, 0.69, 0.76, 0.82, 0.88, 0.94, 1.0]
 
 var design: Dictionary
 var detail: bool
+var fine: bool # close to the camera, on the two upper graphics presets
 var zone := 0.0
 var glazing: Panels
 var length: float
@@ -37,9 +43,10 @@ var bare := false # leave off every factory spoiler
 var corner: int # column where the side begins
 
 
-func _init(data: Dictionary, high: bool) -> void:
+func _init(data: Dictionary, high: bool, grade := 1) -> void:
 	design = data
 	detail = high
+	fine = high and grade > 1
 	length = data.size[0]
 	width = data.size[1]
 	front = data.size[2]
@@ -194,7 +201,7 @@ func loft(rows: Array, s: float, paint: Callable, creases: Array = [], flip: boo
 
 func _stations() -> PackedFloat32Array:
 	var result := PackedFloat32Array([-length])
-	var steps := 10 if detail else 4
+	var steps := (20 if fine else 10) if detail else 4
 	if detail: result.append_array([-length + 0.05, -length + 0.14])
 	var before := -length + (0.26 if detail else 0.0)
 	for axle in [front, rear]:
@@ -212,7 +219,12 @@ func _stations() -> PackedFloat32Array:
 	result.sort()
 	var unique := PackedFloat32Array([result[0]])
 	for z in result:
-		if z - unique[-1] > 0.004: unique.append(z)
+		if z - unique[-1] > 0.004:
+			if fine and z - unique[-1] > 0.07: # halve what is still long
+				var parts := ceili((z - unique[-1]) / 0.11)
+				var from := unique[-1]
+				for k in range(1, parts): unique.append(lerpf(from, z, float(k) / parts))
+			unique.append(z)
 	return unique
 
 
@@ -221,16 +233,16 @@ func _section(z: float) -> PackedVector3Array:
 	var sh := shoulder(z)
 	var inner := w - rounding * 1.1
 	var row := PackedVector3Array()
-	for f in (ACROSS if detail else [0.0, 0.74, 1.0]):
+	for f in ((FINE_ACROSS if fine else ACROSS) if detail else [0.0, 0.74, 1.0]):
 		row.append(_placed(inner * f, surface(inner * f, z), z))
-	for angle in (ARC if detail else [0.0]):
+	for angle in ((FINE_ARC if fine else ARC) if detail else [0.0]):
 		var t := deg_to_rad(angle)
 		var x := inner + rounding * 1.1 * cos(t)
 		var y := sh - rounding + rounding * sin(t)
 		row.append(_placed(x, y, z))
 	corner = row.size() - 1
 	var bottom := maxf(floor_at(z), minf(arch(z), sh - rounding - 0.012))
-	for t in (DOWN if detail else [DOWN[-2] if design.has("split") else 0.5, 1.0]):
+	for t in ((FINE_DOWN if fine else DOWN) if detail else [DOWN[-2] if design.has("split") else 0.5, 1.0]):
 		var y := lerpf(sh - rounding, bottom, t)
 		row.append(_placed(w - _dish(z, y), y, z))
 	return row
@@ -247,9 +259,9 @@ func hull(s: float) -> void:
 	for z in stations: rows.append(_section(z))
 	var last := rows.size() - 1
 	var columns: int = rows[0].size()
-	var inner_column := corner - (3 if detail else 1)
+	var inner_column := corner - ((FINE_ARC.size() if fine else ARC.size()) if detail else 1)
 	var body_paint := [self, WHITE, COAT]
-	var split: float = design.get("split", -1.0)
+	var split: float = design.get("split", -1.0) * (2.0 if fine else 1.0)
 	loft(rows, s, func(i, j):
 		if j < inner_column and _open((stations[i] + stations[i + 1]) * 0.5): return []
 		if split > 0.0 and j >= columns - 1 - split: return [self, design.get("cladding", CARBON), MATTE]
@@ -298,7 +310,7 @@ func _cap(end: float, s: float, edge: PackedVector3Array) -> void:
 			row.append(face(end, x, lerpf(edge[k].y, edge[low].y, t)))
 		rows.append(row)
 	if end < 0.0: rows.reverse()
-	var split: float = design.get("split", -1.0)
+	var split: float = design.get("split", -1.0) * (2.0 if fine else 1.0)
 	loft(rows, s, func(i, _j):
 		var from_low: int = i if end < 0.0 else rows.size() - 2 - i
 		return [self, design.get("cladding", CARBON), MATTE] if from_low < split else [self, WHITE, COAT])
@@ -349,7 +361,7 @@ func _cabin_row(z: float) -> PackedVector3Array:
 	var yb := surface(xb, z) - 0.014
 	var skew := along(design.skew, z) if design.has("skew") else 0.0
 	var row := PackedVector3Array()
-	for f in ([0.0, 0.36, 0.68, 0.915, 1.0] if detail else [0.0, 0.68, 1.0]):
+	for f in (([0.0, 0.18, 0.36, 0.52, 0.68, 0.80, 0.915, 1.0] if fine else [0.0, 0.36, 0.68, 0.915, 1.0]) if detail else [0.0, 0.68, 1.0]):
 		var x: float = wt * f
 		var h: float = y - arc * f * f - (drop * 0.22 if f == 0.915 else 0.0) - (drop if f == 1.0 else 0.0)
 		var shift: float = (r_bow - f_bow) * (1.0 - f * f)
@@ -358,7 +370,7 @@ func _cabin_row(z: float) -> PackedVector3Array:
 		row.append(Vector3(x, maxf(h, ground), z + shift))
 	# Side glass bulges slightly between the rail and the waist.
 	var c := row[-1]
-	for t in ([0.5, 1.0] if detail else [1.0]):
+	for t in (([0.25, 0.5, 0.75, 1.0] if fine else [0.5, 1.0]) if detail else [1.0]):
 		var yy := lerpf(c.y, minf(yb, c.y), t)
 		row.append(Vector3(lerpf(c.x, maxf(xb, c.x), t) + 0.012 * sin(PI * t), yy, z + skew * (c.y - yy)))
 	return row
@@ -372,7 +384,8 @@ func cabin(s: float) -> void:
 	var zs: Array = [cowl, crest[0], crest[1], deck]
 	if detail:
 		zs.append_array([lerpf(cowl, crest[0], 0.35), lerpf(cowl, crest[0], 0.7), lerpf(crest[1], deck, 0.5)])
-		var roof_steps := maxi(3, roundi((crest[1] - crest[0]) / 0.42))
+		if fine: for t in [0.12, 0.24, 0.47, 0.58, 0.85]: zs.append_array([lerpf(cowl, crest[0], t), lerpf(crest[1], deck, t)])
+		var roof_steps := maxi(3, roundi((crest[1] - crest[0]) / (0.14 if fine else 0.42)))
 		for i in range(1, roof_steps): zs.append(lerpf(crest[0], crest[1], float(i) / roof_steps))
 	for w: Array in design.windows: zs.append_array([w[0], w[1]])
 	zs.sort()
@@ -381,7 +394,7 @@ func cabin(s: float) -> void:
 		if z - stations[-1] > 0.02: stations.append(z)
 	var rows := []
 	for z: float in stations: rows.append(_cabin_row(z))
-	var over := 4 if detail else 2
+	var over := (7 if fine else 4) if detail else 2
 	var rear_glass: bool = design.get("rear_glass", true)
 	var tone: Color = design.get("roof_tint", WHITE)
 	var roof_finish: int = design.get("roof_finish", COAT)
@@ -405,14 +418,14 @@ func cabin(s: float) -> void:
 		var z: float = (stations[i] + stations[i + 1]) * 0.5
 		# Black frit beside the screens, a rubber along the rail and trim along the waist.
 		if z < crest[0] or (z > crest[1] and rear_glass):
-			strip(a[3] * m + Y * 0.004, b[3] * m + Y * 0.004, 0.022, Y, INK)
+			strip(a[over - 1] * m + Y * 0.004, b[over - 1] * m + Y * 0.004, 0.022, Y, INK)
 		if design.windows.any(func(w): return z > w[0] and z < w[1]):
 			strip(a[over] * m + s * X * 0.005, b[over] * m + s * X * 0.005, 0.016, s * X, trim, trim_finish)
 			strip(a[-1] * m + s * X * 0.007 + Y * 0.012, b[-1] * m + s * X * 0.007 + Y * 0.012, 0.022, s * X, trim, trim_finish)
 	for z: float in design.get("pillars", []):
 		var row := _cabin_row(z)
 		var wide: float = design.get("pillar", 0.07)
-		for j in [over, over + 1]:
+		for j in range(over, row.size() - 1):
 			strip(row[j] * m + s * X * 0.006, row[j + 1] * m + s * X * 0.006, wide, s * X, design.get("pillar_tint", INK), design.get("pillar_finish", MATTE))
 	for z: float in ([cowl, deck] if rear_glass else [cowl]):
 		var row := _cabin_row(z)
@@ -426,7 +439,7 @@ func cabin(s: float) -> void:
 func arch_lip(s: float, axle: float, band: float, flare: float, tint: Color, finish: int, foot: float = -1.0) -> void:
 	var n: float = 2.0 / design.get("square", 2.0)
 	var rows := []
-	var steps := 14 if detail else 5
+	var steps := (24 if fine else 14) if detail else 5
 	var low := foot if foot > 0.0 else floor_at(axle) + 0.03
 	for i in range(-1, steps + 2):
 		var t := clampf(float(i) / steps, 0.0, 1.0) * PI
@@ -545,7 +558,7 @@ func disc(end: float, s: float, x: float, y: float, r: float, lift: float, tint:
 	var n := u.cross(v).normalized()
 	if n.z * end < 0.0: n = -n
 	var p := face(end, x, y) * m + n * lift
-	var count := 18 if detail else 8
+	var count := (30 if fine else 18) if detail else 8
 	ring(p, u, v, inner, r, n, tint, finish, count)
 	if bezel > 0.0:
 		var out := bezel if detail else 0.0
@@ -639,7 +652,7 @@ func diffuser(high: float, wide: float, count: int, reach: float = 0.05, tint: C
 func pipe(s: float, x: float, y: float, r: float, wide: float = 1.0, reach: float = 0.05, tint: Color = ALLOY) -> void:
 	var p := face(1.0, x, y, reach) * Vector3(s, 1, 1)
 	var u := X * wide
-	var count := 14 if detail else 6
+	var count := (22 if fine else 14) if detail else 6
 	ring(p - Z * 0.14, u, Y, r * 0.96, r, Z * 0.15, GRAPHITE, METAL, count, Z * 0.14)
 	ring(p, u, Y, r * 0.76, r, Z, tint, METAL, count)
 	ring(p - Z * 0.02, u, Y, 0.0, r * 0.78, Z, LINER, MATTE, count)

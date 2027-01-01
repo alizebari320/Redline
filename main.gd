@@ -742,7 +742,7 @@ func _process(dt: float) -> void:
 		if _pointer_time > 0.0:
 			_pointer_time -= dt
 			if _pointer_time <= 0.0: Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-		camera.drive(dt,profile.settings.camera,Input.is_action_pressed("look_back"),profile.settings.shake==1)
+		camera.drive(dt,profile.settings.camera,Input.is_action_pressed("look_back"),profile.settings.shake > 0)
 		if game_state == "drive":
 			effects.step(minf(dt,.05),climate.wet,1.0 if profile.settings.sound else 0.0)
 		# The minimap and captions need no more than 30 Hz on phones.

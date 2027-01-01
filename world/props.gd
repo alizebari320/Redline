@@ -2,6 +2,8 @@ extends RefCounted
 ## Small shared models drawn many times through MultiMesh. Built once.
 
 const Kit = preload("res://world/kit.gd")
+const Signs = preload("res://world/signs.gd")
+const Land = preload("res://world/coast_land.gd")
 const U := Vector3.UP
 
 
@@ -22,7 +24,37 @@ static func models(city) -> Dictionary[String, Mesh]:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, kit.take())
 		mesh.surface_set_material(0, city._city)
 		out[name] = mesh
+	out["sign"] = Signs.model()
+	out["reservoir"] = _reservoir(city._sea)
 	return out
+
+
+## The lake behind the dam of Badinan Coast, in world coordinates above its level.
+static func _reservoir(water: Material) -> ArrayMesh:
+	var outline := Geometry2D.offset_polygon(Land.LAKE, 14.0)[0]
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	for index in Geometry2D.triangulate_polygon(outline):
+		var p := outline[index] - Land.LAKE[0]
+		# Water never shows on the valley side of the dam.
+		var q := Geometry2D.get_closest_point_to_segment(outline[index], Land.DAM[0], Land.DAM[1])
+		if outline[index].y > q.y: p = q - Land.LAKE[0]
+		points.append(Vector3(p.x, 0, p.y))
+		normals.append(U)
+	# Clockwise from above, whichever way the outline runs.
+	for k in range(0, points.size(), 3):
+		if (points[k + 1] - points[k]).cross(points[k + 2] - points[k]).y > 0.0:
+			var swap := points[k + 1]
+			points[k + 1] = points[k + 2]
+			points[k + 2] = swap
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX] = points
+	data[Mesh.ARRAY_NORMAL] = normals
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+	mesh.surface_set_material(0, water)
+	return mesh
 
 
 func _pine(kit: Kit) -> void:

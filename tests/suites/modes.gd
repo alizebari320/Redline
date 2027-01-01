@@ -43,7 +43,13 @@ func _courses() -> void:
 		var s := 0.0
 		while s < course.length:
 			var p: Vector2 = course.at(s)
-			stray = maxf(stray, p.distance_to(t.roads.closest(p)))
+			# The nearest road is not always the one followed: where a narrow lane meets a wide
+			# street, the street counts as nearer. Any road of the place will do.
+			var off: float = p.distance_to(t.roads.closest(p))
+			if off > 0.1:
+				for piece: int in t.roads.look(Vector2i((p / t.roads.CELL).floor()))[0]:
+					if piece >= 0: off = minf(off, p.distance_to(t.roads._snap(p, t.roads._legacy + piece)))
+			stray = maxf(stray, off)
 			s += 25.0
 		t._check(course.length > 700.0 and stray < 0.1, "%s stays on the road (%d m)" % [id, course.length])
 		t._check(not course.loop or course.points[0].distance_to(course.points[-1]) < 0.1, id + " closes its loop")

@@ -76,6 +76,17 @@ func drag(from: Vector2, to: Vector2, steps := 8) -> void:
 	await t.process_frame
 
 
+## A drag that comes to rest before the finger lifts, so that nothing is thrown.
+func carry(from: Vector2, to: Vector2) -> void:
+	finger(from, true)
+	for i in 8:
+		slide(from.lerp(to, i / 8.0), from.lerp(to, (i + 1.0) / 8.0))
+		await t.process_frame
+	for i in 10: await t.process_frame
+	finger(to, false)
+	await t.process_frame
+
+
 ## Tap a row by its key, dragging the list until it is there. side: -1, 1 for the arrows.
 func row(key: String, side := 0) -> bool:
 	for tries in 40:
@@ -219,8 +230,8 @@ func _garage() -> void:
 	var sound = game.effects._sound
 	await button("extra_V")
 	t._check(room._rev > 0.0 and sound._running and not room._open, "the Garage Engine button starts a preview with the automatic camera")
-	await drag(Vector2(1050, 580), Vector2(370, 580))
-	t._check(strip.offset == 680 and game.body == body and game.garage_id == before and game.profile.active == active and ui._scroll == 0.0, "swipe moves only the horizontal strip")
+	await carry(Vector2(1050, 580), Vector2(370, 580))
+	t._check(strip.offset == 680 and strip.shown == 680 and game.body == body and game.garage_id == before and game.profile.active == active and ui._scroll == 0.0, "swipe moves only the horizontal strip")
 	t._check(room._rev > 0.1 and sound._running, "swiping past other cars keeps the selected engine playing")
 	await tap(Vector2(385, 580))
 	t._check(game.garage_id == 5 and game.profile.active == 5 and game.player.car_id == 5 and not ui.dialog_open(), "one tap on the sixth picture equips the car")
@@ -230,7 +241,7 @@ func _garage() -> void:
 	t._check(room._rev < 0.0 and not sound._running, "tapping another picture stops the first car's engine")
 	await button("extra_V")
 	t._check(sound._cylinders == 3 and room._rev >= 0.0 and game.profile.active == 5, "the equipped hatchback can be heard")
-	await drag(Vector2(370, 580), Vector2(1050, 580))
+	await carry(Vector2(370, 580), Vector2(1050, 580))
 	t._check(strip.offset == 0.0 and game.garage_id == 5 and game.profile.active == 5, "swiping back does not select")
 	finger(Vector2(1050, 580), true)
 	slide(Vector2(1050, 580), Vector2(850, 580))
@@ -246,9 +257,29 @@ func _garage() -> void:
 	body = game.body
 	ui.audit = []
 	for i in range(0, strip.ids.size(), 5): await tap(Vector2(1180, 580))
+	for i in 40: await t.process_frame # the pictures glide to their place
 	var labels: Array = ui.audit.filter(func(item): return strip.TRACK.encloses(item[1])).map(func(item): return item[0])
 	ui.audit = null
 	t._check(labels == ui.P.NAMES.slice(-6) and game.body == body, "paging stops at six complete captions without loading another car")
+	# A flick runs on past the finger, rests on whole pictures and can be caught.
+	strip.offset = 0.0
+	strip.shown = 0.0
+	await drag(Vector2(700, 580), Vector2(500, 580), 4)
+	var thrown: float = strip.offset
+	var moving: float = strip.shown
+	var steps: Array[float] = []
+	for i in 90:
+		var was: float = strip.shown
+		await t.process_frame
+		steps.append(strip.shown - was)
+	t._check(thrown >= 3.0 * strip.STEP and fmod(thrown, strip.STEP) == 0.0 and moving < thrown - strip.STEP, "a flick runs on for several pictures (%.0f)" % thrown)
+	t._check(strip.shown == thrown and steps.min() >= 0.0 and steps.max() < strip.STEP * 0.5, "and glides there without a jump (%.0f at most)" % steps.max())
+	await drag(Vector2(500, 580), Vector2(700, 580), 4)
+	for i in 3: await t.process_frame
+	await tap(Vector2(720, 580))
+	t._check(game.garage_id == before and game.profile.active == active and absf(strip.offset - strip.shown) < strip.STEP, "a touch catches the moving strip without choosing a car")
+	strip.offset = 0.0
+	strip.shown = 0.0
 	await button("extra_V")
 	game.command("page:dealership")
 	t._check(room._rev < 0.0 and not sound._running, "leaving the Garage stops the preview even on another vehicle page")
@@ -262,7 +293,7 @@ func _garage() -> void:
 	finger(Vector2(1050, 580), false, 1)
 	finger(Vector2(800, 580), false)
 	t._check(game.module("showroom").reach == reach and game.body == body, "a second finger on the strip cancels the tap without zooming the showroom")
-	await drag(Vector2(1050, 580), Vector2(370, 580))
+	await carry(Vector2(1050, 580), Vector2(370, 580))
 	t._check(game.body == body and game.garage_id == before and game.profile.active == active, "dealer swipes leave the loaded and equipped cars alone")
 	var slot: int = roundi(dealer.strip.offset / dealer.strip.STEP) + 1
 	await tap(Vector2(385, 580))
@@ -348,6 +379,13 @@ func _map() -> void:
 func _settings() -> void:
 	await row("settings")
 	var page = ui.custom()
+	await tap(ui._tab_rects()[0].get_center())
+	t._check(page.shown()[0] == "quick" and ["language", "graphics", "frame_limit", "touch_size", "page:touch_layout", "sound"].all(func(key): return ui.panel.any(func(item): return item.key == key)), "the essentials come first")
+	await row("frame_limit")
+	for choice in [1, 2]:
+		await tap(page._button(choice).get_center())
+		t._check(game.profile.settings.frame_limit == choice and page.Settings.text("frame_limit", choice) == ["", "30", "60"][choice], "one tap sets the frame rate")
+	await inspect("essentials")
 	await tap(ui._tab_rects()[page.shown().find("graphics")].get_center())
 	await row("graphics")
 	# Low-end phones can start below the registry default. A canceled press
@@ -362,6 +400,14 @@ func _settings() -> void:
 	t._check(game.profile.settings.graphics == page.Settings.TABLE.graphics[2], "reset only this setting")
 	await tap(ui._tab_rects()[page.shown().find("audio")].get_center())
 	await inspect("audio mixer")
+	for size in [1, 2]:
+		game.profile.settings.text_size = size
+		for i in page.shown().size():
+			page._page = i
+			ui._build()
+			await inspect("text size %d, settings %d" % [size, i])
+	game.profile.settings.text_size = 0
+	await tap(ui._tab_rects()[page.shown().find("audio")].get_center())
 	var saved: Dictionary = game.profile.settings.duplicate()
 	await drag(Vector2(300, 530), Vector2(300, 380))
 	await tap(Vector2(730, page._slider(0).get_center().y))
@@ -405,6 +451,18 @@ func _settings() -> void:
 	if Pages.TABLE.has("touch_layout"):
 		await row("page:touch_layout")
 		t._check(game.game_state == "touch_layout", "the button editor opens")
+		ui.audit = []
+		ui.queue_redraw()
+		await t.process_frame
+		await t.process_frame
+		var covered := ""
+		var buttons: Dictionary = game.module("touch").rects
+		for item: Array in ui.audit:
+			var place := Rect2(ui.point_of(item[1].position), item[1].size * ui.unit)
+			for key: String in buttons:
+				if place.intersects(buttons[key]): covered += "%s: %s   " % [key, item[0]]
+		t._check(ui.audit.size() > 8 and covered.is_empty(), "no text of the editor lies under a button %s" % covered)
+		ui.audit = null
 		await row("done")
 		t._check(game.game_state == "settings", "and returns")
 	if game.game_state != "menu": await button("back")
@@ -525,7 +583,7 @@ func _hud() -> void:
 		view.size = Vector2i(shape)
 		var mm: float = Layout.per_mm(shape)
 		var buttons: Dictionary = Layout.arrange(Layout.keys(false, 1), Platform.safe_rect(shape), Layout.factor(mm), Layout.least(mm), {})
-		for look: Dictionary in [free, race]:
+		for look: Dictionary in [free, race, free.merged({"text_size": 2}), race.merged({"text_size": 2})]:
 			var state := look.duplicate()
 			state.scale = 1.0
 			var areas: Array[Rect2] = []

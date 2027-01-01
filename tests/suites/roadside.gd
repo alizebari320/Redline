@@ -166,9 +166,13 @@ func _flow(t) -> void:
 		var fast := 0
 		var passed := {}
 		var touched := 0
-		# At least 70 seconds, and longer on a quiet street until three cars came by.
-		for i in 60 * 300:
+		# At least 70 seconds, and longer on a quiet street until three cars came by. The same
+		# cars circle there for minutes, so every 100 seconds others take their place.
+		for i in 60 * 600:
 			if i >= 60 * 70 and passed.size() >= 3: break
+			if i > 0 and i % (60 * 100) == 0:
+				traffic._random.seed = 3 + i
+				traffic.reset()
 			traffic.step(DT, 0.0)
 			for car in traffic._traffic:
 				if not car.pos.is_finite():

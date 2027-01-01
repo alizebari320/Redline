@@ -4,6 +4,7 @@ extends RefCounted
 const Sim = preload("res://vehicles/vehicle_sim.gd")
 const Catalog = preload("res://vehicles/catalog.gd")
 const Ratings = preload("res://vehicles/performance.gd")
+const Rig = preload("res://tests/handling_rig.gd")
 const DT := 1.0 / 60.0
 
 ## Endless plane, optionally sloping up towards -Z, walled at a distance, slippery.
@@ -57,6 +58,18 @@ func run(t) -> void:
 	_nitro(t)
 	_tires(t)
 	_fuel(t)
+	_any_rate(t)
+	_old_snapshot(t)
+	_pedals(t)
+	_parking(t)
+	_slopes(t)
+	_surfaces(t)
+	_brakes(t)
+	_drivetrains(t)
+	_lane_change(t)
+	_slides(t)
+	_automatic(t)
+	_recovery(t)
 
 
 ## A drive with every kind of input. Changes fall on 1/6 s, common to all rates.
@@ -415,3 +428,245 @@ func _fuel(t) -> void:
 	dry.fuel = 0.0
 	hold(dry, 20.0, {"gas": 1.0})
 	t._check(dry.speed > 15.0 and dry.speed < 60.0, "an empty tank still creeps to a station: %.0f km/h" % dry.speed)
+
+
+# --- Handling, measured with tests/handling_rig.gd on every car -------------------
+
+## Every drivetrain, with and without aids, on tarmac, in the rain, on dirt and on a hill.
+func _any_rate(t) -> void:
+	for id: int in [2, 1, 5]:
+		for plan: Dictionary in [{}, {"aids": false, "ground": Rig.DIRT, "grade": 0.08}]:
+			var ends := []
+			for rate: int in [30, 60, 144]:
+				var sim := Rig.car(id, 0.0, plan)
+				for i in 18 * rate:
+					var time := float(i) / rate
+					var beat := int(time * 6.0 + 0.0001)
+					# Includes stopping, backing up and setting off again.
+					var controls := script_at(time) if time < 12.0 else {"brake": 1.0 if time < 16.0 else 0.0, "gas": 1.0 if time >= 16.5 else 0.0, "steer": 0.5 if beat % 5 < 3 else -0.5}
+					sim.advance(1.0 / rate, controls)
+				var state := sim.snapshot()
+				state.erase("_carry")
+				ends.append(state)
+			t._check(ends[0] == ends[1] and ends[0] == ends[2], "%s drives the same at 30, 60 and 144 updates a second, %s" % [Catalog.spec(id).title, plan])
+
+
+## tests/fixtures/sim_snapshot_v1.txt was written by version 2.1, in the middle of braking.
+func _old_snapshot(t) -> void:
+	var old: Dictionary = str_to_var(FileAccess.get_file_as_string("res://tests/fixtures/sim_snapshot_v1.txt"))
+	t._check(Sim.STATE.slice(0, old.size()).all(func(key): return old.has(key)) and Sim.STATE.slice(old.size()) == ["brake_input", "_eager"], "new snapshot entries follow those of older versions")
+	var ends := []
+	for before: float in [0.0, 1.0]: # whatever the car did before must not leak in
+		var sim := Rig.car(1)
+		hold(sim, 1.0, {"gas": before})
+		sim.restore(old)
+		t._check(sim.brake_input == 1.0 and sim.pos == old.pos and sim.tires == old.tires, "an old snapshot restores with the brakes on")
+		hold(sim, 2.0, {"brake": 1.0})
+		ends.append(sim.snapshot())
+		t._check(healthy(sim) and sim.speed < 1.0, "and drives on")
+	t._check(ends[0] == ends[1], "an old snapshot always continues the same way")
+	# In the middle of everything new: pedals on their way, aids off, a remembered pace.
+	var sim := Rig.car(5, 70.0, {"aids": false})
+	hold(sim, 0.5, {"gas": 1.0, "steer": 0.5}, Sim.STEP)
+	hold(sim, 0.05, {"brake": 1.0, "steer": 0.5}, Sim.STEP)
+	t._check(sim.brake_input > 0.1 and sim.brake_input < 1.0 and sim._eager > 0.5, "the state holds pedals in between")
+	var other := Rig.car(5, 0.0, {"aids": false})
+	other.restore(sim.snapshot())
+	for car in [sim, other]: hold(car, 2.0, {"gas": 0.7, "steer": -0.3}, Sim.STEP)
+	t._check(sim.snapshot() == other.snapshot(), "a snapshot holds the complete new state")
+
+
+func _pedals(t) -> void:
+	for id in Catalog.size():
+		var title: String = Catalog.spec(id).title
+		var sim := Rig.car(id, 100.0)
+		sim.advance(Sim.STEP, {"brake": 1.0})
+		var first := -sim.longitudinal_g
+		hold(sim, 0.15, {"brake": 1.0}, Sim.STEP)
+		t._check(first < 0.7 and -sim.longitudinal_g > 1.2, "%s builds up its brakes: %.2f g at once, %.2f g after 0.15 s" % [title, first, -sim.longitudinal_g])
+		sim.advance(Sim.STEP, {})
+		hold(sim, 0.1, {}, Sim.STEP)
+		t._check(-sim.longitudinal_g < 0.45, title + " lets go of them quickly")
+
+
+func _parking(t) -> void:
+	for id in Catalog.size():
+		var title: String = Catalog.spec(id).title
+		var forward := Rig.tap(id, "gas")
+		var back := Rig.tap(id, "brake")
+		t._check(forward > 0.8 and forward < 8.5 and back > 0.8 and back < 6.0, "%s creeps on short taps: %.1f km/h, %.1f km/h back" % [title, forward, back])
+		var across := Rig.circle(id)
+		t._check(across > 6.0 and across < 11.5, "%s turns round in %.1f m" % [title, across])
+		var gears := Rig.reverse(id)
+		t._check(gears.held > 0.6 and gears.held < 1.2, "%s does not back up by accident: %.2f s at rest first" % [title, gears.held])
+		t._check(gears.fresh < 0.35, "%s backs up at once when asked: %.2f s" % [title, gears.fresh])
+	# Into a bay: 13 m back and 2.6 m across, then stop in it, straight.
+	for id: int in [0, 5, 10]:
+		var sim := Rig.car(id)
+		var time := 0.0
+		while time < 12.0 and (sim.pos.y < 13.0 or sim.speed > 0.5):
+			var wanted := clampf((2.6 - sim.pos.x) * 0.25, -0.5, 0.5)
+			var controls := {"steer": clampf((wanted - sim.yaw) * 4.0, -1.0, 1.0)}
+			if sim.pos.y > 13.0: controls.gas = 1.0 if Rig.along(sim) < -0.3 else 0.0
+			elif sim.speed < 9.0: controls.brake = 0.5
+			sim.advance(DT, controls)
+			time += DT
+		t._check(time < 12.0 and absf(sim.pos.x - 2.6) < 0.6 and absf(sim.yaw) < 0.12 and sim.pos.y < 14.5,
+			"%s backs into a bay in %.1f s, %.2f m off and %.1f degrees askew" % [Catalog.spec(id).title, time, sim.pos.x - 2.6, rad_to_deg(sim.yaw)])
+
+
+func _slopes(t) -> void:
+	for id in Catalog.size():
+		var title: String = Catalog.spec(id).title
+		var climb := Rig.hill(id, 0.2)
+		t._check(climb.rollback < 0.05 and climb.start < 2.6, "%s starts on a 20 %% hill: %.2f s to 30 km/h, %.2f m back" % [title, climb.start, climb.rollback])
+		t._check(climb.hold < 0.1, title + " waits on a hill without the brakes")
+		t._check(climb.coast < 55.0, "%s holds its speed downhill in gear: %.0f km/h" % [title, climb.coast])
+		t._check(Rig.hill(id, 0.3, {"wet": 1.0}).start < 9.0, title + " gets up a steep wet hill")
+		# Rolling back down in a forward gear, the brake is a brake.
+		var sim := Rig.car(id, 0.0, {"grade": 0.15})
+		sim.velocity = sim.forward() * -4.0
+		var farthest := 0.0
+		for i in 45:
+			sim.advance(DT, {"brake": 1.0})
+			farthest = maxf(farthest, sim.speed)
+		t._check(farthest < 14.6 and sim.speed < 0.1 and sim.pos.y < 1.6, "%s stops rolling back within %.1f m, %.1f km/h" % [title, sim.pos.y, sim.speed])
+
+
+func _surfaces(t) -> void:
+	for id in Catalog.size():
+		var title: String = Catalog.spec(id).title
+		var stops := [Rig.stop(id), Rig.stop(id, 100.0, {"wet": 1.0}), Rig.stop(id, 100.0, {"ground": Rig.DIRT})]
+		t._check(stops[1] > stops[0] * 1.005 and stops[2] > stops[1] * 1.03, "%s stops in %.1f m dry, %.1f m wet, %.1f m on dirt" % ([title] + stops))
+		var turns := [Rig.corner(id, 120.0).g, Rig.corner(id, 120.0, {"wet": 1.0}).g, Rig.corner(id, 120.0, {"ground": Rig.DIRT}).g]
+		t._check(turns[1] < turns[0] * 0.95 and turns[2] < turns[1], "%s corners at %.2f g dry, %.2f g wet, %.2f g on dirt" % ([title] + turns))
+	# An open tread is worth more there than on tarmac.
+	var rally := Catalog.index_of("nordvik_skar")
+	var track := Catalog.index_of("fennick_splinter")
+	var loss := []
+	for id: int in [rally, track]: loss.append(1.0 - Rig.corner(id, 80.0, {"ground": Rig.DIRT}).g / Rig.corner(id, 80.0).g)
+	t._check(loss[0] < loss[1] - 0.05, "a rally car loses %.0f %% of its grip on dirt, a track car %.0f %%" % [loss[0] * 100.0, loss[1] * 100.0])
+	# Cars built for gravel keep more of their grip and answer the wheel more sharply there.
+	var kept := {true: [], false: []}
+	var late := {true: [], false: []}
+	for id in Catalog.size():
+		var made: float = Catalog.spec(id).off_road
+		if made > 0.0 and made < 1.0: continue
+		kept[made == 1.0].append(Rig.corner(id, 80.0, {"ground": Rig.DIRT}).g / Rig.corner(id, 80.0).g)
+		late[made == 1.0].append(Rig.corner(id, 80.0, {"ground": Rig.DIRT}).slip - Rig.corner(id, 80.0).slip)
+	t._check(kept[true].size() == 3 and kept[true].min() > kept[false].max() + 0.04, "off-road cars keep %.0f %% of their grip on dirt, road cars at most %.0f %%" % [kept[true].min() * 100.0, kept[false].max() * 100.0])
+	t._check(late[true].max() < late[false].min(), "and need less slip for it: %.1f against %.1f degrees more than on tarmac" % [late[true].max(), late[false].min()])
+
+
+func _brakes(t) -> void:
+	for id in Catalog.size():
+		var title: String = Catalog.spec(id).title
+		for wet: float in [0.0, 1.0]:
+			var anti := Rig.stop(id, 100.0, {"wet": wet})
+			var locked := Rig.stop(id, 100.0, {"wet": wet, "abs_on": false})
+			t._check(locked > anti * 1.02, "%s without ABS: %.1f m against %.1f m, wet %d" % [title, locked, anti, wet])
+		var squeezed := INF
+		for pedal: float in [0.4, 0.5, 0.6, 0.7, 0.8]: squeezed = minf(squeezed, Rig.stop(id, 100.0, {"abs_on": false, "pedal": pedal}))
+		t._check(squeezed < Rig.stop(id, 100.0, {"abs_on": false}) * 0.95, "%s rewards a careful foot without ABS: %.1f m" % [title, squeezed])
+		var slip := maxf(Rig.trail_brake(id, 1.0), Rig.trail_brake(id, 1.0, {"wet": 1.0}))
+		t._check(slip < 28.0, "%s does not spin when braked hard in a corner: %.0f degrees" % [title, slip])
+
+
+func _drivetrains(t) -> void:
+	var front := []
+	var rear := []
+	var all := []
+	for id in Catalog.size():
+		var spec = Catalog.spec(id)
+		(front if spec.front_drive == 1.0 else (rear if spec.front_drive == 0.0 else all)).append(id)
+	var mean := func(ids: Array, value: Callable) -> float: return ids.reduce(func(sum, id): return sum + value.call(id), 0.0) / ids.size()
+	var wide := func(id: int) -> float: return Rig.balance(id, 80.0, {"aids": false}).power
+	var tail := func(id: int) -> float: return Rig.power_slide(id, {"aids": false})
+	var figures := [mean.call(front, wide), mean.call(all, wide), mean.call(rear, wide)]
+	t._check(figures[0] < -15.0 and figures[2] > figures[0] + 10.0, "power pushes front drive wide: turning rate %.0f %%, all-wheel %.0f %%, rear %.0f %%" % figures)
+	figures = [mean.call(front, tail), mean.call(all, tail), mean.call(rear, tail)]
+	t._check(figures[0] < 12.0 and figures[1] < 12.0 and figures[2] > 20.0, "power swings the tail of rear drive only: %.0f, %.0f and %.0f degrees" % figures)
+	for id: int in front:
+		var lift := Rig.balance(id)
+		t._check(lift.lift > 8.0 and lift.lift_slip < 6.0, "%s tucks in when lifting: %.0f %% and %.1f degrees" % [Catalog.spec(id).title, lift.lift, lift.lift_slip])
+	# Traction: all-wheel drive hardly notices the rain on a launch.
+	var loss := func(id: int) -> float: return Rig.launch(id, {"wet": 1.0}).to_100 / Rig.launch(id).to_100
+	figures = [mean.call(front, loss), mean.call(all, loss), mean.call(rear, loss)]
+	t._check(figures[1] < figures[0] - 0.02 and figures[1] < figures[2] - 0.1, "0-100 km/h in the rain takes %.2f times as long with front, %.2f with all-wheel, %.2f with rear drive" % figures)
+	for id: int in rear:
+		var aided := Rig.power_slide(id)
+		t._check(aided < 20.0, "%s stays catchable under power with the aids on: %.0f degrees" % [Catalog.spec(id).title, aided])
+
+
+func _lane_change(t) -> void:
+	var calm := 0.0
+	var wild := 0.0
+	for id in Catalog.size():
+		var title: String = Catalog.spec(id).title
+		for kmh: float in [150.0, 200.0]:
+			if Catalog.DATA[id].top < kmh + 10.0: continue
+			for wet: float in [0.0, 1.0]:
+				var move := Rig.lane_change(id, kmh, {"wet": wet})
+				t._check(move.offset > 2.0 and move.slip < 10.0 and move.settle < 0.9 and move.heading < 4.0,
+					"%s changes lane at %.0f km/h, wet %d: %.1f m over, %.1f degrees, calm after %.2f s" % [title, kmh, wet, move.offset, move.slip, move.settle])
+		calm += Rig.lane_change(id, 150.0).slip / Catalog.size()
+		wild += Rig.lane_change(id, 150.0, {"aids": false}).slip / Catalog.size()
+	t._check(wild > calm * 1.8, "the same move asks more without aids: %.1f against %.1f degrees" % [wild, calm])
+	# Half lock must settle into a corner instead of weaving, aids or not.
+	for id in Catalog.size():
+		for aids: bool in [true, false]:
+			var turn := Rig.response(id, 100.0, {"aids": aids})
+			t._check(turn.overshoot < 25.0 and turn.ms < 340.0, "%s answers the wheel in %.0f ms with %.0f %% overshoot, aids %s" % [Catalog.spec(id).title, turn.ms, turn.overshoot, aids])
+
+
+func _slides(t) -> void:
+	for id in Catalog.size():
+		var spec = Catalog.spec(id)
+		var slide := Rig.drift(id)
+		t._check(slide.entry > 15.0 and slide.peak < 50.0 and slide.recovery < 0.8, "%s enters a drift at %.0f, swings to %.0f and straightens in %.2f s" % [spec.title, slide.entry, slide.peak, slide.recovery])
+		if spec.front_drive == 0.0: t._check(slide.angle > 24.0 and slide.speed > 65.0, "%s holds a drift on the throttle: %.0f degrees, %.0f km/h" % [spec.title, slide.angle, slide.speed])
+		elif spec.front_drive == 1.0: t._check(slide.angle < 16.0, "%s is pulled straight by its front wheels: %.0f degrees" % [spec.title, slide.angle])
+		var caught := Rig.catch_slide(id, {"aids": false})
+		t._check(caught.peak < 100.0 and caught.time < 2.5, "%s can be caught on opposite lock without aids: %.0f degrees, %.1f s" % [spec.title, caught.peak, caught.time])
+		# Aids off is harder, never a trap: with hands still a car straightens by itself,
+		# and steers again at once when stamped brakes are let go.
+		for kmh: float in [60.0, 120.0, 180.0]:
+			for gas: float in [0.0, 1.0]:
+				var tug := Rig.tug(id, kmh, 0.6, gas)
+				t._check(tug.peak < 75.0 and tug.time < 4.0, "%s straightens after a tug at %d km/h, gas %d: %.0f degrees, %.1f s" % [spec.title, kmh, gas, tug.peak, tug.time])
+		var stamp := Rig.stamp(id)
+		t._check(stamp.again < 0.15 and stamp.peak < 45.0, "%s steers again %.2f s after stamped brakes: %.0f degrees" % [spec.title, stamp.again, stamp.peak])
+	# The wheel sets the angle of a held slide.
+	var angles := []
+	for steer: float in [-0.5, 0.9]:
+		var sim := Rig.car(2, 95.0)
+		hold(sim, 0.45, {"gas": 0.6, "steer": 1.0, "handbrake": true}, Sim.STEP)
+		hold(sim, 0.9, {"gas": 1.0, "steer": steer}, Sim.STEP)
+		angles.append(Rig.sideslip(sim))
+	t._check(angles[0] < angles[1] - 6.0, "steering against a slide makes it shallower: %.0f against %.0f degrees" % angles)
+
+
+func _automatic(t) -> void:
+	for id in Catalog.size():
+		var title: String = Catalog.spec(id).title
+		var changes := Rig.shifts(id)
+		t._check(changes <= 6, "%s does not hunt for gears when the throttle is tapped: %d in 10 s" % [title, changes])
+		for plan: Dictionary in [{"wet": 1.0, "traction_control": false}, {"ground": Rig.DIRT}]:
+			var run := Rig.launch(id, plan)
+			t._check(run.to_100 < 12.0, "%s does not get stuck on the limiter with spinning wheels: %.1f s, %s" % [title, run.to_100, plan])
+	var relaxed := Rig.car(0, 80.0)
+	relaxed.gear = 3
+	hold(relaxed, 4.0, {"gas": 0.25})
+	t._check(relaxed.gear >= 4, "gentle driving still changes up early: gear %d" % relaxed.gear)
+
+
+func _recovery(t) -> void:
+	for id in Catalog.size():
+		var title: String = Catalog.spec(id).title
+		var crash := Rig.crash(id)
+		t._check(crash.after_20 > 70.0 and crash.after_45 > 50.0, "%s scrapes along a wall and drives on: %.0f and %.0f km/h" % [title, crash.after_20, crash.after_45])
+		t._check(crash.away < 4.5, "%s backs off a wall and is away in %.1f s" % [title, crash.away])
+		var nudge := Rig.nudge(id)
+		t._check(nudge.peak < 15.0 and nudge.time < 0.6 and nudge.speed > 95.0, "%s shrugs off a blow to the tail: %.0f degrees, %.2f s" % [title, nudge.peak, nudge.time])
+		var bare := Rig.nudge(id, {"aids": false})
+		t._check(bare.peak > nudge.peak * 1.3 and bare.time < 4.0, "%s takes longer without aids: %.0f degrees, %.2f s" % [title, bare.peak, bare.time])

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.2.0 — Badinan Coast grows
+
+- **Races:** computer drivers hold their line at speed, keep a safe distance and brake in time. Crowded races no longer end in big pile-ups.
+- **Handling:** smoother pedals and gear changes, calmer braking in corners, and clearer front-, rear- and all-wheel-drive character. Cars built for dirt grip there. Holding the brake no longer slips into reverse straight after a stop. Driving with the aids off asks more of you.
+- **Badinan Coast:** a full second destination with 18.8 km of road: bazaar streets, old castle quarter, stone bridge, dam, harbour, lighthouse and mountain road, with Badini signs, five events, nine sights and twelve hidden tags. The original map is unchanged.
+- **Cars:** new licensed 3D models for the Kairo S1 (with its own cabin), Solstice R, Auriga Nocturne and Terrax Bastion. Smoother bodies for the Tempest RS, Vanta GT, Mistral X and the patrol car. All 18 cars and saved garages stay.
+- **Phones:** far fewer drawing steps for touch buttons, lighter traffic, crowds and police, and a steady 30 frames per second when a phone cannot hold more.
+- **Driving view:** a round speedometer with each car's own redline, clearer transparent touch controls and a button for the cockpit.
+- **Settings:** an Essentials page, larger text, tap instead of hold, steering on either side and reduced shake.
+- **Sound:** every engine has its own voice, with overrun, tyre spray, rain and harbour sounds.
+- **کوردی (بادینی):** every text in the game is translated and its pages read from right to left. A native speaker has not reviewed it yet.
+
+Online play needs 2.2.0 on every device and server. The Android app is signed with a new key; see [ANDROID.md](ANDROID.md#moving-from-201).
+
 ## 2.1.0 — Badinan Coast
 
 - Start at Badinan Coast from the main menu. Follow the bazaar and coastal roads, or drive back to Port Azure through the airport junction.

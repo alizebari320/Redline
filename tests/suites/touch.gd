@@ -33,6 +33,11 @@ func run(harness) -> void:
 	await _buttons()
 	await _sliding()
 	await _letting_go()
+	await _stuck()
+	await _sheet()
+	await _migration()
+	await _cockpit()
+	await _holding()
 	await _minimap()
 	await _one_shots()
 	await _look()
@@ -62,8 +67,9 @@ func centre(key: String) -> Vector2:
 	return (touch._targets()[key] as Rect2).get_center()
 
 
-func finger(index: int, at: Vector2, pressed: bool = true) -> void:
+func finger(index: int, at: Vector2, pressed: bool = true, canceled := false) -> void:
 	var event := InputEventScreenTouch.new()
+	event.canceled = canceled
 	event.index = index
 	event.position = touch.view.get_viewport().get_final_transform() * at
 	event.pressed = pressed
@@ -305,6 +311,215 @@ func _letting_go() -> void:
 	t._check(game.game_state == "drive" and power("throttle") == 1.0, "a pedal held through the countdown counts at the start")
 	finger(1, Vector2.ZERO, false)
 	game.start_mode("free")
+	await frames(2)
+
+
+func quiet() -> bool:
+	return ["throttle", "brake", "steer_left", "steer_right", "handbrake", "nitro", "clutch", "look_back"].all(func(action: String) -> bool: return power(action) == 0.0 and not Input.is_action_pressed(action))
+
+
+## Every way to lose a finger. Nothing may stay pressed afterwards.
+func _stuck() -> void:
+	var hold := func() -> void:
+		finger(0, centre("steer_right"))
+		finger(1, centre("gas"))
+		finger(2, centre("brake"))
+		finger(3, centre("handbrake"))
+		await frames(20)
+	await hold.call()
+	t._check(power("steer_right") == 1.0 and power("brake") == 1.0 and power("throttle") == 1.0 and power("handbrake") == 1.0, "four fingers hold four buttons at once")
+	for i in 4: finger(i, Vector2.ZERO, false, true)
+	await frames(15)
+	t._check(quiet() and touch._fingers.is_empty() and touch._stale.is_empty(), "a canceled gesture releases all four")
+	for what: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_PAUSED, Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_RESUMED]:
+		await hold.call()
+		touch.notification(what)
+		var at_once := quiet()
+		# The system may still report the old fingers moving and lifting.
+		slide(1, centre("gas") + Vector2(4, 4))
+		await frames(3)
+		var later := quiet()
+		for i in 4: finger(i, Vector2.ZERO, false)
+		await frames(2)
+		t._check(at_once and later and quiet(), "switching away lets go (%d)" % what)
+		game.command("resume")
+		await frames(2)
+		finger(1, centre("gas"))
+		await frames(2)
+		t._check(power("throttle") == 1.0, "and the next touch works")
+		finger(1, Vector2.ZERO, false)
+		await frames(2)
+	# A finger that goes down twice, because its first release got lost.
+	finger(1, centre("gas"))
+	finger(1, centre("steer_left"))
+	await frames(20)
+	t._check(power("throttle") == 0.0 and power("steer_left") == 1.0, "a lost release does not keep the old button")
+	finger(1, Vector2.ZERO, false)
+	await frames(15)
+	# Turning the device: the picture changes its shape, or only the cutout its side.
+	await hold.call()
+	var size: Vector2 = touch.view.size
+	touch.view.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	touch.view.size = Vector2(size.x * 0.5, size.y)
+	t._check(touch._fingers.is_empty(), "turning the device upright lets go")
+	await frames(2)
+	t._check(quiet(), "with nothing held")
+	for i in 4: finger(i, Vector2.ZERO, false)
+	touch.view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await frames(2)
+	finger(1, centre("gas"))
+	await frames(2)
+	Platform.forced_insets = Vector4(0, 0, 60, 24)
+	touch.refresh()
+	t._check(touch._safe.end.x < touch.view.size.x - 20.0 and touch.rects.values().all(func(area: Rect2) -> bool: return touch._safe.encloses(area)), "all buttons stay clear of a cutout")
+	await frames(2)
+	t._check(power("throttle") == 1.0, "a cutout on the other side moves the pedal a little and keeps the thumb")
+	finger(1, Vector2.ZERO, false)
+	Platform.forced_insets = Vector4(-1, -1, -1, -1)
+	touch.refresh()
+	# Sliding across all four pedals, in the order that used to lose or keep the power.
+	finger(1, centre("brake"))
+	for step: Array in [["gas", 1.0, 0.0], ["handbrake", 1.0, 0.0], ["brake", 0.0, 1.0], ["handbrake", 0.0, 0.0], ["nitro", 1.0, 0.0]]:
+		slide(1, centre(step[0]))
+		await frames(2)
+		t._check(power("throttle") == step[1] and power("brake") == step[2], "sliding on to %s" % step[0])
+	finger(1, Vector2.ZERO, false)
+	await frames(2)
+	t._check(quiet(), "one release ends the slide")
+
+
+## Pressing only swaps pictures. They are made again when a button looks different.
+func _sheet() -> void:
+	await frames(3)
+	var before: int = touch._sheet.bakes
+	for key in ["gas", "brake", "steer_left"]:
+		finger(1, centre(key))
+		await frames(3)
+		finger(1, Vector2.ZERO, false)
+		await frames(3)
+	t._check(before > 0 and touch._sheet.bakes == before and touch._sheet._cells.size() == touch.rects.size(), "pressing a button draws none of them again")
+	var inside := true
+	var all: Array[Rect2] = []
+	for cell: Array in touch._sheet._cells.values():
+		for area: Rect2 in cell.slice(1):
+			inside = inside and Rect2(Vector2.ZERO, touch._sheet.size).encloses(area) and not all.any(func(other: Rect2) -> bool: return other.intersects(area))
+			all.append(area)
+	t._check(inside, "every picture has its own place")
+	for change: Array in [["touch_opacity", 4], ["touch_opacity", 2], ["contrast", 1], ["contrast", 0], ["language", 1], ["language", 0], ["touch_size", 4], ["touch_size", 2]]:
+		before = touch._sheet.bakes
+		var old: int = game.profile.settings[change[0]]
+		setting(change[0], change[1])
+		await frames(3)
+		t._check(touch._sheet.bakes == before + int(old != change[1]), "%s %d draws them again once" % change)
+
+
+## Layouts from earlier versions: everything stays where it was put.
+func _migration() -> void:
+	var safe: Rect2 = touch._safe
+	# As version 2.1.0 wrote it: an own place right where the cockpit button would go.
+	var spot: Rect2 = touch.rects.cockpit
+	var old := {"gas": {"h": 1.0, "v": 1.0, "x": -560.0, "y": -300.0, "size": 1.2, "opacity": 0.5}, "horn": Layout.pin(spot.get_center(), safe),
+		"nitro": {"size": 0.8}, "map": Layout.pin(Vector2(700, 360), safe), "gone": {"h": 0.0, "v": 0.0, "x": 50.0, "y": 50.0}, "reset": 7}
+	var before: Dictionary = touch.rects.duplicate()
+	game.profile.records.touch = {"buttons": JSON.parse_string(JSON.stringify(old)), "neutral": 3.0}
+	touch.refresh()
+	t._check(touch.rects.gas.get_center().is_equal_approx(safe.end + Vector2(-560, -300)) and absf(touch.rects.gas.size.x - before.gas.size.x * 1.2) < 0.1 and touch.trait_of("gas", "opacity") == 0.5, "an old pedal keeps its place, size and opacity")
+	t._check(touch.rects.horn.get_center().is_equal_approx(spot.get_center()) and touch.rects.repair.get_center().distance_to(Vector2(700, 360)) < 1.0, "old buttons keep their place even where a new one wants to be")
+	t._check(apart(touch.rects, safe) and touch.rects.has("cockpit") and touch.rects.size() == before.size(), "the new button finds room beside them")
+	t._check(touch.rects.pause == before.pause and touch.rects.camera == before.camera and touch.rects.reset == before.reset and touch.neutral() == 3.0, "and nothing else has moved")
+	game.profile.records.touch = {}
+	# The other hand.
+	setting("touch_side", 1)
+	t._check(touch.rects.gas.get_center().x < safe.get_center().x and touch.rects.steer_left.get_center().x > safe.get_center().x and touch.rects.steer_left.position.x < touch.rects.steer_right.position.x and touch.rects.pause == before.pause, "steering can change sides")
+	var bad := ""
+	for extent: Vector2 in [Vector2(1280, 720), Vector2(1680, 720), Vector2(1280, 960)]:
+		for gearbox in 3:
+			for size: float in Layout.SIZES:
+				var area := Rect2(60, 0, extent.x - 90, extent.y - 30)
+				if not apart(Layout.arrange(Layout.keys(false, gearbox), area, size, 84.0, {}, true), area): bad += "%s %d %.1f  " % [extent, gearbox, size]
+	t._check(bad.is_empty(), "and fits everywhere " + bad)
+	setting("touch_side", 0)
+	t._check(touch.rects.gas == before.gas, "and back")
+	await frames(2)
+
+
+## One button into the cockpit and out again, by touch, key and gamepad.
+func _cockpit() -> void:
+	setting("camera", 4)
+	tap("cockpit")
+	await frames(3)
+	t._check(game.profile.settings.camera == 1 and game.camera.last_view == 1, "one tap sits down in the car")
+	tap("cockpit")
+	await frames(2)
+	t._check(game.profile.settings.camera == 4, "and one more returns to the view from before")
+	key(KEY_I, true)
+	key(KEY_I, false)
+	t._check(game.profile.settings.camera == 1, "the key does the same")
+	setting("camera", 0)
+	var bindings: Dictionary = game.profile.record("bindings")
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_PADDLE1
+	pad.pressed = true
+	Actions.rebind("cockpit", pad, bindings)
+	Actions.install(bindings)
+	game._input(pad)
+	t._check(game.profile.settings.camera == 1, "and so does a gamepad button")
+	bindings.clear()
+	Actions.install()
+	setting("camera", 0)
+	touch._pad = false
+	game.using_pad = false
+	touch.refresh()
+	await frames(2)
+
+
+## Nitro and accelerator without holding anything.
+func _holding() -> void:
+	setting("holding", 2)
+	game.start_mode("free")
+	await frames(2)
+	tap("gas") # too short for a physics step: counts only once it was seen
+	finger(1, centre("gas"))
+	await frames(2)
+	finger(1, Vector2.ZERO, false)
+	await frames(20)
+	t._check(power("throttle") == 1.0 and touch.latched.has("gas") and game.player.speed > 2.0, "a tap keeps the accelerator down")
+	finger(2, centre("nitro"))
+	await frames(2)
+	finger(2, Vector2.ZERO, false)
+	await frames(5)
+	t._check(power("nitro") == 1.0 and game.player.boosting, "and nitro")
+	finger(2, centre("brake"))
+	await frames(4)
+	t._check(power("throttle") == 0.0 and power("nitro") == 0.0 and power("brake") == 1.0, "the brake ends both")
+	finger(2, Vector2.ZERO, false)
+	await frames(10)
+	t._check(quiet() and touch.latched.is_empty(), "for good")
+	finger(1, centre("gas"))
+	await frames(2)
+	finger(1, Vector2.ZERO, false)
+	await frames(2)
+	tap("pause")
+	await frames(3)
+	t._check(quiet(), "a pause lets go")
+	game.command("resume")
+	await frames(3)
+	t._check(quiet(), "and driving resumes released")
+	setting("touch_controls", 2)
+	setting("holding", 1)
+	for i in 2:
+		key(KEY_SHIFT, true)
+		await frames(3)
+		key(KEY_SHIFT, false)
+		await frames(3)
+		t._check(power("nitro") == float(i == 0), "the key turns nitro %s" % ["on", "off"][i])
+	key(KEY_W, true)
+	await frames(3)
+	key(KEY_W, false)
+	await frames(3)
+	t._check(power("throttle") == 0.0, "only what was asked for stays down")
+	setting("holding", 0)
+	setting("touch_controls", 0)
 	await frames(2)
 
 

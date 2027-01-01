@@ -4,6 +4,7 @@ extends RefCounted
 ## chunk builders may use it from worker threads. roads.gd adds the hot queries.
 
 const Plan = preload("res://world/plan.gd")
+const Land = preload("res://world/coast_land.gd")
 const GRID := 32.0
 const RAMP_HALF := 5.0
 const REACH := 72.0 # the grid lists every segment this close to a cell
@@ -31,6 +32,8 @@ class Link:
 	var priority: int
 	var garage := -1 # storey of a multi-storey car park
 	var roofed := false # another storey above
+	var coast := false # one of the roads of Badinan Coast
+	var stone := false # its bridges stand on stone arches
 	var side_path := -1 # carriageway number for the ring
 
 class Joint:
@@ -62,18 +65,27 @@ var grid: Dictionary[Vector2i, PackedInt32Array] = {}
 var circles: Array[Dictionary] = []
 var ring_paths: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array()]
 
+## The same arrays as the land was first shaped from, before Badinan Coast grew:
+## world/terrain.gd needs them so that the rest of the map keeps its exact ground.
+var survey := {}
+
 var _names: Dictionary[String, int] = {}
 var _arms: Dictionary[String, Array] = {} # roundabout arms waiting for their circle
 
 
 func build() -> void:
-	for road: Array in Plan.ROADS:
+	for i in Plan.ROADS.size():
+		var road: Array = Plan.ROADS[i]
+		var from := links.size()
 		_road(road[0], road[1], road[2], road[3])
+		for link: Link in links.slice(from):
+			link.coast = i >= Plan.ROADS.size() - Plan.BAZAAR_ROADS
 	_highway()
 	for data: Dictionary in Plan.GARAGES:
 		_garage(data)
 	for key: String in _arms:
 		_circle(key)
+	_coast()
 	for link in links:
 		for end in [false, true]:
 			joints[link.b if end else link.a].arms.append([link.id, end])
@@ -111,6 +123,137 @@ func _stop_signs() -> void:
 		found += 1
 
 
+# --- Badinan Coast --------------------------------------------------------
+
+## Roads added after everything else was numbered. They only ever append: a new
+## road that meets an older one between its junctions divides it in place.
+func _coast() -> void:
+	survey = {"points": points.duplicate(), "heights": heights.duplicate(), "lens": lens.duplicate(), "decks": decks.duplicate()}
+	var known := _arms.keys()
+	for key: String in Plan.COAST_JOINS:
+		_divide(key)
+	var from := links.size()
+	for road: Array in Plan.COAST_ROADS:
+		_road(road[0], road[1], road[2], road[3])
+	for key: String in _arms:
+		if key not in known:
+			_circle(key)
+	for link: Link in links.slice(from):
+		link.coast = true
+	# Whatever crosses the river does so on a bridge.
+	for i in points.size():
+		if lens[i] > 0.0 and links[owner[i]].coast and Land.river_gap(points[i].lerp(points[i + 1], 0.5)) < lens[i] * 0.5 + 5.0:
+			decks[i] = BRIDGE
+
+
+const LEVEL := 16.0 # a junction on a slope is level this far out
+const EASE := 60.0 # and the slope is made up over this length
+const STEP := 39.0 # longest gap between points
+
+## Cut an existing road at a place of Plan.NODES. Two neighbouring points move onto
+## the new junction, those around them close the gaps, and a link for the far part is
+## appended: every link, segment and junction keeps its number.
+func _divide(key: String) -> void:
+	var node: Vector3 = Plan.NODES[key]
+	var p := Vector2(node.x, node.z)
+	var best := -1
+	var gap := 6.0
+	for i in points.size():
+		if lens[i] <= 0.0 or not links[owner[i]].coast:
+			continue
+		var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, points[i], points[i + 1]))
+		if d < gap:
+			gap = d
+			best = i
+	assert(best >= 0) # there is a road to divide
+	var link := links[owner[best]]
+	var last := link.first + link.count - 1
+	var cut := stations[best] + (p - points[best]).dot(dirs[best])
+	# The road as it was, to move points along.
+	var line := points.slice(link.first, last + 1)
+	var level := heights.slice(link.first, last + 1)
+	var along := stations.slice(link.first, last + 1)
+	var at := _on(line, along, level, cut)
+	var steep := absf(_on(line, along, level, cut + 12.0).y - _on(line, along, level, cut - 12.0).y) > 0.96
+	# Which two points to take: those that leave the most even road.
+	var k := 0
+	var moved := PackedFloat32Array()
+	gap = INF
+	for choice in range(maxi(1, best - link.first - 3), mini(link.count - 3, best - link.first + 3) + 1):
+		var tried := _spread(along, cut, choice, LEVEL if steep else STEP)
+		var worst := 0.0
+		for i in tried.size() - 1:
+			worst = maxf(worst, tried[i + 1] - tried[i])
+		if worst < gap - 0.01:
+			gap = worst
+			k = choice + link.first
+			moved = tried
+	for i in moved.size():
+		var s := moved[i]
+		if steep and absf(s - cut) < LEVEL + EASE:
+			var far := _on(line, along, level, cut + (LEVEL + EASE) * signf(s - cut)).y
+			heights[link.first + i] = lerpf(at.y, far, maxf(0.0, absf(s - cut) - LEVEL) / EASE)
+		elif absf(s - along[i]) > 0.01:
+			heights[link.first + i] = _on(line, along, level, s).y
+		if absf(s - along[i]) > 0.01:
+			var to := _on(line, along, level, s)
+			points[link.first + i] = Vector2(to.x, to.z)
+	var rest := Link.new()
+	for property: String in ["kind", "name", "half", "limit", "one_way", "lanes", "priority", "b", "coast", "stone"]:
+		rest.set(property, link.get(property))
+	rest.id = links.size()
+	rest.first = k + 1
+	rest.count = last - k
+	link.count = k - link.first + 1
+	links.append(rest)
+	var joint := _add_joint(Vector2(at.x, at.z), at.y, CROSSING)
+	joints[joint].key = key
+	joints[joint].signal_on = key in Plan.SIGNALS
+	_names[key] = joint
+	link.b = joint
+	rest.a = joint
+	for i in range(rest.first, last + 1):
+		owner[i] = rest.id
+	_measure(link)
+	_measure(rest)
+
+
+## Stations for the points of a road when number k and the next one move to "cut".
+static func _spread(along: PackedFloat32Array, cut: float, k: int, first: float) -> PackedFloat32Array:
+	var out := along.duplicate()
+	for way: int in [-1, 1]:
+		var i := k if way < 0 else k + 1
+		out[i] = cut
+		var s := 0.0
+		var end := 0 if way < 0 else along.size() - 1
+		i += way
+		while i != end:
+			var old := (along[i] - cut) * way
+			# Near enough to the last point, and to the end for the points that are left.
+			var least := maxf(s + 4.0, absf(along[end] - cut) - absi(end - i) * STEP)
+			s = minf(maxf(old, least), s + (first if s == 0.0 else STEP))
+			out[i] = cut + s * way
+			if s > old - 0.01 and s < old + 0.01 and s > LEVEL:
+				break
+			i += way
+	return out
+
+
+static func _on(line: PackedVector2Array, along: PackedFloat32Array, level: PackedFloat32Array, s: float) -> Vector3:
+	var i := clampi(along.bsearch(s, false) - 1, 0, line.size() - 2)
+	var t := clampf((s - along[i]) / maxf(0.001, along[i + 1] - along[i]), 0.0, 1.0)
+	var p := line[i].lerp(line[i + 1], t)
+	return Vector3(p.x, lerpf(level[i], level[i + 1], t), p.y)
+
+
+## Where a junction is: one on a divided road takes the height of that road.
+func _at(key: String) -> Vector3:
+	if _names.has(key):
+		var joint := joints[_names[key]]
+		return Vector3(joint.pos.x, joint.height, joint.pos.y)
+	return Plan.NODES[key]
+
+
 # --- Shape ---------------------------------------------------------------
 
 func _joint(key: String) -> int:
@@ -138,7 +281,7 @@ func _road(kind: int, label: String, chain: Array, options: Dictionary) -> void:
 	var from := ""
 	for item: Variant in chain:
 		if item is String and not item.begins_with("~"):
-			var at: Vector3 = Plan.NODES[item]
+			var at := _at(item)
 			run.append(at)
 			if run.size() > 1:
 				_stretch(kind, label, run, from, item, options)
@@ -360,8 +503,27 @@ func _store(kind: int, label: String, line: PackedVector2Array, level: PackedFlo
 	link.b = b
 	link.first = points.size()
 	link.count = line.size()
+	link.stone = options.get("stone", false)
+	for i in line.size():
+		points.append(line[i])
+		heights.append(level[i])
+		sides.append(Vector2.ZERO)
+		stations.append(0.0)
+		halves.append(link.half)
+		decks.append(structure[i] if i < structure.size() else GROUND)
+		owner.append(link.id)
+		dirs.append(Vector2.ZERO)
+		lens.append(0.0)
+	_measure(link)
+	links.append(link)
+	return link
+
+
+## Everything about a link that follows from its points.
+func _measure(link: Link) -> void:
 	var station := 0.0
-	var n := line.size()
+	var n := link.count
+	var line := points.slice(link.first, link.first + n)
 	link.box = Rect2(line[0], Vector2.ZERO)
 	for i in n:
 		var into := line[maxi(i - 1, 0)].direction_to(line[i])
@@ -370,19 +532,12 @@ func _store(kind: int, label: String, line: PackedVector2Array, level: PackedFlo
 		var stretch := 1.0 / maxf(0.5, maxf(tangent.dot(into), tangent.dot(out)))
 		if i > 0:
 			station += line[i - 1].distance_to(line[i])
-		points.append(line[i])
-		heights.append(level[i])
-		sides.append(Vector2(-tangent.y, tangent.x) * stretch)
-		stations.append(station)
-		halves.append(link.half)
-		decks.append(structure[i] if i < structure.size() else GROUND)
-		owner.append(link.id)
-		dirs.append(out)
-		lens.append(line[i].distance_to(line[i + 1]) if i < n - 1 else 0.0)
+		sides[link.first + i] = Vector2(-tangent.y, tangent.x) * stretch
+		stations[link.first + i] = station
+		dirs[link.first + i] = out
+		lens[link.first + i] = line[i].distance_to(line[i + 1]) if i < n - 1 else 0.0
 		link.box = link.box.expand(line[i])
 	link.length = station
-	links.append(link)
-	return link
 
 
 ## Floors one above the other, and a ramp from the far end of each back to the near
