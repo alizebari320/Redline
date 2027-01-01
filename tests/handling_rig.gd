@@ -310,6 +310,36 @@ static func nudge(id: int, set_up: Dictionary = {}) -> Dictionary:
 	return out
 
 
+## Aids off and nobody correcting: a tug at the wheel as quick as a thumb can give it, then
+## hands still. Largest angle and seconds from letting go until the car runs straight.
+static func tug(id: int, kmh: float, seconds: float, gas: float) -> Dictionary:
+	var sim := car(id, kmh, {"aids": false})
+	var out := {"peak": 0.0, "time": 9.9}
+	var wheel := 0.0
+	for i in 960:
+		var time := i * STEP
+		wheel = move_toward(wheel, 1.0, thumb(sim) * STEP) if time < seconds else move_toward(wheel, 0.0, 9.0 * STEP)
+		sim.advance(STEP, {"gas": gas, "steer": wheel})
+		out.peak = maxf(out.peak, sideslip(sim))
+		if time > seconds and sideslip(sim) < 3.0 and absf(sim.yaw_rate) < 0.1:
+			out.time = time - seconds
+			break
+	return out
+
+
+## Aids off, brakes stamped for half a second in a 120 km/h bend and let go: turning rate
+## with locked wheels, seconds until the car steers again, and the largest angle.
+static func stamp(id: int) -> Dictionary:
+	var sim := car(id, 120.0, {"aids": false})
+	for i in 60: sim.advance(STEP, {"brake": 1.0, "steer": 0.5})
+	var out := {"locked": absf(sim.yaw_rate), "again": 9.9, "peak": 0.0}
+	for i in 240:
+		sim.advance(STEP, {"steer": 0.5})
+		out.peak = maxf(out.peak, sideslip(sim))
+		if absf(sim.yaw_rate) > 0.5: out.again = minf(out.again, (i + 1) * STEP)
+	return out
+
+
 ## Gear changes of the automatic in 10 s while the throttle is tapped on and off, as with
 ## a button that knows nothing in between.
 static func shifts(id: int, kmh: float = 80.0) -> int:
@@ -406,7 +436,25 @@ static func trail(roads, name: String) -> PackedVector2Array:
 	return path
 
 
-## Seconds over a course. "thumbs" replaces the computer's exact pedals and steering with
+## How fast a thumb turns the wheel, per second, as in mobile/touch.gd.
+static func thumb(sim: Sim) -> float:
+	return 5.5 * lerpf(1.0, 0.58, smoothstep(45.0, 160.0, sim.speed))
+
+
+## The rivals' driver relies on stability control: it brakes into corners and never catches
+## a slide. This is what somebody who switched the aids off would do with its wishes.
+static func _corrected(wish: Dictionary, sim: Sim, backing: bool) -> Dictionary:
+	if backing or sim.speed < 15.0: return wish
+	var tail := sim.forward().angle_to(sim.velocity)
+	var calm := smoothstep(0.10, 0.25, absf(tail))
+	wish.steer *= lerpf(1.0, 0.6, smoothstep(160.0, 230.0, sim.speed))
+	wish.steer = clampf(lerpf(wish.steer, tail * 2.2, calm) + sim.yaw_rate * 0.25 * calm, -1.0, 1.0)
+	wish.gas = minf(wish.gas, 1.0 - 0.6 * absf(wish.steer)) * (1.0 - 0.7 * calm)
+	wish.brake = minf(wish.brake, 0.45) * (1.0 - absf(wish.steer))
+	return wish
+
+
+## Seconds over a course. "corrects" drives with more care, see above. "thumbs" replaces the computer's exact pedals and steering with
 ## what a phone can send: pedals fully on or off, steering that builds up like mobile/touch.gd.
 static func lap(roads, path: PackedVector2Array, id: int, set_up: Dictionary = {}) -> Dictionary:
 	var ai = load("res://vehicles/ai_driver.gd").new()
@@ -427,9 +475,12 @@ static func lap(roads, path: PackedVector2Array, id: int, set_up: Dictionary = {
 			var wish: Dictionary = ai._drive(1.0 / 60.0, [])
 			var goal := signf(wish.steer) if absf(wish.steer - wheel) > 0.10 and absf(wish.steer) > absf(wheel) else 0.0
 			if goal * wheel < 0.0: wheel = 0.0
-			var rate := 9.0 if absf(goal) < absf(wheel) else 5.5 * lerpf(1.0, 0.58, smoothstep(45.0, 160.0, sim.speed))
+			var rate := 9.0 if absf(goal) < absf(wheel) else thumb(sim)
 			if absf(wish.steer - wheel) > 0.10: wheel = move_toward(wheel, goal, rate / 60.0)
 			sim.advance(1.0 / 60.0, {"gas": float(wish.gas > 0.45), "brake": float(wish.brake > 0.25), "steer": wheel, "wet": ai.wet})
+			ai._find(false)
+		elif set_up.get("corrects", false):
+			sim.advance(1.0 / 60.0, _corrected(ai._drive(1.0 / 60.0, []), sim, ai._reverse > 0.0))
 			ai._find(false)
 		else:
 			ai.step(1.0 / 60.0, [])

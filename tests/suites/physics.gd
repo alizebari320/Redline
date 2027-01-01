@@ -546,6 +546,16 @@ func _surfaces(t) -> void:
 	var loss := []
 	for id: int in [rally, track]: loss.append(1.0 - Rig.corner(id, 80.0, {"ground": Rig.DIRT}).g / Rig.corner(id, 80.0).g)
 	t._check(loss[0] < loss[1] - 0.05, "a rally car loses %.0f %% of its grip on dirt, a track car %.0f %%" % [loss[0] * 100.0, loss[1] * 100.0])
+	# Cars built for gravel keep more of their grip and answer the wheel more sharply there.
+	var kept := {true: [], false: []}
+	var late := {true: [], false: []}
+	for id in Catalog.size():
+		var made: float = Catalog.spec(id).off_road
+		if made > 0.0 and made < 1.0: continue
+		kept[made == 1.0].append(Rig.corner(id, 80.0, {"ground": Rig.DIRT}).g / Rig.corner(id, 80.0).g)
+		late[made == 1.0].append(Rig.corner(id, 80.0, {"ground": Rig.DIRT}).slip - Rig.corner(id, 80.0).slip)
+	t._check(kept[true].size() == 3 and kept[true].min() > kept[false].max() + 0.04, "off-road cars keep %.0f %% of their grip on dirt, road cars at most %.0f %%" % [kept[true].min() * 100.0, kept[false].max() * 100.0])
+	t._check(late[true].max() < late[false].min(), "and need less slip for it: %.1f against %.1f degrees more than on tarmac" % [late[true].max(), late[false].min()])
 
 
 func _brakes(t) -> void:
@@ -618,6 +628,14 @@ func _slides(t) -> void:
 		elif spec.front_drive == 1.0: t._check(slide.angle < 16.0, "%s is pulled straight by its front wheels: %.0f degrees" % [spec.title, slide.angle])
 		var caught := Rig.catch_slide(id, {"aids": false})
 		t._check(caught.peak < 100.0 and caught.time < 2.5, "%s can be caught on opposite lock without aids: %.0f degrees, %.1f s" % [spec.title, caught.peak, caught.time])
+		# Aids off is harder, never a trap: with hands still a car straightens by itself,
+		# and steers again at once when stamped brakes are let go.
+		for kmh: float in [60.0, 120.0, 180.0]:
+			for gas: float in [0.0, 1.0]:
+				var tug := Rig.tug(id, kmh, 0.6, gas)
+				t._check(tug.peak < 75.0 and tug.time < 4.0, "%s straightens after a tug at %d km/h, gas %d: %.0f degrees, %.1f s" % [spec.title, kmh, gas, tug.peak, tug.time])
+		var stamp := Rig.stamp(id)
+		t._check(stamp.again < 0.15 and stamp.peak < 45.0, "%s steers again %.2f s after stamped brakes: %.0f degrees" % [spec.title, stamp.again, stamp.peak])
 	# The wheel sets the angle of a held slide.
 	var angles := []
 	for steer: float in [-0.5, 0.9]:

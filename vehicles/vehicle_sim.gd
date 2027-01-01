@@ -25,8 +25,9 @@ const POWER_GRIP := 0.90
 const POWER_GRIP_RAW := 0.80
 const SLIDING := 0.80 # grip left beyond the peak
 const CORNER_TRIM := 0.35 # power traction control holds back at full lock
-const LOOSE_PEAK := 0.40 # how much later a tyre peaks on gravel
+const LOOSE_PEAK := 0.40 # how much later a road tyre peaks on gravel
 const LOOSE_BRAKE := 0.12 # grip brakes cannot use there
+const OFF_ROAD_GRIP := 0.07 # grip a car built for loose ground finds there instead
 const BRAKE_RESERVE := 1.85 # force of a full pedal without ABS, against the brakes' rating
 const LOCKED := 0.60 # grip left to a wheel that no longer turns
 const CORNER_BRAKE := 0.45 # rear grip ABS keeps from the brakes at full lock
@@ -132,7 +133,9 @@ var _ground := 0.0
 var _carry := 0.0
 var _brake_lock := 0.0
 var _eager := 0.0 # how briskly the automatic has been driven lately
-var _road_tread := 0.06 # grip lost on loose ground by tyres made for tarmac
+## On loose ground: grip, and how much later it peaks, with this car's tyres and springs.
+var _loose_grip := 0.94
+var _loose_peak := LOOSE_PEAK
 var _margin := 1.0 # sideways grip of the rear axle over the front
 var _levels := false # the network knows about segments; test tracks do not
 var _surfaces := false
@@ -161,7 +164,8 @@ func setup(network, vehicle: Spec, upgrades: Dictionary = {}) -> void:
 	_boost_power = spec.nitro_power + 1.2 * _stage(upgrades, "nitro")
 	_brakes = spec.brakes * (1.0 + 0.05 * _stage(upgrades, "brakes"))
 	_mass = spec.mass * (1.0 - 0.03 * _stage(upgrades, "weight"))
-	_road_tread = 0.47 * maxf(0.0, _wet_loss - 0.09)
+	_loose_grip = lerpf(1.0 - 0.47 * maxf(0.0, _wet_loss - 0.09), 1.0 + OFF_ROAD_GRIP, spec.off_road)
+	_loose_peak = LOOSE_PEAK * (1.0 - 0.9 * spec.off_road)
 	_margin = 1.02 + 0.08 * spec.stability + 0.25 * (spec.front_weight - 0.5)
 	_inertia = _mass * 0.25 * spec.wheelbase * spec.wheelbase * 1.05
 	var tuning: Dictionary = upgrades.get("tuning", {})
@@ -343,11 +347,11 @@ func _integrate(dt: float, controls: Dictionary) -> void:
 	var transfer := clampf(_ax * spec.cg_height / spec.wheelbase, -press * 0.36, press * 0.36)
 	var load_front := maxf(0.08 * press, press * spec.front_weight - transfer)
 	var load_rear := maxf(0.08 * press, press * (1.0 - spec.front_weight) + transfer)
-	# Gravel and dirt: an open tread digs in, a road tyre skates; brakes do worse than in
-	# the wet, and the best slip angle is larger, so the car slides sooner but gently.
+	# Gravel and dirt: a car built for them digs in, a road tyre skates; brakes do worse than
+	# in the wet, and the best slip angle is larger, so the car slides sooner but gently.
 	var loose := clampf((0.96 - surface) * 4.6, 0.0, 1.0)
-	var mu := TIRE * _grip * surface * (1.0 - wet * _wet_loss) * (1.0 - loose * _road_tread)
-	var peak := 1.0 + LOOSE_PEAK * loose
+	var mu := TIRE * _grip * surface * (1.0 - wet * _wet_loss) * lerpf(1.0, _loose_grip, loose)
+	var peak := 1.0 + _loose_peak * loose
 	_slick = mu < TIRE * _grip * 0.9
 	# Pressure lost to punctures costs grip on that axle and drags to that side.
 	var hold_front := mu * (0.55 + 0.225 * (tires[0] + tires[1]))

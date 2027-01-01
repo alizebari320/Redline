@@ -40,6 +40,11 @@ const PARTS := ["engine", "tires", "nitro", "brakes", "suspension", "weight", "t
 const CAR_BYTES := 21
 
 
+## A flat dirt road, for the fingerprint.
+class Gravel extends Flat.FlatRoad:
+	func surface_at(_p: Vector2) -> Vector2: return Vector2(0.74, 0.5)
+
+
 class Text:
 	static func valid_utf8(raw: PackedByteArray) -> bool:
 		var i := 0
@@ -183,20 +188,21 @@ static func same(a: PackedByteArray, b: PackedByteArray) -> bool:
 # --- Compatibility ----------------------------------------------------------
 
 ## Both ends must run the same physics on the same roads, so compare behaviour, not a label:
-## a short drive, the car data and samples of the road network, rounded to centimetres.
+## three short drives, the car data and samples of the road network, rounded to centimetres.
 static func fingerprint(roads) -> int:
 	var parts := PackedStringArray([str(VERSION), ",".join(Sim.STATE), str(Catalog.DATA).md5_text()])
-	# Rear drive in the dry with every aid, then front drive in the rain with none.
-	for id: int in [0, 5]:
+	# Rear drive in the dry with every aid, front drive in the rain with none, and a rally
+	# car on gravel.
+	for id: int in [0, 5, 8]:
 		var car := Sim.new()
-		car.setup(Flat.FlatRoad.new(), Catalog.spec(id))
-		car.abs_on = id == 0
-		car.traction_control = id == 0
-		car.stability_control = id == 0
-		car.steering_assist = id == 0
+		car.setup(Gravel.new() if id == 8 else Flat.FlatRoad.new(), Catalog.spec(id))
+		car.abs_on = id != 5
+		car.traction_control = id != 5
+		car.stability_control = id != 5
+		car.steering_assist = id != 5
 		car.place(Vector2.ZERO, 0.0)
 		for i in 180:
-			car.advance(TICK, {"gas": 1.0, "steer": 0.5 if i % 90 > 60 else -0.2, "handbrake": i > 150, "boost": i > 60 and i < 100, "brake": 0.5 if i > 100 and i < 130 else 0.0, "wet": float(id > 0)})
+			car.advance(TICK, {"gas": 1.0, "steer": 0.5 if i % 90 > 60 else -0.2, "handbrake": i > 150, "boost": i > 60 and i < 100, "brake": 0.5 if i > 100 and i < 130 else 0.0, "wet": float(id == 5)})
 		parts.append("%d %d %d" % [roundi(car.pos.x * 100.0), roundi(car.pos.y * 100.0), roundi(car.yaw * 100.0)])
 	for i in 48:
 		var p := Vector2.from_angle(i * 2.4) * i * 17.0
