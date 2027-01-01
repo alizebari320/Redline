@@ -95,7 +95,7 @@ const NODES := {
 	"kn_n1": Vector3(4692, 19, 2420), "kn_nc": Vector3(4765, 19, 2420), "kn_n2": Vector3(4838, 19, 2420),
 	"kn_s1": Vector3(4692, 12.5, 2640), "kn_sc": Vector3(4765, 12.5, 2640), "kn_s2": Vector3(4838, 12.5, 2640),
 	# Malta: the quiet streets above it
-	"kq_s": Vector3(4765, 30, 2295), "kq_m": Vector3(4765, 38, 2200), "kq_n": Vector3(4765, 47, 2110), "kq_w": Vector3(4640, 38, 2200), "kq_e": Vector3(4890, 38, 2200),
+	"kq_s": Vector3(4765, 28, 2295), "kq_m": Vector3(4765, 34, 2200), "kq_n": Vector3(4765, 39.8, 2110), "kq_w": Vector3(4640, 34, 2200), "kq_e": Vector3(4890, 34, 2200),
 	# Mount Gara
 	"kg_v": Vector3(4500, 104, 1655), "km_x": Vector3(3865, 59.5, 1700),
 }
@@ -245,17 +245,17 @@ const COAST_ROADS := [
 ## join the headland to the dam road. Laid out last, so the coast keeps its numbers too.
 const EAST_JOINS := ["kn_j", "km_x"]
 const EAST_ROADS := [
-	[COUNTRY, "ڕێکا نزارکێ", ["kn_j", Vector3(4430, 32.5, 2690), Vector3(4530, 22, 2605), "kn_w"], {"r": 70.0}],
+	[COUNTRY, "ڕێکا نزارکێ", ["kn_j", Vector3(4430, 35.3, 2690), Vector3(4530, 24, 2605), "kn_w"], {"r": 70.0}],
 	[AVENUE, "جاددەیا نزارکێ", ["kn_w", "kn_1", "kn_c", "kn_2", "kn_e"], {}],
 	[STREET, "کۆلانا زەیتوونێ", ["kn_w", Vector3(4620, 19, 2420), "kn_n1", "kn_nc", "kn_n2", Vector3(4910, 19, 2420), "kn_e"], {"r": 48.0}],
 	[STREET, "کۆلانا دەریایێ", ["kn_w", Vector3(4620, 12.5, 2640), "kn_s1", "kn_sc", "kn_s2", Vector3(4910, 12.5, 2640), "kn_e"], {"r": 48.0}],
 	[STREET, "کۆلانا هنارێ", ["kn_n1", "kn_1", "kn_s1"], {}],
 	[STREET, "جاددەیا مالتا", ["kn_sc", "kn_c", "kn_nc", "kq_s", "kq_m", "kq_n"], {}],
 	[STREET, "کۆلانا نێرگزێ", ["kn_n2", "kn_2", "kn_s2"], {}],
-	[STREET, "کۆلانا بەیبوونێ", ["kq_s", Vector3(4640, 31.5, 2290), "kq_w", Vector3(4640, 44, 2110), "kq_n"], {"r": 40.0}],
-	[STREET, "کۆلانا بەیبوونێ", ["kq_s", Vector3(4890, 31.5, 2290), "kq_e", Vector3(4890, 44, 2110), "kq_n"], {"r": 40.0}],
+	[STREET, "کۆلانا بەیبوونێ", ["kq_s", Vector3(4640, 30.5, 2290), "kq_w", Vector3(4640, 36.8, 2110), "kq_n"], {"r": 40.0}],
+	[STREET, "کۆلانا بەیبوونێ", ["kq_s", Vector3(4890, 30.5, 2290), "kq_e", Vector3(4890, 36.8, 2110), "kq_n"], {"r": 40.0}],
 	[STREET, "کۆلانا کانیێ", ["kq_w", "kq_m", "kq_e"], {}],
-	[MOUNTAIN, "ڕێکا چیایێ گارەی", ["kq_n", Vector3(4790, 54.5, 2010), Vector3(4720, 70.5, 1890), Vector3(4650, 86.5, 1760), Vector3(4600, 101, 1620), "kg_v",
+	[MOUNTAIN, "ڕێکا چیایێ گارەی", ["kq_n", Vector3(4790, 47.3, 2010), Vector3(4720, 63.5, 1890), Vector3(4650, 81, 1760), Vector3(4600, 98, 1620), "kg_v",
 		Vector3(4400, 101, 1690), Vector3(4260, 95, 1740), Vector3(4140, 84, 1760), Vector3(4000, 71.5, 1740), "km_x"], {"r": 90.0}],
 	[LOT, "دیمەنگەها گارەی", ["kg_v", Vector3(4508.9, 104, 1680.5), Vector3(4513.5, 104, 1693.7)], {"half": 16.0}],
 ]

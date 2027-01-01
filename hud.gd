@@ -35,6 +35,7 @@ const MOVING = {"pos": 1, "yaw": 1, "speed": 1, "rpm": 1, "gear": 1, "nitro": 1,
 	"helicopter": 1, "search_center": 1, "search_radius": 1, "district": 1, "notice_time": 1, "gearbox": 1, "redline": 1}
 const DIAL = 104.0 # radius of the speedometer on a desktop
 const TOUCH_DIAL = 70.0
+const INSIDE_DIAL = 46.0 # the car has dials of its own, which must stay in view
 
 ## While set, drawn texts are recorded as [text, rect] in the design space.
 var audit = null
@@ -145,7 +146,7 @@ func update_hud(d: Dictionary) -> void:
 		_shown = now
 		queue_redraw()
 	_live.queue_redraw()
-	if words > 0: dial.update(_dial_at, TOUCH_DIAL if _touch else DIAL, d, all)
+	if words > 0: dial.update(_dial_at, _touch_dial() if _touch else DIAL, d, all)
 
 
 ## One number for everything this layer shows, without creating any objects.
@@ -233,7 +234,7 @@ func _draw() -> void:
 		var before: Dictionary = _heights.duplicate()
 		_draw_touch()
 		_again = before != _heights # the blocks below move on the next draw
-		dial.update(_dial_at, TOUCH_DIAL, _state)
+		dial.update(_dial_at, _touch_dial(), _state)
 		return
 	_corner(Vector2(0, size.y) / _scale, Vector2(340 + cut.x, 324 + far.y), Vector2(1, -1))
 	_corner(size / _scale, Vector2(435, 302) + far, Vector2(-1, -1))
@@ -394,11 +395,14 @@ func _touch_pill(block: String, text: String, edge: float, below: bool, px: int,
 	return area
 
 
+func _touch_dial() -> float: return INSIDE_DIAL if _state.get("inside", false) else TOUCH_DIAL
+
+
 # Speedometer, vehicle condition and nitrous in the space between the thumbs.
 func _touch_gauge(area: Rect2) -> void:
 	_shift = area.position
 	_origin(Vector2.ZERO)
-	_dial_at = area.position + Vector2(172, 71)
+	_dial_at = area.position + Vector2(172, 142 - _touch_dial() - 1)
 	var damage = clampf(float(_state.get("damage", 0.0)), 0.0, 1.0)
 	var fuel = float(_state.get("fuel", -1.0))
 	var heat = float(_state.get("engine_temp", -1.0))
@@ -410,7 +414,7 @@ func _touch_gauge(area: Rect2) -> void:
 	if fuel >= 0.0: small.append(["FUEL %d%%" % roundi(fuel * 100.0), red if _state.get("low_fuel", fuel < 0.15) else WHITE])
 	if heat >= 0.0 and (_detail == 2 or heat > 0.72): small.append(["TEMP " + ("HOT" if heat > 0.76 else "OK"), red if heat > 0.76 else WHITE])
 	for i in small.size(): _text(small[i][0], 6, 134 - 21 * (small.size() - 1 - i), 15, small[i][1], true, 92, HORIZONTAL_ALIGNMENT_RIGHT if i == small.size() - 2 else HORIZONTAL_ALIGNMENT_LEFT)
-	_signals(Vector2(172, 71), 86.0)
+	_signals(_dial_at - area.position, _touch_dial() + 16.0)
 	_tires(Vector2(58, 34))
 
 

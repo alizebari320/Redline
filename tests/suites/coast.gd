@@ -105,8 +105,8 @@ func _network() -> void:
 		names[link.name] = true
 		for i in range(link.first, link.first + link.count - 1):
 			climb = maxf(climb, net.heights[i])
-			if absf(net.heights[i + 1] - net.heights[i]) > maxf(0.1, net.lens[i] * 0.1451): steep = "%s at %s" % [link.name, net.points[i]]
-			if net.lens[i] > 40.0: gaps = "%s at %s" % [link.name, net.points[i]]
+			if absf(net.heights[i + 1] - net.heights[i]) > maxf(0.1, net.lens[i] * 0.1451): steep += "%s at %s; " % [link.name, net.points[i]] # all of them
+			if net.lens[i] > 40.0: gaps += "%s at %s; " % [link.name, net.points[i]]
 	t._check(metres > 17000.0 and names.size() >= 24 and climb > 130.0, "%.1f km of road, %d names, up to %d m" % [metres / 1000.0, names.size(), climb])
 	t._check(steep == "" and gaps == "", "no step or gap in them " + steep + gaps)
 	# One network: every link of the coast can be reached from the first city by its joints.

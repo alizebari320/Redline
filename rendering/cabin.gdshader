@@ -28,7 +28,7 @@ void fragment() {
     float form = .46 + .30 * up.y - .24 * up.z;
     vec3 albedo = base;
     // Dark leather and plastic in the picture would sink into plain black behind the glass.
-    if (UV2.x > .0004 && part < .5) { albedo = base * 1.5 + .022; }
+    if (UV2.x > .0004 && part < .5) { albedo = base * 1.25 + .010; }
     vec3 emit = vec3(0.0);
     if (part < .5) {
         float carbon = step(distance(COLOR.rgb, vec3(.106, .125, .165)), .02) * step(.5, world_detail);

@@ -561,11 +561,21 @@ def process(job):
     cabin = [np.concatenate([a, b]) for a, b in zip(cabin[:4], (cabin[0][ids], cabin[1][ids], np.tile([MATTE, CABIN_ZONE], (len(ids), 1)), np.tile([.17, .175, .185], (len(ids), 1))))] + [f.copy(), np.concatenate([cabin[5], np.tile(WHITE, (len(ids), 1))])]
     cabin[4][swap] = np.arange(at, at + len(ids)).reshape(-1, 3)
     rim = [steer[0] - hub, *steer[1:]]
-    pack(OUT / f'{car}-cabin.bin', [cut(cabin, slice(None))])
+    dials = cluster(inside, hub)
+    clear = slice(None)
+    if dials is not None and 'cluster' not in extra:
+        # The modelled rings of the old dials would stick out through the working ones.
+        right, down = dials[1] - dials[0], dials[3] - dials[0]
+        normal = np.cross(down, right)
+        q = cabin[0][cabin[4]] - dials[0]
+        small = np.ptp(q, axis=1).max(1) < .12
+        q = q.mean(1)
+        u, v, off = q @ right / (right @ right), q @ down / (down @ down), q @ normal / np.linalg.norm(normal)
+        clear = ~(small & (u > -.01) & (u < 1.01) & (v > -.04) & (v < 1.04) & (off > -.008) & (off < .07))
+    pack(OUT / f'{car}-cabin.bin', [cut(cabin, clear)])
     pack(OUT / f'{car}-nose.bin', [nose])
     pack(OUT / f'{car}-rim.bin', [rim])
     # --- panes ---
-    dials = cluster(inside, hub)
     c = inside[0][inside[4]].mean(1)
     mirror = flat_patch(inside, (np.abs(c[:, 0]) < .22) & (c[:, 1] > eye[1] - .05) & (c[:, 2] < eye[2] - .15) & (c[:, 2] > cowl), .07)
     c = body[0][body[4]].mean(1)

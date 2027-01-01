@@ -724,7 +724,7 @@ func _update_hud() -> void:
 		"rank":activity.rank if racing else 0,"total":activity.total if racing else 0,
 		"gamepad":using_pad,"fps":int(Engine.get_frames_per_second()) if profile.settings.fps else 0,
 		"fuel":player.sim.fuel if player.sim.fuel_on else -1.0,"gearbox":player.sim.gearbox,"limiter":player.sim.limiter,
-		"scale":[.9,1.0,1.15,1.3][profile.settings.hud_scale],"mph":profile.settings.units==1}
+		"inside":camera.last_view == camera.COCKPIT,"scale":[.9,1.0,1.15,1.3][profile.settings.hud_scale],"mph":profile.settings.units==1}
 	if racing and activity.has_method("hud"): activity.hud(state)
 	for module in modules.values(): module.hud(state)
 	hud.update_hud(state)

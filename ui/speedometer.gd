@@ -110,7 +110,7 @@ func _draw_face() -> void:
 	var numbers := int(_top / LONG)
 	var step := 1
 	while numbers / step > (5 if small else 10): step += 1
-	for n in range(0, numbers + 1, step):
+	for n in range(0, numbers + 1, step) if r > 60.0 else []:
 		var at := Vector2.from_angle(START + SWEEP * n / numbers) * r * (0.67 if small else 0.69)
 		_hud._text(str(n), at.x - 12, at.y + 4.5, 12 if small else 14, _hud.red.lightened(0.25) if n * LONG >= _red_from else _hud.WHITE, true, 24, HORIZONTAL_ALIGNMENT_CENTER)
 	if small: _hud._text("MPH" if _place[7] else "KM/H", -28, r * 0.38, 12, _hud.MUTED, false, 56, HORIZONTAL_ALIGNMENT_CENTER)
