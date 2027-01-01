@@ -145,6 +145,7 @@ static func make_fish_hall(kit: Kit, w: float, d: float, chunk) -> void:
 static func _view(kit: Kit, w: float, d: float, chunk, key: String) -> void:
 	var stone := Color("c8b48d")
 	Stone.base(kit, w, d, Color("b9a884"))
+	kit.box(U * -11.0, Vector3(w - 1.6, 10.0, d - 1.6), Color("a89878"), Stone.PLAIN) # where the slope falls away
 	for s: float in [-1.0, 1.0]:
 		for t: float in [-1.0, 1.0]:
 			kit.box(Vector3(s * 4.0, 1.7, t * 3.0 - d * 0.12), Vector3(0.7, 3.4, 0.7), stone, Stone.PLAIN)
@@ -207,7 +208,7 @@ static func make_dam(kit: Kit, w: float, d: float, chunk) -> void:
 			kit.quad(Vector3(0, y0 - 1.0, z0 - walk) + x, Vector3(0, y0 + 0.1, z0) + x, Vector3(0, y0 + 0.1, z0) - x, Vector3(0, y0 - 1.0, z0 - walk) - x, Color("a59c86"), Stone.PLAIN)
 			kit.box(Vector3(0, y0 - 0.5, z0 - walk), Vector3(w, 1.0, 0.35), stone.lightened(0.12), Stone.PLAIN)
 	# The spillway.
-	var chute := -w * 0.3
+	var chute := w * 0.195 # above the river, which starts left of the middle
 	var steps := 12 if fine else 3
 	for k in steps:
 		var z0 := d * (0.5 - float(k) / steps)
@@ -220,7 +221,7 @@ static func make_dam(kit: Kit, w: float, d: float, chunk) -> void:
 	for s: float in [-6.1, 6.1]:
 		kit.beam(top + R * s, foot + R * s, 1.9, Color("dcd6c4"), Stone.PLAIN)
 	# The power house and its name.
-	var base := Vector3(w * 0.06, 2.0 - d * 0.9 * FALL, -d * 0.4)
+	var base := Vector3(-w * 0.03, 2.0 - d * 0.9 * FALL, -d * 0.4)
 	Stone.walls(kit, base - U * 8.0, 46.0, 13.0, 19.0, Color("e0d9c5"), 3.0, 9.5, 5.0)
 	kit.box(base + U * 11.3, Vector3(48.0, 0.8, 15.0), Color("9a5a40"), Stone.PLAIN)
 	if not fine:
@@ -281,7 +282,7 @@ static func make_welcome_arch(kit: Kit, w: float, _d: float, chunk) -> void:
 	for s: float in [-1.0, 1.0]:
 		var stand := kit.at
 		kit.at = stand * Transform3D(Basis(U, s * PI * 0.5), Vector3(s * 0.64, 9.1, SPAN * 0.5))
-		Signs.board(kit, chunk, Vector3.ZERO, "welcome_to" if s > 0.0 else "goodbye", 17.0, 2.1, Signs.GOLD, Color("1d4f57"))
+		Signs.board(kit, chunk, Vector3.ZERO, "goodbye" if s > 0.0 else "welcome_to", 17.0, 2.1, Signs.GOLD, Color("1d4f57"))
 		kit.box(Vector3(0, -1.3, 0.1), Vector3(20.0, 0.12, 0.3), Kit.GLOW, -1.6)
 		kit.at = stand
 

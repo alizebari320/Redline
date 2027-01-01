@@ -182,6 +182,10 @@ static func carve(p: Vector2, land: float, noise: float) -> float:
 			# A shelving bed, and a rim nowhere lower than the water.
 			land = maxf(land, LAKE_LEVEL + 1.5 + maxf(0.0, side - 8.0) * 0.25) if side > 6.0 else LAKE_LEVEL + 1.5 * smoothstep(-2.0, 6.0, side) - clampf(-side * 0.5, 0.0, 14.0)
 		land = maxf(minf(land, 400.0), dam(p))
+		var beside := beside_dam(p)
+		if beside < 26.0:
+			# The valley that the dam closes: its face is open, rock rises on both sides.
+			land = lerpf(dam(p), land, smoothstep(0.0, 26.0, beside + noise * 3.0))
 	var gap := river_gap(p)
 	if gap < 70.0:
 		# Steep rock in the gorge, a green bank in town.
@@ -189,6 +193,10 @@ static func carve(p: Vector2, land: float, noise: float) -> float:
 		land = lerpf(BED, land, smoothstep(-7.0, bank, gap + noise * 3.0))
 		if p.y < 1660.0:
 			land = maxf(land, dam(p))
+	for pad in PADS:
+		var away := p.distance_to(Vector2(pad.x, pad.z)) - pad.w
+		if away < 24.0:
+			land = maxf(land, lerpf(pad.y, land, smoothstep(9.0, 24.0, away)))
 	if p.x > 3690.0 and p.y > 1900.0 and p.y < 2260.0 and p.x < 4010.0:
 		var edge := outside(ROCK, p) + noise * 4.0
 		# A wall of rock, then the scree below it.
@@ -200,6 +208,18 @@ static func carve(p: Vector2, land: float, noise: float) -> float:
 static func dam(p: Vector2) -> float:
 	var q := Geometry2D.get_closest_point_to_segment(p, DAM[0], DAM[1])
 	return DAM_LEVEL - 0.56 * maxf(0.0, p.distance_to(q) - 9.0)
+
+
+## Metres from the open face below the crest, which narrows towards the river; negative
+## on it and far away elsewhere.
+static func beside_dam(p: Vector2) -> float:
+	var ahead := (DAM[1] - DAM[0]).normalized()
+	var q := p - (DAM[0] + DAM[1]) * 0.5
+	var down := q.dot(Vector2(-ahead.y, ahead.x))
+	if down < 4.0 or down > 128.0:
+		return 1000.0
+	var t := clampf((down - 8.0) / 112.0, 0.0, 1.0)
+	return absf(q.dot(ahead) + 20.0 * t) - lerpf(84.0, 45.0, t)
 
 
 ## On the built face of the dam rather than on the hillside.
