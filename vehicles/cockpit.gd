@@ -24,6 +24,7 @@ const HALF_ROOF := [0.651, 0.711, 0.675, 0.651, 0.628, 0.702] # share of the hal
 
 ## gauges: twin, tach, bar, wide. wheel: round, flat, deep, yoke.
 const LOOKS := {
+	"tourbillon": {"gauges": "twin", "wheel": "round", "accent": Color("6de4ff"), "trim": Color("102342"), "hide": Color("b27445"), "metal": Color("e5ceb1"), "face": Color("faf4e6"), "ink": Color("192032"), "spine": true, "aux": true},
 	"kairo_s1": {"gauges": "twin", "wheel": "round", "accent": Color("ff4a38"), "trim": Color("2a2e38"), "hide": Color("191b21"),
 		"metal": Color("9aa4b0"), "face": Color("0c0f16"), "ink": Color("f2f5fa")},
 	"tempest_rs": {"gauges": "tach", "wheel": "flat", "accent": Color("3fb4ff"), "trim": Color("20242c"), "hide": Color("23262e"),

@@ -9,6 +9,8 @@ const Chunk = preload("res://world/chunk.gd")
 const Pavement = preload("res://world/pavement.gd")
 const Buildings = preload("res://world/buildings.gd")
 const Props = preload("res://world/props.gd")
+const Platform = preload("res://mobile/platform.gd")
+const SignFont = preload("res://fonts/badini/NotoSansArabic-Bold.ttf")
 const SIZE := 256.0
 const NEAR := 520.0 # metres to the square in which it is detailed
 const FAR := 1650.0
@@ -28,6 +30,7 @@ class Square:
 	var next: Node3D # being filled from the builder
 	var step := 0
 	var lights: MeshInstance3D
+	var signs: Array = []
 
 var terrain := Terrain.new()
 var lots := Lots.new()
@@ -43,6 +46,12 @@ var _queue: Array[Square] = []
 var _busy: Array[Square] = []
 var _models: Dictionary[String, Mesh] = {}
 var _materials: Dictionary[String, Material] = {}
+var _near := NEAR
+var _far := FAR
+var _jobs := JOBS
+var _budget := BUDGET
+var _signs: Array[Label3D] = []
+var _sign_center := Vector2.INF
 var _center := Vector2.INF
 var _last := Vector2.INF
 var _wait := 0.0
@@ -81,6 +90,16 @@ func reset_drive() -> void:
 
 func settings_changed(settings: Dictionary) -> void:
 	game.nav.set_mode(settings.gps_route, game.player.pos)
+	# Keep the collision ring and velocity prediction intact. Limit the outer
+	# scene, simultaneous builders and upload bursts on small devices.
+	if Platform.mobile():
+		var tier := clampi(settings.graphics, 0, 3)
+		if settings.distance > 0: tier = settings.distance - 1
+		_near = [300.0, 360.0, 440.0, NEAR][tier]
+		_far = [800.0, 1050.0, 1320.0, FAR][tier]
+		_jobs = 2
+		_budget = 1400
+		_wait = 0.0
 
 
 func state_changed(state: String) -> void:
@@ -105,7 +124,9 @@ func frame(dt: float) -> void:
 		# Look ahead at speed, so detail is ready where the car is going.
 		_plan(p, game.player.velocity.limit_length(90.0) * 1.6)
 	_start()
-	_collect(BUDGET)
+	_collect(_budget)
+	if _sign_center.distance_squared_to(p) > 100.0:
+		_update_signs(p)
 	if not _solid(p):
 		# The workers fell behind. A short wait is better than no road.
 		late += 1
@@ -119,6 +140,41 @@ func arrive() -> void:
 	_last = p
 	_plan(p, Vector2.ZERO)
 	_finish(p, 150.0)
+	_update_signs(p)
+
+
+## Label3D shapes joined Badini on the main thread. Reuse only the closest
+## signs, so a street with hundreds of shops has a fixed label budget.
+func _update_signs(p: Vector2) -> void:
+	_sign_center = p
+	var nearby := []
+	if preload("res://world/plan.gd").BAZAAR.grow(130).has_point(p):
+		for square: Square in _squares.values():
+			for sign_data: Array in square.signs:
+				var o: Vector3 = sign_data[0].origin
+				var d := p.distance_squared_to(Vector2(o.x, o.z))
+				if d < 120.0 * 120.0: nearby.append([d, sign_data])
+		nearby.sort_custom(func(a, b): return a[0] < b[0])
+	var count := mini(nearby.size(), 16 if Platform.mobile() else 32)
+	while _signs.size() < count:
+		var board := Label3D.new()
+		board.font = SignFont
+		board.font_size = 64
+		board.pixel_size = 0.016
+		board.outline_size = 3
+		board.double_sided = false
+		board.text_direction = TextServer.DIRECTION_RTL
+		board.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(board)
+		_signs.append(board)
+	for i in _signs.size():
+		var board := _signs[i]
+		board.visible = i < count
+		if i >= count: continue
+		var data: Array = nearby[i][1]
+		board.transform = data[0]
+		board.text = data[1]
+		board.modulate = data[2]
 
 
 ## Detail is in place where the car can touch or closely see it.
@@ -175,12 +231,12 @@ static func _distance(key: Vector2i, p: Vector2) -> float:
 
 func _plan(p: Vector2, lead: Vector2) -> void:
 	_center = p
-	var reach := ceili(FAR / SIZE) + 1
+	var reach := ceili(_far / SIZE) + 1
 	var home := Vector2i((p / SIZE).floor())
 	for x in range(home.x - reach, home.x + reach + 1):
 		for y in range(home.y - reach, home.y + reach + 1):
 			var key := Vector2i(x, y)
-			if not _squares.has(key) and _distance(key, p) < FAR:
+			if not _squares.has(key) and _distance(key, p) < _far:
 				var square := Square.new()
 				square.key = key
 				_squares[key] = square
@@ -189,10 +245,10 @@ func _plan(p: Vector2, lead: Vector2) -> void:
 	for key: Vector2i in _squares:
 		var square := _squares[key]
 		var d := minf(_distance(key, p), _distance(key, p + lead))
-		var level := 2 if d < NEAR else (1 if d < FAR else 0)
-		if square.shown == 2 and d < NEAR + KEEP:
+		var level := 2 if d < _near else (1 if d < _far else 0)
+		if square.shown == 2 and d < _near + KEEP:
 			level = 2
-		elif square.shown > 0 and level == 0 and d < FAR + KEEP:
+		elif square.shown > 0 and level == 0 and d < _far + KEEP:
 			level = 1
 		square.wanted = level
 		if level == 0:
@@ -212,7 +268,7 @@ func _plan(p: Vector2, lead: Vector2) -> void:
 
 
 func _start() -> void:
-	while _busy.size() < JOBS and not _queue.is_empty():
+	while _busy.size() < _jobs and not _queue.is_empty():
 		_launch(_queue.pop_back())
 
 
@@ -286,6 +342,8 @@ func _upload(square: Square) -> void:
 	if lights:
 		square.lights = lights
 		game.roads.add_signals(lights)
+	square.signs = made.signs
+	if not square.signs.is_empty(): _sign_center = Vector2.INF
 	square.node = square.next
 	square.node.visible = true
 	square.next = null
@@ -321,6 +379,9 @@ func _show(parent: Node3D, mesh: Mesh, label: String) -> MeshInstance3D:
 
 
 func _clear(square: Square) -> void:
+	if not square.signs.is_empty():
+		square.signs = []
+		_sign_center = Vector2.INF
 	if square.lights:
 		game.roads.remove_signals(square.lights)
 		square.lights = null

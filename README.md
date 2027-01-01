@@ -13,6 +13,15 @@ Seven lamps span Skyline Bridge. Each crew in Port Azure holds a key. Win all se
 
 Start **Career** with an 800-metre drag race at Sunset Bay, take the mountain pass in **Free drive**, or host a drift battle for up to **16 players**. You can play solo offline. Multiplayer needs no account.
 
+## Badinan Coast preview
+
+Run this branch from source to try the update. The older downloads below predate it.
+Choose **کوردی (بادینی)** in the main menu or change **Settings → Accessibility → Language**. Choose **Badinan Coast** (**کەنارێ بەھدینان**) for a direct start at the bazaar. The coastal loop connects to the original world through the airport road. Some live messages and online screens still use English.
+
+On Android, lower graphics presets load a smaller area around the car. The touch HUD uses a circular gauge. Run `bash tests/run.sh badini touch_ui world_stream` to check the language toggle, road connections, sign limits and streaming.
+
+The public project keeps its original garage. Owners of the private Tourbillon starter can run `python3 scripts/tourbillon.py STARTER.zip ../private-preview` with NumPy and Godot 4.8. This creates a separate local project with a custom cockpit, estimated handling, four exterior detail levels and separate saves. Keep the generated project and builds private. The Arabic-script font is Noto Sans Arabic Bold, distributed under the [SIL Open Font License](fonts/badini/OFL.txt).
+
 ## Run from source
 
 **Version 2.0.1 is available for Linux and Android.** All 18 cars are available on new and existing profiles. Upgrades, paint, body parts, services and property claims are free. Nitro is unlimited, and you can repair a moving car. [Download the game](#downloads) or run the same project from source below.

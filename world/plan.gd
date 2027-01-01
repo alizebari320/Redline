@@ -24,7 +24,14 @@ const KINDS := {
 }
 
 ## Junctions. See ROUNDABOUTS and SIGNALS for the special ones.
+## A fictional Badini-speaking town on the southeast shore. The old airport
+## junction connects it to the same navigation graph as the original map.
+const BAZAAR := Rect2(2720, 1760, 840, 600)
+const START := Vector2(2850, 2023.5)
 const NODES := {
+	"bz_w": Vector3(2800, 7, 2020), "bz_c": Vector3(3110, 7, 2020), "bz_e": Vector3(3420, 7, 2020),
+	"bz_n": Vector3(3110, 9, 1830), "bz_s": Vector3(3110, 5, 2270),
+	"bz_sw": Vector3(2800, 5, 2270), "bz_se": Vector3(3420, 5, 2270),
 	# The original city meets the new roads at six of its outer crossings.
 	"city_e": Vector3(480, 0, 0), "city_ne": Vector3(480, 0, -320), "city_se": Vector3(480, 0, 320),
 	"city_s": Vector3(0, 0, 480), "city_sw": Vector3(-320, 0, 480), "city_ss": Vector3(320, 0, 480),
@@ -143,6 +150,14 @@ const ROADS := [
 		Vector3(4080, 22, 520), Vector3(3900, 20, 770), Vector3(3620, 18, 700), Vector3(3440, 16, 600), "c3"], {"r": 85.0}],
 	[COUNTRY, "Cape Road", ["nws", Vector3(-580, 12, -1200), "cape"], {}],
 	[LOT, "Cape Lookout", ["cape", Vector3(-760, 16, -1175), Vector3(-790, 16, -1170)], {"half": 22.0}],
+	[COUNTRY, "ڕێکا بەھدینان", ["a5", Vector3(2600, 8, 1580), Vector3(2660, 9, 2020), "bz_w"], {"r": 95.0}],
+	[AVENUE, "جاددەیا بازاڕێ", ["bz_w", "bz_c", "bz_e"], {}],
+	[STREET, "کۆلانا دهوکێ", ["bz_w", Vector3(2800, 9, 1830), "bz_n", Vector3(3420, 9, 1830), "bz_e"], {"r": 48.0}],
+	[STREET, "جاددەیا زاخۆ", ["bz_n", "bz_c", "bz_s"], {}],
+	[STREET, "کۆلانا گوڵان", ["bz_w", "bz_sw", "bz_s", "bz_se", "bz_e"], {"r": 48.0}],
+	[COUNTRY, "ڕێکا کەنارێ", ["bz_sw", Vector3(2800, 4, 2520), Vector3(3140, 4, 2560),
+		Vector3(3650, 8, 2540), Vector3(4020, 24, 2300), Vector3(3980, 54, 1920),
+		Vector3(3700, 32, 1820), Vector3(3690, 14, 2220), "bz_se"], {"r": 115.0}],
 ]
 
 ## Multi-storey car parks: identical floors joined by ramps that climb beside them, so
@@ -193,6 +208,7 @@ const CANYON := Rect2(3300, -900, 1180, 2060)
 ## District, area, look. The first area containing a point wins.
 enum { CITY, PORT, BEACH, MARKET, AIRPORT, SUBURB, FARM, ALPINE, FOREST, DESERT }
 const DISTRICTS := [
+	["بازاڕێ بەھدینان", BAZAAR, MARKET],
 	["Redrock Canyon", CANYON, DESERT],
 	["Harbour Works", Rect2(-1320, 500, 1140, 1240), PORT],
 	["Coral Sands", Rect2(-1320, 1740, 1240, 1100), BEACH],

@@ -3,6 +3,7 @@ extends "res://core/module.gd"
 ## and gamepad use, so the rest of the game cannot tell the difference.
 ## The page "touch_layout" borrows the same buttons through edit().
 
+const Badini = preload("res://core/badini.gd")
 const Platform = preload("res://mobile/platform.gd")
 const Layout = preload("res://mobile/layout.gd")
 const Tilt = preload("res://mobile/tilt.gd")
@@ -55,13 +56,14 @@ var _down := {} # button -> true
 var _grab := Vector2.ZERO
 var _dragging := -1 # finger that moves a button in the editor
 var _safe := Rect2()
-var _shown := ""
+var _auto_shown := false
 var _check := 0.0
 var _font: Font = preload("res://fonts/barlow/Barlow-Bold.ttf")
 
 
 func setup(owner) -> void:
 	super(owner)
+	Badini.support(_font)
 	_layer.layer = 2
 	add_child(_layer)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -211,9 +213,10 @@ func frame(dt: float) -> void:
 	if _open:
 		_idle += dt
 		if _idle > POPUP_TIME: _popup(false)
-	var look := "%s%s%s" % [_down.keys(), _open, _auto_gas()]
-	if look != _shown:
-		_shown = look
+	# Press, release and popup changes already invalidate the canvas.
+	var automatic := _auto_gas()
+	if automatic != _auto_shown:
+		_auto_shown = automatic
 		view.queue_redraw()
 
 
@@ -236,7 +239,12 @@ func step(dt: float) -> void:
 		steer = lerpf(steer, goal, 1.0 - exp(-25.0 * dt))
 	else:
 		if goal * steer < 0.0: steer = 0.0 # changing sides starts from the middle
-		steer = move_toward(steer, goal, dt * (STEER_BACK if absf(goal) < absf(steer) else STEER_OUT))
+		# Short taps should trim the line at speed, with full lock still
+		# reachable on a sustained hold. Never slow the release or the tilt path.
+		var rate := STEER_OUT
+		if game.profile.settings.countersteer == 1:
+			rate *= lerpf(1.0, 0.58, smoothstep(45.0, 160.0, game.player.speed))
+		steer = move_toward(steer, goal, dt * (STEER_BACK if absf(goal) < absf(steer) else rate))
 	var wish := {}
 	if steer > 0.002: wish.steer_right = steer
 	elif steer < -0.002: wish.steer_left = -steer
@@ -430,6 +438,7 @@ func _press_changes(now: Dictionary) -> void:
 			_buzz()
 			if key == "horn": _event("horn", true)
 	if _down.has("horn") and not now.has("horn"): _event("horn", false)
+	if now == _down: return
 	_down = now
 	view.queue_redraw()
 
@@ -571,19 +580,29 @@ func _button(key: String, area: Rect2) -> void:
 	var fill := Color(accent, maxf(alpha, 0.75)) if held else Color(INK, alpha if contrast else alpha * 0.8)
 	var line := Color(accent if chosen else WHITE, 1.0 if chosen or contrast else 0.2 + 0.4 * alpha)
 	var width := 4.0 if chosen else 2.0
-	if key in ["gas", "brake", "clutch"]:
+	var steering := key in ["steer_left", "steer_right"]
+	if steering or key in ["gas", "brake", "clutch"]:
+		# The edge carries the state, leaving the road visible under the pad.
+		var hue: Color = game.hud.red if key == "brake" else accent
+		if not contrast and not chosen:
+			fill = Color(hue, 0.68 * alpha) if held else Color(INK, 0.44 * alpha)
+			line = Color(hue, 0.98 if held else 0.24 + alpha * 0.52)
+			tint = Color(WHITE, 1.0 if held else strong)
 		var plate := StyleBoxFlat.new()
 		plate.bg_color = fill
 		plate.border_color = line
 		plate.set_border_width_all(int(width))
-		plate.set_corner_radius_all(16)
-		plate.skew = Vector2(0.06, 0.0)
+		plate.set_corner_radius_all(roundi(radius * (0.65 if steering else 0.43)))
+		plate.skew = Vector2(0.0 if steering else 0.055, 0.0)
 		plate.anti_aliasing_size = 1.0
 		view.draw_style_box(plate, area.grow_individual(-5, -2, -5, -2))
+		var span := Vector2(radius * 0.34, 0)
+		var base := Vector2(middle.x, area.end.y - 9)
+		view.draw_line(base - span, base + span, Color(hue, 1.0 if held else alpha), 4.0 if held else 2.0, true)
 	else:
 		view.draw_circle(middle, radius - 2.0, fill, true, -1.0, true)
 		view.draw_arc(middle, radius - 3.0, 0, TAU, 48, line, width, true)
-	var caption: String = CAPTIONS.get(key, "")
+	var caption := Badini.localize(CAPTIONS.get(key, ""))
 	var px := clampi(roundi(radius * 0.27), 11, 18)
 	var lift := 0.0 if caption.is_empty() else px * 0.55
 	Icons.draw(view, key, middle - Vector2(0, lift), radius * (0.62 if caption.is_empty() else 0.5), tint)

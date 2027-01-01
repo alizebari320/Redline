@@ -84,6 +84,7 @@ const TABLE := {
 	"touch_opacity": ["touch", "Button opacity", 2, ["25%", "40%", "60%", "80%", "100%"]],
 	"haptics": ["touch", "Vibration", 1, ONOFF],
 	"battery": ["touch", "Battery saver", 0, ["Off", "On", "Automatic"]],
+	"language": ["accessibility", "Language", 0, ["English", "کوردی (بادینی)"]],
 	"flashes": ["accessibility", "Flashing effects", 1, ["Reduced", "Full"]],
 }
 

@@ -1,6 +1,7 @@
 extends Control
 ## Timeline and key hints of the replay viewer, in the 1280 x 720 menu design space.
 
+const Badini = preload("res://core/badini.gd")
 const Clip = preload("res://replay/clip.gd")
 const BAR := Rect2(70, 628, 1140, 8)
 const RED := Color("f94332")
@@ -86,7 +87,7 @@ func _buttons() -> void:
 	for item: Array in buttons():
 		draw_rect(Rect2(x, 650, item[1], 50), Color("1c2b44"))
 		draw_rect(Rect2(x, 650, 3, 50), RED if item[2] == KEY_ESCAPE else ICE)
-		draw_string(ui.bold, Vector2(x + 5, 681), item[0], HORIZONTAL_ALIGNMENT_CENTER, item[1] - 6, 18, WHITE)
+		draw_string(ui.bold, Vector2(x + 5, 681), Badini.localize(item[0]), HORIZONTAL_ALIGNMENT_CENTER, item[1] - 6, 18, WHITE)
 		x += item[1] + 18
 
 
@@ -98,4 +99,4 @@ func _text(font: Font, text: String, x: float, y: float, px: int, color: Color) 
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	if x + wide > 1210.0:
 		px = maxi(11, floori(px * (1210.0 - x) / wide))
-	draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+	draw_string(font, Vector2(x, y), Badini.localize(text), HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)

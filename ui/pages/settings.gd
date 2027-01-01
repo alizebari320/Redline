@@ -3,6 +3,7 @@ extends "res://ui/page.gd"
 
 const Settings = preload("res://core/settings.gd")
 const ABOUT := {
+	"language": "Choose the language for menus and driving instructions.",
 	"graphics": "Shadows, resolution scale and edge smoothing together. Lower it first if the game stutters.",
 	"fps": "Shows how many frames are drawn each second.",
 	"fullscreen": "F11 switches at any time.",

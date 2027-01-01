@@ -18,4 +18,5 @@ const LIST := [
 	{"title": "Redrock Arch", "kind": "poi", "road": Vector2(3997, 309), "side": Vector2.ZERO},
 	{"title": "Corvus Observatory", "kind": "poi", "road": Vector2(1880, -1930), "side": Vector2(1, 0)},
 	{"title": "Cape Lookout", "kind": "poi", "road": Vector2(-800, -1160), "side": Vector2(-1, 0)},
+	{"title": "بازاڕێ بەھدینان", "kind": "poi", "road": Vector2(3110, 2020), "side": Vector2.ZERO},
 ]

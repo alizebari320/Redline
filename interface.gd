@@ -5,6 +5,7 @@ extends Control
 ## Positions use a 1280×720 safe area. The scene and scrim continue beyond its
 ## bounds on ultrawide and 4:3 displays.
 
+const Badini = preload("res://core/badini.gd")
 const P = preload("res://profile.gd")
 const WHITE = Color("fcfbf6")
 const MUTE = Color("b8c5d5")
@@ -81,7 +82,7 @@ var _look_in = 0.0
 func _face(path: String, heavy: bool, italic: bool) -> Font:
 	if ResourceLoader.exists(path):
 		var font = load(path)
-		if font is Font: return font
+		if font is Font: return Badini.support(font)
 	var fallback = SystemFont.new()
 	fallback.font_names = PackedStringArray(["DejaVu Sans","Liberation Sans"])
 	fallback.font_weight = 800 if heavy else 500
@@ -311,6 +312,7 @@ func _stepper(row: Dictionary) -> Vector3:
 
 ## Text never leaves its width: it shrinks a little first, then ends in dots.
 func _text(f: Font, text: String, x: float, y: float, px: int=20, color: Color=WHITE, align: int=HORIZONTAL_ALIGNMENT_LEFT, width: float=-1) -> void:
+	text = Badini.localize(text)
 	var font_size = px
 	var measured = f.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
 	if width > 0 and measured > width:
@@ -334,6 +336,7 @@ func _right(f: Font, text: String, x: float, y: float, px: int, color: Color=WHI
 
 ## Wrapped text. Returns the baseline below the last line.
 func _para(f: Font, text: String, x: float, y: float, px: int, color: Color, width: float, lines: int=6) -> float:
+	text = Badini.localize(text)
 	var line = ""
 	var used = 0
 	for word in text.split(" ",false):
@@ -391,7 +394,7 @@ func _logo(x: float,y: float) -> void:
 
 ## Clickable tabs across the page. Q and E, or LB and RB, call the page's tab().
 func tabs(names: Array, index: int, y: float=146.0, width: float=1140.0) -> void:
-	_tabs = [names,index,y,width]
+	_tabs = [names.map(Badini.localize),index,y,width]
 
 func _tab_rects() -> Array:
 	var out: Array = []
@@ -499,7 +502,7 @@ func _driver_level() -> void:
 	_stripe(1199,41,4,44,tone("ice"))
 	var level = p.level()
 	var base = 250.0*level*(level-1)
-	_text(bold,"LEVEL %d" % level,952,60,14,MUTE)
+	_text(bold,("ئاست %d" if Badini.enabled else "LEVEL %d") % level,952,60,14,MUTE)
 	_meter(952,67,84,6,(p.xp-base)/(500.0*level),tone("ice"))
 	_right(display,"%d XP" % p.xp,1186,71,23,WHITE,140)
 
@@ -533,7 +536,7 @@ func _footer(list: Array, text: String) -> void:
 		var start = x
 		x += _keycap(key,x,696)+9
 		_text(bold,hint[2],x,696,16,MUTE)
-		x += bold.get_string_size(hint[2],HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+		x += bold.get_string_size(Badini.localize(hint[2]),HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
 		if hint.size() > 3 and not hint[3].is_empty(): _hints.append([Rect2(start-6,672,x-start+12,34),hint[3]])
 		x += 30
 	_right(bold,"PORT AZURE",1210,696,15,MUTE,161)
@@ -544,11 +547,11 @@ func _buttons(list: Array, note_text: String="") -> void:
 	draw_line(Vector2(70,656),Vector2(1210,656),Color("718ea64a"),1)
 	var pad = 48.0
 	var total = 0.0
-	for item in list: total += bold.get_string_size(item[0],HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+10
+	for item in list: total += bold.get_string_size(Badini.localize(item[0]),HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+10
 	pad = clampf((1140.0-total)/maxi(1,list.size()),16.0,pad)
 	var x = 70.0
 	for item in list:
-		var w = maxf(76.0,bold.get_string_size(item[0],HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+pad)
+		var w = maxf(76.0,bold.get_string_size(Badini.localize(item[0]),HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+pad)
 		var area = Rect2(x,663,w,48)
 		var back: bool = item[1] in ["back","story_skip"]
 		draw_rect(area,Color("1c2b44"))
@@ -583,7 +586,7 @@ func _row(i: int, row: Dictionary) -> void:
 	var w = area.size.x
 	var h = area.size.y
 	var value = _value(row.key)
-	var title: String = row.title
+	var title: String = Badini.localize(row.title)
 	var locked: bool = row.get("locked",false)
 	var tint_back = tone("selected") if active else (Color("040a14f8") if option("contrast") else Color("0b182ae6"))
 	if not row_shown(row): # cut at the edge of the list
@@ -614,7 +617,7 @@ func _row(i: int, row: Dictionary) -> void:
 	var room = right-left-24
 	if value: room = minf(room,w*.53)
 	if phone and row.adjustable: room = _stepper(row).x-left-8
-	_text(condensed if large else bold,title.to_upper() if large else title,left,py,mini(28,int(h*.62)) if large else (22 if h >= 50 and not row.subtitle and room > 150 else (20 if h >= 38 else 18)),tint,HORIZONTAL_ALIGNMENT_LEFT,room)
+	_text(condensed if large else bold,title.to_upper() if large else title,left,py,mini(28,int(h*.62)) if large else (22 if h >= 50 and not row.subtitle and room > 150 else (20 if h >= 38 else 18)),tint,HORIZONTAL_ALIGNMENT_RIGHT if Badini.rtl(title) else HORIZONTAL_ALIGNMENT_LEFT,room)
 	if row.subtitle: _text(body,row.subtitle,left,y+h*.5+18,16,WHITE if active else MUTE,HORIZONTAL_ALIGNMENT_LEFT,right-left-24)
 	if row.has("level"):
 		for k in 3:
@@ -714,7 +717,7 @@ func _draw_story(extent: Rect2) -> void:
 	_text(condensed,person.get("name",line[0]).to_upper(),400,452,38,WHITE,HORIZONTAL_ALIGNMENT_LEFT,500)
 	_text(bold,person.get("crew","").to_upper(),402,476,15,tone("ice"),HORIZONTAL_ALIGNMENT_LEFT,500)
 	# The line types itself out, unless motion is reduced.
-	var text: String = line[1]
+	var text: String = Badini.localize(line[1])
 	if not option("reduced_motion") and audit == null: text = text.left(int((_age-_story.since)*65.0)+1)
 	_para(body,text,402,520,24,WHITE,760,4)
 	_right(bold,"%d / %d" % [_story.index+1,_story.lines.size()],1170,452,16,MUTE,100)
@@ -724,7 +727,7 @@ func _draw_story(extent: Rect2) -> void:
 
 func _advance_story(skip: bool) -> void:
 	var line: Array = _story.lines[_story.index]
-	if not skip and not option("reduced_motion") and (_age-_story.since)*65.0 < line[1].length():
+	if not skip and not option("reduced_motion") and (_age-_story.since)*65.0 < Badini.localize(line[1]).length():
 		_story.since = -1000.0 # first press completes the line
 		return
 	_story.index += 1

@@ -255,5 +255,6 @@ func sign_board(mid: Vector3, face: Vector3, width: float, height: float, word: 
 	quad(mid - x + y, mid - x + y + back, mid + x + y + back, mid + x + y, panel)
 	quad(mid + x - y, mid + x + y, mid + x + y + back, mid + x - y + back, panel)
 	quad(mid - x - y + back, mid - x + y + back, mid - x + y, mid - x - y, panel)
+	if word.is_empty(): return
 	var fit := minf(width * 0.84, height * 0.62 / 6.0 * (word.length() * 6.05 - 2.05))
 	text(mid + face * 0.05, face, fit, word, tint)
