@@ -27,8 +27,9 @@ def main():
             problems.append(f"{entry['id']}: missing from ASSET_CREDITS.md")
         files = {}
         for folder in entry["outputs"]:
-            for path in sorted((ROOT / folder).rglob("*")):
-                if path.is_file():
+            place = ROOT / folder
+            for path in [place] if place.is_file() else sorted(place.rglob("*")):
+                if path.is_file() and path.suffix != ".import":
                     files[path.relative_to(ROOT).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
         if "--write" in sys.argv:
             entry["files"] = files
@@ -36,7 +37,7 @@ def main():
             problems.append(f"{entry['id']}: its files are not the recorded ones")
         covered.update(files)
     for path in sorted((ROOT / "vehicles/models").rglob("*")):
-        if path.is_file() and path.relative_to(ROOT).as_posix() not in covered:
+        if path.is_file() and path.suffix != ".import" and path.relative_to(ROOT).as_posix() not in covered:
             problems.append(f"{path.relative_to(ROOT)}: no licence record")
     if "--write" in sys.argv:
         MANIFEST.write_text(json.dumps(manifest, indent="\t", ensure_ascii=False) + "\n")

@@ -17,6 +17,8 @@ __pycache__/
 *.pyc
 *.uid
 *.import
+# Says that the picture of the cars is compressed for the graphics chip.
+!vehicles/models/series.png.import
 *.translation
 *.save
 *.local

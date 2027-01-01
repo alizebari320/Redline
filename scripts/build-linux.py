@@ -107,6 +107,7 @@ def export(work, portable, server, env):
     ignore = shutil.ignore_patterns(".*", "tests", "scripts", "linux", "docs", "dist", "build", "out",
                                     "*.uid", "*.import", "*.pck", "*.AppImage", "*.log", "*.tmp", "*.save", "*.pem", "*.key")
     shutil.copytree(ROOT, source, ignore=ignore)
+    shutil.copy(ROOT / "vehicles/models/series.png.import", source / "vehicles/models") # compressed on the graphics chip
     (source / ".cache/linux").mkdir(parents=True)
     os.link(CACHE / TEMPLATE, source / ".cache/linux" / TEMPLATE)
 
@@ -301,6 +302,10 @@ if __name__ == "__main__":
         raise SystemExit
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
+    listed = dist / "SHA256SUMS"
+    # build-android.py lists its APK in the same file.
+    apks = [line for line in (listed.read_text().splitlines() if listed.is_file() else [])
+            if line.endswith(".apk") and (dist / line.split("  ", 1)[1]).is_file()]
     sums = []
     for attempt in range(1 + args.check_reproducible):
         with tempfile.TemporaryDirectory(dir=CACHE, prefix="build-") as scratch:
@@ -310,6 +315,8 @@ if __name__ == "__main__":
                 for path in artifacts:
                     path.replace(dist / path.name)
                     print(dist / path.name, flush=True)
+                with listed.open("a", encoding="utf-8") as out:
+                    out.writelines(line + "\n" for line in apks)
     if args.check_reproducible:
         first, second = (set(text.splitlines()) for text in sums)
         for line in sorted(first):

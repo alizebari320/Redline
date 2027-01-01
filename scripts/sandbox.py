@@ -12,7 +12,7 @@ def copy_project(dest, scripts=()):
     def ignore(folder, names):
         if Path(folder).resolve() == ROOT:
             return [n for n in names if n in _SKIP_TOP or n.endswith('.md')]
-        return [n for n in names if n.endswith('.import')]
+        return [n for n in names if n.endswith('.import') and n != 'series.png.import']
     shutil.copytree(ROOT, dest, ignore=ignore, dirs_exist_ok=True)
     (Path(dest) / 'scripts').mkdir(exist_ok=True)
     for name in scripts:

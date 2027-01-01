@@ -1,5 +1,5 @@
 extends SceneTree
-## Second step of scripts/import-cars.py: raw levels of detail to native meshes.
+## Second step of scripts/import-cars.py and scripts/import-series.py: raw levels of detail to native meshes.
 ##   godot --headless --path . --script res://scripts/pack-cars.gd [-- NAME ...]
 
 const FROM := "res://.godot/cars/"
@@ -32,7 +32,7 @@ func _initialize() -> void:
 func _fittings(car: String) -> Kit:
 	for model: int in Imported.DATA:
 		if Imported.DATA[model].id == car:
-			if Imported.DATA[model].get("real_wheel", false): return null
+			if Imported.DATA[model].get("real_wheel", false) and not Imported.DATA[model].get("fit", false): return null
 			var kit := Kit.new(model)
 			kit.fittings()
 			return kit
@@ -42,7 +42,10 @@ func _fittings(car: String) -> Kit:
 func _mesh(path: String, extra: Kit = null) -> ArrayMesh:
 	var data := FileAccess.open(path, FileAccess.READ)
 	var mesh := ArrayMesh.new()
-	for surface in data.get_32():
+	# Bit 16 of the number of surfaces: each has a second coordinate, after its colours.
+	var head := data.get_32()
+	var printed := head & 0x10000 != 0
+	for surface in head & 0xffff:
 		var count := data.get_32()
 		var corners := data.get_32()
 		var arrays := []
@@ -55,15 +58,22 @@ func _mesh(path: String, extra: Kit = null) -> ArrayMesh:
 		colors.resize(count)
 		for i in count: colors[i] = Color8(raw[4 * i], raw[4 * i + 1], raw[4 * i + 2], 255)
 		arrays[Mesh.ARRAY_COLOR] = colors
+		if printed: arrays[Mesh.ARRAY_TEX_UV2] = data.get_buffer(count * 8).to_vector2_array()
 		arrays[Mesh.ARRAY_INDEX] = data.get_buffer(corners * 4).to_int32_array()
 		var far := {}
 		for i in data.get_32():
 			var error := data.get_float()
 			far[error] = data.get_buffer(data.get_32() * 4).to_int32_array()
 		if extra and surface == 0:
+			if printed:
+				var plain := PackedVector2Array()
+				plain.resize(extra.points.size())
+				plain.fill(Imported.WHITE)
+				arrays[Mesh.ARRAY_TEX_UV2].append_array(plain)
 			for row: Array in [[Mesh.ARRAY_VERTEX, extra.points], [Mesh.ARRAY_NORMAL, extra.normals], [Mesh.ARRAY_TEX_UV, extra.tags], [Mesh.ARRAY_COLOR, extra.colors]]:
 				arrays[row[0]].append_array(row[1])
 			for index in extra.indices: arrays[Mesh.ARRAY_INDEX].append(count + index)
+		if corners == 0: continue # a bonnet that cannot be seen from the seat
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], far)
 	assert(data.get_position() == data.get_length())
 	return mesh
