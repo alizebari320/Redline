@@ -33,7 +33,7 @@ RECIPES = {
         'side': [[-0.946, 0.988, -0.323], [-0.810, 1.004, -0.370], [-0.797, 0.910, -0.350], [-0.918, 0.914, -0.314]],
     },
     'bmw_e30': {
-        'eye': [-0.296, 1.065, 0.14], 'cowl': -0.80,
+        'eye': [-0.296, 1.070, 0.235], 'cowl': -0.80, 'lift': 0.11,
         'wheel': {'near': [-0.296, 0.776, -0.242], 'source': 'body'},
         'cluster': [[-0.420, 0.893, -0.392], [-0.172, 0.893, -0.392], [-0.172, 0.7845, -0.392], [-0.420, 0.7845, -0.392]],
         'mirror': [[-0.085, 1.147, -0.202], [0.072, 1.146, -0.200], [0.086, 1.100, -0.218], [-0.091, 1.101, -0.219]],
@@ -183,11 +183,16 @@ def bake(folder, out, car):
     c = np.concatenate([c, np.tile([*TRIM, 1.0], (len(ids), 1))])
     f = f.copy()
     f[swap] = np.arange(extra, extra + len(ids)).reshape(-1, 3)
+    # Some small panels of the M4's dashboard have no colour in the model.
+    c[(t[:, 0] == MATTE) & (c[:, :3].min(1) > .8) & (p[:, 2] < -.3), :3] = [.19, .20, .23]
     # Pure black plastic hides every shape in daylight.
     fresh = rim is not None and 'baked' not in info # a rim from an earlier run is done already
     for mesh_c, mesh_t in ((c, t), (rim[3], rim[2])) if fresh else ((c, t),):
         dark = (mesh_t[:, 0] == MATTE) & (mesh_c[:, :3].max(1) < 0.13)
         mesh_c[dark, :3] = 0.095 + 0.45 * mesh_c[dark, :3]
+    if 'lift' in recipe: # a cabin that faces away from the light
+        dark = (t[:, 0] == MATTE) & (c[:, :3].max(1) < 0.2)
+        c[dark, :3] = recipe['lift'] + 0.9 * c[dark, :3]
     body = [p, n, t, c, f]
     if rim is None:
         steering = (body, wheel)
