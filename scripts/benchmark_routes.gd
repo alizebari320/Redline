@@ -170,20 +170,6 @@ static func spread(values: PackedFloat64Array) -> Dictionary:
 	return {"mean": sum / n, "p50": sorted[ceili(n * 0.5) - 1], "p95": sorted[ceili(n * 0.95) - 1], "p99": sorted[ceili(n * 0.99) - 1], "max": sorted[-1], "worst1": worst / few}
 
 
-## The five pictures that took longest and what took the time in them.
-func slowest(total: PackedFloat64Array) -> Array:
-	var order := range(total.size())
-	order.sort_custom(func(a: int, b: int) -> bool: return total[a] > total[b])
-	var out := []
-	for i: int in order.slice(0, 5):
-		var labels: Array = frames[i].keys()
-		labels.sort_custom(func(a: String, b: String) -> bool: return frames[i][a] > frames[i][b])
-		var parts := {}
-		for label: String in labels.slice(0, 8): parts[label] = frames[i][label]
-		out.append({"picture": i, "total": total[i], "parts": parts})
-	return out
-
-
 # --- A route --------------------------------------------------------------------------
 
 func begin(name: String) -> Dictionary:
@@ -305,7 +291,8 @@ func drive(name: String) -> void:
 	for label: String in rows: out.systems[label] = spread(rows[label])
 	out.end = memory()
 	out.metres = station
-	out.slowest = slowest(total)
+	out.pictures = {"total": total}
+	for label: String in rows: out.pictures[label] = rows[label]
 	out.squares = squares
 	out.most_squares = most
 	out.late = world.late

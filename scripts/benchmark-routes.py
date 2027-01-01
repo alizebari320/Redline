@@ -18,8 +18,12 @@ primitives and video memory; it says nothing about the speed of a graphics chip.
 A phone is assumed (mobile presets, touch controls); --desktop measures the desktop game.
 --root measures another checkout with the scripts of this one.
 
---also FILE:FUNCTION,... times more functions, and the five slowest pictures of every route are
-kept in the JSON (--slowest prints them): together they show where a spike comes from.
+--repeat N drives everything N times. Each number is then the median of the runs, and "steady"
+is made of the quickest run of each picture: the car passes the same place at the same moment
+each time, so a disturbance by other programs rarely survives, while work that the game does
+there always does. Use at least 3 on a busy machine.
+--also FILE:FUNCTION,... times more functions; --slowest prints the slowest pictures of
+"steady" with what took the time. Together they show where a spike comes from.
 
 None of these are frame rates of a real phone. They show whether a change made the work
 smaller, with the same command before and after.
@@ -27,10 +31,12 @@ smaller, with the same command before and after.
 import argparse
 import csv
 import json
+import math
 import os
 from pathlib import Path
 import re
 import shutil
+import statistics
 import subprocess as sp
 import sys
 import tempfile
@@ -65,7 +71,7 @@ def instrument(project, also=()):
             continue
         names = ', '.join(re.split(r'[:=]', part)[0].strip() for part in found[1].split(',') if part.strip())
         kind = found[2] or ''
-        gives = kind not in ('', ' -> void') or re.search(r'^\treturn \S', text[found.end():text.find('\nfunc ', found.end())], re.M)
+        gives = kind != ' -> void' and kind or not kind and re.search(r'^\treturn \S', text[found.end():text.find('\nfunc ', found.end())], re.M)
         begin, end = ('begin_exact', 'end_exact') if exact else ('begin', 'end')
         text = text[:found.start()] + f'func _bench_{function}({found[1]}){kind}:' + text[found.end():]
         text += (f'\n\nfunc {function}({found[1]}){kind}:\n\tvar bench_from = BenchMeter.{begin}()\n'
@@ -86,7 +92,58 @@ def instrument(project, also=()):
     return missing
 
 
+def spread(values):
+    values = sorted(values)
+    if not values:
+        return {}
+    few = max(1, round(len(values) * 0.01))
+    pick = lambda part: values[max(0, math.ceil(len(values) * part) - 1)]
+    return {'mean': sum(values) / len(values), 'p50': pick(0.5), 'p95': pick(0.95), 'p99': pick(0.99), 'max': values[-1], 'worst1': sum(values[-few:]) / few}
+
+
+def middle(values):
+    """The median of the runs, for numbers anywhere inside nested results."""
+    if isinstance(values[0], dict):
+        return {key: middle([value[key] for value in values if key in value]) for key in values[0]}
+    if isinstance(values[0], list):
+        return [middle(list(group)) for group in zip(*values)]
+    return statistics.median(values) if isinstance(values[0], (int, float)) else values[0]
+
+
+def merge(runs, slowest):
+    taken = [{name: route.pop('pictures', None) for name, route in run['routes'].items()} for run in runs]
+    result = middle(runs)
+    for name, route in result['routes'].items():
+        pictures = [run[name] for run in taken if run.get(name)]
+        if not pictures:
+            continue
+        quickest = [min(range(len(pictures)), key=lambda run: pictures[run]['total'][i]) for i in range(min(len(run['total']) for run in pictures))]
+        steady = [pictures[run]['total'][i] for i, run in enumerate(quickest)]
+        route['steady'] = spread(steady)
+        route['late'] = max(run['routes'][name]['late'] for run in runs)
+        route['slowest'] = []
+        for i in sorted(range(len(steady)), key=lambda i: -steady[i])[:6]:
+            parts = {part: values[i] for part, values in pictures[quickest[i]].items() if part != 'total'}
+            route['slowest'].append({'picture': i, 'total': steady[i], 'parts': dict(sorted(parts.items(), key=lambda part: -part[1])[:9])})
+            if slowest:
+                print(f'{name} picture {i}: {steady[i]:.0f} us ', ', '.join(f'{part} {value:.0f}' for part, value in route['slowest'][-1]['parts'].items()))
+    return result
+
+
 def measure(args):
+    runs = []
+    for i in range(args.repeat):
+        if args.repeat > 1:
+            print(f'Run {i + 1} of {args.repeat}', flush=True)
+        runs.append(measure_once(args))
+    result = merge(runs, args.slowest)
+    revision = sp.run(['git', '-C', str(args.root or HERE.parent), 'describe', '--always', '--dirty'], capture_output=True, text=True).stdout.strip()
+    result['what'] = {'revision': revision, 'kind': 'software renderer' if args.xvfb else 'headless processor time', 'runs': args.repeat,
+                      'unit': 'allocations' if args.allocations else 'us', 'preset': args.preset, 'phone': not args.desktop, 'fps': args.fps}
+    return result
+
+
+def measure_once(args):
     godot = shutil.which(os.getenv('GODOT', 'godot'))
     if not godot:
         sys.exit('Set GODOT to the path to a Godot 4.8 executable.')
@@ -141,15 +198,7 @@ def measure(args):
                 process.wait()
         if not passed or not out.exists():
             sys.exit('The benchmark did not finish.')
-        result = json.loads(out.read_text())
-        if args.slowest:
-            for route, row in result['routes'].items():
-                for slow in row.get('slowest', []):
-                    print(f"{route} picture {slow['picture']}: {slow['total']:.0f} us ", ', '.join(f'{k} {v:.0f}' for k, v in slow['parts'].items()))
-    revision = sp.run(['git', '-C', str(args.root or HERE.parent), 'describe', '--always', '--dirty'], capture_output=True, text=True).stdout.strip()
-    result['what'] = {'revision': revision, 'kind': 'software renderer' if args.xvfb else 'headless processor time',
-                      'unit': 'allocations' if args.allocations else 'us', 'preset': args.preset, 'phone': not args.desktop, 'fps': args.fps}
-    return result
+        return json.loads(out.read_text())
 
 
 def rows(result):
@@ -158,9 +207,8 @@ def rows(result):
         row = {'route': name}
         if 'total' in route:
             row.update({'frames': route['frames'], 'low1_fps': route['low1_fps']})
-            for part in ('total', *sorted(route['systems'])):
-                spread = route['total'] if part == 'total' else route['systems'][part]
-                row.update({f'{part} {key}': value for key, value in spread.items()})
+            for part, values in (('total', route['total']), ('steady', route['steady']), *sorted(route['systems'].items())):
+                row.update({f'{part} {key}': value for key, value in values.items()})
             row.update({'late': route['late'], 'longest_upload_us': route['longest_upload'], 'squares': route['squares'],
                         'full_ahead_least': route.get('full_ahead', {}).get('least', ''), 'any_ahead_least': route.get('any_ahead', {}).get('least', ''),
                         **{f'end {key}': value for key, value in route['end'].items()}})
@@ -177,18 +225,19 @@ def compare(before, after):
         return f'{x:,.0f} → {y:,.0f} ({(y - x) / x * 100:+.0f} %)' if x else f'{x:,.0f} → {y:,.0f}'
     shared = [name for name in a['routes'] if name in b['routes']]
     if shared and 'total' in a['routes'][shared[0]]:
-        print('| Route | mean | p50 | p95 | p99 | max | late | full road ahead, least |\n|---|---|---|---|---|---|---|---|')
+        print('| Route | mean | p50 | p95 | p99 | slowest 1 % | steady p99 | steady max | late | full road ahead, least |\n|' + '---|' * 10)
         for name in shared:
             x, y = a['routes'][name], b['routes'][name]
-            cells = [change(x['total'][key], y['total'][key]) for key in ('mean', 'p50', 'p95', 'p99', 'max')]
+            cells = [change(x['total'][key], y['total'][key]) for key in ('mean', 'p50', 'p95', 'p99', 'worst1')]
+            cells += [change(x['steady'][key], y['steady'][key]) for key in ('p99', 'max')]
             ahead = [r.get('full_ahead', {}).get('least', 0) for r in (x, y)]
             print(f'| {name} | {" | ".join(cells)} | {x["late"]} → {y["late"]} | {ahead[0]:.0f} → {ahead[1]:.0f} m |')
         print()
         parts = {}
         for name in shared:
             for side, result in enumerate((a, b)):
-                for part, spread in result['routes'][name]['systems'].items():
-                    parts.setdefault(part, {}).setdefault(name, [0, 0])[side] = spread['mean']
+                for part, values in result['routes'][name]['systems'].items():
+                    parts.setdefault(part, {}).setdefault(name, [0, 0])[side] = values['mean']
         print('| Part (mean) | ' + ' | '.join(shared) + ' |\n|' + '---|' * (1 + len(shared)))
         for part, values in sorted(parts.items(), key=lambda item: -max(v[0] for v in item[1].values())):
             if max(max(v) for v in values.values()) >= 15:
@@ -223,6 +272,7 @@ def main():
     parser.add_argument('--root', type=Path)
     parser.add_argument('--also', default='', help='FILE:FUNCTION,... to time as well')
     parser.add_argument('--slowest', action='store_true')
+    parser.add_argument('--repeat', type=int, default=1)
     parser.add_argument('--compare', type=Path, nargs=2)
     args = parser.parse_args()
     if args.compare:
