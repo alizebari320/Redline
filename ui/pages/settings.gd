@@ -54,6 +54,7 @@ const ABOUT := {
 	"police": "How closely patrols watch the streets in free drive.",
 	"camera_distance": "How far the chase camera follows behind.",
 	"fov": "A wider view shows more and feels faster.",
+	"seat": "How high the driver sits in the cockpit view.",
 	"speed_effect": "Widens the view as you go faster.",
 	"mirrors": "Smooth updates the mirrors more often and costs some speed.",
 	"camera": "C, or Y on a gamepad, changes it while driving.",

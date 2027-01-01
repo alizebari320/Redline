@@ -93,6 +93,7 @@ const TABLE := {
 	"text_size": ["accessibility", "Text size", 0, ["Normal", "Large", "Largest"]],
 	"holding": ["controls", "Hold or tap", 0, ["Hold", "Tap for nitro", "Tap for nitro and gas"]],
 	"touch_side": ["touch", "Steering side", 0, ["Left", "Right"]],
+	"seat": ["camera", "Seat height", 1, ["Low", "Normal", "High", "Highest"]],
 }
 
 

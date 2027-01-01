@@ -288,15 +288,9 @@ def process(car):
     if car in ('bmw_m4','tesla_model3') and inside is not None and len(groups.get('steer',merge([]))[4]):
         st=groups['steer']; at=(st[0].min(0)+st[0].max(0))/2
         print(car,'steering',at,'inside extents',inside[0].min(0),inside[0].max(0),flush=True)
-        # Keep the original source cabin; remove external door panels that are
-        # beyond the cockpit. Retain seats and dashboard and pillars.
-        cabin=merge([subset(inside,(abs(inside[0][inside[4]][:,:,0]).max(1)<(.965 if car=='bmw_m4' else 1.01))&(abs(inside[0][inside[4]].mean(1)[:,2])<1.75))])
-        for label,budget in [('plain',8500),('fine',19000)]:
-            pack(OUT/(car+'-cabin-'+label+'.bin'),[reduce(cabin,budget)])
+        # The cabin itself is cut from the finished body afterwards: scripts/bake-cabins.py.
         pack(OUT/(car+'-rim.bin'),[reduce((st[0]-at,*st[1:]),1400)])
-        meta.update({'steering':{'at':at.tolist(),'axis':[0,.38,1]},'eye':[float(at[0]),float(at[1]+.25),float(at[2]+.49)],
-                     'binnacle':[[float(at[0]-.16),float(at[1]+.02),float(at[2]-.25)],[float(at[0]+.16),float(at[1]+.17),float(at[2]-.20)]],
-                     'mirrors':[{'at':[-1.04,.99,-.69],'size':[.18,.095,.01]},{'at':[1.04,.99,-.69],'size':[.18,.095,.01]}]})
+        meta.update({'steering':{'at':at.tolist(),'axis':[0,.38,1]}})
     (OUT/(car+'.json')).write_text(json.dumps(meta))
     return meta
 

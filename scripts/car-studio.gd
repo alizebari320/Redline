@@ -175,7 +175,6 @@ class NoRoads:
 func _wake(cabin: Node3D, id: int, car: Node3D) -> void:
 	var spec = catalog.spec(maxi(id, 0))
 	cabin._gauges.setup(cabin.look, NoRoads.new())
-	if not cabin._modelled.is_empty() and car.get_meta("level") > "1": cabin.get_node("Cabin").mesh = load("res://vehicles/bodies/imported.gd").mesh(cabin._model, "cabin-fine")
 	cabin._cut_nose(car.shell)
 	cabin._gauges.show_state({"speed": 128.0, "unit": "km/h", "dial": 320.0, "rpm": spec.redline * 0.68, "redline": spec.redline, "gear": 4, "fuel": 0.7, "temp": 0.5,
 		"boosting": false, "g": 0.2, "signals": 0, "lit": false, "high": false, "lamps": true, "handbrake": false, "engine_warning": false, "flat": false, "low_fuel": false,

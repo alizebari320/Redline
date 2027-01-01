@@ -10,6 +10,7 @@ const DT := 1.0 / 60.0
 
 func run(t) -> void:
 	_cabins(t)
+	_own_cabins(t)
 	await _views(t)
 
 
@@ -34,6 +35,66 @@ func _cabins(t) -> void:
 		t._check(down > 0.15 and down < 0.60, "%s: the instruments are in view (%.0f degrees down)" % [spec.title, rad_to_deg(down)])
 		cabin.free()
 	t._check(spent < 400, "a cabin builds without a long wait: %d ms" % spent)
+
+
+## Cars built from an artist's model of a real car show the cabin of that very model. Version 2.3
+## gave the E30 a shared dashboard, and the M4 and the Tesla a cabin without pillars, roof or mirrors,
+## while every check above passed.
+func _own_cabins(t) -> void:
+	var imported = load("res://vehicles/bodies/imported.gd")
+	for model: int in imported.DATA:
+		if not imported.DATA[model].get("real_wheel", false): continue
+		var id: String = imported.DATA[model].id
+		var info: Dictionary = imported.info(model)
+		t._check(info.has("steering") and info.has("panes"), "%s: has measurements of its own cabin" % id)
+		if not info.has("panes"): continue
+		var cabin = Cars.cockpit(model)
+		var mesh: Mesh = cabin.get_node("Cabin").mesh
+		t._check(mesh == imported.mesh(model, "cabin"), "%s: the cabin is its own, not the shared dashboard" % id)
+		var shell: TriangleMesh = mesh.generate_triangle_mesh()
+		var nose: TriangleMesh = imported.mesh(model, "nose").generate_triangle_mesh()
+		var hit := func(from: Vector3, way: Vector3) -> bool: return not shell.intersect_ray(from, way).is_empty()
+		for rise: float in [-0.045, 0.0, 0.055]: # every seat height
+			var eye: Vector3 = cabin.eye + Vector3.UP * rise
+			var road := ""
+			for x in range(-16, 37, 4):
+				for y in [-5, -2, 1, 4]:
+					var way := Vector3(tan(deg_to_rad(x)), tan(deg_to_rad(y)), -1.0).normalized()
+					var mirror := Vector3(0, info.panes.mirror[0][1] - 0.02, info.panes.mirror[0][2]) - eye
+					if absf(x - rad_to_deg(atan2(mirror.x, -mirror.z))) < 16.0 and y > 0: continue
+					if hit.call(eye, way) or not nose.intersect_ray(eye, way).is_empty(): road += " %d/%d" % [x, y]
+			t._check(road == "", "%s: the road is in clear view from seat height %.3f%s" % [id, rise, road])
+			t._check(hit.call(eye, Vector3.UP), "%s: a roof over the driver" % id)
+			t._check(hit.call(eye, Vector3.DOWN) and hit.call(eye, Vector3(-1, -0.45, -0.2).normalized()) and hit.call(eye, Vector3(1, -0.45, -0.2).normalized()), "%s: seat and both doors" % id)
+			var pillars := 0
+			for side: float in [-1.0, 1.0]:
+				for x in range(18, 75, 2):
+					if hit.call(eye, Vector3(side * tan(deg_to_rad(x)), 0.10, -1.0).normalized()):
+						pillars += 1
+						break
+			t._check(pillars == 2, "%s: both windscreen pillars" % id)
+		# One wheel: nothing of the cabin is left in the ring that the rim turns in.
+		var axis := Vector3(info.steering.axis[0], info.steering.axis[1], info.steering.axis[2]).normalized()
+		var hub := Vector3(info.steering.at[0], info.steering.at[1], info.steering.at[2])
+		var left := 0
+		for p: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var along := (p - hub).dot(axis)
+			var across := (p - hub - axis * along).length()
+			if absf(along) < 0.025 and absf(across - info.steering.radius) < 0.02: left += 1
+		t._check(left == 0, "%s: one steering wheel, no second one in the cabin (%d)" % [id, left])
+		t._check(cabin.find_children("ShiftLever", "", true, false).is_empty() and cabin.find_children("Cluster", "", true, false).size() == 1, "%s: no shared parts between its own" % id)
+		# Instruments and mirrors lie on the parts of the model, and the driver can see them.
+		for key: String in info.panes:
+			var seen := 0
+			var q: Array = info.panes[key]
+			var corner := func(i: int) -> Vector3: return Vector3(q[i][0], q[i][1], q[i][2])
+			for u in 5:
+				for v in 5:
+					var spot: Vector3 = corner.call(0).lerp(corner.call(1), (u + 0.5) / 5.0).lerp(corner.call(3).lerp(corner.call(2), (u + 0.5) / 5.0), (v + 0.5) / 5.0)
+					var found := shell.intersect_ray(cabin.eye, (spot - cabin.eye).normalized())
+					if found.is_empty() or found.position.distance_to(cabin.eye) > spot.distance_to(cabin.eye) - 0.012: seen += 1
+			t._check(seen >= 15, "%s: %s is in the open (%d of 25)" % [id, key, seen])
+		cabin.free()
 
 
 func _views(t) -> void:
