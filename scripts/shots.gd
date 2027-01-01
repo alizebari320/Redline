@@ -204,7 +204,7 @@ func shot_fpp() -> void:
 	if ids.is_empty(): ids = PackedStringArray(range(game.profile.cars.size()).map(func(i): return str(i)))
 	for id in ids:
 		game.profile.active = int(id)
-		for view in [0, 1]:
+		for view in range(6 if OS.has_environment("SHOT_ALL") else 2):
 			setting("camera", view)
 			game.start_mode("free")
 			place(spot[0], spot[1])
@@ -213,7 +213,7 @@ func shot_fpp() -> void:
 			if view == 1 and OS.has_environment("SHOT_STEER"):
 				key(KEY_D, true)
 				await frames(20)
-			await snap("fpp-%02d-%s" % [int(id), ["chase", "cockpit"][view]])
+			await snap("fpp-%02d-%s" % [int(id), ["chase", "cockpit", "view2", "view3", "view4", "view5"][view]])
 			key(KEY_D, false)
 			key(KEY_W, false)
 	_phone(false)
@@ -288,6 +288,21 @@ func still(p: Vector2, yaw: float, view: int = 0) -> void:
 	game.message_time = 0.0
 	game.camera.drive(0.0, view, false, false)
 	await frames(2)
+
+## The eastern loop of Badinan Coast, as a phone draws it. SHOT_LEVEL is the graphics preset.
+func shot_east() -> void:
+	_phone(true)
+	await roam(1, 0, int(OS.get_environment("SHOT_LEVEL")))
+	for spot: Array in [["avenue", "kn_w", "kn_1"], ["centre", "kn_c", "kn_2"], ["seaside", "kn_sc", "kn_s2"], ["corner", "kn_n1", "kn_1"], ["malta", "kq_s", "kq_m"], ["garden", "kq_w", "kq_m"], ["gara", "kq_n", "kg_v"], ["old", "bz_w", "bz_e"]]:
+		var plan = load("res://world/plan.gd").NODES
+		if not plan.has(spot[1]) or not plan.has(spot[2]): continue
+		var line: PackedVector2Array = game.roads.route(Vector2(plan[spot[1]].x, plan[spot[1]].z), Vector2(plan[spot[2]].x, plan[spot[2]].z))
+		var i := clampi(line.size() / 3, 1, line.size() - 2)
+		var way := line[i].direction_to(line[i + 1])
+		place(line[i] + Vector2(-way.y, way.x) * 3.0, atan2(-way.x, -way.y))
+		await frames(60)
+		await snap("east-" + spot[0])
+	_phone(false)
 
 ## The same corner at every setting of the clock, then in every kind of weather.
 func shot_hours(hours := [18.1, 13.0, 23.0, 6.6, 9.2, 17.35, 18.95]) -> void:

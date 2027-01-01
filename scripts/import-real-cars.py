@@ -252,6 +252,16 @@ def process(car):
         else:
             groups.setdefault('body' if group=='palette' else group,[]).append(d)
     groups={k:merge(v) for k,v in groups.items()}
+    if car=='bmw_m4':
+        # The lining of the bonnet touches the skin and shines through its seams: lower it a little,
+        # and turn it up so that a seam shows the same paint.
+        p,n,c,t,f=groups['body']; f=f.copy(); m=p[f].mean(1)
+        g=np.cross(p[f[:,1]]-p[f[:,0]],p[f[:,2]]-p[f[:,0]]); g=g[:,1]/np.maximum(np.linalg.norm(g,axis=1),1e-12)
+        low=(m[:,1]>.74)&(m[:,2]>-1.85)&(m[:,2]<-.78)&(np.abs(m[:,0])<.8)&(t[f[:,0],0]==COAT)&(n[f][:,:,1].mean(1)<.6)&(np.abs(g)>.6)
+        ids=np.where((g[low]*np.sign(n[f][:,:,1].mean(1)[low]))[:,None]<0,f[low],f[low][:,[0,2,1]]).reshape(-1)
+        f[low]=np.arange(len(p),len(p)+len(ids)).reshape(-1,3)
+        p=np.concatenate([p,p[ids]-[0,.02,0]]); n=np.concatenate([n,np.tile([0,.995,-.1],(len(ids),1))]); c=np.concatenate([c,c[ids]]); t=np.concatenate([t,t[ids]])
+        groups['body']=(p,n,c,t,f)
     # The original wheel geometry may be one node for four wheels. Split by
     # triangle centroids, then normalize the front-right wheel about its hub.
     w=groups['wheel']; p,n,c,t,f=w
