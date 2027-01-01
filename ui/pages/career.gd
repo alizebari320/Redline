@@ -92,7 +92,7 @@ func activate(key: String, _direction: int) -> bool:
 func input(event: InputEvent) -> bool:
 	# The chapter strip answers clicks like tabs do.
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var at: Vector2 = (event.position - ui.inset) / ui.unit
+		var at: Vector2 = ui.spot(event.position)
 		for i in Data.CHAPTERS.size():
 			if Rect2(_lamp(i).x - 66, 142, 132, 84).has_point(at) and i != _chapter:
 				ui._tab(i - _chapter)

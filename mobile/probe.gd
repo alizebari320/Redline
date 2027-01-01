@@ -26,10 +26,10 @@ func report() -> Dictionary:
 	var rows := {}
 	if ui.visible:
 		if game.game_state == "map":
-			rows.close_map = _flat(to_screen * (ui.custom().CLOSE.get_center() * ui.unit + ui.inset))
+			rows.close_map = _flat(to_screen * ui.point_of(ui.custom().CLOSE.get_center()))
 		for row: Dictionary in ui.panel:
 			if ui.row_shown(row):
-				rows[row.key] = _flat(to_screen * (ui.row_rect(row).get_center() * ui.unit + ui.inset))
+				rows[row.key] = _flat(to_screen * ui.point_of(ui.row_rect(row).get_center()))
 	var spots := {}
 	var touch = game.module("touch")
 	if touch and touch.has_method("spots") and touch.active():

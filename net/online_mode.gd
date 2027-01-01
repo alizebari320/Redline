@@ -2,6 +2,7 @@ extends "res://missions/mode.gd"
 ## Drives the local car from net/client.gd and shows the race the server is running.
 ## The server decides when a race ends and reports the final standings.
 
+const Badini = preload("res://core/badini.gd")
 const P = preload("res://net/protocol.gd")
 const Markers = preload("res://event_markers.gd")
 const Sim = preload("res://vehicles/vehicle_sim.gd")
@@ -184,7 +185,7 @@ func _race(client, dt: float) -> void:
 	if client.recovering():
 		info = "RECONNECTING"
 	elif spectating() and watching >= 0:
-		info = "WATCHING %s   " % client.find(watching).get("name", "") + info
+		info = "WATCHING %s   " % Badini.raw(client.find(watching).get("name", "")) + info
 	_guide -= dt
 	if _guide <= 0.0:
 		_guide = 0.15
@@ -195,7 +196,7 @@ func _roaming(client) -> String:
 	if client.recovering():
 		return "RECONNECTING"
 	if spectating() and watching >= 0:
-		return "WATCHING %s" % client.find(watching).get("name", "")
+		return "WATCHING %s" % Badini.raw(client.find(watching).get("name", ""))
 	var count: int = client.players.filter(func(p): return p.flags & P.IS_OFFLINE == 0).size()
 	return "%d DRIVER%s ONLINE" % [count, "" if count == 1 else "S"]
 

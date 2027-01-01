@@ -58,6 +58,7 @@ static func course(roads, id: String):
 
 ## A course drawn over faint streets, fitted into an area.
 static func preview(ui, roads, id: String, area: Rect2) -> void:
+	area = ui.upright(area)
 	var path = course(roads, id)
 	var box := bounds(path.points).grow(70.0)
 	var k := minf(area.size.x / box.size.x, area.size.y / box.size.y)
@@ -85,6 +86,7 @@ static func preview(ui, roads, id: String, area: Rect2) -> void:
 	if not path.loop:
 		var end := line[-1]
 		ui.draw_rect(Rect2(end - Vector2(6, 6), Vector2(12, 12)), ui.tone("red"))
+	ui.mirror(ui.mirrored())
 
 
 static func clip(a: Vector2, b: Vector2, area: Rect2) -> PackedVector2Array:
