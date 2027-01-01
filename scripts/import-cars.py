@@ -65,7 +65,7 @@ KAIRO = [
     ("SteeringWheel01", part("rim+inside", MATTE, "7c1a20", LEATHER)), ("SteeringWheel", part("rim+inside", MATTE, "1c1f26")),
     ("SteeringCylinder", part("rim+inside", MATTE, "252a33")), ("SteeringHandle", part("cabin", METAL, "9aa4b0")), ("Steering", part("cabin+inside", MATTE, "1c1f26")),
     ("Floormat", part("inside+cabin", MATTE, "14161b")),
-    ("|Interior 3", part("inside+cabin", MATTE, "8c1d24", LEATHER)), ("|Interior 2", part("inside+cabin", MATTE, "30333c", LEATHER)),
+    ("|Interior 3", part("inside+cabin", MATTE, "471419", LEATHER)), ("|Interior 2", part("inside+cabin", MATTE, "30333c", LEATHER)),
     ("|Interior 1", part("inside+cabin", MATTE, "23262e")), ("|Panel Sides", part("inside+cabin", MATTE, "2a2d36", LEATHER)),
     ("Seats", part("inside+cabin", MATTE, "16181d")),
     ("|Glass", part("glass", GLASS, "1d2c38")), ("|Mirror", part("shell", GLASS, "a6c3d4")),
@@ -241,6 +241,65 @@ def from_outside(p, f, pitch=0.008, views=72, low=-0.10):
         np.minimum.at(near, cell, depth)
         seen[owner[depth < near[cell] + pitch * 1.6]] = True
     return seen
+
+
+def struck(origin, way, p, f, reach):
+    """Which rays meet the mesh within reach of their origin."""
+    a, e1, e2 = p[f[:, 0]], p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]
+    hit = np.zeros(len(origin), bool)
+    for i in range(0, len(origin), 400):
+        o, d = origin[i:i + 400, None], way[i:i + 400, None]
+        h = np.cross(d, e2[None])
+        det = (e1[None] * h).sum(2)
+        inv = 1.0 / np.where(np.abs(det) < 1e-12, np.inf, det)
+        s = o - a[None]
+        u = (s * h).sum(2) * inv
+        q = np.cross(s, e1[None])
+        v = (d * q).sum(2) * inv
+        t = (e2[None] * q).sum(2) * inv
+        hit[i:i + 400] = ((u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-4) & (t < reach) & (np.abs(det) > 1e-12)).any(1)
+    return hit
+
+
+def halved(s, which):
+    """The chosen faces in four parts each."""
+    f = s.f[which]
+    size = len(s.p)
+    out = Soup()
+    mids = [(s.p[f[:, i]] + s.p[f[:, j]]) / 2 for i, j in ((0, 1), (1, 2), (2, 0))]
+    norms = [s.n[f[:, i]] + s.n[f[:, j]] for i, j in ((0, 1), (1, 2), (2, 0))]
+    norms = [n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9) for n in norms]
+    out.p, out.n = np.concatenate([s.p] + mids), np.concatenate([s.n] + norms)
+    out.c, out.t = np.concatenate([s.c] + [s.c[f[:, 0]]] * 3), np.concatenate([s.t] + [s.t[f[:, 0]]] * 3)
+    a, b, c = (np.arange(len(f)) + size + k * len(f) for k in range(3))
+    new = np.concatenate([np.stack(x, 1) for x in ((f[:, 0], a, c), (a, f[:, 1], b), (c, b, f[:, 2]), (a, b, c))])
+    out.f = np.concatenate([s.f[~which], new])
+    out.size = len(out.p)
+    return out
+
+
+def beneath(shell, glass, rounds):
+    """Splits a closed body along the edge of its canopy: (body, what the glass covers)."""
+    glass = softer(glass, min(3000, len(glass.f)))
+    low, high = glass.p.min(0) - 0.05, glass.p.max(0) + 0.05
+    def covered(p, n):
+        near = ((p > [low[0], -9, low[2]]) & (p < high)).all(1)
+        out = np.zeros(len(p), bool)
+        k = np.nonzero(near)[0]
+        up = np.tile([0.0, 1.0, 0.0], (len(k), 1))
+        # (a hair off the surface, so that glass lying on the paint counts)
+        out[k] = struck(p[k] - n[k] * 0.012, n[k], glass.p, glass.f, 1.6) & (struck(p[k] - up * 0.012, up, glass.p, glass.f, 0.9) | (n[k][:, 2] < -0.5))
+        return out
+    for _ in range(rounds):
+        at = covered(shell.p, shell.n)[shell.f]
+        mixed = at.any(1) & ~at.all(1)
+        long = np.linalg.norm(shell.p[shell.f] - shell.p[np.roll(shell.f, 1, 1)], axis=2).max(1) > 0.02
+        if not (mixed & long).any():
+            break
+        shell = halved(shell, mixed & long)
+    middle, n = shell.p[shell.f].mean(1), shell.n[shell.f].sum(1)
+    under = covered(middle, n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9))
+    return shell.faces(np.nonzero(~under)[0]), shell.faces(np.nonzero(under)[0])
 
 
 def from_eye(p, f, eye, pitch=0.0045):
@@ -479,7 +538,16 @@ def lining(shell, target):
     """Dark inner skin: the gaps between panels are real in the source and would show the street behind."""
     painted = shell.faces(np.nonzero((shell.t[shell.f][:, :, 0] == COAT).all(1))[0])
     s = softer(painted, target)
-    s.p = s.p - s.n * 0.022
+    s.p = s.p - s.n * 0.030
+    # Where the coarse skin comes out through the paint it goes.
+    n = s.n[s.f].sum(1)
+    n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    out = np.zeros(len(s.f), bool)
+    painted = softer(painted, min(9000, len(painted.f)))
+    for w in ([1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4]):
+        spot = (s.p[s.f] * (np.array(w) / sum(w))[None, :, None]).sum(1)
+        out |= struck(spot, -n, painted.p, painted.f, 0.05)
+    s = s.faces(np.nonzero(~out)[0])
     s.t = np.tile([float(MATTE), 0.0], (len(s.p), 1))
     s.c = np.tile(srgb("06070a"), (len(s.p), 1))
     return s
@@ -521,16 +589,14 @@ def convert(name, recipe, source, out, assets, downloads):
     inside = groups.get("inside", empty)
     cut = len(shell.f)
     if recipe.get("opaque"):  # a closed body under dark glass: open it up, then furnish it
-        both = shell + groups["glass"]
-        seen = from_outside(both.p, both.f)[:cut]
-        under = from_outside(shell.p, shell.f) & ~seen
-        tub = shell.faces(np.nonzero(under)[0])
+        shell, tub = beneath(shell, groups["glass"], 0 if recipe.get("hard") else 4)  # flat panels have their own edges there
+        tub = tub.faces(np.nonzero(from_outside(tub.p, tub.f))[0])
         tub.t = np.tile([float(MATTE), 0.0], (len(tub.p), 1))
         tub.c = np.tile(srgb("0b0d12"), (len(tub.p), 1))
-        seen |= under
-        shell = shell.faces(np.nonzero(seen & ~under)[0]) + tub
+        both = shell + groups["glass"]
+        seen = from_outside(both.p, both.f)[:len(shell.f)]
+        shell = shell.faces(np.nonzero(seen)[0]) + tub
         inside = furnish(recipe, assets, downloads)
-        seen = seen[:cut]
     else:
         both = shell + inside
         seen = from_outside(both.p, both.f)
@@ -589,7 +655,14 @@ def convert(name, recipe, source, out, assets, downloads):
         cabin = cabin.faces(np.nonzero((cabin.p[cabin.f][:, :, 2].max(1) > -1.62) & (np.abs(cabin.p[cabin.f][:, :, 0]).max(1) < 1.03))[0])
         around = cabin + groups["binnacle"]
         seen = from_eye(around.p, around.f, recipe["eye"])
-        keep = cabin.faces(np.nonzero(seen[:len(cabin.f)])[0]) + groups["binnacle"]
+        # Panels seen from behind, such as the wheel arches, are trimmed rather than painted.
+        n = np.cross(cabin.p[cabin.f[:, 1]] - cabin.p[cabin.f[:, 0]], cabin.p[cabin.f[:, 2]] - cabin.p[cabin.f[:, 0]])
+        behind = ((np.array(recipe["eye"]) - cabin.p[cabin.f].mean(1)) * n).sum(1) < 0
+        behind &= (cabin.t[cabin.f][:, :, 0] == COAT).all(1)
+        back = cabin.faces(np.nonzero(behind & seen[:len(cabin.f)])[0])
+        back.t = np.tile([float(MATTE), 0.0], (len(back.p), 1))
+        back.c = np.tile(srgb("1a1d24"), (len(back.p), 1))
+        keep = cabin.faces(np.nonzero(seen[:len(cabin.f)] & ~behind)[0]) + back + groups["binnacle"]
         rim = groups["rim"]
         place = warp(recipe, next(p["matrix"] for p in parts if p["node"] == recipe["steering"])[:3, 3][None])[0]
         axis = next(p["matrix"] for p in parts if p["node"] == recipe["steering"])[:3, 1]

@@ -79,7 +79,7 @@ func _tempest_rs(s: float) -> void:
 	disc(-1, s, 0.74, 0.445, 0.056, 0.014, Color("fff3c4"), HEAD, 0.0, 0.012, GRAPHITE)
 	zone = 0.0
 	slats(-1, s, 0.47, 0.525, 0.355, 4, 0.010, 0.014, GRAPHITE, METAL, 0.05)
-	slab(-1, s, [0, 0.592, 0.53, 0.582, 0.525, 0.566, 0, 0.576], 0.014, Color("e5233a"), COAT)
+	slab(-1, s, [0, 0.592, 0.53, 0.582, 0.525, 0.566, 0, 0.576], 0.014, Color("e5233a"), MATTE)
 	taillamp(s, [0.50, 0.838, 0.87, 0.846, 0.865, 0.815, 0.53, 0.806], 0.014, AMBER)
 	slab(1, s, [0, 0.52, 0.66, 0.50, 0.58, 0.26, 0, 0.26], 0.006, LINER, MATTE, 5)
 	door(s, -0.68, 0.34, 0.30)
@@ -215,7 +215,7 @@ func _patrol(s: float) -> void:
 	# White doors carry the word.
 	for i in 6: # in bands, which follow the curve of the door
 		var high := 0.845 - i * 0.098
-		flank(s, [-0.80, high, 0.94, high, 0.94, high - 0.098, -0.80, high - 0.098], 0.007, Color("f1f4f7"), COAT, 8)
+		flank(s, [-0.80, high, 0.94, high, 0.94, high - 0.098, -0.80, high - 0.098], 0.007, Color("e6eaee"), MATTE, 8) # paint would tint a coated white
 	letters("POLICE", side(s, 0.06, 0.60, 0.026), -Z * s, Y, 1.13, 0.176, Color("102343"), MATTE, 0.228)
 	box(Vector3(s * 0.38, 0.50, -length - 0.085), Vector3(0.060, 0.40, 0.11), INK)
 	if not detail: return
