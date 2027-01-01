@@ -192,6 +192,32 @@ func shot_cockpits() -> void:
 		await snap("cockpit-%d-day" % id)
 		key(KEY_W, false)
 
+## Chase and cockpit of each car, as a phone draws them, for the contact sheet (scripts/contact-sheet.py).
+## SHOT_CARS picks catalog numbers, SHOT_LEVEL the graphics preset, SHOT_TIME and SHOT_SPOT the scene.
+func shot_fpp() -> void:
+	var level := int(OS.get_environment("SHOT_LEVEL"))
+	var spots := {"city": [Vector2(3.5, 200), 0.0], "bazaar": [Vector2(2860, 2130), PI * 0.5]}
+	var spot: Array = spots.get(OS.get_environment("SHOT_SPOT"), spots.city)
+	_phone(true)
+	await roam(maxi(1, int(OS.get_environment("SHOT_TIME"))), 0, level)
+	var ids := OS.get_environment("SHOT_CARS").split(",", false)
+	if ids.is_empty(): ids = PackedStringArray(range(game.profile.cars.size()).map(func(i): return str(i)))
+	for id in ids:
+		game.profile.active = int(id)
+		for view in [0, 1]:
+			setting("camera", view)
+			game.start_mode("free")
+			place(spot[0], spot[1])
+			key(KEY_W, true)
+			await frames(40)
+			if view == 1 and OS.has_environment("SHOT_STEER"):
+				key(KEY_D, true)
+				await frames(20)
+			await snap("fpp-%02d-%s" % [int(id), ["chase", "cockpit"][view]])
+			key(KEY_D, false)
+			key(KEY_W, false)
+	_phone(false)
+
 func shot_cockpit_detail() -> void:
 	await roam(2, 1)
 	setting("camera", 1)
