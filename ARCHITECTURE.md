@@ -26,6 +26,13 @@ There are no physics bodies: cars run a custom simulation against the road netwo
 | `mobile/` | Phones: `platform` (which kind of device, cutouts), `touch` + `layout` (buttons), `tilt`, `device` (background, battery, frame rate), `budget` (first settings), `blackbox` (crash record) |
 | `scripts/`, `tests/`, `linux/` | Development tools, checks, packaging. Never shipped in the PCK |
 
+Badinan Coast grows on top of the older map and never renumbers it. `world/plan.gd` appends `COAST_ROADS`, which
+`network` lays after everything else has its index; `coast_land` shapes the hills, river, lake and dam inside its own
+area; `coast` lists the plots, boards and rows that `lots` plans last, with a seed of their own; `bazaar`, `oldtown` and
+`shorefront` build them from `stone`, and `arches` the stone bridge. Every text on a sign is in `world/signs.gd`, with its
+meaning. They are drawn into `signs.res` by `scripts/bake-signs.py` (run it after a change; a test compares the two) and
+shown as instances of one quad, so a square of the map needs one draw call for all its signs.
+
 Positions are `Vector2(x, z)` in metres. Yaw 0 faces -Z. Speeds are km/h in the public API and m/s inside the simulation.
 
 All catalog cars are available on creation and restore. Save format 2 preserves `credits` solely for older builds. Collection achievements use per-car kilometres. `VehicleSim.STATE` keeps the old nitro fields in their original positions for snapshots, with the reservoir always full. Online Repair travels in bit 36 of the five-byte input and is cleared alongside gear shifts when an input repeats.

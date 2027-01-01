@@ -302,8 +302,8 @@ static func make_street_plate(kit: Kit, _w: float, _d: float, chunk) -> void:
 			kit.at = stand
 
 
-## A stone by the road into town. Its text is a label: the nearest boards are drawn
-## that way all over the older bazaar quarter.
+## A stone by the road into town. Its text is one of the streamer's few labels, which
+## shape their letters at run time and so are sharper from close by.
 static func make_welcome_stone(kit: Kit, w: float, d: float, chunk) -> void:
 	kit.box(U * 0.3, Vector3(w, 1.6, d), Color("b9a884"), Stone.PLAIN)
 	kit.box(U * 2.2, Vector3(w - 0.8, 2.6, d * 0.5), Color("1d4f57"), Stone.PLAIN)

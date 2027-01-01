@@ -810,6 +810,7 @@ const TEXT := {
 	"newroz garage": "کارگەها نەورۆز",
 	"hillside garage": "کارگەها چیای",
 	"landmarks": "جهێن بەرنیاس",
+	"find 14 sights": "١٤ جهێن دیتنێ ببینە",
 }
 
 static func support(font: Font) -> Font:

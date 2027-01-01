@@ -34,6 +34,7 @@ const PLACES := [
 	["castle", Vector2(3852, 2163), Vector2(34, 18), 180.0],
 	["old_mosque", Vector2(3854, 2068), Vector2(14, 16), 90.0],
 	["spring_square", Vector2(3854, 2034), Vector2(10, 9), 90.0],
+	["tea_house", Vector2(3854, 2101), Vector2(10, 10), 0.0],
 	# Mountain, dam and gorge
 	["view_zawa", Vector2(3091, 1361), Vector2(12, 10), 180.0],
 	["view_dam", Vector2(3762, 1418), Vector2(12, 9), -235.0],
