@@ -54,7 +54,7 @@ const TABLE := {
 	"guidance": ["audio", "Route guidance", 2, ["Off", "Tones", "Tones and text"]],
 	"radio": ["audio", "Car radio", 1, ["Off", "Neon Tide", "Harbor Dub", "Alpha Radio", "Late Glass"]],
 	"hud_detail": ["camera", "Instruments", 1, ["Essential", "Standard", "Full"]],
-	"hints": ["camera", "Driving tips", 1, ONOFF],
+	"hints": ["controls", "Driving tips", 1, ONOFF],
 	"contrast": ["accessibility", "High contrast", 0, ONOFF],
 	"colors": ["accessibility", "Color palette", 0, ["Standard", "Red-green safe", "Blue-yellow safe"]],
 	"subtitles": ["accessibility", "Subtitles", 1, ONOFF],

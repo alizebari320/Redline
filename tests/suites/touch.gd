@@ -681,6 +681,7 @@ func _tilting() -> void:
 	await frames(30)
 	t._check(power("steer_left") == 0.0 and power("steer_right") == 0.0, "which is straight ahead now")
 	game._save()
+	game.profile._settle() # written on another thread
 	var copy = game.Profile.new()
 	copy.select_slot(game.profile.slot)
 	copy.restore()

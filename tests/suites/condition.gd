@@ -111,6 +111,7 @@ func _moving(t, game) -> void:
 	t._check(game.body.shell.rotation.is_equal_approx(Vector3(sim.pitch, 0.0, sim.roll)), "the repaired car sits on its suspension again")
 	for i in 40: module.frame(DT)
 	t._check(game.body.shell.mesh == module._clean, "unfinished dents cannot reappear after repair")
+	game.profile._settle() # written on another thread
 	var again = load("res://profile.gd").new()
 	again.restore()
 	var restored := Sim.new()

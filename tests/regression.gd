@@ -604,8 +604,10 @@ func _test_main() -> void:
 			game.back_to_menu()
 			game.start_mode("free")
 			_check(game.nav.route.size() > 1 and game.nav.distance > 0, "continue restores GPS before first driving frame")
+			game.profile._settle()
 			game.player.teleport(Vector2(320, -160), 0.0)
 			game._physics_process(DT)
+			game.profile._settle() # written on another thread
 			var saved = load("res://profile.gd").new()
 			saved.restore()
 			_check(not saved.waypoint.is_finite(), "arrival clears saved GPS immediately")
@@ -618,7 +620,9 @@ func _test_main() -> void:
 			game.camera.zoom = 13.5
 			game.camera.photo()
 			_check(game.camera.position.x <= 17.51 and game.camera.position.x > 16, "photo orbit stays in front of buildings")
+			game.profile._settle()
 			game.command("restart")
+			game.profile._settle()
 			saved.restore()
 			_check(saved.saved_pos == SPAWN, "return to harbor persists immediately")
 			game.set_destination(Vector2.INF)
