@@ -4,6 +4,7 @@ extends RefCounted
 
 const Pages = preload("res://ui/pages.gd")
 const Data = preload("res://missions/career_data.gd")
+const Registry = preload("res://missions/registry.gd")
 
 var game
 var ui
@@ -178,7 +179,7 @@ func _layout() -> void:
 		t._check(game.game_state == "menu", page + " returns to the menu")
 	await inspect("menu")
 	game.command("events")
-	for i in 4:
+	for i in Registry.CATEGORIES.size():
 		await each_row("events %d" % i)
 		key(KEY_E)
 	game.command("back")
@@ -244,7 +245,7 @@ func _navigation() -> void:
 	t._check(ui.focus == 0 and ui.panel[0].key == "time", "E opens the next category")
 	key(KEY_Q)
 	key(KEY_Q)
-	t._check(ui.panel.any(func(row): return row.key == "taxi"), "Q wraps to the last category")
+	t._check(ui.panel.any(func(row): return row.key == "bazaar_circuit"), "Q wraps to the last category")
 	key(KEY_ESCAPE)
 	t._check(game.game_state == "menu", "escape goes back")
 	var reachable := {}

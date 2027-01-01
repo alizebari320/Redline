@@ -13,6 +13,7 @@ func _begin() -> void:
 	_set_course(Routes.build(_roads, options.route), 1, 260.0)
 	medals = options.get("medals", []).duplicate()
 	_limit = options.get("limit", medals[2] * 1.2)
+	_drive(0.0)
 
 
 func _drive(_dt: float) -> void:

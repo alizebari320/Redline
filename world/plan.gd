@@ -211,11 +211,11 @@ const COAST_ROADS := [
 	[MOUNTAIN, "ڕێکا سکری", ["km_v", Vector3(3250, 128, 1262), Vector3(3440, 112, 1260), Vector3(3440, 106, 1325), Vector3(3278, 92.5, 1335), Vector3(3278, 87, 1400),
 		Vector3(3462, 71.5, 1408), Vector3(3468, 66.5, 1468), "km_a"], {"r": 30.0}],
 	[COUNTRY, "سکرێ خابووری", ["km_a", "km_b"], {}],
-	[COUNTRY, "ڕێکا سکری", ["km_b", "km_l", Vector3(3850, 62, 1620), Vector3(3880, 57, 1780), "km_t"], {"r": 110.0}],
+	[COUNTRY, "ڕێکا سکری", ["km_b", "km_l", Vector3(3850, 62, 1620), Vector3(3880, 57, 1780), Vector3(3950, 53.8, 1862), "km_t"], {"r": 60.0}],
 	# The stone bridge at the end of the avenue and the far bank of the river.
 	[SERVICE, "پرا دەلال", ["kr_m", Vector3(3514, 7.2, 2020), Vector3(3530, 8.4, 2020), Vector3(3545, 10.0, 2020), Vector3(3557, 11.0, 2020), Vector3(3568, 11.4, 2020),
 		Vector3(3579, 11.1, 2020), Vector3(3592, 10.4, 2020), Vector3(3606, 9.6, 2020), Vector3(3620, 9.2, 2020), "ke_d"], {"half": 5.0, "stone": true}],
-	[COUNTRY, "ڕێکا ئاشی", ["ke_d", Vector3(3645, 10.2, 2120), "ke_s"], {"r": 90.0}],
+	[COUNTRY, "ڕێکا ئاشی", ["ke_d", Vector3(3626, 11.4, 2140), "ke_s"], {"r": 90.0}],
 	[COUNTRY, "ڕێکا گەلی", ["ke_d", Vector3(3648, 11, 1900), Vector3(3634, 17, 1760), "ke_g"], {"r": 120.0}],
 	# The old town.
 	[STREET, "کۆلانێن کەلێ", ["ko_j", "ko_1", Vector3(3900, 56, 2135), "ko_3", Vector3(3808, 56, 2003), "ko_1"], {"half": 5.5, "r": 18.0}],

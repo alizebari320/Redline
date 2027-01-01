@@ -38,7 +38,7 @@ func report() -> Dictionary:
 			spots[key] = _flat(places[key])
 	var player = game.player
 	return {"state": game.game_state, "mode": game.mode, "rows": rows, "spots": spots, "dialog": ui.dialog_open(),
-		"speed": roundi(player.speed), "x": snappedf(player.pos.x, 0.1), "z": snappedf(player.pos.y, 0.1), "yaw": snappedf(player.yaw, 0.01),
+		"speed": roundi(player.speed), "gear": player.gear, "x": snappedf(player.pos.x, 0.1), "z": snappedf(player.pos.y, 0.1), "yaw": snappedf(player.yaw, 0.01),
 		"camera": game.profile.settings.camera, "nitro": snappedf(player.nitro, 0.01), "boosting": player.boosting,
 		"damage": player.damage, "fps": roundi(Engine.get_frames_per_second()),
 		"size": _flat(Vector2(DisplayServer.window_get_size())), "renderer": RenderingServer.get_video_adapter_name(),

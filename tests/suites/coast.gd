@@ -20,6 +20,7 @@ const Registry = preload("res://missions/registry.gd")
 const Estate = preload("res://missions/estate.gd")
 const Driver = preload("res://vehicles/ai_driver.gd")
 const Catalog = preload("res://vehicles/catalog.gd")
+const Routes = preload("res://missions/routes.gd")
 const Font_ = preload("res://fonts/badini/NotoSansArabic-Bold.ttf")
 const EVENTS := ["bazaar_circuit", "shore_sprint", "hill_climb", "bread_round", "coast_tour"]
 ## Measured on the release before the coast grew (without the three plots along its
@@ -52,6 +53,7 @@ func run(harness) -> void:
 	_buildings()
 	_signs()
 	_kerbs()
+	_line()
 	await _budget()
 	game = await t.launch()
 	if not game: return
@@ -270,6 +272,7 @@ func _budget() -> void:
 	city.setup()
 	var models: Dictionary = Props.models(city)
 	var most := [0, 0, 0, 0]
+	var pieces := 0
 	var unknown := ""
 	for x in range(10, 20):
 		for y in range(4, 13):
@@ -283,12 +286,16 @@ func _budget() -> void:
 					else: sum += _tris(models[kind]) * chunk.instances[kind].size() / 12
 				var k := 0 if near else 2
 				most[k] = maxi(most[k], sum)
-				most[k + 1] = maxi(most[k + 1], chunk.surfaces.size() + chunk.instances.size() + int(not chunk.lenses.is_empty()))
+				# Large surfaces come in pieces (Chunk.MOST_VERTICES), so that no frame waits for them.
+				var materials := {}
+				for part: Array in chunk.surfaces: materials[part[1]] = true
+				pieces = maxi(pieces, chunk.surfaces.size() - materials.size())
+				most[k + 1] = maxi(most[k + 1], materials.size() + chunk.instances.size() + int(not chunk.lenses.is_empty()))
 	city.free()
 	await t.process_frame
 	print("NOTE coast squares: at most %d triangles and %d draws near, %d and %d far" % most)
 	t._check(unknown == "", "squares only use shared models " + unknown)
-	t._check(most[0] <= 27000 and most[1] <= 14 and most[2] <= 3600 and most[3] <= 6, "squares stay within their budget %s" % [most])
+	t._check(most[0] <= 27000 and most[1] <= 14 and most[2] <= 3600 and most[3] <= 6 and pieces <= 3, "squares stay within their budget %s, %d extra pieces" % [most, pieces])
 
 
 func _arrive() -> void:
@@ -356,6 +363,28 @@ func _life() -> void:
 	t._check(posts > 15, "%d street lamps light the bazaar" % posts)
 
 
+## Fast and slow drivers hold the narrow roads of the coast: none cuts a corner over the
+## kerb and ends up on another road.
+func _line() -> void:
+	for route: String in ["shore", "bazaar", "zawa"]:
+		var course = Routes.build(roads, route)
+		for skill: float in [0.3, 0.8]:
+			for id: int in [0, 4, 9]:
+				var ai = Driver.new()
+				ai.setup(roads, Catalog.spec(id), {}, skill)
+				var way: Vector2 = course.forward(10.0)
+				ai.place(course.at(10.0), atan2(-way.x, -way.y))
+				ai.follow(course.points, course.loop)
+				var off := 0.0
+				var time := 0.0
+				while time < 120.0 and not ai.finished and ai.progress < course.length * 1.2:
+					ai.step(DT, [])
+					time += DT
+					var next: int = (ai._index + 1) % ai._line.size()
+					off = maxf(off, ai.sim.pos.distance_to(Geometry2D.get_closest_point_to_segment(ai.sim.pos, ai._line[ai._index], ai._line[next])))
+				t._check(time < 120.0 and off < 9.0, "car %d holds the %s course at skill %.1f (%.1f m off, %.0f s)" % [id, route, skill, off, time])
+
+
 ## Every event is driven to its end by the computer on its own tires. The player's car
 ## follows that car, so gates, laps, stops and judges see a real run.
 func _events() -> void:
@@ -379,7 +408,13 @@ func _events() -> void:
 			if mode.finished: break
 			if course == null and mode.target != target:
 				target = mode.target
-				if target.is_finite(): ai.follow(roads.route(ai.sim.pos, target))
+				if target.is_finite():
+					var path: PackedVector2Array = roads.route(ai.sim.pos, target)
+					# Racing drivers never start backwards and cannot turn around. Do it for
+					# them, from a standstill, when the next stop lies behind.
+					var way: Vector2 = path[0].direction_to(path[1])
+					if way.dot(ai.sim.forward()) < -0.3: ai.place(ai.sim.pos, atan2(-way.x, -way.y))
+					ai.follow(path)
 			if course == null and ai.sim.pos.distance_to(target) < 9.0 and id == "bread_round":
 				stand += DT # parked at the door
 				ai.sim.velocity = Vector2.ZERO

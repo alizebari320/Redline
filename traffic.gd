@@ -162,6 +162,14 @@ func civilians() -> Array:
 	return _traffic
 
 
+## The models that a replay records. They stand below car.rig, not directly below this node.
+func replay_cars() -> Array:
+	var models := []
+	for car in _traffic:
+		if car.model: models.append(car.model)
+	return models
+
+
 ## Works, breakdowns and the like (world/road_zone.gd), and the vehicles standing there.
 var zones: Array = []
 var parked: Array = []

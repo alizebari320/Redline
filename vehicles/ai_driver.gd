@@ -16,6 +16,7 @@ const CAR_WIDTH := 2.7 # lateral room wanted between two centres
 const TOUCHING := Sim.CONTACT_WIDTH + 0.25 # lateral distance at which passing is safe
 const NOSE_TO_TAIL := Sim.CONTACT_WIDTH + Sim.BODY_ARM * 2.0 # centres of two cars in line that touch
 const CUTTING := 50.0 # m^2, a car runs this times the curvature inside its line
+const KERB := 2.0 # metres from the line to the edge of the road
 const YAW_GAIN := 0.6
 const CREEP := 3.2 # m/s kept behind a standing car, so that the driver notices being stuck
 
@@ -99,7 +100,7 @@ func follow(path: PackedVector2Array, loop: bool = false) -> void:
 	if not _lines.has(key):
 		if _lines.size() > 6:
 			_lines.clear()
-		_lines[key] = _prepare(path, loop, swing)
+		_lines[key] = _prepare(path, loop, swing, _roads)
 		_lines[key].append(_margins(_lines[key]) if swing > 0.5 else PackedVector3Array())
 	_use(_lines[key])
 	_find(true)
@@ -136,7 +137,8 @@ func _use(plan: Array) -> void:
 
 
 ## Even spacing, then a minimum-bending line inside the allowed swing.
-static func _prepare(path: PackedVector2Array, loop: bool, room: float) -> Array:
+## "roads" keeps the line on roads too narrow for the whole swing.
+static func _prepare(path: PackedVector2Array, loop: bool, room: float, roads = null) -> Array:
 	var raw := PackedVector2Array()
 	for p in path:
 		if raw.is_empty() or raw[-1].distance_to(p) > 0.05:
@@ -167,9 +169,11 @@ static func _prepare(path: PackedVector2Array, loop: bool, room: float) -> Array
 		line.remove_at(count) # the same place as the first point
 		station.remove_at(count)
 	# Square street corners first become rounded ones.
+	var rooms := _swings(line, room, roads)
 	_soften(line, loop, 14 if room > 0.5 else 26)
 	if room > 0.5:
-		_open(line, loop, room)
+		_open(line, loop, rooms)
+		_keep_on(line, loop, rooms, room, roads)
 	_soften(line, loop, 2)
 	if not loop:
 		# Something to steer at after the finish.
@@ -178,6 +182,30 @@ static func _prepare(path: PackedVector2Array, loop: bool, room: float) -> Array
 			line.append(line[count] + way * SPACING * i)
 			station.append(total + SPACING * i)
 	return [line, station, _directions(line, loop), _curvature(line, loop), total]
+
+
+## How far the line may leave each point of the path: less on a narrow road.
+static func _swings(line: PackedVector2Array, room: float, roads) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(line.size())
+	out.fill(room)
+	if roads != null and room > 0.5 and roads.has_method("half_width"):
+		for i in line.size():
+			out[i] = clampf(roads.half_width(roads.segment_at(line[i])) - KERB, 0.5, room)
+	return out
+
+
+## Rounding a corner between narrow roads cuts across its inside: move back onto the road.
+static func _keep_on(line: PackedVector2Array, loop: bool, rooms: PackedFloat32Array, room: float, roads) -> void:
+	if roads == null:
+		return
+	var ways := _directions(line, loop)
+	for i in line.size():
+		if rooms[i] >= room:
+			continue
+		var edge := Vector2(-ways[i].y, ways[i].x) * KERB
+		var p: Vector2 = roads.confine(line[i] + edge) - edge
+		line[i] = roads.confine(p - edge) + edge
 
 
 ## Averages every point with its neighbours. The three points in hand are carried
@@ -201,7 +229,7 @@ static func _soften(line: PackedVector2Array, loop: bool, rounds: int) -> void:
 
 
 ## Relax the bending energy, coarse to fine, without leaving the allowed band.
-static func _open(line: PackedVector2Array, loop: bool, room: float) -> void:
+static func _open(line: PackedVector2Array, loop: bool, rooms: PackedFloat32Array) -> void:
 	var n := line.size()
 	var middle := line.duplicate()
 	for stride: int in [16, 8, 4, 2, 1]:
@@ -221,7 +249,7 @@ static func _open(line: PackedVector2Array, loop: bool, room: float) -> void:
 				var p := (a + b) * 0.5
 				if loop or (j > 1 and j < k - 2):
 					p = (a + b) * (2.0 / 3.0) - (line[knots[(j - 2 + k) % k]] + line[knots[(j + 2) % k]]) / 6.0
-				line[i] = middle[i] + (p - middle[i]).limit_length(room)
+				line[i] = middle[i] + (p - middle[i]).limit_length(rooms[i])
 		if stride == 1:
 			break
 		# Fill in between the knots with their sideways offsets.

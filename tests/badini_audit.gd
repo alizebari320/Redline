@@ -16,7 +16,8 @@ const SILENT := ["tests/", "scripts/", "server/", "addons/", "zz_", "core/badini
 ## Lines that hold names of nodes, files, shaders and messages for the log.
 const CODE := "\\.name = |push_error|push_warning|print\\(|printerr|has_method|get_node|find_child|is_class|hint_|shader|res://|user://|\\.bus = |bus\\(|get_class|RegEx|store_|OS\\.|JavaClass|StringName|_mesh\\(|trace\\("
 ## Words that are right in Latin letters, next to those in Words.KEEP.
-const NAMES := "kp f/ jeremy tribby sil open font license condensed mit godotengine.org/license engine suv udp wi-fi multiplayer.md pictures/redline redline-midnight-rush/photos rush midnight"
+const NAMES := "kp f/ jeremy tribby sil open font license condensed mit godotengine.org/license engine suv udp wi-fi multiplayer.md pictures/redline redline-midnight-rush/photos rush midnight " +\
+	"eric chadwick (c) darmstadt graphics group gmbh unity fan cc0 cc by drcollect github.com/drcollect/collect-cars creativecommons.org/licenses/by/4.0"
 
 ## Text in quotes that is shown only inside other text, and how it looks then.
 const PARTS := {
@@ -110,6 +111,7 @@ static func left(shown: String) -> String:
 		_run = RegEx.create_from_string("[A-Za-z][A-Za-z0-9_.+/&'’\\-]*(?: [A-Za-z0-9+/][A-Za-z0-9_.+/&'’\\-]*)*")
 		Lang.localize("?a") # fills the names of cars and songs
 		for name: String in Lang._names: _whole[name] = true
+		for name: String in ["car concept", "collect cars"]: _whole[name] = true # licensed models
 		for name: String in Words.KEEP:
 			for word in name.to_lower().split(" "): _words[word] = true
 		for word in NAMES.split(" "): _words[word] = true

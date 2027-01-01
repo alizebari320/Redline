@@ -199,7 +199,9 @@ def play(phone):
     for finger in (2, 1, 0):
         phone.up(finger)
     phone.down(0, spots["brake"])
-    phone.check(phone.until(lambda now: now["speed"] < 3, 15) is not None, "brake")
+    # The pedal selects reverse after a stop. Between two reports of a slow emulator the car
+    # may already be backing away, which it can only do once it has stood.
+    phone.check(phone.until(lambda now: now["speed"] < 3 or now["gear"] < 0, 15) is not None, "brake")
     still = phone.fresh()
     phone.check(phone.until(lambda now: abs(now["x"] - still["x"]) + abs(now["z"] - still["z"]) > 2, 12) is not None, "reverse")
     phone.up(0)
