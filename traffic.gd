@@ -690,7 +690,8 @@ func _publish() -> void:
 
 
 func _show_car(car: Driver) -> void:
-	var seen := car.pos.distance_squared_to(_player.pos) < _draw * _draw
+	var away := car.pos.distance_squared_to(_player.pos)
+	var seen := away < _draw * _draw
 	if not seen and not car.rig.visible or car.shell == null:
 		return # never dressed, or out of sight as before
 	car.rig.visible = seen
@@ -715,5 +716,5 @@ func _show_car(car: Driver) -> void:
 		return
 	var lean := clampf(car.shift * -0.02, -0.05, 0.05) if absf(car.shift) > 0.05 else 0.0
 	Glide.move(car.rig, Vector3(car.pos.x, car.height, car.pos.y), Vector3(car.pitch, atan2(-car.heading.x, -car.heading.y) - car.slide * 0.11 + lean, 0.0))
-	if plain:
+	if plain and (away < AWAKE * AWAKE or (_turn + car.turn_to_look) % 4 == 0): # wheels and brake lights
 		Cars.animate(car.model, car.spin, car.steer, car.braking, _night > 0.35, -1.0, false)
