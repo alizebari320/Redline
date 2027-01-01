@@ -7,9 +7,14 @@ const Footways = preload("res://world/footways.gd")
 const Plan = preload("res://world/plan.gd")
 const Kit = preload("res://world/kit.gd")
 const Props = preload("res://world/props.gd")
+const Platform = preload("res://mobile/platform.gd")
 const MOST := 110
 const NEAR := 95.0 # nobody appears closer than this in view
 const FAR := 175.0
+## Everybody within CLOSE takes every step; further away every third one, and every
+## sixth beyond MIDDLE, where such a step is about a pixel.
+const CLOSE := 45.0
+const MIDDLE := 85.0
 const GONE := 200.0
 const WALKING := 1.45
 const RUNNING := 6.2
@@ -34,6 +39,18 @@ class Walker:
 	var stride := 0.0
 	var yaw := 0.0
 	var seed_value := 0.0
+	var missed := 0 # steps since the last one it took
+
+## A car as people see it coming.
+class Danger:
+	var pos := Vector2.INF
+	var velocity := Vector2.ZERO
+	var pace := 0.0
+	var heading := Vector2.UP
+	var way := Vector2.UP # where it is going, or facing while it stands
+	var height := 0.0
+	var reach := 0.0 # squared distance at which people look up
+	var half := 0.0 # of its length
 
 var ways: Footways
 var walkers: Array[Walker] = []
@@ -49,9 +66,11 @@ var _wanted := 0
 var _setting := -1
 var _tick := 0
 var _wait := 0.0
-## [position, velocity, height, heading, reach at rest, reach per m/s, half length]
-var _cars: Array = [] # everybody watches out for these
-var _slow: Array = [] # ordinary traffic, which brakes; matters on crossings
+var _cars: Array[Danger] = [] # everybody watches out for these: the player, then the police
+var _all: Array[Danger] = [] # with ordinary traffic, which brakes; matters on crossings
+var _pool: Array[Danger] = []
+var _used := 0
+var _close := CLOSE
 
 
 func setup(owner) -> void:
@@ -87,6 +106,7 @@ func reset_drive() -> void:
 
 
 func settings_changed(settings: Dictionary) -> void:
+	_close = 30.0 if Platform.mobile() else CLOSE
 	if settings.pedestrians == _setting: return
 	_setting = settings.pedestrians
 	reset_drive()
@@ -169,6 +189,7 @@ func _enter(person: Walker, here: Vector2, fresh: bool) -> bool:
 		person.pace = WALKING * _random.randf_range(0.8, 1.25)
 		person.aside = Vector2.ZERO
 		person.fright = 0.0
+		person.missed = 0
 		person.phase = _random.randf() * TAU
 		person.pause = _random.randf_range(5.0, 40.0) if _random.randf() < 0.16 else 0.0
 		var way := (leg.line[i] - leg.line[i - 1]) * (1.0 if person.forth else -1.0)
@@ -189,16 +210,17 @@ func drive_step(dt: float) -> void:
 	_watch()
 	crossing.clear()
 	var here: Vector2 = game.player.pos
+	var close := _close * _close
 	for k in walkers.size():
 		var person := walkers[k]
 		if not person.pos.is_finite():
 			continue
-		var close := Vector2(person.pos.x, person.pos.z).distance_squared_to(here) < 45.0 * 45.0 or person.fright > 0.0
-		if close:
-			_step(person, dt)
-			_place(k, person)
-		elif (k + _tick) % 3 == 0:
-			_step(person, dt * 3.0)
+		var away := Vector2(person.pos.x, person.pos.z).distance_squared_to(here)
+		var turns := 1 if away < close or person.fright > 0.0 else (3 if away < MIDDLE * MIDDLE else 6)
+		person.missed += 1
+		if turns == 1 or (k + _tick) % turns == 0:
+			_step(person, dt * mini(person.missed, 6))
+			person.missed = 0
 			_place(k, person)
 		if person.leg.crossing:
 			crossing.append(Vector2(person.pos.x, person.pos.z) + person.aside)
@@ -206,16 +228,33 @@ func drive_step(dt: float) -> void:
 
 
 func _watch() -> void:
+	_used = 0
 	_cars.clear()
+	_all.clear()
 	var player = game.player
-	_cars.append([player.pos, player.velocity, player.position.y, Vector2.UP.rotated(-player.yaw), 6.0, 1.5, 3.2])
+	_see(player.pos, player.velocity, player.position.y, Vector2.UP.rotated(-player.yaw), 6.0, 1.5, 3.2)
 	for unit in game.traffic.police.bodies:
 		if unit.pos.is_finite() and unit.pos.distance_squared_to(player.pos) < GONE * GONE:
-			_cars.append([unit.pos, unit.heading * unit.speed, 0.0, unit.heading, 6.0, 1.5, 3.2])
-	_slow.clear()
+			_see(unit.pos, unit.heading * unit.speed, 0.0, unit.heading, 6.0, 1.5, 3.2)
+	_cars.append_array(_all)
 	if crossing.is_empty(): return
 	for car in game.traffic.civilians():
-		if car.pos.is_finite(): _slow.append([car.pos, car.heading * car.speed, car.height, car.heading, 3.5 + car.extra, 0.3, 2.9 + car.extra])
+		if car.pos.is_finite(): _see(car.pos, car.heading * car.speed, car.height, car.heading, 3.5 + car.extra, 0.3, 2.9 + car.extra)
+
+
+func _see(pos: Vector2, velocity: Vector2, height: float, heading: Vector2, reach: float, per_pace: float, half: float) -> void:
+	if _used == _pool.size(): _pool.append(Danger.new())
+	var car := _pool[_used]
+	_used += 1
+	car.pos = pos
+	car.velocity = velocity
+	car.pace = velocity.length()
+	car.heading = heading
+	car.way = velocity / car.pace if car.pace > 1.0 else heading
+	car.height = height
+	car.reach = (reach + car.pace * per_pace) * (reach + car.pace * per_pace)
+	car.half = half
+	_all.append(car)
 
 
 func _step(person: Walker, dt: float) -> void:
@@ -258,16 +297,16 @@ func _dodge(person: Walker, at: Vector2, dt: float) -> float:
 	var moved := 0.0
 	var danger := false
 	var own := at + _across(person)
-	for car: Array in (_cars if not person.leg.crossing else _cars + _slow):
-		var gap: Vector2 = own + person.aside - car[0]
-		var pace: float = car[1].length()
-		var reach: float = car[4] + pace * car[5]
-		if gap.length_squared() > reach * reach or absf(car[2] - person.pos.y) > 4.0:
+	var cars := _all if person.leg.crossing else _cars
+	for car in cars:
+		var gap := own + person.aside - car.pos
+		if gap.length_squared() > car.reach or absf(car.height - person.pos.y) > 4.0:
 			continue
-		var way: Vector2 = car[1] / pace if pace > 1.0 else car[3]
+		var pace := car.pace
+		var way := car.way
 		var along := way.dot(gap)
 		var side := way.cross(gap)
-		if along < -car[6] - 0.2 or absf(side) > 3.0:
+		if along < -car.half - 0.2 or absf(side) > 3.0:
 			continue
 		# Vector2(-y, x) is to the right of a heading, where cross() is positive.
 		var right := Vector2(-way.y, way.x)
@@ -288,18 +327,18 @@ func _dodge(person: Walker, at: Vector2, dt: float) -> float:
 			own += _shove(person, out * RUNNING * dt)
 			moved = RUNNING
 		# Whatever happens, no car touches anybody.
-		gap = own + person.aside - car[0]
+		gap = own + person.aside - car.pos
 		side = way.cross(gap)
 		along = way.dot(gap)
-		if along > -car[6] and along < car[6] + pace * dt and absf(side) < MARGIN:
+		if along > -car.half and along < car.half + pace * dt and absf(side) < MARGIN:
 			own += _shove(person, (right if side >= 0.0 else -right) * (MARGIN - absf(side)))
 			moved = maxf(moved, 2.0)
 	if not danger and person.fright <= 0.0 and person.aside != Vector2.ZERO:
 		var back := person.aside.move_toward(Vector2.ZERO, 1.6 * dt)
 		var clear := true
-		for car: Array in (_cars if not person.leg.crossing else _cars + _slow):
-			var gap: Vector2 = own + back - car[0]
-			if absf(car[3].dot(gap)) < car[6] and absf(car[3].cross(gap)) < MARGIN + 0.1:
+		for car in cars:
+			var gap := own + back - car.pos
+			if absf(car.heading.dot(gap)) < car.half and absf(car.heading.cross(gap)) < MARGIN + 0.1:
 				clear = false
 		if clear:
 			person.aside = back
@@ -360,8 +399,8 @@ func _may_cross(leg: Footways.Leg) -> bool:
 	var at := Vector2(middle.x, middle.z)
 	if leg.axis >= 0 and game.traffic.signal_axis() == leg.axis:
 		return false
-	for car: Array in _cars:
-		if at.distance_to(car[0] + car[1] * 1.5) < 18.0 + car[1].length():
+	for car in _cars:
+		if at.distance_to(car.pos + car.velocity * 1.5) < 18.0 + car.pace:
 			return false
 	var half := leg.length * 0.5 + 1.0
 	for car in game.traffic.civilians():
