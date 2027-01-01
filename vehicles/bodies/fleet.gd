@@ -11,8 +11,8 @@ static var plates := {}
 var id: String
 
 
-func _init(index: int, high: bool) -> void:
-	super(Designs.DATA[index], high)
+func _init(data: Dictionary, high: bool, grade := 1) -> void:
+	super(data, high, grade)
 	id = design.id
 
 

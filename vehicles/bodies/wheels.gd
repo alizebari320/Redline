@@ -26,6 +26,7 @@ const TYRES = ["Street", "Semi-slick", "All-terrain", "Whitewall"]
 const SIZES = [0.67, 0.755, 0.81, 0.855]
 
 var zone := 0.0
+var round_steps := 30 # facets around the tyre
 
 
 func _vertex(p: Vector3, n: Vector3, c: Color, finish: int) -> void:
@@ -72,7 +73,7 @@ static func _spin(t: float) -> Array:
 
 
 func _tyre(rim: float, kind: int) -> void:
-	var n := 30
+	var n := round_steps
 	var bulge := 0.128 if kind != 2 else 0.140
 	var tread := 0.103 if kind != 1 else 0.112
 	ring(-X * 0.120, Y, Z, 0.0, 0.93, -X, RUBBER, MATTE, 20)

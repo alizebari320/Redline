@@ -27,7 +27,9 @@ func _cabins(t) -> void:
 		var wheel: Vector3 = cabin.get_node("SteeringWheel").position
 		var cluster: Vector3 = cabin.get_node("Cluster").position
 		var eye: Vector3 = cabin.eye - cabin.position
-		t._check(eye.x < 0.0 and eye.y < cabin.roof_height() - 0.1 and wheel.z < eye.z - 0.3 and cluster.z < wheel.z, "%s: seat, wheel and instruments are in order" % spec.title)
+		# One car has its seat in the middle; in all of them the wheel is straight ahead of the driver.
+		var seated: bool = (eye.x == 0.0 if spec.id == "kairo_s1" else eye.x < 0.0) and absf(wheel.x - eye.x) < 0.01
+		t._check(seated and eye.y < cabin.roof_height() - 0.1 and wheel.z < eye.z - 0.3 and cluster.z < wheel.z, "%s: seat, wheel and instruments are in order" % spec.title)
 		var down := atan2(eye.y - cluster.y, eye.z - cluster.z)
 		t._check(down > 0.15 and down < 0.60, "%s: the instruments are in view (%.0f degrees down)" % [spec.title, rad_to_deg(down)])
 		cabin.free()

@@ -437,6 +437,7 @@ func shot_thumbnails() -> void:
 		var target := Vector3.UP * dims.w * 0.49
 		cam.look_at_from_position(target + Vector3(5.6, 1.85, -4.1), target)
 		cam.size = maxf(dims.y * 0.85 + dims.x * 0.65, dims.w + 1.05) * 1.07
+		await process_frame # or the first picture is taken from where the camera was made
 		view.render_target_update_mode = SubViewport.UPDATE_ONCE
 		drawing(true)
 		await RenderingServer.frame_post_draw

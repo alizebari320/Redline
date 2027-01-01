@@ -5,7 +5,6 @@ extends Node3D
 ## a catalog entry, chooses instruments, wheel, trim and colours.
 
 const Panels = preload("res://car_mesh.gd")
-const Body = preload("res://car_body.gd")
 const Catalog = preload("res://vehicles/catalog.gd")
 const Gauges = preload("res://vehicles/gauges.gd")
 const DamageMesh = preload("res://vehicles/damage_mesh.gd")
@@ -17,10 +16,10 @@ const COAT = Panels.COAT
 const METAL = Panels.METAL
 const LED = Panels.LED
 const INK = Panels.INK
-const DESIGNS = "res://vehicles/bodies/designs.gd"
+const FACTORY = "res://vehicles/bodies/factory.gd"
+const IMPORTED = "res://vehicles/bodies/imported.gd"
 const CABIN_LAYER := 1 << 18 # cabin lights and the mirror camera use this to tell cabin from world
 const GAUGE_SIZE := Vector2i(768, 224)
-const HALF_ROOF := [0.651, 0.711, 0.675, 0.651, 0.628, 0.702] # share of the half width, per body
 
 ## gauges: twin, tach, bar, wide. wheel: round, flat, deep, yoke.
 const LOOKS := {
@@ -145,6 +144,8 @@ var _mirror_glass: StandardMaterial3D
 var _mirror_mode := -1
 var _tick := 0
 var _source: Mesh # coachwork the nose was cut from
+var _modelled := {} # measurements of a cabin that came with the body
+var _fine := false
 
 static var _shader: Shader
 
@@ -160,16 +161,21 @@ func build(model: int, material: ShaderMaterial) -> void:
 	var spec = Catalog.spec(id)
 	look = _default_look(spec).merged(LOOKS.get(spec.id, {}), true).merged(Catalog.DATA[id].get("cockpit", {}), true)
 	_measure(spec, Catalog.DATA[id])
-	var p := Panels.new()
-	_dashboard(p)
-	_console(p)
-	_doors(p)
-	_frame(p)
-	_seats(p)
-	var cabin := _add(self, p.mesh(), _finish)
+	var cabin: MeshInstance3D
+	if _modelled.is_empty():
+		var p := Panels.new()
+		_dashboard(p)
+		_console(p)
+		_doors(p)
+		_frame(p)
+		_seats(p)
+		cabin = _add(self, p.mesh(), _finish)
+		_steering_wheel()
+		_shift_lever()
+	else:
+		cabin = _add(self, load(IMPORTED).mesh(_model, "cabin-plain"), _finish)
+		_modelled_wheel()
 	cabin.name = "Cabin"
-	_steering_wheel()
-	_shift_lever()
 	_windscreen()
 	_instruments()
 	_mirrors()
@@ -204,16 +210,7 @@ func _measure(spec, data: Dictionary) -> void:
 	var share := 0.66
 	var sight := INF
 	var design := _design()
-	if _model < Body.MODELS.size():
-		var d: Array = Body.MODELS[_model]
-		_hood = d[6]
-		_roof = d[8]
-		_cowl = d[9]
-		_rail_f = d[10]
-		_rail_r = d[11]
-		_deck = d[12]
-		share = HALF_ROOF[_model]
-	elif not design.is_empty():
+	if not design.is_empty():
 		_open = not design.has("roof")
 		sight = design.get("eye", INF)
 		var line: Array = design.get("roof", [])
@@ -241,7 +238,7 @@ func _measure(spec, data: Dictionary) -> void:
 		_rail_f = _cowl + 0.68
 		_rail_r = _length * 0.22
 		_deck = _length * 0.62
-	if _model < Body.MODELS.size() or design.is_empty():
+	if design.is_empty():
 		bumper.z = -_length - 0.14
 	for key: String in ["hood", "roof", "cowl", "rail_f", "rail_r", "deck"]:
 		if look.has(key): set("_" + key, look[key]) # measured by hand for this body
@@ -258,14 +255,27 @@ func _measure(spec, data: Dictionary) -> void:
 	_dash_y = clampf(_eye.y - 0.25, _hood - 0.1, _hood + 0.055)
 	_brow = minf(_cowl + 0.62, _eye.z - 0.62)
 	_glass_top = Vector2(_hood + 0.16, _cowl + 0.16) if _open else Vector2(_roof - 0.058, lerpf(_cowl, _rail_f, 0.93))
+	if _modelled.is_empty(): return
+	# A modelled cabin stays where its body has it.
+	_lift = 0.0
+	position.y = 0.0
+	eye = Vector3(_modelled.eye[0], _modelled.eye[1], _modelled.eye[2])
+	_eye = eye
+	_hood = design.roof[0][1]
+	_cowl = -1.64
+	_roof = _modelled.high[1] + 0.005
+	_dash_y = _modelled.binnacle[1][1]
+	_brow = _modelled.binnacle[1][2]
+	_glass_top = Vector2(_roof - 0.03, _rail_f)
 
 
 ## Shape of a body from vehicles/bodies/, or nothing.
 func _design() -> Dictionary:
-	if _model < Body.MODELS.size() or not ResourceLoader.exists(DESIGNS): return {}
-	var designs = load(DESIGNS)
-	var index: int = _model - designs.FIRST
-	return designs.DATA[index] if index >= 0 and index < designs.DATA.size() else {}
+	var imported = load(IMPORTED)
+	if imported.has(_model):
+		if imported.info(_model).has("steering"): _modelled = imported.info(_model)
+		return imported.design(_model)
+	return load(FACTORY).curves(_model)
 
 
 ## Height of a [[z, value], ...] profile at z.
@@ -584,6 +594,20 @@ func _steering_wheel() -> void:
 	_add(_wheel, q.mesh(), _finish)
 
 
+## The steering wheel of a modelled cabin, turning on the axis of its own column.
+func _modelled_wheel() -> void:
+	_wheel = Node3D.new()
+	_wheel.name = "SteeringWheel"
+	_wheel.position = Vector3(_modelled.steering.at[0], _modelled.steering.at[1], _modelled.steering.at[2])
+	_wheel.rotation.x = -asin(_modelled.steering.axis[1])
+	add_child(_wheel)
+	var spin := Node3D.new()
+	spin.name = "Rim"
+	_wheel.add_child(spin)
+	var rim := _add(spin, load(IMPORTED).mesh(_model, "rim"), _finish)
+	rim.rotation.x = -_wheel.rotation.x
+
+
 ## Closed tube through rings of points, coloured along its length.
 static func _tube(p: Panels, rows: Array, tint_at: Callable) -> void:
 	var n: int = rows[0].size()
@@ -720,6 +744,9 @@ func _instruments() -> void:
 	cluster.name = "Cluster"
 	cluster.position = Vector3(_eye.x, _dash_y - 0.066, _brow - 0.022)
 	cluster.rotation.x = -0.20
+	if not _modelled.is_empty():
+		_modelled_screens(cluster, lit)
+		return
 	# Centre screen, turned towards the driver.
 	var holder := Node3D.new()
 	holder.position = Vector3(0.0, _dash_y - 0.085, _brow + 0.055)
@@ -730,6 +757,13 @@ func _instruments() -> void:
 	frame.box(-Z * 0.012, Vector3(0.222, 0.198, 0.012), look.metal, METAL)
 	_add(holder, frame.mesh(), _finish)
 	_add(holder, _panel_mesh(Vector2(0.204, 0.1785), Rect2(2.0 / 3.0, 0, 1.0 / 3.0, 1)), lit)
+
+
+## The binnacle of a modelled cabin holds the cluster; the navigation screen stands on the dash beside it.
+func _modelled_screens(cluster: MeshInstance3D, lit: Material) -> void:
+	var box: Array = _modelled.binnacle
+	cluster.scale = Vector3.ONE * 0.86
+	cluster.position = Vector3((box[0][0] + box[1][0]) * 0.5, (box[0][1] + box[1][1]) * 0.5, box[1][2] + 0.004)
 
 
 func _mirrors() -> void:
@@ -754,6 +788,7 @@ func _mirrors() -> void:
 	var hang := minf(_rail_f - 0.115, _eye.z - 0.42)
 	inner.position = Vector3(-0.02, maxf(lerpf(_glass_top.x, _hood, inverse_lerp(_glass_top.y, _cowl, hang)) - 0.075, _eye.y + 0.03), hang)
 	if _open: inner.position = Vector3(-0.02, _dash_y + 0.13, _brow - 0.05)
+	if not _modelled.is_empty(): inner.position = Vector3(0.0, _roof - 0.07, _eye.z - 0.50)
 	add_child(inner)
 	inner.look_at_from_position(inner.position, inner.position - (_eye - inner.position).normalized() - Vector3(0, 0, 0.55))
 	var p := Panels.new()
@@ -762,6 +797,12 @@ func _mirrors() -> void:
 	else: p.strip(Vector3(0, 0.03, -0.02), Vector3(0, 0.12, 0.05), 0.02, Z, INK)
 	_add(inner, p.mesh(), _finish)
 	_add(inner, _panel_mesh(Vector2(0.206, 0.056), Rect2(0.76, 0.06, -0.52, 0.88)), _mirror_glass)
+	if not _modelled.is_empty():
+		for i in 2: # glass over the modelled mirrors
+			var at: Dictionary = _modelled.mirrors[i]
+			var pane := _add(self, _panel_mesh(Vector2(at.size[0] * 0.92, at.size[1] * 0.86), Rect2(1.0, 0.0, -0.40, 1.0) if i == 0 else Rect2(0.40, 0.0, -0.40, 1.0)), _mirror_glass)
+			pane.position = Vector3(at.at[0], at.at[1], at.at[2] + at.size[2] * 0.5)
+		return
 	# Door mirrors show the outer thirds.
 	for s: float in [-1.0, 1.0]:
 		var outer := Node3D.new()
@@ -793,11 +834,12 @@ func _cut_nose(shell: MeshInstance3D) -> void:
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var kept := PackedInt32Array()
+	var aside := INF if _modelled.is_empty() else 0.90 # with mirrors and doors, beyond the modelled cabin
 	for i in range(0, indices.size(), 3):
 		var a := points[indices[i]]
 		var b := points[indices[i + 1]]
 		var c := points[indices[i + 2]]
-		if maxf(a.z, maxf(b.z, c.z)) < _cowl + 0.02 and maxf(a.y, maxf(b.y, c.y)) > 0.45:
+		if (maxf(a.z, maxf(b.z, c.z)) < _cowl + 0.02 or minf(absf(a.x), minf(absf(b.x), absf(c.x))) > aside) and maxf(a.y, maxf(b.y, c.y)) > 0.45:
 			kept.append(indices[i])
 			kept.append(indices[i + 1])
 			kept.append(indices[i + 2])
@@ -829,10 +871,13 @@ func refresh(dt: float, game) -> void:
 	var condition = game.module("condition")
 	if _gauges._roads == null:
 		_gauges.setup(look, game.roads)
+	if not _modelled.is_empty() and not _fine and game.profile.settings.graphics > 1:
+		_fine = true # only now that somebody sits in it
+		get_node("Cabin").mesh = load(IMPORTED).mesh(_model, "cabin-fine")
 	if game.body.shell.mesh != _source:
 		_cut_nose(game.body.shell)
 	_wheel.get_child(0).rotation.z = clampf(sim.steer_angle * 5.5, -2.7, 2.7)
-	_lever.rotation.x = lerpf(_lever.rotation.x, (0.14 if sim.gear % 2 == 0 else -0.14) if sim.gear != 0 else 0.0, 1.0 - exp(-14.0 * dt))
+	if _lever: _lever.rotation.x = lerpf(_lever.rotation.x, (0.14 if sim.gear % 2 == 0 else -0.14) if sim.gear != 0 else 0.0, 1.0 - exp(-14.0 * dt))
 	var wet: float = game.climate.wet
 	var night: float = game.climate.night
 	var swing: float = lights.wiper if lights else 0.0
