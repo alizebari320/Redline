@@ -11,6 +11,7 @@ const Modules = preload("res://core/modules.gd")
 const Dress = preload("res://vehicles/customization.gd")
 const Registry = preload("res://missions/registry.gd")
 const Renderer = preload("res://rendering/renderer.gd")
+const Cockpit = preload("res://vehicles/cockpit.gd")
 const Warmup = preload("res://rendering/warmup.gd")
 const Platform = preload("res://mobile/platform.gd")
 const Budget = preload("res://mobile/budget.gd")
@@ -132,6 +133,7 @@ func _ready() -> void:
 	brake_light.position = Vector3(0,.6,2.24)
 	brake_light.light_color = Color("ff3020")
 	brake_light.omni_range = 3.6
+	brake_light.light_cull_mask = 0xFFFFF & ~Cockpit.CABIN_LAYER # or it turns the cabin red at night
 	player.add_child(brake_light)
 	garage_id = profile.active
 	_prepare_car(garage_id)
@@ -159,6 +161,7 @@ func _ready() -> void:
 		modules[path.get_file().get_basename()] = module
 	for module in modules.values(): module.setup(self)
 	_apply_settings()
+	interface.prepare()
 	await _reveal()
 	await _stage(1.0,"Ready to drive")
 	world_ready = true

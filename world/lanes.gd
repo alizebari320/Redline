@@ -30,6 +30,8 @@ static func extend(web: Lanes, roads) -> void:
 			for i in row.size():
 				if i > 0: row[i].left = row[i - 1].id
 				if i < row.size() - 1: row[i].right = row[i + 1].id
+				var inner: float = offsets[i] - offsets[i - 1] if i > 0 else (INF if link.one_way else 2.0 * offsets[0])
+				Lanes._measure(row[i], offsets[i], link.half, inner, offsets[i + 1] - offsets[i] if i < row.size() - 1 else INF)
 				_file(leaving, link.b if back else link.a, row[i])
 				_file(arriving, link.a if back else link.b, row[i])
 	for j in net.joints.size():
@@ -205,6 +207,19 @@ static func _right_of_way(net: Net, joint: Net.Joint, lane: Lanes.Lane, into: Ar
 				for other: Lanes.Lane in into:
 					if other.kind == Plan.HIGHWAY and other.outer:
 						lane.rivals.append(other.id)
+						lane.stop = maxf(lane.stop, _touches(lane, other))
+
+
+## Distance before the end of a slip road at which it comes too close to the lane it
+## joins for two cars side by side: whoever gives way has to do it before that.
+static func _touches(lane: Lanes.Lane, main: Lanes.Lane) -> float:
+	var s := 3.0
+	while s < lane.length * 0.6:
+		var p := lane.path.sample_baked(lane.length - s)
+		if p.distance_to(main.path.get_closest_point(p)) > 2.9:
+			break
+		s += 3.0
+	return s
 
 
 ## New roads leave the original grid at its outer crossings.
@@ -222,6 +237,7 @@ static func _gate(web: Lanes, joint: Net.Joint, into: Array, out: Array) -> void
 	for lane: Lanes.Lane in into:
 		lane.control = Lanes.SIGNAL
 		lane.stop = 6.0
+		if not here.is_empty(): lane.joint = here[0].joint
 		for next in away:
 			_link_grid(lane, next)
 

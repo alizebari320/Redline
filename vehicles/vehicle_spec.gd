@@ -35,6 +35,9 @@ extends Resource
 @export var gears := PackedFloat32Array([4.0, 2.55, 1.82, 1.40, 1.12, 0.90])
 @export var final_drive := 4.1
 @export var shift_time := 0.105
+## How quickly the engine follows the pedal, per second: about 30 for an electric motor,
+## 16 for a sports engine, 9 for an early turbocharger.
+@export var throttle_rate := 16.0
 ## Drag force = drag * speed^2; downforce = downforce * speed^2 (newtons, m/s).
 @export var drag := 1.0
 @export var downforce := 0.55

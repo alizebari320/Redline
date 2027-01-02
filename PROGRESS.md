@@ -1,5 +1,10 @@
 # Progress
 
+## Version 3.0.1
+
+- See [CHANGELOG.md](CHANGELOG.md) for what is new and [TEST_RESULTS.md](TEST_RESULTS.md) for what was checked.
+- Known gaps: speed on real phones, a native review of the Badini texts, cars lose time to each other on the drift loop, cars wait up to 36 seconds at a busy junction, civilian cars still touch now and then.
+
 ## Version 2.2.0
 
 - See [CHANGELOG.md](CHANGELOG.md) for what is new and [TEST_RESULTS.md](TEST_RESULTS.md) for what was checked.

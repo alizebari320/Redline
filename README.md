@@ -17,7 +17,15 @@ Seven lamps span Skyline Bridge. Each crew in Port Azure holds a key. Win all se
 
 Start **Career** with an 800-metre drag race at Sunset Bay, take the mountain pass in **Free drive**, or host a drift battle for up to **16 players**. You can play solo offline. Multiplayer needs no account.
 
-## What is new in 3.0.0
+## What is new in 3.0.1
+
+- **Every car drives its own way.** Driven wheels, weight, height, gears and engine now fit each body, and slides can be caught. [Handling table](docs/fleet.md#handling-data)
+- **Better rivals and traffic.** Rivals avoid stopped cars and make human mistakes. Traffic drives round you when you park and crashes less.
+- **A clear view on phones.** The speedometer and messages no longer cover your car, and the race overlay needs less work.
+- **Better Badini.** 166 texts and three signs were corrected in a second reading.
+- **Installs over 3.0.0** and keeps your progress.
+
+## What was new in 3.0.0
 
 - **15 new cars made by an artist.** Every car drawn by code has been replaced. With the BMW M4, BMW M3 E30 and Tesla Model 3 there are 18 different cars. [Fleet table](docs/fleet.md)
 - **Real cockpits.** You sit in each car's own cabin, with its own steering wheel, dashboard and mirrors, and see the road through the windscreen. Seat height can be changed.

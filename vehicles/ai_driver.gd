@@ -18,6 +18,10 @@ const NOSE_TO_TAIL := Sim.CONTACT_WIDTH + Sim.BODY_ARM * 2.0 # centres of two ca
 const CUTTING := 50.0 # m^2, a car runs this times the curvature inside its line
 const KERB := 2.0 # metres from the line to the edge of the road
 const YAW_GAIN := 0.6
+const FOLLOW := 0.75 # share of the brakes that the distance to the car ahead counts on
+const TURNING := 0.7 # how much of the tyres a full turn keeps from the brakes
+const RESERVE := 0.86
+const LOOK := 0.05 # seconds between two looks at the other cars
 const CREEP := 3.2 # m/s kept behind a standing car, so that the driver notices being stuck
 
 var sim := Sim.new()
@@ -43,9 +47,17 @@ var _way := PackedVector2Array() # direction of the line at each point
 var _bend := PackedFloat32Array() # curvature, positive to the right
 var _fast := PackedFloat32Array() # planned speed in m/s
 var _kerbs := PackedVector3Array() # the next stretch: metres free left and right, sharpest bend
+var _corners_at := PackedInt32Array() # number of the corner that comes next at each point
+var _corner := -1
+var _habit := 0 # what this driver's mistakes are drawn from
+var _haste := 0.0 # seconds by which it brakes late for this corner
+var _bold := 1.0 # how much of its speed it takes through
+var _miss := 0.0 # metres beside the line
 var _planned_wet := 0.0
 var _planned_pace := 0.0
+var _pedals := {"gas": 0.0, "brake": 0.0, "steer": 0.0, "handbrake": false, "boost": false, "wet": 0.0, "response": 1.15}
 var _index := 0
+var _walk := 0 # counts the steps, for a wider search now and then
 var _along := 0.0 # share of the current line segment
 var _loop := false
 var _laps := 0
@@ -56,10 +68,16 @@ var _replan := 0.0
 var _shift := 0.0 # current sideways offset, moves smoothly
 var _stuck := 0.0
 var _reverse := 0.0
-var _blocks := PackedVector3Array() # cars to get past: metres ahead, beside, speed that avoids them
+var _blocks := PackedVector3Array() # cars to get past: room to add at this speed, metres beside, speed that avoids them
 var _free_left := -99.0 # how far the cars alongside let us move
 var _free_right := 99.0
 var _caution := INF # m/s, highest speed that still avoids the cars ahead
+var _look := 0.0 # seconds until the next look at the other cars
+var _minding := false # they decide where we go: to _held, between _low and _high
+var _reserve := 1.0 # share of the corner speed beside somebody slow
+var _held := 0.0
+var _low := 0.0
+var _high := 0.0
 var _grip := 24.0 # lateral grip in m/s^2 at low speed
 
 static var _lines := {} # the last few prepared courses, shared by a field of cars
@@ -79,6 +97,9 @@ func place(pos: Vector2, yaw: float) -> void:
 	_reverse = 0.0
 	_replan = 0.0
 	_shift = lane
+	_habit = hash(Vector3i(roundi(pos.x * 10.0), roundi(pos.y * 10.0), roundi(skill * 100.0))) & 0xFFFFFF
+	_corner = -1
+	_look = absf(fmod(pos.x + pos.y, LOOK)) # not everybody in the same step
 	_find(true)
 
 
@@ -102,6 +123,7 @@ func follow(path: PackedVector2Array, loop: bool = false) -> void:
 			_lines.clear()
 		_lines[key] = _prepare(path, loop, swing, _roads)
 		_lines[key].append(_margins(_lines[key]) if swing > 0.5 else PackedVector3Array())
+		_lines[key].append(_corners(_lines[key][3], loop) if swing > 0.5 else PackedInt32Array())
 	_use(_lines[key])
 	_find(true)
 
@@ -133,6 +155,11 @@ func _use(plan: Array) -> void:
 	_bend = plan[3]
 	length = plan[4]
 	_kerbs = plan[5] if plan.size() > 5 else PackedVector3Array()
+	_corners_at = plan[6] if plan.size() > 6 else PackedInt32Array()
+	_corner = -1
+	_haste = 0.0
+	_bold = 1.0
+	_miss = 0.0
 	_planned_pace = 0.0
 
 
@@ -287,6 +314,41 @@ static func _curvature(line: PackedVector2Array, loop: bool) -> PackedFloat32Arr
 	return out
 
 
+## Which corner comes next at each point, or is being driven. On a loop the last
+## straight belongs to the first corner.
+static func _corners(bend: PackedFloat32Array, loop: bool) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	out.resize(bend.size())
+	var number := 0
+	var calm := -1 # points since the last bend, -1 before the first one
+	for i in bend.size():
+		if absf(bend[i]) > 0.008: calm = 0
+		elif calm >= 0: calm += 1
+		if calm > 3:
+			number += 1
+			calm = -1
+		out[i] = number
+	if loop and number > 0 and calm < 0:
+		for i in range(bend.size() - 1, -1, -1):
+			if out[i] != number: break
+			out[i] = 0
+	return out
+
+
+## Nobody drives every corner alike. The less skill, the more the braking point, the
+## speed and the line are off, and now and then one is misjudged altogether. All of it
+## follows from the place on the grid, so a race can be repeated.
+func _approach(corner: int) -> void:
+	_corner = corner
+	var slack := 1.0 - skill
+	var luck := hash(Vector3i(_habit, corner, _laps))
+	_haste = slack * ((luck & 255) / 255.0 * 0.5 - 0.32)
+	_bold = 1.0 + slack * ((luck >> 8 & 255) / 255.0 - 0.6) * 0.10
+	_miss = slack * ((luck >> 16 & 255) / 255.0 - 0.5) * 2.6
+	if (luck >> 24 & 255) / 255.0 < slack * 0.14:
+		_haste = 0.2 + 0.25 * slack # brakes too late and runs wide
+
+
 ## Room between the line and the kerbs. Each point knows the narrowest place and
 ## the sharpest bend of the next 32 metres, so that nobody is led past a car into
 ## the corner of a house.
@@ -345,23 +407,40 @@ func _find(anywhere: bool) -> void:
 	if n < 2:
 		return
 	var p := sim.pos
-	var from := 0 if anywhere else _index - 3
-	var to := n - 1 if anywhere else _index + 9
 	var best := INF
 	var found := _index
 	var share := 0.0
-	for raw in range(from, to + 1):
-		var i := posmod(raw, n) if _loop else raw
-		if i < 0 or (not _loop and i > n - 2):
-			continue
-		var a := _line[i]
-		var way := _line[(i + 1) % n] - a
-		var t := clampf((p - a).dot(way) / maxf(0.0001, way.length_squared()), 0.0, 1.0)
-		var d := p.distance_squared_to(a + way * t)
-		if d < best:
-			best = d
+	_walk += 1
+	# From step to step the car stays on a piece of the line or goes on to the next one.
+	var nearby := not anywhere and _walk % 16 != 0
+	if nearby:
+		var i := _index
+		if not _loop: i = mini(i, n - 2)
+		for guard in 3:
+			var a := _line[i]
+			var way := _line[(i + 1) % n] - a
+			var t := (p - a).dot(way) / maxf(0.0001, way.length_squared())
 			found = i
-			share = t
+			share = clampf(t, 0.0, 1.0)
+			best = p.distance_squared_to(a + way * share)
+			if t <= 1.0 or not _loop and i >= n - 2:
+				nearby = t >= 0.0 or i != _index
+				break
+			i = (i + 1) % n
+	if not nearby: # search some way around, or everywhere
+		best = INF
+		for raw in range(0 if anywhere else _index - 3, n if anywhere else _index + 10):
+			var i := posmod(raw, n) if _loop else raw
+			if i < 0 or (not _loop and i > n - 2):
+				continue
+			var a := _line[i]
+			var way := _line[(i + 1) % n] - a
+			var t := clampf((p - a).dot(way) / maxf(0.0001, way.length_squared()), 0.0, 1.0)
+			var d := p.distance_squared_to(a + way * t)
+			if d < best:
+				best = d
+				found = i
+				share = t
 	if not anywhere and best > 55.0 * 55.0:
 		_find(true) # thrown off or moved by the owner
 		return
@@ -396,14 +475,19 @@ func _ahead(distance: float) -> Vector2:
 
 func _planned(distance: float) -> float:
 	var n := _line.size()
-	var i := _index + int(distance / SPACING + _along)
-	return _fast[i % n] if _loop else _fast[mini(i, n - 1)]
+	var i := _index + floori(distance / SPACING + _along)
+	return _fast[posmod(i, n)] if _loop else _fast[clampi(i, 0, n - 1)]
 
 
 # --- The driver -------------------------------------------------------------
 
 func _drive(dt: float, others: Array) -> Dictionary:
-	var out := {"gas": 0.0, "brake": 0.0, "steer": 0.0, "handbrake": false, "boost": false, "wet": wet, "response": 1.15}
+	var out := _pedals
+	out.gas = 0.0
+	out.brake = 0.0
+	out.steer = 0.0
+	out.boost = false
+	out.wet = wet
 	var fwd := sim.forward()
 	var right := Vector2(-fwd.y, fwd.x)
 	var u := sim.velocity.dot(fwd)
@@ -447,7 +531,10 @@ func _drive(dt: float, others: Array) -> Dictionary:
 		var next := (_index + 1) % _line.size()
 		here = _way[_index].lerp(_way[next], _along)
 		off = (sim.pos - _line[_index].lerp(_line[next], _along)).dot(Vector2(-here.y, here.x))
-		var planned := _planned(mps * 0.10)
+		if not _corners_at.is_empty() and _corners_at[_index] != _corner:
+			_approach(_corners_at[_index])
+		# With somebody close ahead nobody brakes late.
+		var planned := _bold * _reserve * _planned(mps * (0.10 - (_haste if _blocks.is_empty() else minf(_haste, 0.0))))
 		if not _kerbs.is_empty(): # inside of the line the bend is tighter
 			planned *= sqrt(clampf(1.0 - _shift * _kerbs[_index].z, 0.4, 1.0))
 		ideal = minf(ideal, planned)
@@ -457,41 +544,30 @@ func _drive(dt: float, others: Array) -> Dictionary:
 
 	# --- Other cars: move over, or follow when there is no room.
 	var across := Vector2(-course.y, course.x)
-	var want := lane + (1.0 - skill) * 0.5 * sin(progress * 0.017)
-	if not others.is_empty():
-		_look_around(others, here if near.is_finite() else course, off, near.is_finite())
-		if not _blocks.is_empty() or _free_left > -90.0 or _free_right < 90.0:
-			# Racers can change lanes without braking. In a pursuit keep aiming at
-			# the moving target unless traffic actually forces a slowdown.
-			if not _chasing or is_finite(_caution):
-				var kerb: Vector2
-				if not near.is_finite():
-					kerb = Vector2(_room(sim.pos, -across), _room(sim.pos, across))
-				else:
-					if _kerbs.is_empty():
-						kerb = Vector2(_room(near, -across), _room(near, across))
-					else:
-						kerb = Vector2(_kerbs[_index].x, _kerbs[_index].y)
-					kerb += Vector2(off, -off)
-				var left := maxf(_free_left, -kerb.x)
-				var right_side := minf(_free_right, kerb.y)
-				if left > right_side: # squeezed: the middle of what there is, but never the kerb
-					left = clampf((left + right_side) * 0.5, -kerb.x, maxf(-kerb.x, kerb.y))
-					right_side = left
-				var move := _dodge(want - off, left, right_side)
-				for block in _blocks: # no way past: fall in behind
-					if absf(move - block.y) < TOUCHING: _caution = minf(_caution, block.z)
-				want = off + move
-				# No time for a gentle change of lane where a car is beside us already.
-				_shift = clampf(_shift, off + left, off + right_side)
+	var want := lane + _miss + (1.0 - skill) * 0.5 * sin(progress * 0.017)
+	if others.is_empty():
+		_caution = INF
+		_minding = false
+		_reserve = 1.0
+		_blocks.clear()
+	else:
+		_look -= dt
+		if _look <= 0.0:
+			_look = maxf(0.0, _look + LOOK)
+			_mind(others, want, off, near, here if near.is_finite() else course, across)
+		if _minding:
+			want = _held
+			# No time for a gentle change of lane where a car is beside us already.
+			_shift = clampf(_shift, _low, _high)
 		ideal = minf(ideal, _caution)
 	want = clampf(want, -11.0, 11.0)
 	_shift = move_toward(_shift, want, dt * (3.4 + mps * 0.07))
 	aim += across * _shift
 	# Keep the aim point clear of the kerb on both sides.
-	var edge := across * (1.9 if _shift >= 0.0 else -1.9)
-	aim = _roads.confine(aim + edge) - edge
-	aim = _roads.confine(aim - edge) + edge
+	if not near.is_finite() or _kerbs.is_empty() or _shift + 1.9 > _kerbs[_index].y or 1.9 - _shift > _kerbs[_index].x:
+		var edge := across * (1.9 if _shift >= 0.0 else -1.9)
+		aim = _roads.confine(aim + edge) - edge
+		aim = _roads.confine(aim - edge) + edge
 
 	# --- Steering: the arc that passes through the aim point.
 	var to_aim := aim - sim.pos
@@ -547,10 +623,48 @@ func _drive(dt: float, others: Array) -> Dictionary:
 		out.boost = nitro and not _chasing and skill > 0.25 and short > 9.0 and effort < 0.25 \
 			and u > 14.0 and u < 45.0 and (others.is_empty() or _blocks.is_empty())
 	elif short < -0.8:
-		out.brake = clampf(-short * 0.28, 0.0, 1.0)
+		# What the front tyres need to turn is not there for braking.
+		out.brake = clampf(-short * 0.28, 0.0, sqrt(1.0 - TURNING * effort * effort))
 		if u < 1.0:
 			out.brake = 0.0 # holding the pedal at rest would select reverse
 	return out
+
+
+## Look at the other cars and settle where to go until the next look: "want" is the place
+## the course asks for, "off" where we are, both in metres right of the line.
+func _mind(others: Array, want: float, off: float, near: Vector2, here: Vector2, across: Vector2) -> void:
+	_look_around(others, here, off, near.is_finite())
+	_reserve = 1.0
+	_minding = not _blocks.is_empty() or _free_left > -90.0 or _free_right < 90.0
+	# Racers can change lanes without braking. In a pursuit keep aiming at
+	# the moving target unless traffic actually forces a slowdown.
+	if not _minding or _chasing and not is_finite(_caution):
+		_minding = false
+		return
+	var kerb: Vector2
+	if not near.is_finite():
+		kerb = Vector2(_room(sim.pos, -across), _room(sim.pos, across))
+	else:
+		if _kerbs.is_empty():
+			kerb = Vector2(_room(near, -across), _room(near, across))
+		else:
+			kerb = Vector2(_kerbs[_index].x, _kerbs[_index].y)
+		kerb += Vector2(off, -off)
+	var left := maxf(_free_left, -kerb.x)
+	var right := minf(_free_right, kerb.y)
+	if left > right: # squeezed: the middle of what there is, but never the kerb
+		left = clampf((left + right) * 0.5, -kerb.x, maxf(-kerb.x, kerb.y))
+		right = left
+	var move := _dodge(want - off, left, right)
+	for block in _blocks: # no way past, or only after crossing behind it: fall in
+		if absf(move - block.y) < TOUCHING or move * block.y > 0.0 and absf(move) > absf(block.y) - TOUCHING:
+			_caution = minf(_caution, block.z)
+		# A bend that carries us wide towards somebody much slower: leave a reserve.
+		if block.x > 0.3 and not _kerbs.is_empty() and _kerbs[_index].z * (move - block.y) > 0.004:
+			_reserve = RESERVE
+	_held = off + move
+	_low = off + left
+	_high = off + right
 
 
 ## Judge every nearby car along the course, not in a straight line, so that two
@@ -570,7 +684,7 @@ func _look_around(others: Array, here: Vector2, off: float, on_line: bool) -> vo
 	var slip := sim.velocity.dot(across)
 	var sight := 16.0 + maxf(0.0, pace_now) * 2.3
 	# What we can brake harder than a car ahead that is slowing down itself.
-	var spare := _braking() * 0.55
+	var brakes := _braking()
 	for other in others:
 		if other == null or other == sim:
 			continue
@@ -583,6 +697,7 @@ func _look_around(others: Array, here: Vector2, off: float, on_line: bool) -> vo
 		var beside := offset.dot(across)
 		var along := motion.dot(here)
 		var drift := motion.dot(across)
+		var wanted := 0.0 # the speed we would have in its place
 		if on_line and absf(ahead) > 6.0:
 			# Look up where the line passes the other car.
 			var at := _index + _along + signf(ahead) * sqrt(distance) / SPACING
@@ -604,6 +719,7 @@ func _look_around(others: Array, here: Vector2, off: float, on_line: bool) -> vo
 			ahead = signf(ahead) * sqrt(maxf(0.0, distance - beside * beside))
 			along = motion.dot(way)
 			drift = motion.dot(side_way)
+			wanted = _fast[i]
 		var apart := absf(beside)
 		if apart > 14.0:
 			continue
@@ -617,10 +733,15 @@ func _look_around(others: Array, here: Vector2, off: float, on_line: bool) -> vo
 			var rate := closing if ahead > 0.0 else -closing
 			time = space / rate if rate > 0.1 else INF
 		if ahead > 0.0:
-			var most := maxf(0.0, along) + sqrt(2.0 * spare * maxf(0.0, space - 1.0)) if space > 0.0 else along - 2.0
+			# The car ahead may have to brake as hard as we can: stop behind where it would.
+			var most := along - 2.0
+			if space > 0.0:
+				most = sqrt(maxf(0.0, along) * along + 2.0 * FOLLOW * brakes * maxf(0.0, space - 1.0 - pace_now * 0.04))
 			most = maxf(CREEP, most)
-			if time < 2.6 or space < 4.0:
-				_blocks.append(Vector3(ahead, beside + clampf(drift, -6.0, 6.0) * minf(time, 0.5), most))
+			# Also worth getting past: somebody we have caught up with who is slower here
+			# than we would be.
+			if time < 2.6 or space < 4.0 or wanted > along + 1.0 and space < 6.0 + pace_now * 0.5:
+				_blocks.append(Vector3(clampf((pace_now - along) * 0.05, 0.0, 1.3), beside + clampf(drift, -6.0, 6.0) * minf(time, 0.5), most))
 			# Sideways distance that will be left once both stop moving closer.
 			var nearing := (slip - drift) * side
 			var left := apart - (nearing * (0.15 + nearing / 16.0) if nearing > 0.0 else maxf(-1.2, nearing * minf(time, 0.35)))
@@ -656,24 +777,27 @@ static func _loose(surface: float) -> float:
 ## asks for.
 func _dodge(wish: float, left: float, right: float) -> float:
 	var best := clampf(wish, left, right)
-	if _clear(best):
+	if _clear(best, 1.0):
 		return best
-	var cost := INF
 	best = clampf(0.0, left, right)
-	for block in _blocks:
-		for side: float in [-1.0, 1.0]:
-			var move := block.y + side * CAR_WIDTH * 1.02
-			if move >= left and move <= right and _clear(move):
-				var price := absf(move) + absf(move - wish) * 0.3
-				if price < cost:
-					cost = price
-					best = move
+	for share: float in [1.0, 0.0]: # past at arm's length if need be
+		var cost := INF
+		for block in _blocks:
+			for side: float in [-1.0, 1.0]:
+				var move := block.y + side * (CAR_WIDTH * 1.02 + block.x * share)
+				if move >= left and move <= right and _clear(move, share):
+					var price := absf(move) + absf(move - wish) * 0.3
+					if price < cost:
+						cost = price
+						best = move
+		if cost < INF:
+			break
 	return best
 
 
-func _clear(move: float) -> bool:
+func _clear(move: float, share: float) -> bool:
 	for block in _blocks:
-		if absf(move - block.y) < TOUCHING + 0.1:
+		if absf(move - block.y) < TOUCHING + 0.1 + block.x * share:
 			return false
 	return true
 

@@ -160,12 +160,22 @@ func has_page(key: String) -> bool:
 
 ## The page object for the current screen, or null while loading and in photo mode.
 func custom():
-	if not Pages.TABLE.has(page): return null
-	if not _pages.has(page):
-		_pages[page] = load(Pages.TABLE[page]).new()
-		_pages[page].ui = self
-		_pages[page].game = app
-	return _pages[page]
+	return _page(page)
+
+
+func _page(id: String):
+	if not Pages.TABLE.has(id): return null
+	if not _pages.has(id):
+		_pages[id] = load(Pages.TABLE[id]).new()
+		_pages[id].ui = self
+		_pages[id].game = app
+	return _pages[id]
+
+
+## Load the pages that open during a drive before it begins. Reading one stops the
+## picture for a moment.
+func prepare() -> void:
+	for id: String in ["map", "pause", "result", "settings"]: _page(id)
 
 func page_input(event: InputEvent) -> bool:
 	note(event)
@@ -371,7 +381,7 @@ func _text(f: Font, text: String, x: float, y: float, px: int=20, color: Color=W
 		if align == HORIZONTAL_ALIGNMENT_RIGHT and width > 0: left = x+width-measured
 		elif align == HORIZONTAL_ALIGNMENT_CENTER and width > 0: left = x+(width-measured)*.5
 		audit.append([text,Rect2(left,y-font_size*.72,measured,font_size*.74)])
-	draw_string(f,Vector2(x,y),text,align,width,font_size,color)
+	draw_string(f,Vector2(x,y),text,align,width,font_size,color,3,TextServer.DIRECTION_AUTO if Badini.enabled else TextServer.DIRECTION_LTR)
 	if turned: mirror(true)
 
 func _right(f: Font, text: String, x: float, y: float, px: int, color: Color=WHITE, width: float=400) -> void:

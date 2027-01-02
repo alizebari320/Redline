@@ -1,5 +1,37 @@
 # Changelog
 
+## 3.0.1
+
+**Installs over 3.0.0 on Android and keeps your progress** (same signing key, version code 30001). Versions before 3.0.0 have another key: see [ANDROID.md](ANDROID.md#moving-from-an-older-version).
+
+### Touch screen and cockpits
+- The speedometer stands beside the pedals, and messages appear at the bottom, so that neither covers your car. On a 16:9 screen with manual gears or large text it sits higher.
+- All 18 cockpits were checked in rain by day and night, in a tunnel, uphill and downhill. Your own tail light no longer glows red inside the cabin.
+- In English, figures beside a Kurdish place name are in the right order.
+
+### Less work for the phone
+- In a race, the words and boxes over the picture are redrawn a few times a second instead of thirty.
+- The map, pause and result pages are prepared behind the loading screen, so that opening one takes no long step.
+
+### Badini
+- All texts were read a second time: 166 texts and three signs corrected. This was not a review by a native speaker.
+- `scripts/badini-sheet.py` writes all texts to a spreadsheet for a reviewer and brings the corrections back: [how to review](docs/badini-review.md).
+
+### Handling
+- Every car is now set up for the body it has: driven wheels, mass, balance, height, gears and engine. The Cheetah, Tozzo and Saba drive the rear wheels, the Sigil the front wheels, and the JDM Sport and the Lightbody pickup all four. The Model 3 has one gear and the BMW M4 eight. All figures are estimates: [table](docs/fleet.md#handling-data).
+- With the driving aids off, cars let go gradually and can be caught. Before, pulling the handbrake or braking in a corner often ended in a full spin.
+- Rear-drive cars can be steered with the throttle, also a little with the aids on. Front-drive cars tuck in when you lift. Electric power arrives at once, old turbo engines take a moment.
+- Vans, trucks and off-roaders lean further, answer the wheel later and are slower.
+- Setting off, backing up and the last metre of braking are gentler.
+- Rivals are matched to your car by power, and heat 3 pursuits are adjusted to the new handling.
+- Online play needs this version on every device and server: 3.0.0 is turned away.
+
+### Other drivers
+- Rivals keep a distance they can stop in, pass a slower car at arm's length and no longer ram a stopped one. In 164 crowded test starts there was no hard hit (7 before).
+- Less skilled rivals make different mistakes in every corner: they brake early or late, run wide, and sometimes misjudge one.
+- Traffic drives round you when you park in a lane, gives way when you come the wrong way, and waits for a clear junction. Civilian cars run into each other far less often.
+- Traffic and rivals take a little less processor time.
+
 ## 3.0.0 — Alpha Go
 
 **Android needs a fresh installation** (new signing key). Removing an older version deletes its progress: see [ANDROID.md](ANDROID.md#moving-from-an-older-version). Version code 30000.

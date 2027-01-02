@@ -135,7 +135,8 @@ func draw() -> void:
 	ui._right(ui.bold, Catalog.CLASSES[Catalog.class_of(id)].to_upper(), 1184, 326, 14, ui.tone("ice"), 205)
 	var drive := "FRONT" if spec.front_drive > 0.9 else "REAR" if spec.front_drive < 0.02 else "ALL WHEELS"
 	var engine := "ELECTRIC" if spec.electric else "%d CYL" % spec.cylinders
-	ui._right(ui.body, "%s  ·  %s  ·  %d GEARS" % [engine, drive, spec.gears.size()], 1184, 344, 13, ui.MUTE, 212)
+	if spec.gears.size() > 1: drive += "  ·  %d GEARS" % spec.gears.size() # an electric car may have only one
+	ui._right(ui.body, "%s  ·  %s" % [engine, drive], 1184, 344, 13, ui.MUTE, 212)
 	var mine: Dictionary = room().figures(id, car())
 	bars(mine, room().figures(against, game.profile.cars[against]) if against != id else {}, 722, 351, 20.5)
 	if against != id:
