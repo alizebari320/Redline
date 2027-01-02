@@ -20,6 +20,7 @@ const KERB := 2.0 # metres from the line to the edge of the road
 const YAW_GAIN := 0.6
 const FOLLOW := 0.75 # share of the brakes that the distance to the car ahead counts on
 const TURNING := 0.7 # how much of the tyres a full turn keeps from the brakes
+const RESERVE := 0.86
 const LOOK := 0.05 # seconds between two looks at the other cars
 const CREEP := 3.2 # m/s kept behind a standing car, so that the driver notices being stuck
 
@@ -73,6 +74,7 @@ var _free_right := 99.0
 var _caution := INF # m/s, highest speed that still avoids the cars ahead
 var _look := 0.0 # seconds until the next look at the other cars
 var _minding := false # they decide where we go: to _held, between _low and _high
+var _reserve := 1.0 # share of the corner speed beside somebody slow
 var _held := 0.0
 var _low := 0.0
 var _high := 0.0
@@ -532,7 +534,7 @@ func _drive(dt: float, others: Array) -> Dictionary:
 		if not _corners_at.is_empty() and _corners_at[_index] != _corner:
 			_approach(_corners_at[_index])
 		# With somebody close ahead nobody brakes late.
-		var planned := _bold * _planned(mps * (0.10 - (_haste if _blocks.is_empty() else minf(_haste, 0.0))))
+		var planned := _bold * _reserve * _planned(mps * (0.10 - (_haste if _blocks.is_empty() else minf(_haste, 0.0))))
 		if not _kerbs.is_empty(): # inside of the line the bend is tighter
 			planned *= sqrt(clampf(1.0 - _shift * _kerbs[_index].z, 0.4, 1.0))
 		ideal = minf(ideal, planned)
@@ -546,6 +548,7 @@ func _drive(dt: float, others: Array) -> Dictionary:
 	if others.is_empty():
 		_caution = INF
 		_minding = false
+		_reserve = 1.0
 		_blocks.clear()
 	else:
 		_look -= dt
@@ -631,6 +634,7 @@ func _drive(dt: float, others: Array) -> Dictionary:
 ## the course asks for, "off" where we are, both in metres right of the line.
 func _mind(others: Array, want: float, off: float, near: Vector2, here: Vector2, across: Vector2) -> void:
 	_look_around(others, here, off, near.is_finite())
+	_reserve = 1.0
 	_minding = not _blocks.is_empty() or _free_left > -90.0 or _free_right < 90.0
 	# Racers can change lanes without braking. In a pursuit keep aiming at
 	# the moving target unless traffic actually forces a slowdown.
@@ -655,6 +659,9 @@ func _mind(others: Array, want: float, off: float, near: Vector2, here: Vector2,
 	for block in _blocks: # no way past, or only after crossing behind it: fall in
 		if absf(move - block.y) < TOUCHING or move * block.y > 0.0 and absf(move) > absf(block.y) - TOUCHING:
 			_caution = minf(_caution, block.z)
+		# A bend that carries us wide towards somebody much slower: leave a reserve.
+		if block.x > 0.3 and not _kerbs.is_empty() and _kerbs[_index].z * (move - block.y) > 0.004:
+			_reserve = RESERVE
 	_held = off + move
 	_low = off + left
 	_high = off + right
