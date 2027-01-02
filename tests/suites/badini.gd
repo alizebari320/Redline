@@ -105,7 +105,7 @@ func _rules() -> void:
 		var value: String = Words.TEXT[key]
 		if value.count("#") != key.count("#") and not value.contains("#1") or value.count("{") != key.count("{"): t._check(false, "the same places for figures and names in: " + key)
 		if key.strip_edges() != key or value.strip_edges() != value or value.is_empty(): t._check(false, "no spaces around: " + key)
-		if RegEx.create_from_string("[\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}كيىة]").search(value): t._check(false, "Kurdish letters and digits 0 to 9 only: " + value)
+		if RegEx.create_from_string("[\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}كيىةھ]").search(value): t._check(false, "Kurdish letters and digits 0 to 9 only: " + value)
 	Lang.enabled = false
 	t._check(Lang.localize("Free drive") == "Free drive" and Lang.raw("Ann") == "Ann" and Lang.key("Up") == "Up", "English is left alone")
 
