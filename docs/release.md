@@ -5,6 +5,7 @@ Installs over 3.0.0 and keeps your progress.
 - **Handling:** every car is set up for the body it has, from driven wheels to height and gears. With the driving aids off, cars let go gradually and can be caught.
 - **Touch screen:** the speedometer and messages no longer cover your car.
 - **Smoothness:** the race overlay is redrawn a few times a second instead of thirty, and opening the map takes no long step.
+- **Other drivers:** rivals avoid stopped cars and make human mistakes; traffic drives round you and crashes less.
 - **Cockpits:** all 18 checked in rain, in a tunnel and on hills.
 - **Badini:** 166 texts and three signs corrected in a second reading.
 

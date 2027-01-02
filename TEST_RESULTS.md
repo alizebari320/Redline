@@ -1,5 +1,21 @@
 # Test results
 
+## 3.0.1 preview verification
+
+No physical phone and no graphics card was available. Nothing here is a frame rate of a phone.
+
+- `./tests/run.sh`: 8,107 checks across 54 suites passed on Linux.
+- Update from 3.0.0: a save, a replay and a ghost written by 3.0.0 itself open with everything kept (`tests/suites/update.gd`). The installation over 3.0.0 on a phone was not tried; both packages carry the same app ID and certificate, and the version code is higher.
+- All 18 cockpits were looked at in rain by day, rain at night, a tunnel, uphill and downhill (90 pictures). Found and fixed: the car's own tail light inside the cabin. Some cars show the artist's parked wipers beside the moving ones.
+- Speedometer and messages: pictures at 1600 x 720, 1280 x 720 and 1024 x 768 in six setups, with the car clear on phone shapes.
+- Handling of all 18 cars, simulated, aids off: the largest slide after a pull on the handbrake fell from 168-180 to 41-50 degrees. The Lasley still turns 85 degrees when it is braked hard in a bend.
+- Races: 164 starts of six cars and a stopped one on the drift loop and the ridge: 7 hard hits (over 9 m/s) before, none now, worst 6.4 m/s. The drivers were tuned on these starts. 205 other line-ups: worst 7.3 m/s.
+- Traffic, 76 simulated minutes at 19 places with four random seeds: 144 touches between civilian cars before, 21 now. Queues at junctions stand for up to 36 seconds (15 before).
+- One expectation changed: in `world_rescue` the car that waited for a siren may take 22 instead of 14 seconds to go on, because it now waits until the siren has left the junction.
+- Badini: second reading of all 2,103 texts, not by a native speaker.
+- Processor time against 3.0.0: [PERFORMANCE.md](PERFORMANCE.md).
+- Not tested: a real phone, a native speaker's reading of the Badini texts.
+
 ## 3.0.0 preview verification
 
 No physical phone and no graphics card was available. Nothing here is a frame rate of a phone.

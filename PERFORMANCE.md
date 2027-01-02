@@ -2,6 +2,26 @@
 
 The target is a laptop with an RTX 4060 at 1920x1080 and 60 frames per second. **This has not been measured yet**: development happens on machines without a graphics card, so this guide gives no frame rates. The benchmark below produces them on your computer.
 
+## Results for 3.0.1
+
+Work of the main thread per picture in milliseconds, phone settings on Low, without drawing, 3.0.0 (`f558bd3`) → 3.0.1 (`e222d9e`). Linux server with 4 cores, no graphics card. **Not a phone.** Two runs of each in turn, nothing else running:
+
+| Route | Average | 99 of 100 below (p99) | Slowest picture, run 1 and 2 |
+|---|---|---|---|
+| Old city, busiest traffic | 1.70 → 1.66 (-3 %) | 2.7 → 2.8 | 6.3, 3.4 → 3.3, 3.3 |
+| Bazaar | 2.00 → 2.12 (+6 %) | 3.0 → 3.4 | 4.8, 3.6 → 4.2, 4.2 |
+| Coast road | 1.43 → 1.51 (+6 %) | 2.4 → 2.7 | 5.5, 3.0 → 3.3, 4.9 |
+| Race | 1.23 → 1.22 (-1 %) | 1.8 → 1.8 | 2.6, 2.4 → 2.4, 2.5 |
+| Police chase | 1.84 → 1.83 (-0 %) | 3.1 → 3.1 | 3.8, 3.8 → 4.5, 3.8 |
+| Night and rain | 1.35 → 1.51 (+12 %) | 2.4 → 2.7 | 2.9, 3.7 → 4.0, 5.8 |
+| 342 km/h | 1.69 → 1.76 (+4 %) | 3.5 → 3.6 | 13.1, 4.6 → 3.9, 4.5 |
+| Cockpit | 1.38 → 1.33 (-4 %) | 2.2 → 2.0 | 3.2, 2.7 → 2.1, 2.2 |
+| Map opened and closed | 1.22 → 1.14 (-7 %) | 3.2 → 3.0 | 21.0, 22.1 → 6.7, 6.6 |
+
+How to read it: the usual work did **not** get smaller. The two runs of 3.0.1 differ from each other by as much as the two versions do. What changed are single long pictures: opening the map takes 7 ms instead of 21 ms, and no picture of 3.0.1 took longer than 7 ms. The part that moves the traffic got about 3 to 11 % shorter.
+
+Not in the table, because nothing is drawn there: in a race the words and boxes over the picture were drawn anew for every second picture, now two to three times a second.
+
 ## Results for 3.0.0
 
 Version 2.3.0 and 3.0.0 are measured one after the other on the same quiet machine, without a phone and without a graphics card.

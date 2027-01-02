@@ -20,6 +20,7 @@ Start **Career** with an 800-metre drag race at Sunset Bay, take the mountain pa
 ## What is new in 3.0.1
 
 - **Every car drives its own way.** Driven wheels, weight, height, gears and engine now fit each body, and slides can be caught. [Handling table](docs/fleet.md#handling-data)
+- **Better rivals and traffic.** Rivals avoid stopped cars and make human mistakes. Traffic drives round you when you park and crashes less.
 - **A clear view on phones.** The speedometer and messages no longer cover your car, and the race overlay needs less work.
 - **Better Badini.** 166 texts and three signs were corrected in a second reading.
 - **Installs over 3.0.0** and keeps your progress.

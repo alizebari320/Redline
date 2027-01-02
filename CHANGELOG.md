@@ -26,6 +26,12 @@
 - Rivals are matched to your car by power, and heat 3 pursuits are adjusted to the new handling.
 - Online play needs this version on every device and server: 3.0.0 is turned away.
 
+### Other drivers
+- Rivals keep a distance they can stop in, pass a slower car at arm's length and no longer ram a stopped one. In 164 crowded test starts there was no hard hit (7 before).
+- Less skilled rivals make different mistakes in every corner: they brake early or late, run wide, and sometimes misjudge one.
+- Traffic drives round you when you park in a lane, gives way when you come the wrong way, and waits for a clear junction. Civilian cars run into each other far less often.
+- Traffic and rivals take a little less processor time.
+
 ## 3.0.0 — Alpha Go
 
 **Android needs a fresh installation** (new signing key). Removing an older version deletes its progress: see [ANDROID.md](ANDROID.md#moving-from-an-older-version). Version code 30000.
