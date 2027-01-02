@@ -14,6 +14,8 @@ No physical phone and no graphics card was available. Nothing here is a frame ra
 - One expectation changed: in `world_rescue` the car that waited for a siren may take 22 instead of 14 seconds to go on, because it now waits until the siren has left the junction.
 - Badini: second reading of all 2,103 texts, not by a native speaker.
 - Processor time against 3.0.0: [PERFORMANCE.md](PERFORMANCE.md).
+- GitHub Actions at `a30a9b2`: all suites, `scripts/check-server.py` and eight minutes of accelerated play passed. Android emulator (software graphics, throwaway key): 38 of 38 checks by touch and 4 of 4 of the ARM64 package. Sixteen minutes of accelerated play passed on Linux.
+- Released files: built from `a30a9b2`, downloaded again from the public links and identical (SHA256SUMS). APK: signature v2 and v3 with the certificate of 3.0.0, aligned, `io.redline.midnightrush`, version code 30001, the same six permissions, no private files. Linux packages: `scripts/check-packages.py --xvfb` passed.
 - Not tested: a real phone, a native speaker's reading of the Badini texts.
 
 ## 3.0.0 preview verification
