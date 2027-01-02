@@ -18,6 +18,7 @@ const NOSE_TO_TAIL := Sim.CONTACT_WIDTH + Sim.BODY_ARM * 2.0 # centres of two ca
 const CUTTING := 50.0 # m^2, a car runs this times the curvature inside its line
 const KERB := 2.0 # metres from the line to the edge of the road
 const YAW_GAIN := 0.6
+const FOLLOW := 0.75 # share of the brakes that the distance to the car ahead counts on
 const CREEP := 3.2 # m/s kept behind a standing car, so that the driver notices being stuck
 
 var sim := Sim.new()
@@ -570,7 +571,7 @@ func _look_around(others: Array, here: Vector2, off: float, on_line: bool) -> vo
 	var slip := sim.velocity.dot(across)
 	var sight := 16.0 + maxf(0.0, pace_now) * 2.3
 	# What we can brake harder than a car ahead that is slowing down itself.
-	var spare := _braking() * 0.55
+	var brakes := _braking()
 	for other in others:
 		if other == null or other == sim:
 			continue
@@ -583,6 +584,7 @@ func _look_around(others: Array, here: Vector2, off: float, on_line: bool) -> vo
 		var beside := offset.dot(across)
 		var along := motion.dot(here)
 		var drift := motion.dot(across)
+		var wanted := 0.0 # the speed we would have in its place
 		if on_line and absf(ahead) > 6.0:
 			# Look up where the line passes the other car.
 			var at := _index + _along + signf(ahead) * sqrt(distance) / SPACING
@@ -604,6 +606,7 @@ func _look_around(others: Array, here: Vector2, off: float, on_line: bool) -> vo
 			ahead = signf(ahead) * sqrt(maxf(0.0, distance - beside * beside))
 			along = motion.dot(way)
 			drift = motion.dot(side_way)
+			wanted = _fast[i]
 		var apart := absf(beside)
 		if apart > 14.0:
 			continue
@@ -617,9 +620,14 @@ func _look_around(others: Array, here: Vector2, off: float, on_line: bool) -> vo
 			var rate := closing if ahead > 0.0 else -closing
 			time = space / rate if rate > 0.1 else INF
 		if ahead > 0.0:
-			var most := maxf(0.0, along) + sqrt(2.0 * spare * maxf(0.0, space - 1.0)) if space > 0.0 else along - 2.0
+			# The car ahead may have to brake as hard as we can: stop behind where it would.
+			var most := along - 2.0
+			if space > 0.0:
+				most = sqrt(maxf(0.0, along) * along + 2.0 * FOLLOW * brakes * maxf(0.0, space - 1.0 - pace_now * 0.04))
 			most = maxf(CREEP, most)
-			if time < 2.6 or space < 4.0:
+			# Also worth getting past: somebody we have caught up with who is slower here
+			# than we would be.
+			if time < 2.6 or space < 4.0 or wanted > along + 1.0 and space < 6.0 + pace_now * 0.5:
 				_blocks.append(Vector3(ahead, beside + clampf(drift, -6.0, 6.0) * minf(time, 0.5), most))
 			# Sideways distance that will be left once both stop moving closer.
 			var nearing := (slip - drift) * side
