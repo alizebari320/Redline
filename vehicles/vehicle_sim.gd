@@ -550,7 +550,7 @@ func _integrate(dt: float, controls: Dictionary) -> void:
 		var hold := lerpf(DRIFT_SHALLOW, DRIFT_DEEP, 0.5 + 0.5 * into) * (1.0 - 0.35 * spec.front_drive)
 		var path := before.angle_to(velocity) / dt
 		turn = lerpf(turn, path + 4.0 * (angle - signf(angle) * hold), 1.0 - exp(-7.0 * slide * dt))
-	if u > 6.0 and absf(angle) > SPIN_FROM:
+	if u > 0.0 and before.length_squared() > 36.0 and absf(angle) > SPIN_FROM:
 		# Past 20 degrees the tail gains on the nose more and more slowly.
 		var over := (absf(angle) - SPIN_FROM) * signf(angle)
 		if turn * over < 0.0:
