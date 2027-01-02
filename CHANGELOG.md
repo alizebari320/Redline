@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased
+## 3.0.1
+
+**Installs over 3.0.0 on Android and keeps your progress** (same signing key, version code 30001). Versions before 3.0.0 have another key: see [ANDROID.md](ANDROID.md#moving-from-an-older-version).
+
+### Touch screen and cockpits
+- The speedometer stands beside the pedals, and messages appear at the bottom, so that neither covers your car. On a 16:9 screen with manual gears or large text it sits higher.
+- All 18 cockpits were checked in rain by day and night, in a tunnel, uphill and downhill. Your own tail light no longer glows red inside the cabin.
+- In English, figures beside a Kurdish place name are in the right order.
+
+### Less work for the phone
+- In a race, the words and boxes over the picture are redrawn a few times a second instead of thirty.
+- The map, pause and result pages are prepared behind the loading screen, so that opening one takes no long step.
+
+### Badini
+- All texts were read a second time: 166 texts and three signs corrected. This was not a review by a native speaker.
+- `scripts/badini-sheet.py` writes all texts to a spreadsheet for a reviewer and brings the corrections back: [how to review](docs/badini-review.md).
 
 ### Handling
 - Every car is now set up for the body it has: driven wheels, mass, balance, height, gears and engine. The Cheetah, Tozzo and Saba drive the rear wheels, the Sigil the front wheels, and the JDM Sport and the Lightbody pickup all four. The Model 3 has one gear and the BMW M4 eight. All figures are estimates: [table](docs/fleet.md#handling-data).
