@@ -5,6 +5,7 @@ extends RefCounted
 const More = preload("res://world/lanes.gd")
 const CELL := 128.0
 const GATE := 17.5 # start turning after the stop stripe, clear of the far curb
+const BODY := 1.1 # from the middle of a car to its side, and a hand's width
 const STOP_AHEAD := 23.5 - GATE # front bumper clears the painted stripe at 20.79 m
 
 ## Who goes first at the end of a lane.
@@ -29,11 +30,15 @@ class Lane:
 	var inset := 0.0
 	var cut := 0.0
 	var inner := false
+	# How far a car can leave the middle of the lane to the left and to the right: up to
+	# the edge of the road, and before it is in the way of the lane beside it.
+	var edge := Vector2(2.8, 2.35)
+	var free := Vector2(2.8, 2.35)
 	var left := -1 # neighbouring lanes in the same direction
 	var right := -1
 	var limit := 15.0 # m/s
 	var rank := 0
-	var joint := -1
+	var joint := -1 # where it ends: index in the network, or below -1 on the original streets
 	var control := SIGNAL
 	var stop := STOP_AHEAD
 	var halt := false # a stop sign: stand still before going, even when nobody comes
@@ -88,6 +93,8 @@ func _init(roads) -> void:
 		lanes[i].id = i
 		lanes[i].inner = not lanes[i].outer
 		lanes[i].limit = 14.5 if lanes[i].outer else 16.5
+		lanes[i].joint = -2 - roads.nodes.find(lanes[i].destination)
+		_measure(lanes[i], 10.5 if lanes[i].outer else 3.5, roads.HALF_WIDTH, 7.0, 7.0 if lanes[i].outer else INF)
 	if "net" in roads:
 		More.extend(self, roads)
 	for site in sites:
@@ -95,6 +102,13 @@ func _init(roads) -> void:
 		if not _cells.has(key):
 			_cells[key] = []
 		_cells[key].append(site)
+
+
+## Room beside a lane that lies "offset" metres right of the middle of a road, with other
+## lanes that far to its left and right; INF for none.
+static func _measure(lane: Lane, offset: float, half: float, to_left: float, to_right: float) -> void:
+	lane.edge = Vector2(half + offset, half - offset) - Vector2(BODY, BODY)
+	lane.free = Vector2(minf(lane.edge.x, to_left - 2.0 * BODY), minf(lane.edge.y, to_right - 2.0 * BODY))
 
 
 ## Spawn places within a distance.

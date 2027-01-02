@@ -141,13 +141,13 @@ func _junction() -> void:
 	traffic._clock = 0.0
 	var first := ""
 	var least := INF
-	for i in 20 * 14:
+	for i in 20 * 22:
 		traffic.step(DT, 0.0)
 		least = minf(least, cars[0].pos.distance_to(cars[1].pos))
 		for k in 2:
 			if first.is_empty() and (cars[k].road.destination != lane.destination or cars[k].distance > cars[k].road.length): first = ["siren", "car"][k]
 	t._check(first == "siren" and least > 4.0, "cross traffic waits for a siren (%s first, %.1f m apart)" % [first, least])
-	t._check(cars[1].road != other or cars[1].distance > other.length, "and goes on afterwards")
+	t._check(cars[1].road != other or cars[1].distance > other.length, "and goes on afterwards") # with the next green at the latest
 
 
 func _police() -> void:

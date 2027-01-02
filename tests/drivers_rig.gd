@@ -364,7 +364,17 @@ func meet(how: String, seconds: float, each := 2) -> Dictionary:
 			for i in int(seconds / TICK):
 				if how == "against":
 					s -= 13.0 * TICK
-					if s < 2.0: s = lane.length
+					if s < 2.0:
+						s = lane.length
+						p = lane.path.sample_baked(s)
+						for car in traffic.civilians(): # never out of thin air in front of somebody
+							if car.pos.distance_to(p) < 45.0: s = 0.0
+						if s == 0.0:
+							player.sim.pos = lane.path.sample_baked(0.0) + lane.entry.orthogonal() * 60.0
+							player.sim.velocity = Vector2.ZERO
+							player.refresh()
+							traffic.step(TICK, 0.0)
+							continue
 					p = lane.path.sample_baked(s)
 					way = lane.path.sample_baked(s + 1.0).direction_to(lane.path.sample_baked(s - 1.0))
 					if s == lane.length: player.teleport(p, atan2(-way.x, -way.y))
