@@ -160,12 +160,22 @@ func has_page(key: String) -> bool:
 
 ## The page object for the current screen, or null while loading and in photo mode.
 func custom():
-	if not Pages.TABLE.has(page): return null
-	if not _pages.has(page):
-		_pages[page] = load(Pages.TABLE[page]).new()
-		_pages[page].ui = self
-		_pages[page].game = app
-	return _pages[page]
+	return _page(page)
+
+
+func _page(id: String):
+	if not Pages.TABLE.has(id): return null
+	if not _pages.has(id):
+		_pages[id] = load(Pages.TABLE[id]).new()
+		_pages[id].ui = self
+		_pages[id].game = app
+	return _pages[id]
+
+
+## Load the pages that open during a drive before it begins. Reading one stops the
+## picture for a moment.
+func prepare() -> void:
+	for id: String in ["map", "pause", "result", "settings"]: _page(id)
 
 func page_input(event: InputEvent) -> bool:
 	note(event)

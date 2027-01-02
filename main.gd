@@ -159,6 +159,7 @@ func _ready() -> void:
 		modules[path.get_file().get_basename()] = module
 	for module in modules.values(): module.setup(self)
 	_apply_settings()
+	interface.prepare()
 	await _reveal()
 	await _stage(1.0,"Ready to drive")
 	world_ready = true
