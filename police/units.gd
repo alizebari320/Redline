@@ -37,7 +37,7 @@ const HEAT := [
 		"block": 0.0, "cars": 0, "spikes": false, "box": 0, "cut": 0, "reply": 11.0, "air": []},
 	{"units": ["patrol", "interceptor", "patrol"], "skill": 0.22, "engine": 0, "escalate": 50.0, "search": 8.5, "radius": 110.0, "spread": 4.0,
 		"block": 0.0, "cars": 0, "spikes": false, "box": 0, "cut": 1, "reply": 9.0, "air": []},
-	{"units": ["interceptor", "patrol", "interceptor"], "skill": 0.28, "engine": 0, "escalate": 60.0, "search": 10.0, "radius": 130.0, "spread": 5.0,
+	{"units": ["patrol", "interceptor", "interceptor"], "skill": 0.24, "engine": 0, "escalate": 60.0, "search": 9.0, "radius": 120.0, "spread": 4.5,
 		"block": 21.0, "cars": 2, "spikes": false, "box": 3, "cut": 1, "reply": 7.5, "air": []},
 	{"units": ["interceptor", "heavy", "interceptor", "patrol"], "skill": 0.42, "engine": 1, "escalate": 65.0, "search": 12.5, "radius": 150.0, "spread": 6.0,
 		"block": 17.0, "cars": 2, "spikes": true, "box": 4, "cut": 2, "reply": 6.5, "air": [30.0, 24.0, 40.0]},
