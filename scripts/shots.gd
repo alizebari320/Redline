@@ -739,6 +739,26 @@ func shot_thumbs() -> void:
 	_phone(false)
 
 
+## The speedometer with everything on, by camera, gearbox and text size.
+func shot_dial() -> void:
+	_phone(true)
+	setting("damage", 2)
+	setting("fuel", 1)
+	for look: Array in [["plain", 0, 0, 1, 1], ["full", 0, 2, 2, 1], ["manual", 0, 2, 1, 0], ["large", 0, 0, 2, 3], ["inside", 1, 2, 2, 1], ["van", 0, 0, 1, 1]]:
+		game.profile.active = 13 if look[0] == "van" else 0
+		for pair: Array in [["camera", look[1]], ["gearbox", look[2]], ["hud_detail", look[3]], ["hud_scale", look[4]]]: setting(pair[0], pair[1])
+		await roam(1, 0, 0)
+		place(Vector2(3.5, 200), 0)
+		game.player.sim.tires[1] = 0.2 if look[3] == 2 else 1.0
+		game.module("lights").signals = 2
+		game.module("career").speak("tomas", "You brake where I accelerate. Keep doing that.")
+		finger(1, "gas")
+		await frames(40)
+		await snap("dial-" + look[0])
+		finger(1, "gas", false)
+	_phone(false)
+
+
 func shot_phone_pages() -> void:
 	_phone(true)
 	setting("graphics", 1)

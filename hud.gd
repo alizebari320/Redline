@@ -35,6 +35,7 @@ const MOVING = {"pos": 1, "yaw": 1, "speed": 1, "rpm": 1, "gear": 1, "nitro": 1,
 	"helicopter": 1, "search_center": 1, "search_radius": 1, "district": 1, "notice_time": 1, "gearbox": 1, "redline": 1}
 const DIAL = 104.0 # radius of the speedometer on a desktop
 const TOUCH_DIAL = 70.0
+const OWN_CAR = 108.0 # half the width the player's own car may fill at the bottom
 const INSIDE_DIAL = 46.0 # the car has dials of its own, which must stay in view
 
 ## While set, drawn texts are recorded as [text, rect] in the design space.
@@ -81,6 +82,8 @@ var _shown := 0 # fingerprint of everything in this layer
 var _again := true # something moves by itself or has not settled yet
 var _blinks := false
 var _dial_at := Vector2.ZERO
+var _readings: Array = [] # condition of the car, for the touch speedometer
+var _wheels_shown := false
 var _map_shift := Vector2.ZERO
 var _turn_shift := Vector2.ZERO
 var _clock_at := Vector2.INF
@@ -298,7 +301,7 @@ func _draw_touch() -> void:
 	var mid = _view.x * 0.5
 	var limited: bool = _state.has("limit") and _detail > 0
 	var map = _place("radar", Rect2(8, 8, 232 if limited else 184, 206))
-	var gauge = _place("gauge", Rect2(mid - 172, _view.y - 150, 344, 142))
+	var gauge = _place_gauge()
 	var column = 146.0
 	if _state.get("timer", {}).size(): column = 178.0
 	if _state.get("wrong_way", false): column = 210.0
@@ -340,6 +343,7 @@ func _draw_touch() -> void:
 		_shift = area.position - Vector2(MARGIN, _view.y - 270 - bars.size() * 26)
 		_meters()
 	_touch_gauge(gauge)
+	_shift = Vector2.ZERO
 	if _state.get("countdown", 0.0) <= 0.0:
 		var message: String = _state.get("message", "")
 		if not message.is_empty(): _touch_pill("message", message, top.end.y + 10.0, true, 20, red)
@@ -348,12 +352,12 @@ func _draw_touch() -> void:
 			_shift = area.position - Vector2(MARGIN, 140)
 			_origin(Vector2.ZERO)
 			_notice(134)
-		_touch_words(gauge.position.y - 8.0)
+		_touch_words(_view.y - 8.0)
 	_shift = Vector2.ZERO
 	_announcement()
 
 
-# Offers, spoken lines and tips, from the speedometer upwards.
+# Offers, spoken lines and tips, from the bottom upwards.
 func _touch_words(bottom: float) -> void:
 	var prompt: String = _state.get("prompt", "")
 	var hold = float(_state.get("hold", 0.0))
@@ -378,13 +382,21 @@ func _touch_words(bottom: float) -> void:
 # Text on a dark ground, wrapped rather than shrunk. "edge" is its top or its bottom.
 func _touch_pill(block: String, text: String, edge: float, below: bool, px: int, tint: Color, who: String = "") -> Rect2:
 	px = _large(px)
-	var rows = _wrap(text, px, minf(500.0, _view.x * 0.44))
+	var lane = Vector2(_view.x * 0.5 - 250.0, _view.x * 0.5 + 250.0)
+	if not below: # between the steering and the speedometer, below the car
+		for area: Rect2 in _taken:
+			if area.end.y < _view.y - 70.0: continue
+			if area.get_center().x < _view.x * 0.5: lane.x = maxf(lane.x, area.end.x + 2.0)
+			else: lane.y = minf(lane.y, area.position.x - 2.0)
+		if lane.y - lane.x < 200.0: lane = Vector2(_view.x * 0.5 - 250.0, _view.x * 0.5 + 250.0)
+	var rows = _wrap(text, px, minf(lane.y - lane.x - 36.0, _view.x * 0.44))
 	var wide = 0.0
 	for row: String in rows: wide = maxf(wide, _bold.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
 	if not who.is_empty(): rows.push_front(who)
 	var step = px + 6.0
 	var extent = Vector2(maxf(wide, 90.0) + 34.0, rows.size() * step + 12.0)
-	var area = _place(block, Rect2(Vector2(_view.x * 0.5 - extent.x * 0.5, edge if below else edge - extent.y), extent))
+	var x = clampf(_view.x * 0.5 - extent.x * 0.5, lane.x, maxf(lane.x, lane.y - extent.x))
+	var area = _place(block, Rect2(Vector2(x, edge if below else edge - extent.y), extent))
 	_shift = area.position
 	_origin(Vector2.ZERO)
 	_bar(0, 0, extent.x, extent.y, 0, shade)
@@ -398,24 +410,50 @@ func _touch_pill(block: String, text: String, edge: float, below: bool, px: int,
 func _touch_dial() -> float: return INSIDE_DIAL if _state.get("inside", false) else TOUCH_DIAL
 
 
-# Speedometer, vehicle condition and nitrous in the space between the thumbs.
-func _touch_gauge(area: Rect2) -> void:
-	_shift = area.position
-	_origin(Vector2.ZERO)
-	_dial_at = area.position + Vector2(172, 142 - _touch_dial() - 1)
+## The speedometer stands beside the pedals, never on the player's own car.
+func _place_gauge() -> Rect2:
+	_readings = _touch_readings()
+	_wheels_shown = _shows_tires()
+	var wide = maxf((_touch_dial() + 18.0) * 2.0, 172.0)
+	var head = 24.0 + maxf(20.0 * ceilf(_readings.size() / 2.0), 46.0 if _wheels_shown else 0.0)
+	var extent = Vector2(wide, head + _touch_dial() * 2.0 + 2.0)
+	var mid = _view.x * 0.5
+	var edge = _view.x - 7.0
+	for area: Rect2 in _taken:
+		if area.position.x > mid and area.end.y > _view.y - extent.y: edge = minf(edge, area.position.x)
+	var car = Rect2(mid - OWN_CAR, _view.y * 0.56, OWN_CAR * 2.0, _view.y * 0.44)
+	if not _state.get("inside", false): _taken.append(car)
+	var gauge = _place("gauge", Rect2(Vector2(edge - wide - 1.0, _view.y - 8.0 - extent.y), extent))
+	_taken.erase(car)
+	return gauge
+
+
+func _touch_readings() -> Array:
 	var damage = clampf(float(_state.get("damage", 0.0)), 0.0, 1.0)
 	var fuel = float(_state.get("fuel", -1.0))
 	var heat = float(_state.get("engine_temp", -1.0))
-	_text("NITRO", 252, 62, 15, ice, true, 88, HORIZONTAL_ALIGNMENT_CENTER)
-	_bar(258, 68, 74, 4, 2, ice)
-	_text("UNLIMITED", 252, 88, 14, WHITE, true, 88, HORIZONTAL_ALIGNMENT_CENTER)
-	var small: Array = []
-	if _detail > 0 or damage > 0.0: small.append(["DMG %d%%" % roundi(damage * 100.0), red if damage >= 0.5 else (gold if damage > 0.0 else WHITE)])
-	if fuel >= 0.0: small.append(["FUEL %d%%" % roundi(fuel * 100.0), red if _state.get("low_fuel", fuel < 0.15) else WHITE])
-	if heat >= 0.0 and (_detail == 2 or heat > 0.72): small.append(["TEMP " + ("HOT" if heat > 0.76 else "OK"), red if heat > 0.76 else WHITE])
-	for i in small.size(): _text(small[i][0], 6, 134 - 21 * (small.size() - 1 - i), 15, small[i][1], true, 92, HORIZONTAL_ALIGNMENT_RIGHT if i == small.size() - 2 else HORIZONTAL_ALIGNMENT_LEFT)
-	_signals(_dial_at - area.position, _touch_dial() + 16.0)
-	_tires(Vector2(58, 34))
+	var out: Array = []
+	if _detail > 0 or damage > 0.0: out.append(["DMG %d%%" % roundi(damage * 100.0), red if damage >= 0.5 else (gold if damage > 0.0 else WHITE)])
+	if fuel >= 0.0: out.append(["FUEL %d%%" % roundi(fuel * 100.0), red if _state.get("low_fuel", fuel < 0.15) else WHITE])
+	if heat >= 0.0 and (_detail == 2 or heat > 0.72): out.append(["TEMP " + ("HOT" if heat > 0.76 else "OK"), red if heat > 0.76 else WHITE])
+	return out
+
+
+# Nitrous and the condition of the car above the speedometer.
+func _touch_gauge(area: Rect2) -> void:
+	_shift = area.position
+	_origin(Vector2.ZERO)
+	var wide = area.size.x
+	_dial_at = Vector2(area.get_center().x, area.end.y - _touch_dial() - 1.0)
+	_text("NITRO", 0, 14, 14, ice, true, wide * 0.42)
+	_text("UNLIMITED", wide * 0.42, 14, 14, WHITE, true, wide * 0.58, HORIZONTAL_ALIGNMENT_RIGHT)
+	_bar(0, 19, wide, 3, 0, ice)
+	var left = 44.0 if _wheels_shown else 0.0
+	var half = (wide - left) * 0.5
+	for i in _readings.size():
+		_text(_readings[i][0], left + half * (i % 2), 40 + 20 * (i / 2), 14, _readings[i][1], true, half - 4.0, HORIZONTAL_ALIGNMENT_LEFT if i % 2 == 0 else HORIZONTAL_ALIGNMENT_RIGHT)
+	_signals(_dial_at - area.position, _touch_dial() + 5.0)
+	_tires(Vector2(19, 48))
 
 
 ## The free place nearest to the wanted one, clear of the buttons and of the blocks
@@ -1182,14 +1220,15 @@ func _signals(c: Vector2, reach: float) -> void:
 
 
 # Four tires seen from above. A flat one is red, crossed out and never the only cue.
-func _tires(c: Vector2) -> void:
+func _shows_tires() -> bool:
 	var tires: Variant = _state.get("tires")
-	if tires == null or tires.size() != 4:
-		return
-	var worst = 1.0
-	for i in 4: worst = minf(worst, tires[i])
-	if worst > 0.75 and _detail < 2:
-		return
+	if tires == null or tires.size() != 4: return false
+	return _detail == 2 or minf(minf(tires[0], tires[1]), minf(tires[2], tires[3])) <= 0.75
+
+
+func _tires(c: Vector2) -> void:
+	if not _shows_tires(): return
+	var tires = _state.tires
 	_pen.draw_rect(Rect2(c - Vector2(10, 22), Vector2(20, 44)), Color(WHITE, 0.16))
 	_pen.draw_rect(Rect2(c - Vector2(7, 6), Vector2(14, 16)), Color(WHITE, 0.22))
 	for i in 4:
