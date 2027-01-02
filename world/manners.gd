@@ -31,13 +31,13 @@ static func must_wait(car, traffic: Array, player, signal_axis: int, joint_pos: 
 			return lane.exit.angle_to(car.next.entry) < -0.6 and _oncoming(car, traffic, player, joint_pos, signal_axis)
 	if lane.halt and car.waited < HALT:
 		return true # "waited" only counts while standing at the line
-	if car.waited > 22.0:
+	if car.waited > 17.0:
 		return false
 	# Seconds until this car is across, or up to speed on the other road.
 	var far: float = lane.length - car.distance + 18.0 + 2.0 * car.extra
 	var need: float = (sqrt(car.speed * car.speed + 2.0 * car.pull * far) - car.speed) / car.pull
 	need = clampf(need + (1.8 if car.turning < 0 else 0.7), 3.2, 7.5)
-	if car.waited > 9.0:
+	if car.waited > 7.0:
 		need *= 0.65 # nobody is letting us in: take a smaller gap
 	for other in traffic:
 		if other == car or other.road == null or not other.pos.is_finite():
@@ -118,7 +118,7 @@ static func _occupied(car, traffic: Array, joint_pos: Vector2) -> bool:
 static func _inside(car, other, joint_pos: Vector2) -> bool:
 	if other.road.joint != car.road.joint or other.pos.distance_squared_to(joint_pos) > 27.0 * 27.0:
 		return false
-	return other.distance - other.extra < other.road.length + other.crossing.get_baked_length() * 0.75
+	return other.distance - other.extra < other.road.length + other.bend * 0.75
 
 
 ## Would the ways of two cars through a junction meet?
@@ -141,7 +141,7 @@ static func _beside(car, other) -> bool:
 static func _follows(other, seconds: float, signal_axis: int) -> bool:
 	if other.road.control == Lanes.SIGNAL and signal_axis != other.road.axis:
 		return false
-	var away: float = other.road.length + other.crossing.get_baked_length() - other.distance + other.next.length
+	var away: float = other.road.length + other.bend - other.distance + other.next.length
 	return away < 9.0 + maxf(other.speed, other.desired * 0.8) * seconds
 
 

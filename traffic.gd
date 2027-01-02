@@ -19,8 +19,11 @@ const THINK := 0.05
 const SEEN := 36.0 # metres ahead that a driver minds others, further when driving fast
 const CENSUS := 0.5 # seconds between two counts of the cars around
 const GAP := 0.6 # seconds kept behind the car in front
+const JAM := 30.0 # seconds of standing that no queue or light explains
 const TOUCH := 20.0 # metres: nothing further away can meet the player in this step
-const AWAKE := 40.0 # metres from the player within which drivers look at every step
+const AWAKE := 40.0 # metres from the player within which drivers look more often ...
+const LOOK := 0.0333 # ... every so many seconds
+const FAR := 150.0 # beyond this they look half as often as the others
 const MODELS := [1, 1, 1, 2, 2, 3, 3, 0, 4]
 const PAINT := [0xbec9d6ff, 0x285190ff, 0xd89630ff, 0x415268ff, 0xede8dcff,
 	0x235c62ff, 0x853031ff, 0x797d89ff, 0x777496ff, 0x273241ff]
@@ -42,6 +45,7 @@ class Driver:
 	var road: Network.Lane
 	var next: Network.Lane
 	var crossing: Curve2D
+	var bend := 0.0 # length of the way through the junction
 	var distance := 0.0
 	var cruise := 0.0
 	var offset := 0.0
@@ -57,7 +61,8 @@ class Driver:
 	var pitch := 0.0
 	# What the driver has decided, until it looks again
 	var turn_to_look := 0 # spreads the decisions of different drivers over the steps
-	var since := 0.0 # seconds since the last look
+	var since := 0.0 # seconds since the last look ...
+	var idle := 0.0 # ... and since it last moved
 	var fresh := true # something changed: look at the next step
 	var desired := 0.0 # speed it aims for
 	var stopping := false # before a line
@@ -78,6 +83,7 @@ class Driver:
 	var extra := 0.0 # longer than a car by this much on each side
 	var shell: MeshInstance3D # body of a van, lorry, bus or taxi
 	var lamps: Array[MeshInstance3D] = []
+	var lit := -1 # what of it is shown, one bit for each part
 	var velocity: Vector2:
 		get: return heading * speed
 
@@ -224,6 +230,7 @@ func step(dt: float, night: float) -> void:
 	var ticks := clampi(ceili(dt * 20.0), 1, 6)
 	var delta := minf(dt, 0.3) / ticks
 	var turns := maxi(1, floori(THINK / delta + 0.01))
+	var close := maxi(1, floori(LOOK / delta + 0.01))
 	for _tick in ticks:
 		_clock += delta
 		_turn += 1
@@ -235,12 +242,17 @@ func step(dt: float, night: float) -> void:
 				_recycle(car)
 			if car.pos.is_finite():
 				car.since += delta
-				if car.fresh or away < AWAKE * AWAKE or (_turn + car.turn_to_look) % turns == 0:
+				car.idle += delta
+				var turn := _turn + car.turn_to_look
+				if car.fresh or turn % (close if away < AWAKE * AWAKE else turns if away < FAR * FAR else 2 * turns) == 0:
 					_decide(car, car.since)
 					car.since = 0.0
-				_move(car, delta)
+				elif away > _draw * _draw and turn % turns != 0:
+					continue # not drawn: fewer and longer steps
+				_move(car, car.idle)
 				if car.pos.is_finite():
-					_contact(car, delta, away)
+					_contact(car, car.idle, away)
+				car.idle = 0.0
 		police.step(delta, night)
 	rescue.sound(_player.pos)
 	passing.follow(_traffic, _player, dt)
@@ -297,6 +309,7 @@ func _dress(car: Driver) -> void:
 	car.mood = _random.randf_range(0.83, 1.17) * size[4]
 	if car.siren:
 		car.mood = 1.35
+	car.lit = -1
 	if car.shell == null:
 		car.shell = MeshInstance3D.new()
 		car.shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -424,6 +437,7 @@ func _spawn(car: Driver, seed_index: int) -> void:
 	car.braking = false
 	car.desired = car.speed
 	car.since = 0.0
+	car.idle = 0.0
 	car.fresh = true
 	car.side = 0
 	car.census = 0.0
@@ -436,6 +450,7 @@ func _plan(car: Driver, lane: Network.Lane) -> void:
 	car.road = lane
 	car.next = _network.choose_exit(lane, _random)
 	car.crossing = Network.connector(lane, car.next)
+	car.bend = car.crossing.get_baked_length()
 	car.committed = false
 	car.waited = 0.0
 	car.cruise = lane.limit * car.mood
@@ -518,7 +533,7 @@ func _decide(car: Driver, dt: float) -> void:
 		if car.siren and remaining < 34.0 and Manners.must_wait(car, _traffic, _player, _signal_axis, car.road.destination, _last_axis):
 			desired = minf(desired, 8.0) # against the lights only at a careful pace
 	# Follow the next bumper, including cars already turning into this lane.
-	var to_next := remaining + car.crossing.get_baked_length()
+	var to_next := remaining + car.bend
 	var overtaking := false
 	var sight := _sight(car.speed)
 	sight *= sight
@@ -533,7 +548,7 @@ func _decide(car: Driver, dt: float) -> void:
 			# Two streams join: line up behind whoever is nearer to the shared lane.
 			var ahead := to_next + other.distance
 			if other.road != car.next:
-				ahead = to_next - (other.road.length + other.crossing.get_baked_length() - other.distance)
+				ahead = to_next - (other.road.length + other.bend - other.distance)
 			if ahead > 0.0 or ahead == 0.0 and car.get_instance_id() > other.get_instance_id():
 				desired = minf(desired, _headway(ahead, other.speed, car.extra + other.extra))
 		var along := car.heading.dot(gap)
@@ -574,7 +589,8 @@ func _decide(car: Driver, dt: float) -> void:
 			gap = _player.pos - _place
 			along += _way.dot(gap)
 		side = _way.cross(gap)
-	var body := absf(side) < 4.0 + absf(car.offset) and along > -3.0 - car.extra * 1.9
+	# In the lane, or where the car still is on its way over from another one.
+	var body := (absf(side) < 4.0 + absf(car.offset) or absf(side - car.shift) < 3.5) and along > -3.0 - car.extra * 1.9
 	if not body or along > 33.0 and _way.dot(_player.velocity) > -1.0:
 		car.side = 0
 	else:
@@ -637,25 +653,26 @@ func _move(car: Driver, dt: float) -> void:
 	car.braking = desired < car.speed - 0.35 or desired < 0.5
 	car.speed = move_toward(car.speed, desired, dt * (10.0 if car.braking else car.pull))
 	car.stopped = car.stopped + dt if car.speed < 0.35 and not car.stopping else 0.0
-	if car.stopped > 20.0 and car.pos.distance_squared_to(_player.pos) > 95.0 * 95.0:
+	if car.stopped > JAM and car.pos.distance_squared_to(_player.pos) > 95.0 * 95.0:
 		if car.pos.distance_squared_to(_player.pos) > _draw * _draw or _hidden(car):
 			_recycle(car)
 			return
 		car.committed = true # jammed in view: work free instead of vanishing
 		car.stopped = 0.0
 	car.distance += car.speed * dt
-	var segment_end := car.road.length + car.crossing.get_baked_length()
+	var segment_end := car.road.length + car.bend
 	if car.distance >= segment_end:
 		car.distance -= segment_end
 		_plan(car, car.next)
 	var in_junction := car.distance >= car.road.length
 	var path := car.crossing if in_junction else car.road.path
 	var s := car.distance - car.road.length if in_junction else car.distance
-	var forward := _tangent(path, s)
+	var ruled := car.road.ruled and not in_junction
+	var forward := car.road.entry if ruled else _tangent(path, s)
 	car.steer = clampf(-car.heading.angle_to(forward) * 0.16 / maxf(dt, 0.001), -0.45, 0.45)
 	car.heading = forward
 	var shift := clampf(car.offset + car.slide, -car.road.edge.x, car.road.edge.y)
-	car.pos = path.sample_baked(s) + Vector2(-forward.y, forward.x) * (shift + car.shift)
+	car.pos = (car.road.start + forward * s if ruled else path.sample_baked(s)) + Vector2(-forward.y, forward.x) * (shift + car.shift)
 	if car.road.link < 0 and car.next.link < 0:
 		if shift != 0.0:
 			car.pos = _roads.confine(car.pos)
@@ -677,7 +694,7 @@ func _along_way(car: Driver, s: float) -> void:
 	if s > car.road.length:
 		s -= car.road.length
 		path = car.crossing
-		var bend := car.crossing.get_baked_length()
+		var bend := car.bend
 		if s > bend:
 			s -= bend
 			path = car.next.path
@@ -752,7 +769,7 @@ func _must_wait(car: Driver) -> bool:
 		return Rescue.blocked(car, _traffic, police.bodies, _player, joint) and car.waited < 6.0
 	if not rescue.sirens.is_empty() and car.waited < 15.0 and rescue.crossing(car, joint):
 		return true
-	if car.waited < 25.0 and Manners.full(car, car.count):
+	if car.waited < 20.0 and Manners.full(car, car.count):
 		return true
 	return Manners.must_wait(car, _traffic, _player, _signal_axis, joint, _last_axis)
 
@@ -769,7 +786,7 @@ func _level(car: Driver, s: float) -> float:
 	if s <= car.road.length:
 		return from
 	var to := car.next.level[0] if car.next.link >= 0 else _edge_height(car.next.path, 0.0)
-	return lerpf(from, to, clampf((s - car.road.length) / maxf(1.0, car.crossing.get_baked_length()), 0.0, 1.0))
+	return lerpf(from, to, clampf((s - car.road.length) / maxf(1.0, car.bend), 0.0, 1.0))
 
 
 func _edge_height(path: Curve2D, s: float) -> float:
@@ -865,24 +882,24 @@ func _show_car(car: Driver) -> void:
 	var seen := away < _draw * _draw
 	if not seen and not car.rig.visible or car.shell == null:
 		return # never dressed, or out of sight as before
-	car.rig.visible = seen
 	var plain := car.kind == Bodies.CAR
+	var lit := 0 # one bit for each part that is to be seen
 	if seen:
+		lit = 64 if plain else 32 | int(car.braking)
+		if car.indicator != 0 and fmod(_clock + car.mood * 7.0, 0.8) < 0.42:
+			lit |= 2 if car.indicator < 0 else 4
+		if car.siren:
+			# Two flashes on each side in turn, or both sides lit all the time.
+			var beat := fmod(_clock, 0.9)
+			var on := fmod(beat, 0.15) < 0.09
+			lit |= 8 * int(steady or on and beat < 0.3) | 16 * int(steady or on and beat >= 0.45 and beat < 0.75)
+	if lit != car.lit:
+		car.lit = lit
+		car.rig.visible = seen
 		car.model.visible = plain
 		car.shell.visible = not plain
-	var blink := seen and car.indicator != 0 and fmod(_clock + car.mood * 7.0, 0.8) < 0.42
-	car.lamps[0].visible = seen and not plain and car.braking
-	car.lamps[1].visible = blink and car.indicator < 0
-	car.lamps[2].visible = blink and car.indicator > 0
-	if car.kind >= Bodies.AMBULANCE:
-		# Two flashes on each side in turn, or both sides lit all the time.
-		var beat := fmod(_clock, 0.9)
-		var on := fmod(beat, 0.15) < 0.09
-		car.lamps[3].visible = seen and car.siren and (steady or on and beat < 0.3)
-		car.lamps[4].visible = seen and car.siren and (steady or on and beat >= 0.45 and beat < 0.75)
-	elif car.lamps[3].visible or car.lamps[4].visible:
-		car.lamps[3].visible = false
-		car.lamps[4].visible = false
+		for i in 5:
+			car.lamps[i].visible = lit & 1 << i != 0
 	if not seen:
 		return
 	var lean := clampf(car.shift * -0.02, -0.05, 0.05) if absf(car.shift) > 0.05 else 0.0

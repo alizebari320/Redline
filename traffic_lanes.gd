@@ -36,6 +36,8 @@ class Lane:
 	var free := Vector2(2.8, 2.35)
 	var left := -1 # neighbouring lanes in the same direction
 	var right := -1
+	var start: Vector2 # the first point of the path
+	var ruled := false # one straight line from the first point to the last
 	var limit := 15.0 # m/s
 	var rank := 0
 	var joint := -1 # where it ends: index in the network, or below -1 on the original streets
@@ -107,6 +109,14 @@ func _init(roads) -> void:
 ## Room beside a lane that lies "offset" metres right of the middle of a road, with other
 ## lanes that far to its left and right; INF for none.
 static func _measure(lane: Lane, offset: float, half: float, to_left: float, to_right: float) -> void:
+	lane.start = lane.path.sample_baked(0.0)
+	var way := lane.start.direction_to(lane.path.sample_baked(lane.length))
+	lane.ruled = true
+	for i in lane.path.point_count:
+		lane.ruled = lane.ruled and absf(way.cross(lane.path.get_point_position(i) - lane.start)) < 0.01
+	if lane.ruled:
+		lane.entry = way
+		lane.exit = way
 	lane.edge = Vector2(half + offset, half - offset) - Vector2(BODY, BODY)
 	lane.free = Vector2(minf(lane.edge.x, to_left - 2.0 * BODY), minf(lane.edge.y, to_right - 2.0 * BODY))
 
