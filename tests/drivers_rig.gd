@@ -106,6 +106,7 @@ func crowd(path: PackedVector2Array, loop: bool, number: int, laps := 2) -> Dict
 	var limit := 150.0 if loop else 200.0
 	while time < limit and times.max() == INF:
 		time += DT
+		parked.advance(DT, {"gas": 0.0, "brake": 0.0, "steer": 0.0, "handbrake": true, "boost": false, "wet": 0.0, "response": 1.0})
 		for i in 6:
 			drivers[i].step(DT, others)
 			if times[i] == INF and drivers[i].progress >= far: times[i] = time
