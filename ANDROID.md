@@ -15,17 +15,17 @@ To check the file, compare it with the `SHA256SUMS` beside the download. The rel
 
 ### Moving from an older version
 
-Version 3.0.0 is signed with a **new key**. It has the same app ID as before (`io.redline.midnightrush`), and Android only replaces an app with one signed by the same key. If 2.3.0 or an older version is installed, Android refuses the new APK with a message such as "App not installed".
+**From 3.0.0:** install the new version over it. Do not remove 3.0.0 first. Your progress stays.
 
-To play 3.0.0 on that phone, the old app has to be removed first. **Removing it deletes its progress, settings, replays and ghosts. They cannot be brought back.** The game has no option to export progress, and Android does not let other apps read its folder. Android's own cloud backup cannot carry it over either, because the key differs. So:
+**From 2.3.0 or older:** since 3.0.0 the game is signed with a **new key**. It has the same app ID as before (`io.redline.midnightrush`), and Android only replaces an app with one signed by the same key. If 2.3.0 or an older version is installed, Android refuses the new APK with a message such as "App not installed".
+
+To play the new version on that phone, the old app has to be removed first. **Removing it deletes its progress, settings, replays and ghosts. They cannot be brought back.** The game has no option to export progress, and Android does not let other apps read its folder. Android's own cloud backup cannot carry it over either, because the key differs. So:
 
 - If your old progress matters to you, keep the old app and do not remove it.
 - Replays and ghosts are lost too. Pictures you saved to the phone's gallery are separate files and stay.
-- If you do not need the old progress, remove the old app, then install 3.0.0.
+- If you do not need the old progress, remove the old app, then install the new version.
 
-Later versions signed with the 3.0.0 key install over it and keep your progress.
-
-The preview **Alpha Go Badini 2.1** is a separate app (`io.redline.midnightrush.badini210`) and can stay beside 3.0.0.
+The preview **Alpha Go Badini 2.1** is a separate app (`io.redline.midnightrush.badini210`) and can stay beside it.
 
 ## Performance test
 

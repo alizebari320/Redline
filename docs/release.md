@@ -1,4 +1,14 @@
-## 3.0.0 — Alpha Go
+## 3.0.1 — Alpha Go
+
+Installs over 3.0.0 and keeps your progress.
+
+- **Handling:** every car is set up for the body it has, from driven wheels to height and gears. With the driving aids off, cars let go gradually and can be caught.
+- **Touch screen:** the speedometer and messages no longer cover your car.
+- **Smoothness:** the race overlay is redrawn a few times a second instead of thirty, and opening the map takes no long step.
+- **Cockpits:** all 18 checked in rain, in a tunnel and on hills.
+- **Badini:** 166 texts and three signs corrected in a second reading.
+
+### New since 2.3.0
 
 The game has a new name and the A7 logo. It was called REDLINE: Midnight Rush before.
 
@@ -15,7 +25,9 @@ The game has a new name and the A7 logo. It was called REDLINE: Midnight Rush be
 
 For Android 7 or later on a 64-bit ARM phone or tablet.
 
-This version is signed with a **new key**. Android refuses to install it over any older version. To use it on the same phone you have to remove the old app first, and **that deletes its progress for good**. The game cannot export progress. Keep the old app if you want to keep that progress. Later versions signed with this key install over 3.0.0 and keep your saves.
+**If you have 3.0.0,** open the new file and install it over the old app. Do not remove 3.0.0 first.
+
+**If you have 2.3.0 or an older version:** since 3.0.0 the game is signed with a **new key**, and Android refuses to install it over those. To use it on the same phone you have to remove the old app first, and **that deletes its progress for good**. The game cannot export progress. Keep the old app if you want to keep that progress.
 
 The certificate is named in `scripts/release-certificate.json`. Put `SHA256SUMS` beside the download and run `sha256sum --ignore-missing -c SHA256SUMS` to check the file.
 
@@ -23,7 +35,7 @@ The certificate is named in `scripts/release-certificate.json`. Put `SHA256SUMS`
 
 - Speed on real phones has not been measured. Please run the performance test and send the report.
 - A native speaker has not reviewed the Badini texts yet.
-- Online play needs 3.0.0 on every device and server.
+- Online play needs 3.0.1 on every device and server.
 - The fifteen new cars come from one artist and share one style.
 
 Cars: Daniel Zhabotinsky, SRT Performance, Martin Trafas and Ameer Studio, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), adapted for this game. [All credits](https://github.com/alizebari320/alpha-go/blob/main/ASSET_CREDITS.md) · [Fleet table](https://github.com/alizebari320/alpha-go/blob/main/docs/fleet.md)
