@@ -381,7 +381,7 @@ func _text(f: Font, text: String, x: float, y: float, px: int=20, color: Color=W
 		if align == HORIZONTAL_ALIGNMENT_RIGHT and width > 0: left = x+width-measured
 		elif align == HORIZONTAL_ALIGNMENT_CENTER and width > 0: left = x+(width-measured)*.5
 		audit.append([text,Rect2(left,y-font_size*.72,measured,font_size*.74)])
-	draw_string(f,Vector2(x,y),text,align,width,font_size,color)
+	draw_string(f,Vector2(x,y),text,align,width,font_size,color,3,TextServer.DIRECTION_AUTO if Badini.enabled else TextServer.DIRECTION_LTR)
 	if turned: mirror(true)
 
 func _right(f: Font, text: String, x: float, y: float, px: int, color: Color=WHITE, width: float=400) -> void:

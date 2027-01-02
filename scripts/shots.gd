@@ -224,8 +224,11 @@ func shot_cockpit_places() -> void:
 	setting("camera", 1)
 	var ids := OS.get_environment("SHOT_CARS").split(",", false)
 	if ids.is_empty(): ids = PackedStringArray(range(game.profile.cars.size()).map(func(i): return str(i)))
+	var only := OS.get_environment("SHOT_ONLY").split(",", false)
+	setting("language", int(OS.get_environment("SHOT_BADINI")))
 	for spot: Array in [["rain", 1, 1, Vector2(3.5, 200), 0.0], ["wetnight", 2, 1, Vector2(3.5, 200), 0.0], ["tunnel", 1, 0, Vector2(200, -1420), PI * 0.5],
 			["uphill", 1, 0, Vector2(-160, 720), 2.77], ["downhill", 0, 0, Vector2(4765, 2360), PI]]:
+		if not only.is_empty() and spot[0] not in only: continue
 		setting("time", spot[1])
 		setting("weather", spot[2])
 		for id in ids:

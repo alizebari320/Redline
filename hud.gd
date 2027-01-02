@@ -543,8 +543,10 @@ func _text(s: String, x: float, y: float, px: int, tint: Color = WHITE,
 		elif width > 0.0 and align == HORIZONTAL_ALIGNMENT_CENTER: left += (width - length) * 0.5
 		audit.append([s, Rect2(_at + Vector2(left, y - px * 0.72) * _grow, Vector2(length, px * 0.74) * _grow)])
 	var p = Vector2(x, y)
-	_pen.draw_string(font, p + Vector2(0, 1.6), s, align, width, px, shade)
-	_pen.draw_string(font, p, s, align, width, px, tint)
+	# In English a Kurdish name of a place must not turn the figures after it around.
+	var way = TextServer.DIRECTION_AUTO if Badini.enabled else TextServer.DIRECTION_LTR
+	_pen.draw_string(font, p + Vector2(0, 1.6), s, align, width, px, shade, 3, way)
+	_pen.draw_string(font, p, s, align, width, px, tint, 3, way)
 
 
 func _bar(x: float, y: float, w: float, h: float, slant: float, tint: Color) -> void:
