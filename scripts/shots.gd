@@ -218,6 +218,26 @@ func shot_fpp() -> void:
 			key(KEY_W, false)
 	_phone(false)
 
+## Every cockpit in rain by day and by night, in a tunnel, uphill and downhill (SHOT_CARS=0,7,12).
+func shot_cockpit_places() -> void:
+	setting("graphics", 1)
+	setting("camera", 1)
+	var ids := OS.get_environment("SHOT_CARS").split(",", false)
+	if ids.is_empty(): ids = PackedStringArray(range(game.profile.cars.size()).map(func(i): return str(i)))
+	for spot: Array in [["rain", 1, 1, Vector2(3.5, 200), 0.0], ["wetnight", 2, 1, Vector2(3.5, 200), 0.0], ["tunnel", 1, 0, Vector2(200, -1420), PI * 0.5],
+			["uphill", 1, 0, Vector2(-160, 720), 2.77], ["downhill", 0, 0, Vector2(4765, 2360), PI]]:
+		setting("time", spot[1])
+		setting("weather", spot[2])
+		for id in ids:
+			game.profile.active = int(id)
+			game.start_mode("free")
+			if spot[2]: game.climate.wet = 1.0
+			place(spot[3], spot[4])
+			key(KEY_W, true)
+			await frames(45)
+			await snap("place-%02d-%s" % [int(id), spot[0]])
+			key(KEY_W, false)
+
 func shot_cockpit_detail() -> void:
 	await roam(2, 1)
 	setting("camera", 1)

@@ -32,7 +32,9 @@ const MASKS = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f]
 ## Entries that change all the time and belong to the other layers.
 const MOVING = {"pos": 1, "yaw": 1, "speed": 1, "rpm": 1, "gear": 1, "nitro": 1, "drift": 1, "boosting": 1, "limiter": 1, "clutch": 1,
 	"clock": 1, "info": 1, "target": 1, "route": 1, "traffic": 1, "cops": 1, "rivals": 1, "places": 1, "hideouts": 1, "roadblocks": 1,
-	"helicopter": 1, "search_center": 1, "search_radius": 1, "district": 1, "notice_time": 1, "gearbox": 1, "redline": 1}
+	"helicopter": 1, "search_center": 1, "search_radius": 1, "district": 1, "notice_time": 1, "gearbox": 1, "redline": 1,
+	"police_notice": 1, "escape_progress": 1, "capture_progress": 1}
+const GAPS_HOLD := 0.5 # seconds a list of gaps stays, or a race would redraw everything in every picture
 const DIAL = 104.0 # radius of the speedometer on a desktop
 const TOUCH_DIAL = 70.0
 const OWN_CAR = 108.0 # half the width the player's own car may fill at the bottom
@@ -84,6 +86,9 @@ var _blinks := false
 var _dial_at := Vector2.ZERO
 var _readings: Array = [] # condition of the car, for the touch speedometer
 var _wheels_shown := false
+var _gaps: Array = [] # the standings as they are shown
+var _gaps_at := -1.0
+var _nobody: Array = []
 var _map_shift := Vector2.ZERO
 var _turn_shift := Vector2.ZERO
 var _clock_at := Vector2.INF
@@ -142,14 +147,32 @@ func update_hud(d: Dictionary) -> void:
 	gold = ACCENTS.gold[palette]
 	shade = Color(0.012, 0.025, 0.06, 0.95 if d.get("contrast", false) else 0.76)
 	_time = Time.get_ticks_msec() * 0.001
-	var now := _fingerprint(d)
 	var all: bool = audit != null
+	if not all: _hold_gaps(d)
+	var now := _fingerprint(d)
 	if all: audit.clear()
 	if all or _again or now != _shown:
 		_shown = now
 		queue_redraw()
 	_live.queue_redraw()
 	if words > 0: dial.update(_dial_at, _touch_dial() if _touch else DIAL, d, all)
+
+
+## The gaps to the rivals change all the time. Nobody reads them faster than twice a
+## second, but a new order is shown at once.
+func _hold_gaps(d: Dictionary) -> void:
+	var rows: Array = d.get("standings", _nobody)
+	var same := rows.size() == _gaps.size() and _time - _gaps_at < GAPS_HOLD and _time >= _gaps_at
+	if same:
+		for i in rows.size():
+			if rows[i][0] != _gaps[i][0] or (absf(rows[i][3]) > 900.0) != (absf(_gaps[i][3]) > 900.0):
+				same = false
+				break
+	if same:
+		if not rows.is_empty(): d.standings = _gaps
+	else:
+		_gaps = rows
+		_gaps_at = _time
 
 
 ## One number for everything this layer shows, without creating any objects.
@@ -159,6 +182,8 @@ func _fingerprint(d: Dictionary) -> int:
 		if not MOVING.has(key): h = _mix(h, d[key])
 	h = _mix(h, (d.get("target", Vector2.INF) as Vector2).is_finite())
 	h = _mix(h, str(d.get("info", "")).is_empty())
+	for bar: String in ["police_notice", "escape_progress", "capture_progress"]:
+		h = _mix(h, ceili(float(d.get(bar, 0.0)) * 25.0))
 	if _blinks: h = _mix(h, int(_time * 10.0))
 	if d.get("countdown", 0.0) > 0.0 or (not d.get("notice", _nothing).is_empty() and float(d.get("notice_time", 1.0)) < 0.3): h = _mix(h, _time)
 	return h
