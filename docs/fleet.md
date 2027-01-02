@@ -89,6 +89,33 @@ Every car uses the cabin modelled by its own artist. The steering wheel turns on
 | `veldt_kestrel` | Same file as the body, parts with material `UCB_Interiors_2` |
 | `cinder_vesper` | Same file as the body, parts with material `UCB_Interiors_1` |
 
+## Handling data
+
+**All of these are estimates.** The 15 cars of the series are fictional, so each one is set up after the *kind* of car its body shows, from general knowledge and not from a data sheet. The two BMWs and the Tesla follow the real cars closely in mass, drive and gears, also from general knowledge. Wheelbases are measured on the models, and the two BMW models are a little shorter than life; the centre of gravity is a guess from the height and the type of body.
+
+Power is on the game's own scale and much higher than a real engine's, because the roads are driven at arcade speed. It was chosen so that each car keeps about the pace of the car that had its ID before; only the van, the pickup and the off-roader are clearly slower. Top speeds are design targets of the game.
+
+| Stable ID | Set up after | Driven wheels | Mass kg | On the front | Centre of gravity m | Wheelbase m | Gears | Redline | Top km/h | Game hp |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `kairo_s1` | the real car: turbo straight six, rear drive, eight gears | rear | 1,725 | 53 % | 0.48 | 2.64 | 8 | 7,200 | 232 | 703 |
+| `tempest_rs` | homologated rally hatch of 1989: turbo four, four-wheel drive | all, 47 % front | 1,300 | 59 % | 0.52 | 2.52 | 5 | 7,200 | 215 | 476 |
+| `vanta_gt` | big-block pony car of 1971 | rear | 1,700 | 55 % | 0.51 | 2.74 | 4 | 5,600 | 252 | 630 |
+| `mistral_x` | Japanese twin-turbo coupe of 1999 with four-wheel drive that favours the rear | all, 20 % front | 1,560 | 55 % | 0.47 | 2.72 | 6 | 8,000 | 250 | 642 |
+| `solstice_r` | flat-twelve sports car of 1984, engine behind the seats | rear | 1,630 | 41 % | 0.43 | 2.61 | 5 | 6,800 | 292 | 1,003 |
+| `minnow_pico` | British city car of 1967, front drive | front | 700 | 62 % | 0.48 | 2.02 | 4 | 7,000 | 182 | 188 |
+| `aldine_vela` | the real car: high-revving four, rear drive, five gears | rear | 1,200 | 51 % | 0.48 | 2.44 | 5 | 7,200 | 212 | 411 |
+| `brannock_maul` | full-size muscle car of 1969 | rear | 1,740 | 57 % | 0.52 | 2.93 | 4 | 5,600 | 242 | 560 |
+| `nordvik_skar` | hot hatch of 2007: turbo five, front drive, set up for stages | front | 1,390 | 62 % | 0.52 | 2.56 | 6 | 7,000 | 220 | 540 |
+| `terrax_bastion` | short 4x4 of 1967 with a V8 | all, 50 % front | 1,850 | 54 % | 0.74 | 2.61 | 4 | 4,800 | 170 | 350 |
+| `harrow_packhorse` | lifted 4x4 pickup of 1985 with a four | all, 45 % front | 1,650 | 57 % | 0.72 | 2.90 | 5 | 5,600 | 175 | 321 |
+| `lumen_arc` | the real car with two motors: one gear, battery in the floor | all, 42 % front | 1,840 | 48 % | 0.44 | 2.90 | 1 | 8,700 | 242 | 827 |
+| `castellan_meridian` | compact Japanese sports saloon of 1998, straight six, rear drive | rear | 1,420 | 54 % | 0.48 | 2.59 | 6 | 7,000 | 246 | 502 |
+| `dobbin_haul` | full-size American van of 1992, V8, rear drive | rear | 2,100 | 54 % | 0.80 | 3.14 | 4 | 4,800 | 171 | 319 |
+| `fennick_splinter` | light aluminium roadster of 2000, engine behind the seats | rear | 870 | 39 % | 0.38 | 2.34 | 5 | 7,600 | 228 | 418 |
+| `auriga_nocturne` | V12 supercar of 1995, rear drive | rear | 1,530 | 41 % | 0.42 | 2.75 | 5 | 7,600 | 324 | 1,160 |
+| `veldt_kestrel` | small family SUV of 2010, four-wheel drive that favours the front | all, 62 % front | 1,400 | 59 % | 0.62 | 2.67 | 6 | 6,400 | 240 | 543 |
+| `cinder_vesper` | turbo four wedge of 1981, engine behind the seats | rear | 1,240 | 43 % | 0.43 | 2.44 | 5 | 7,000 | 276 | 629 |
+
 ## Triangles and materials
 
 Body, glass and four wheels together. Levels 0 to 3 follow the graphics preset; "far" is the version in traffic, in one piece. Near levels draw the body with one material and the glass with another, and the wheels share the body's.
