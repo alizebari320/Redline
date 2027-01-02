@@ -18,7 +18,7 @@ Work of the main thread per picture in milliseconds, phone settings on Low, with
 | Cockpit | 1.38 → 1.33 (-4 %) | 2.2 → 2.0 | 3.2, 2.7 → 2.1, 2.2 |
 | Map opened and closed | 1.22 → 1.14 (-7 %) | 3.2 → 3.0 | 21.0, 22.1 → 6.7, 6.6 |
 
-How to read it: the usual work did **not** get smaller. The two runs of 3.0.1 differ from each other by as much as the two versions do. What changed are single long pictures: opening the map takes 7 ms instead of 21 ms, and no picture of 3.0.1 took longer than 7 ms. The part that moves the traffic got about 3 to 11 % shorter.
+How to read it: the usual work did **not** get smaller. The two runs of 3.0.1 differ from each other by as much as the two versions do. What changed are single long pictures: opening the map takes 7 ms instead of 21 ms, and no picture of 3.0.1 took longer than 7 ms. The part that moves the traffic got about 4 to 12 % shorter.
 
 Not in the table, because nothing is drawn there: in a race the words and boxes over the picture were drawn anew for every second picture, now two to three times a second.
 
