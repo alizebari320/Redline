@@ -158,6 +158,12 @@ var _worth := 0.0 # added to POWER_GRIP
 var _reply := 1.0
 var _shift_rate := 11.0
 var _sway := 1.0
+var _stiff := 95.0
+var _damp := 13.5
+var _feed := 16.0 # how quickly the engine follows the pedal, and from rest
+var _feed_slow := 8.0
+var _arm_front := 1.3 # centre of gravity to each axle
+var _arm_rear := 1.3
 var _gentle := 0.7 # share of the power under a light foot at walking pace: less, the more first gear has
 var _levels := false # the network knows about segments; test tracks do not
 var _surfaces := false
@@ -198,6 +204,12 @@ func setup(network, vehicle: Spec, upgrades: Dictionary = {}) -> void:
 	_reply = clampf(pow(spec.suspension / tall, 0.25), 0.75, 1.25)
 	_shift_rate = clampf(11.0 * spec.suspension, 6.0, 16.0)
 	_sway = clampf(tall / sqrt(spec.suspension), 0.5, 1.6)
+	_stiff = 95.0 * spec.suspension
+	_damp = 13.5 * sqrt(spec.suspension)
+	_feed = spec.throttle_rate
+	_feed_slow = 5.5 + 0.15 * _feed
+	_arm_front = spec.wheelbase * (1.0 - spec.front_weight)
+	_arm_rear = spec.wheelbase - _arm_front
 	var tuning: Dictionary = upgrades.get("tuning", {})
 	_improved = engine + _stage(upgrades, "turbo") + _stage(upgrades, "weight") > 0 or spec.torque > vehicle.torque or spec.shift_time < vehicle.shift_time
 	var length := Tuning.number(tuning.get("final_drive"), 0.8, 1.25, 1.0)
@@ -355,7 +367,7 @@ func _integrate(dt: float, controls: Dictionary) -> void:
 	# A thumb or a key is either on or off; feed the engine and the brakes gently enough
 	# to creep with short taps, quickly enough not to be noticed at speed.
 	# Each engine has its own pace, and the power comes back smoothly after a gear change.
-	var feed := lerpf(5.5 + 0.15 * spec.throttle_rate, spec.throttle_rate, smoothstep(0.5, 6.0, pace)) if throttle > gas_input else 20.0
+	var feed := lerpf(_feed_slow, _feed, smoothstep(0.5, 6.0, pace)) if throttle > gas_input else 20.0
 	gas_input = lerpf(gas_input, throttle if _shift_time <= 0.0 else throttle * 0.5, 1.0 - exp(-feed * dt))
 	brake_input = lerpf(brake_input, pedal, 1.0 - exp(-(24.0 if pedal > brake_input else 40.0) * dt))
 	# The automatic remembers brisk driving for a moment: lifting for a corner or tapping
@@ -408,10 +420,10 @@ func _integrate(dt: float, controls: Dictionary) -> void:
 	var delta := steer_input * lock
 	var body_slip := atan2(w, maxf(pace, 3.0)) if u > 0.0 else 0.0
 	var moving := smoothstep(4.0, 11.0, u)
-	if moving > 0.0:
+	var out := absf(body_slip)
+	if moving > 0.0 and out > 0.05:
 		# Point the wheels part of the way into a slide, as a driver would. Without this aid they
 		# only trail into it by themselves, and only as far as nobody holds the wheel.
-		var out := absf(body_slip)
 		var trail := 0.72 * smoothstep(0.05, 0.22, out) if steering_assist else CASTER * (1.0 - absf(steer_input)) * smoothstep(0.14, 0.50, out)
 		delta += clampf(body_slip * trail, -0.62, 0.62) * moving
 	delta = clampf(delta, -spec.steer_lock - 0.1, spec.steer_lock + 0.1)
@@ -428,7 +440,7 @@ func _integrate(dt: float, controls: Dictionary) -> void:
 
 	# --- Longitudinal forces per unit mass.
 	# The first half of the pedal is for creeping and parking, all of it is still full power.
-	var press_down := gas_input * lerpf(_gentle + (1.0 - _gentle) * gas_input, 1.0, smoothstep(2.0, 8.0, pace))
+	var press_down := gas_input if pace >= 8.0 else gas_input * lerpf(_gentle + (1.0 - _gentle) * gas_input, 1.0, smoothstep(2.0, 8.0, pace))
 	var push := _engine(dt, u, press_down * (REVERSE_POWER if gear < 0 else 1.0), float(controls.get("clutch", 0.0)))
 	if gear < 0: push *= 1.0 - smoothstep(REVERSE_LIMIT * 0.7, REVERSE_LIMIT, -u) # no wall at the top speed
 	# Four-wheel drive sends power rearwards while cornering, so the front can steer.
@@ -484,8 +496,8 @@ func _integrate(dt: float, controls: Dictionary) -> void:
 	var power_rear := clampf(absf(push_rear if not boosting else push_rear - _boost_power) / maxf(0.1, limit_rear * worth), 0.0, 1.0)
 	var used_front := clampf(power_front + stop_front / maxf(0.1, limit_front), 0.0, 0.95)
 	var used_rear := clampf(power_rear + (stop_rear if not handbrake else 0.0) / maxf(0.1, limit_rear), 0.0, 0.84)
-	var arm_front := spec.wheelbase * (1.0 - spec.front_weight)
-	var arm_rear := spec.wheelbase - arm_front
+	var arm_front := _arm_front
+	var arm_rear := _arm_rear
 	var turn := -yaw_rate # clockwise, towards the right
 	var alpha_rear := atan2(w - arm_rear * turn, maxf(pace, 5.0))
 	used_rear *= 1.0 - TAIL_CATCH * smoothstep(0.12, 0.55, absf(alpha_rear))
@@ -540,7 +552,7 @@ func _integrate(dt: float, controls: Dictionary) -> void:
 		# Leave driven rear wheels some room to push the tail round.
 		var calm := (3.0 + 5.0 * spec.stability) * (1.0 - 0.95 * slide) * (1.0 - TAIL_FREE * power_rear * power_rear)
 		# A tail already out further than power explains is brought back in.
-		var out := maxf(0.0, absf(body_slip) - 0.07 - 0.07 * power_rear) * (1.0 - slide)
+		out = maxf(0.0, out - 0.07 - 0.07 * power_rear) * (1.0 - slide)
 		turn = lerpf(turn, wanted + 4.0 * out * signf(body_slip), 1.0 - exp(-calm * dt))
 	var angle := atan2(velocity.dot(right), maxf(absf(next_u), 0.5))
 	if stability_control and slide > 0.05 and u > 5.0 and absf(angle) > 0.10:
@@ -886,11 +898,9 @@ func _finish(dt: float, before: Vector2, wet: float, throttle: float) -> void:
 		turning += wheelspin * 40.0
 	spin = fmod(spin + turning * dt, TAU)
 	# Springs carry the body: squat, dive, lean and settle after bumps.
-	var stiff := 95.0 * spec.suspension
-	var damp := 13.5 * sqrt(spec.suspension)
-	_pitch_v += (clampf(_ax * 0.0030, -0.052, 0.040) * _sway * stiff - pitch * stiff - _pitch_v * damp) * dt
+	_pitch_v += (clampf(_ax * 0.0030, -0.052, 0.040) * (0.5 + 0.5 * _sway) * _stiff - pitch * _stiff - _pitch_v * _damp) * dt
 	pitch += _pitch_v * dt
-	_roll_v += (clampf(lateral_g * 0.030, -0.066, 0.066) * _sway * stiff - roll * stiff - _roll_v * damp) * dt
+	_roll_v += (clampf(lateral_g * 0.030, -0.066, 0.066) * _sway * _stiff - roll * _stiff - _roll_v * _damp) * dt
 	roll += _roll_v * dt
 	var ground: float = ground_at(pos)
 	var climb := clampf((ground - _ground) / dt, -30.0, 30.0)
@@ -898,7 +908,7 @@ func _finish(dt: float, before: Vector2, wet: float, throttle: float) -> void:
 	var bump := 0.0
 	if surface < 0.95:
 		bump = sin(pos.x * 1.9 + pos.y * 1.3) * (1.0 - surface) * minf(1.0, mps * 0.05) * 3.2
-	_heave_v += (-heave * stiff * 1.3 - _heave_v * damp * 1.15 + bump * 9.0) * dt - clampf(climb * 0.0008, -0.02, 0.02)
+	_heave_v += (-heave * _stiff * 1.3 - _heave_v * _damp * 1.15 + bump * 9.0) * dt - clampf(climb * 0.0008, -0.02, 0.02)
 	heave = clampf(heave + _heave_v * dt, -0.075, 0.075)
 	if wet > 0.0 and damage_mode == Damage.FULL:
 		engine_temp = maxf(AMBIENT, engine_temp - 0.02 * wet * dt)
