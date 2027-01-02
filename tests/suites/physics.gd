@@ -320,10 +320,10 @@ func _gearbox(t) -> void:
 	manual.advance(DT, {"gas": 1.0, "shift": 1})
 	t._check(manual.gear == 2 and manual._engine(0.0001, 10.0, 1.0, 0.0) == 0.0, "changing up interrupts the drive")
 	hold(manual, 6.0, {"gas": 1.0})
-	for i in 4:
+	for i in manual._ratios.size() - 2:
 		manual.advance(DT, {"gas": 1.0, "shift": 1})
 		hold(manual, 3.0, {"gas": 1.0})
-	t._check(manual.gear == 6 and manual.speed > 180.0, "a manual reaches high speed: %.0f km/h" % manual.speed)
+	t._check(manual.gear == 8 and manual.speed > 200.0, "a manual reaches high speed: %.0f km/h" % manual.speed)
 	for i in 5: manual.advance(DT, {"shift": -1})
 	t._check(manual.gear > 1, "a change that would destroy the engine is refused")
 	var coasting := []
