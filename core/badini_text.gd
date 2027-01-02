@@ -4,6 +4,7 @@ extends RefCounted
 ##
 ## New text: write English in the game, run tests/run.sh badini, and add the lines
 ## that it lists. docs/badini-review.md has the glossary and the open questions.
+## To review all of it in a spreadsheet: scripts/badini-sheet.py.
 ##
 ##   "free drive"          Written in small letters; any capitals in the game match.
 ##                         With capitals ("Finish") only exactly those match.
