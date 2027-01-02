@@ -61,6 +61,9 @@ static func character(cylinders: int, pitch: float) -> Dictionary:
 			if pitch < 0.8: # a diesel van: knock on top of a dull pipe
 				return {"hit": [1.0, 0.93, 0.97, 0.9], "uneven": 0.0, "width": 1.25, "pipes": [[118, 1.5, 2.0], [330, 0.8, 3.0], [2450, 2.4, 3.0]],
 					"open": 0.48, "grit": 0.5, "hiss": 0.85, "beat": [[1.0, 0.16]], "intake": 300.0}
+			if pitch < 0.84: # a big four behind the seats: an early turbocharger takes the edge off, the pipe booms
+				return {"hit": [1.0, 0.84, 0.97, 0.80], "uneven": 0.03, "width": 0.48, "pipes": [[165, 2.3, 2.6], [1350, 2.6, 3.2], [3000, 1.3, 3.0]],
+					"open": 0.52, "grit": 0.60, "hiss": 0.46, "beat": [[1.0, 0.18]], "intake": 860.0}
 			if _boxer(pitch): # unequal headers
 				return {"hit": [1.0, 0.58, 0.92, 0.52], "uneven": 0.20, "width": 0.8, "pipes": [[225, 1.3, 2.2], [800, 2.2, 3.5], [2100, 1.1, 4.0]],
 					"open": 0.50, "grit": 0.45, "hiss": 0.20, "beat": [[1.0, 0.52], [0.5, 0.12]], "intake": 430.0}
@@ -130,7 +133,7 @@ static func character(cylinders: int, pitch: float) -> Dictionary:
 
 ## The low sports four sits between the van and the higher-pitched inlines.
 static func _boxer(pitch: float) -> bool:
-	return pitch >= 0.8 and pitch < 0.9
+	return pitch >= 0.84 and pitch < 0.9
 
 
 ## One engine loop. Three speed bands share an open-throttle intake layer (3) and a layer

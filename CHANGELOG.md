@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Handling
+- Every car is now set up for the body it has: driven wheels, mass, balance, height, gears and engine. The Cheetah, Tozzo and Saba drive the rear wheels, the Sigil the front wheels, and the JDM Sport and the Lightbody pickup all four. The Model 3 has one gear and the BMW M4 eight. All figures are estimates: [table](docs/fleet.md#handling-data).
+- With the driving aids off, cars let go gradually and can be caught. Before, pulling the handbrake or braking in a corner often ended in a full spin.
+- Rear-drive cars can be steered with the throttle, also a little with the aids on. Front-drive cars tuck in when you lift. Electric power arrives at once, old turbo engines take a moment.
+- Vans, trucks and off-roaders lean further, answer the wheel later and are slower.
+- Setting off, backing up and the last metre of braking are gentler.
+- Rivals are matched to your car by power, and heat 3 pursuits are adjusted to the new handling.
+- Online play needs this version on every device and server: 3.0.0 is turned away.
+
 ## 3.0.0 — Alpha Go
 
 **Android needs a fresh installation** (new signing key). Removing an older version deletes its progress: see [ANDROID.md](ANDROID.md#moving-from-an-older-version). Version code 30000.

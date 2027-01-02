@@ -66,6 +66,7 @@ func run(t) -> void:
 	_surfaces(t)
 	_brakes(t)
 	_drivetrains(t)
+	_characters(t)
 	_lane_change(t)
 	_slides(t)
 	_automatic(t)
@@ -320,10 +321,10 @@ func _gearbox(t) -> void:
 	manual.advance(DT, {"gas": 1.0, "shift": 1})
 	t._check(manual.gear == 2 and manual._engine(0.0001, 10.0, 1.0, 0.0) == 0.0, "changing up interrupts the drive")
 	hold(manual, 6.0, {"gas": 1.0})
-	for i in 4:
+	for i in manual._ratios.size() - 2:
 		manual.advance(DT, {"gas": 1.0, "shift": 1})
 		hold(manual, 3.0, {"gas": 1.0})
-	t._check(manual.gear == 6 and manual.speed > 180.0, "a manual reaches high speed: %.0f km/h" % manual.speed)
+	t._check(manual.gear == 8 and manual.speed > 200.0, "a manual reaches high speed: %.0f km/h" % manual.speed)
 	for i in 5: manual.advance(DT, {"shift": -1})
 	t._check(manual.gear > 1, "a change that would destroy the engine is refused")
 	var coasting := []
@@ -596,6 +597,35 @@ func _drivetrains(t) -> void:
 	for id: int in rear:
 		var aided := Rig.power_slide(id)
 		t._check(aided < 20.0, "%s stays catchable under power with the aids on: %.0f degrees" % [Catalog.spec(id).title, aided])
+
+
+## Every car has a character of its own, and none of them snaps into a spin.
+func _characters(t) -> void:
+	var lean := PackedFloat32Array()
+	var prompt := PackedFloat32Array()
+	var wildest := 0.0
+	for id in Catalog.size():
+		var sim := Rig.car(id, 100.0)
+		for i in 180: Rig.pinned(sim, 100.0, {"steer": 1.0})
+		lean.append(absf(sim.roll))
+		# Share of the full pull that is there a tenth of a second after the pedal goes down.
+		sim = Rig.car(id, 60.0)
+		for i in 12: sim.advance(Rig.STEP, {"gas": 1.0})
+		prompt.append(sim.gas_input)
+		var loose := Rig.car(id, 120.0, {"aids": false})
+		for i in 60: loose.advance(Rig.STEP, {"steer": 0.7, "gas": 0.5})
+		for i in 240:
+			loose.advance(Rig.STEP, {"steer": 0.7, "brake": 0.4})
+			if loose.speed > 25.0: wildest = maxf(wildest, Rig.sideslip(loose))
+	var van := Catalog.index_of("dobbin_haul")
+	var truck := Catalog.index_of("harrow_packhorse")
+	var roadster := Catalog.index_of("fennick_splinter")
+	t._check(minf(lean[van], lean[truck]) > 1.6 * lean[roadster], "the van and the truck lean further than the roadster: %.1f, %.1f and %.1f degrees" % [rad_to_deg(lean[van]), rad_to_deg(lean[truck]), rad_to_deg(lean[roadster])])
+	var electric := Catalog.index_of("lumen_arc")
+	var others := Array(prompt)
+	others.remove_at(electric)
+	t._check(prompt[electric] > others.max() + 0.05, "the electric motor answers before any engine: %.2f and %.2f" % [prompt[electric], others.max()])
+	t._check(wildest < 90.0, "braking into a corner without aids slides but does not spin: %.0f degrees" % wildest)
 
 
 func _lane_change(t) -> void:
