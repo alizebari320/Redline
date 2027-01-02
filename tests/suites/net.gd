@@ -252,18 +252,20 @@ func _permissions(t) -> void:
 	# Versions
 	var old := join("Old")
 	old.transport.poll()
-	var w := P.Writer.new(P.HELLO)
-	w.u32(P.MAGIC)
-	w.u16(P.VERSION + 1)
-	w.u32(1)
-	var raw := net.client()
-	raw.connect_to("", 0, 2)
-	raw.send(0, w.done(), true)
-	run_for(0.3)
-	var said := ""
-	for event in raw.poll():
-		if event[0] == 2 and event[1][0] == P.REFUSED: said = P.Reader.new(event[1]).text(120)
-	t._check("version" in said, "other versions are turned away")
+	# 3 is release 3.0.0, whose cars handle differently. Even the right fingerprint does not help.
+	for version: int in [3, P.VERSION + 1]:
+		var w := P.Writer.new(P.HELLO)
+		w.u32(P.MAGIC)
+		w.u16(version)
+		w.u32(room._fingerprint)
+		var raw := net.client()
+		raw.connect_to("", 0, 2)
+		raw.send(0, w.done(), true)
+		run_for(0.3)
+		var said := ""
+		for event in raw.poll():
+			if event[0] == 2 and event[1][0] == P.REFUSED: said = P.Reader.new(event[1]).text(120)
+		t._check("version" in said, "version %d is turned away" % version)
 
 
 func _hostile(t) -> void:

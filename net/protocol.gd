@@ -9,7 +9,9 @@ const Settings = preload("res://core/settings.gd")
 const Dress = preload("res://vehicles/customization.gd")
 const Flat = preload("res://vehicles/performance.gd")
 
-const VERSION := 3 # 3: the eastern loop of 3.0, where older builds know no road, and heavier BMWs
+## 3: the eastern loop of 3.0, where older builds know no road, and heavier BMWs.
+## 4: every car handles anew and has its own data, so 3.0.0 would compute other positions.
+const VERSION := 4
 const MAGIC := 0x4e4c4452 # "RDLN"
 const PORT := 27460
 const DISCOVERY_PORT := 27461

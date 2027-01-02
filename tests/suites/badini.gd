@@ -27,11 +27,27 @@ func run(harness) -> void:
 	_rules()
 	_source()
 	_font()
+	_mixed()
 	await _first()
 	await _walk()
 	await _instruments()
 	Platform.forced = -1
 	Lang.enabled = false
+
+
+## In English the coast keeps its Kurdish names; the figures after one stay in order.
+func _mixed() -> void:
+	Lang.enabled = false
+	var line := TextLine.new()
+	line.direction = TextServer.DIRECTION_LTR
+	var text := Lang.localize("بازاڕێ نزارکێ   +60 XP")
+	line.add_string(text, Lang.FACE, 16)
+	var left := {}
+	for glyph: Dictionary in TextServerManager.get_primary_interface().shaped_text_get_glyphs(line.get_rid()):
+		left[glyph.start] = left.size()
+	var at := text.find("+60 XP")
+	t._check(left[text.find("ن")] < left[at] and left[at] < left[at + 1] and left[at + 1] < left[at + 2] and left[at + 2] < left[at + 4], "figures after a Kurdish name keep their order")
+	t._check(Lang.localize("Port Azure   +60 XP") == "Port Azure   +60 XP" and Lang.localize("نزارکێ") == "نزارکێ", "other texts stay as they are")
 
 
 func _first() -> void:
@@ -105,7 +121,7 @@ func _rules() -> void:
 		var value: String = Words.TEXT[key]
 		if value.count("#") != key.count("#") and not value.contains("#1") or value.count("{") != key.count("{"): t._check(false, "the same places for figures and names in: " + key)
 		if key.strip_edges() != key or value.strip_edges() != value or value.is_empty(): t._check(false, "no spaces around: " + key)
-		if RegEx.create_from_string("[\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}كيىة]").search(value): t._check(false, "Kurdish letters and digits 0 to 9 only: " + value)
+		if RegEx.create_from_string("[\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}كيىةھ]").search(value): t._check(false, "Kurdish letters and digits 0 to 9 only: " + value)
 	Lang.enabled = false
 	t._check(Lang.localize("Free drive") == "Free drive" and Lang.raw("Ann") == "Ann" and Lang.key("Up") == "Up", "English is left alone")
 
