@@ -604,4 +604,30 @@ func _hud() -> void:
 				for k in i:
 					if texts[k][1].grow(-1.0).intersects(area.grow(-1.0)): problems += "overlap: %s | %s   " % [texts[k][0], texts[i][0]]
 			t._check(texts.size() > 8 and problems.is_empty(), "HUD by touch %s %s %s" % [shape, look.mode, problems.left(600)])
+			if shape.x / shape.y > 1.7:
+				var car := Rect2(hud._view.x * 0.5 - hud.OWN_CAR, hud._view.y * 0.56, hud.OWN_CAR * 2.0, hud._view.y * 0.44)
+				t._check(not Rect2(hud._dial_at - Vector2.ONE * hud.TOUCH_DIAL, Vector2.ONE * hud.TOUCH_DIAL * 2.0).intersects(car), "the speedometer is clear of the car %s %s" % [shape, look.mode])
+	# The gaps in a race change in every picture; the words are not drawn again for each.
+	hud.audit = null
+	var moving: Dictionary = race.duplicate(true)
+	moving.occupied = []
+	moving.erase("subtitle")
+	for i in 4:
+		hud.update_hud(moving.duplicate(true))
+		await t.process_frame
+	var words: int = hud.words
+	var began := Time.get_ticks_msec()
+	for i in 90:
+		moving.standings[0][3] += 0.13
+		hud.update_hud(moving.duplicate(true))
+		await t.process_frame
+	t._check(hud.words - words <= 3 + (Time.get_ticks_msec() - began) / 400, "%d redraws in 90 pictures of a race" % (hud.words - words))
+	words = hud.words
+	var first: Array = moving.standings[0]
+	moving.standings[0] = moving.standings[1]
+	moving.standings[1] = first
+	hud.update_hud(moving.duplicate(true))
+	await t.process_frame
+	await t.process_frame
+	t._check(hud.words > words and hud._gaps[0][0] == "YOU", "a new order in the race is shown at once")
 	view.free()
