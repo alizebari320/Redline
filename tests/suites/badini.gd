@@ -27,11 +27,27 @@ func run(harness) -> void:
 	_rules()
 	_source()
 	_font()
+	_mixed()
 	await _first()
 	await _walk()
 	await _instruments()
 	Platform.forced = -1
 	Lang.enabled = false
+
+
+## In English the coast keeps its Kurdish names; the figures after one stay in order.
+func _mixed() -> void:
+	Lang.enabled = false
+	var line := TextLine.new()
+	line.direction = TextServer.DIRECTION_LTR
+	var text := Lang.localize("بازاڕێ نزارکێ   +60 XP")
+	line.add_string(text, Lang.FACE, 16)
+	var left := {}
+	for glyph: Dictionary in TextServerManager.get_primary_interface().shaped_text_get_glyphs(line.get_rid()):
+		left[glyph.start] = left.size()
+	var at := text.find("+60 XP")
+	t._check(left[text.find("ن")] < left[at] and left[at] < left[at + 1] and left[at + 1] < left[at + 2] and left[at + 2] < left[at + 4], "figures after a Kurdish name keep their order")
+	t._check(Lang.localize("Port Azure   +60 XP") == "Port Azure   +60 XP" and Lang.localize("نزارکێ") == "نزارکێ", "other texts stay as they are")
 
 
 func _first() -> void:

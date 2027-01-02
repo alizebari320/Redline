@@ -29,6 +29,7 @@ static var _atom: RegEx
 static var _letters: RegEx
 static var _gaps: Array[RegEx] = []
 static var _run: RegEx
+static var _kurdish: RegEx
 
 
 static func support(font: Font) -> Font:
@@ -76,7 +77,8 @@ static func piece(value: String) -> String:
 
 
 static func localize(value: String) -> String:
-	if not enabled or rtl(value) or value.is_empty(): return value
+	if not enabled: return _apart(value)
+	if rtl(value) or value.is_empty(): return value
 	var text: Variant = _done.get(value)
 	if text == null:
 		if _done.size() >= MOST: _done.clear()
@@ -84,6 +86,14 @@ static func localize(value: String) -> String:
 		_done[value] = text
 	if heard != null: heard[value] = text
 	return text
+
+
+## In English, a Kurdish name must not turn the figures beside it around ("+60 XP").
+static func _apart(value: String) -> String:
+	if _kurdish == null: _kurdish = RegEx.create_from_string("[\\x{0600}-\\x{06ff}](?:[\\x{0600}-\\x{06ff} ]*[\\x{0600}-\\x{06ff}])?")
+	var hit := _kurdish.search(value)
+	if hit == null or hit.get_string().length() == value.length() or value.contains(ALIEN): return value
+	return _kurdish.sub(value, ALIEN + "$0" + TO, true)
 
 
 static func _translate(value: String) -> String:
